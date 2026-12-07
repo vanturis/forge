@@ -2,7 +2,8 @@ import { z } from "zod";
 import { Language, pick } from "./i18n.js";
 import { CustomScheme, MAX_CUSTOM_SCHEMES, Transparency } from "./design.js";
 
-export const ProfileId = z.enum(["safe", "balanced", "autonomous"]);
+/** "auto": Claude Code's auto mode, a classifier decides instead of asking (between balanced and autonomous). */
+export const ProfileId = z.enum(["safe", "balanced", "auto", "autonomous"]);
 export type ProfileId = z.infer<typeof ProfileId>;
 
 /** Rules of FORGE's hard blocklist (policy/guard.ts) that can be switched off in the settings. */
@@ -27,7 +28,7 @@ export type PolicyRuleId = z.infer<typeof PolicyRuleId>;
  */
 export const DEFAULT_DISABLED_POLICY_RULES: readonly PolicyRuleId[] = ["git-push-protected", "git-branch-delete"];
 
-export const PermissionMode = z.enum(["default", "acceptEdits", "plan", "bypassPermissions"]);
+export const PermissionMode = z.enum(["default", "acceptEdits", "plan", "auto", "bypassPermissions"]);
 export type PermissionMode = z.infer<typeof PermissionMode>;
 
 export const ProjectTag = z
@@ -453,6 +454,11 @@ export const SessionEventBody = z.discriminatedUnion("type", [
     toolName: z.string(),
     rule: z.string(),
     message: z.string(),
+    /**
+     * "auto": Claude Code's auto mode refused the call (rule "auto-mode", or "auto-mode-unchecked" when it
+     * could not check it, which is no verdict on the call). Absent: FORGE's own blocklist.
+     */
+    by: z.literal("auto").optional(),
   }),
   z.object({ type: z.literal("status"), status: SessionStatus, detail: z.string().nullable() }),
   /**
@@ -864,6 +870,8 @@ export const ModelInfo = z.object({
   description: z.string(),
   supportsEffort: z.boolean().optional(),
   supportedEffortLevels: z.array(EffortLevel).optional(),
+  /** Claude Code's auto mode works with this model; false falls back to asking */
+  supportsAutoMode: z.boolean().optional(),
 });
 export type ModelInfo = z.infer<typeof ModelInfo>;
 

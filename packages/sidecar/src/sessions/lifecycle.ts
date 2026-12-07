@@ -281,6 +281,9 @@ export class SessionLifecycle {
             ...(settings.bashBackgroundMinutes > 30 ? { BASH_DEFAULT_BACKGROUND_TIMEOUT_MS: String(settings.bashBackgroundMinutes * 60_000) } : {}),
             // system/session_state_changed: names a turn the CLI starts by itself before its first output.
             CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: "1",
+            // Calls auto mode could not check end the turn as an error otherwise; FORGE shows them on the
+            // tool card (permission_denials[].auto_mode_unchecked) and the turn ends normally.
+            CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR: "1",
           },
           idleCompaction: settings.idleCompaction,
           ...(settings.fullContextWindow ? { fullContextWindow: { models: [...this.catalog.modelIds(), ...(rec.model ? [rec.model] : [])] } } : {}),

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Bot, CalendarDays, Code2, Copy, FileStack, FolderMinus, FolderSearch, Folders, GitBranch, GitCompareArrows, History, Link, MessageSquarePlus, MoreHorizontal, Settings2, Shield, ShieldAlert, ShieldCheck, Star, Tag, Trash2 } from "lucide-react";
+import { AlertTriangle, Bot, CalendarDays, Code2, Copy, FileStack, FolderMinus, FolderSearch, Folders, GitBranch, GitCompareArrows, History, Link, MessageSquarePlus, MoreHorizontal, Settings2, Shield, ShieldAlert, ShieldCheck, ShieldHalf, Star, Tag, Trash2 } from "lucide-react";
 import type { ProjectWithStatus } from "@forge/protocol";
 import { call, keys } from "@/lib/queries";
 import { contextItems, copyText } from "@/lib/context-menu";
@@ -183,6 +183,7 @@ function GitLine({ p }: { p: ProjectWithStatus }) {
 const PROFILE_ICON = {
   safe: { Icon: ShieldCheck, tone: "text-success" },
   balanced: { Icon: Shield, tone: "text-warning" },
+  auto: { Icon: ShieldHalf, tone: "text-warning" },
   autonomous: { Icon: ShieldAlert, tone: "text-danger" },
 } as const;
 

@@ -61,6 +61,7 @@ export class SessionStream {
     const m = msg as Record<string, unknown>;
     if (m.type === "system" && m.subtype === "init") {
       this.catalog.noteSystemInit(m);
+      if (typeof m.permissionMode === "string") this.modes.noteStartMode(id, m.permissionMode);
       // A plugin Claude Code fetches during a headless first start may load only after a reload (2.1.335).
       if (Array.isArray(m.plugin_errors) && m.plugin_errors.length) live.pluginsMissing = true;
     }

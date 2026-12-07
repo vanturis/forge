@@ -12,6 +12,7 @@ export const chat: typeof De = {
   activity: {
     approvalRequested: "Approval requested",
     blockedByPolicy: "Blocked by policy",
+    blockedByAutoMode: "Refused by auto mode",
     loading: "Loading activity",
     emptyTitle: "No activity yet",
     emptyHint: "Tool calls of the active session show up here.",
@@ -41,6 +42,7 @@ export const chat: typeof De = {
   item: {
     waitingForApproval: "waiting for approval",
     blockedByForgePolicy: "Blocked by FORGE policy",
+    blockedByAutoMode: "Refused by auto mode",
     resend: "Send again",
     copyAnswer: "Copy answer",
     writing: "writing",
@@ -186,6 +188,7 @@ export const chat: typeof De = {
         default: "Approve every action",
         acceptEdits: "Accept file edits automatically",
         plan: "Plan only",
+        auto: "Auto mode",
         bypassPermissions: "Without questions",
       },
       loading: "Loading status",
@@ -524,6 +527,7 @@ export const chat: typeof De = {
     inBackground: (description) => `In background: ${description}`,
     since: (elapsed) => `for ${elapsed}`,
     stopNamed: (description) => `Stop ${description}`,
+    moreTasks: (n) => `Show ${n} more`,
     backgroundNote: (tasks) => `Claude reports back in this session once ${tasks === 1 ? "the task" : "a task"} is done.`,
     nothingMoved: "Nothing moved",
     subagentDone: "The subagent has finished already.",

@@ -83,7 +83,7 @@ export const ItemView = memo(function ItemView({ item, sessionId, live, projectD
       return (
         <ChatRow className="text-body" marker={<ShieldAlert className={cn(EVENT_ICON, "text-danger")} />}>
           <span className="break-words">
-            <span className="font-medium text-danger">{t.chat.item.blockedByForgePolicy}</span> <span className="text-muted">({item.body.toolName}): {item.body.message}</span>
+            <span className="font-medium text-danger">{item.body.by === "auto" ? t.chat.item.blockedByAutoMode : t.chat.item.blockedByForgePolicy}</span> <span className="text-muted">({item.body.toolName}): {item.body.message}</span>
           </span>
         </ChatRow>
       );

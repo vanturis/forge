@@ -52,7 +52,7 @@ import { switchProjectAgents } from "@/components/projects/AgentsSwitch";
 import { learnTemplatesNow } from "@/lib/template-learning";
 import { openPushAll } from "@/lib/push-on-close";
 import { DEV_TOOLS_SECTIONS, KNOWLEDGE_MERGE_REQUEST, KNOWLEDGE_STALE_REQUEST, PROJECT_SETTINGS_SECTIONS, SETTINGS_SECTIONS, SKILLS_TABS, EXTENSIONS_TABS, workspaceTabsFor, useUi, type SettingsSection, type WorkspaceTab } from "@/stores/ui";
-import { PROFILE_IDS, PROFILE_INFO } from "@/components/projects/ProfileBadge";
+import { autoModeOffered, PROFILE_IDS, PROFILE_INFO } from "@/components/projects/ProfileBadge";
 import { RULE_GROUPS } from "@/components/settings/PolicySettings";
 import { idleCloseLabel } from "@/components/settings/idle-close";
 import { handoffSession, longSessionLabel } from "@/components/workspace/handoff";
@@ -169,7 +169,7 @@ const SETTING_OPTIONS: ReadonlyArray<{ id: string; label: string; section: Setti
   { id: "default-model", label: t.layout.actions.options.defaultModel, section: "general", keywords: "standardmodell modell model default opus sonnet haiku" },
   { id: "default-effort", label: t.layout.actions.options.defaultEffort, section: "general", keywords: "denkaufwand aufwand effort thinking nachdenken default" },
   { id: "subagent-effort", label: t.layout.actions.options.subagentEffort, section: "claude", keywords: "subagenten denkaufwand aufwand effort subagent agents verbrauch limit" },
-  { id: "default-profile", label: t.layout.actions.options.defaultProfile, section: "general", keywords: "profil rechte profile permission safe balanced autonomous" },
+  { id: "default-profile", label: t.layout.actions.options.defaultProfile, section: "general", keywords: "profil rechte profile permission safe balanced auto mode automatisch klassifizierer classifier autonomous" },
   { id: "project-dir", label: t.layout.actions.options.projectDir, section: "general", keywords: "ordner pfad verzeichnis folder path directory projects" },
   { id: "github", label: t.layout.actions.options.github, section: "github", keywords: "github anmeldung konto login account sign in" },
   { id: "claude-setup", label: t.layout.actions.options.claudeSetup, section: "claude", keywords: "claude code installieren anmelden login abo update version install subscription" },
@@ -208,6 +208,7 @@ const MODE_LABEL: Record<PermissionMode, string> = {
   default: t.layout.actions.modes.default,
   acceptEdits: t.layout.actions.modes.acceptEdits,
   plan: t.layout.actions.modes.plan,
+  auto: t.layout.actions.modes.auto,
   bypassPermissions: t.layout.actions.modes.bypassPermissions,
 };
 
@@ -620,10 +621,10 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
 
   function addProjectSettings(project: NonNullable<ActionContext["project"]>) {
     for (const p of PROFILE_IDS) {
-      if (p === project.profile || (p === "autonomous" && project.tags.includes("sandbox-only"))) continue;
+      if (p === project.profile || (p === "autonomous" && project.tags.includes("sandbox-only")) || (p === "auto" && !autoModeOffered(ctx.models))) continue;
       act(`profile-${p}`, t.layout.actions.switchProfile(PROFILE_INFO[p].label), icon(Shield), () => {
         void updateProject(qc, project.id, { profile: p }, t.layout.actions.profileSet(PROFILE_INFO[p].label), t.layout.actions.profileBody);
-      }, { keywords: "profil wechseln rechte permission profile switch" });
+      }, { keywords: `profil wechseln rechte permission profile switch${p === "auto" ? " auto mode automatisch klassifizierer classifier" : ""}` });
     }
 
     for (const id of PROJECT_SETTINGS_SECTIONS) {

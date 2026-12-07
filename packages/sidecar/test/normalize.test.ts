@@ -136,6 +136,48 @@ describe("Normalizer compaction", () => {
   });
 });
 
+describe("Normalizer auto mode", () => {
+  // Shapes as the CLI 2.1.337 sent them in a probe (decision_reason "[Destructive or Unwanted Actions]").
+  const denied = (extra: Record<string, unknown> = {}) => ({
+    type: "system",
+    subtype: "permission_denied",
+    tool_name: "Bash",
+    tool_use_id: "t1",
+    decision_reason_type: "classifier",
+    decision_reason: "[Destructive or Unwanted Actions]",
+    message: "Permission for this action was denied by the Claude Code auto mode classifier.",
+    ...extra,
+  });
+
+  it("shows a call the classifier refused on its tool card, and nothing for other refusals", () => {
+    const n = new Normalizer();
+    expect(n.normalize(denied())).toEqual([
+      { type: "policy.blocked", by: "auto", toolUseId: "t1", toolName: "Bash", rule: "auto-mode", message: "Auto Mode hat die Aktion abgelehnt: Destructive or Unwanted Actions" },
+    ]);
+    expect(n.normalize(denied({ decision_reason_type: "rule" }))).toEqual([]);
+  });
+
+  it("names calls auto mode could not check once, and does not count the turn as failed", () => {
+    const n = new Normalizer();
+    expect(n.normalize(denied({ denial_code: "auto_mode_no_check_in_session" }))).toMatchObject([{ rule: "auto-mode-unchecked", by: "auto", toolUseId: "t1" }]);
+    const out = n.normalize({
+      type: "result",
+      subtype: "success",
+      is_error: true,
+      result: "Fertig, bis auf den Push.",
+      errors: ["Auto mode could not check some actions Claude tried, so they did not run: Bash. To run them, try again or use another permission mode. [auto_mode_unchecked]"],
+      permission_denials: [
+        { tool_name: "Bash", tool_use_id: "t1", tool_input: {}, auto_mode_unchecked: "no_check_in_session" },
+        { tool_name: "WebFetch", tool_use_id: "t2", tool_input: {}, auto_mode_unchecked: "no_verdict" },
+        { tool_name: "Write", tool_use_id: "t3", tool_input: {} },
+      ],
+    });
+    expect(out.map((e) => e.type)).toEqual(["policy.blocked", "turn.result"]);
+    expect(out[0]).toMatchObject({ by: "auto", toolUseId: "t2", toolName: "WebFetch", rule: "auto-mode-unchecked" });
+    expect(out[1]).toMatchObject({ isError: false, text: "Fertig, bis auf den Push." });
+  });
+});
+
 describe("Normalizer retractions and notices", () => {
   const text = (uuid: string, id: string, t: string, extra: Record<string, unknown> = {}) => ({ type: "assistant", uuid, message: { id, content: [{ type: "text", text: t }] }, ...extra });
 

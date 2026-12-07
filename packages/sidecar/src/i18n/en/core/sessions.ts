@@ -82,6 +82,8 @@ export const sessions: typeof De = {
     `Claude Code reported the mode ${reported}, the profile ${profile} allows at most ${max}. FORGE reset the mode to ${target}.`,
   modeNotReset: (error: string) => `Could not reset the mode, session ended: ${error}`,
   profileForbidsMode: (profile: string, mode: string) => `The profile ${profile} does not allow the mode ${mode}.`,
+  autoModeUnavailable: (why: "model" | "settings" | null) =>
+    `${why === "model" ? "Auto mode does not work with this model" : why === "settings" ? "Auto mode is turned off in the Claude Code settings" : "Auto mode is not available here"}. Claude asks in this session as in "Approve every action".`,
   profileNotApplied: (error: string) => `Could not apply the profile, session ended: ${error}`,
   profileRestarted: (profile: string, interrupted: boolean) =>
     `Profile ${profile}: session restarted, approvals for the whole session no longer apply.${interrupted ? " The running turn was ended." : ""}`,

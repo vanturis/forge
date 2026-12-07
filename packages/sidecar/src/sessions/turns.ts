@@ -90,7 +90,7 @@ export class TurnDispatch {
     const mentions = task || source ? null : this.mentionNote(sessionId, text);
     const notes = [task?.note, mentions].filter((n): n is string => !!n).map((n) => ({ type: "text" as const, text: n }));
     return {
-      msg: { text: fitted, blocks: [...notes, ...blocks], uuid: randomUUID() },
+      msg: { text: fitted, blocks: [...notes, ...blocks], uuid: randomUUID(), ...(source === "auto" ? { synthetic: true } : {}) },
       meta,
       ...(source ? { source } : {}),
       ...(task?.ref ? { task: task.ref } : {}),

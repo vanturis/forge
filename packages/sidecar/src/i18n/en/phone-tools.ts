@@ -59,7 +59,7 @@ export const phoneTools: typeof De = {
     params: {
       model: "opus, sonnet, haiku or a model ID",
       effort: "Thinking effort",
-      permission_mode: "default = asks first, acceptEdits = edits without asking, plan = only plans, bypassPermissions = everything without asking",
+      permission_mode: "default = asks first, acceptEdits = edits without asking, plan = only plans, auto = Claude Code checks by itself and asks only when unsure (only in the auto or autonomous profile), bypassPermissions = everything without asking",
     },
   },
   cancel_auto_continue: {
@@ -230,7 +230,7 @@ export const phoneTools: typeof De = {
         "remove: true deletes the whole GitHub repository; only if the caller explicitly wants to delete the repository, never for branches. They have to confirm it on the keypad afterwards",
       favorite: "favorite: true marks it, false removes the mark",
       group: "group: name of the group, for example a client; empty takes the project out of its group. rename_group and dissolve_group: the existing group",
-      profile: "settings: safe asks a lot, balanced is the default, autonomous works without asking",
+      profile: "settings: safe asks a lot, balanced is the default, auto lets Claude Code check by itself and asks only when unsure, autonomous works without asking",
       default_model: "settings: opus, sonnet, haiku or a model ID; default uses the global setting",
       default_effort: "settings: thinking effort of new sessions; default uses the global setting",
       test_command: "settings: test command, for example pnpm test; empty removes it; saved in .forge/project.json in the repository",

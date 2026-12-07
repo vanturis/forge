@@ -61,6 +61,11 @@ export const claude = {
   approvalFailed: "Die Freigabeanfrage konnte nicht verarbeitet werden.",
   policyCheckFailed: "Die Policy-Prüfung ist fehlgeschlagen, der Aufruf wurde vorsichtshalber abgelehnt.",
   policyDenied: (rule: string, message: string) => `FORGE-Policy (${rule}): ${message}`,
+  autoModeDenied: (reason: string | null) => (reason ? `Auto Mode hat die Aktion abgelehnt: ${reason}` : "Auto Mode hat die Aktion abgelehnt."),
+  autoModeUnchecked: (kind: "no_check_in_session" | "no_verdict"): string =>
+    kind === "no_check_in_session"
+      ? "Auto Mode prüft in dieser Session nicht, die Aktion lief deshalb nicht. Sie gilt damit nicht als unsicher. Mit einem anderen Profil läuft sie."
+      : "Auto Mode konnte die Aktion nicht prüfen, sie lief deshalb nicht. Sie gilt damit nicht als unsicher. Später erneut versuchen oder ein anderes Profil wählen.",
   noTaskOutput: "Diese Claude-Code-Version liefert keine Ausgabe von Hintergrundaufgaben.",
   toolError: (message: string) => `Fehler: ${message}`,
   capabilities: {
@@ -74,7 +79,7 @@ export const claude = {
     resume: { label: "Resume", note: "options.resume, auch Terminal-Sessions" },
     sessionsList: { label: "Sessions auflisten", note: "listSessions({ dir })" },
     modelSwitch: { label: "Modell wechseln", note: "setModel()" },
-    permissionModes: { label: "Permission-Modi", note: "default, acceptEdits, plan, bypassPermissions" },
+    permissionModes: { label: "Permission-Modi", note: "default, acceptEdits, plan, auto, bypassPermissions" },
     policyHook: { label: "Harte Sperrliste", note: "PreToolUse-Hook, greift auch im Bypass" },
     slashCommands: "Slash-Commands",
     slashReported: (n: number) => `${n} Commands/Skills gemeldet; interaktive Built-ins nicht verfügbar`,

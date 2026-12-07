@@ -452,6 +452,7 @@ export const layout = {
       default: "Jede Aktion freigeben",
       acceptEdits: "Datei-Edits automatisch",
       plan: "Nur planen",
+      auto: "Auto Mode",
       bypassPermissions: "Ohne Rückfragen",
     },
     settingNotSaved: "Einstellung nicht gespeichert",
