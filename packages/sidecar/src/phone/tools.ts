@@ -273,10 +273,14 @@ export interface ForgeSettingsPatch {
   subagentEffort?: EffortLevel | "default";
   /** Claude Code compacts long idle conversations */
   idleCompaction?: boolean;
+  /** 1M models compact only near the full window instead of Claude Code's smaller one */
+  fullContextWindow?: boolean;
   /** Claude Code suggests the next message after a turn */
   promptSuggestions?: boolean;
   /** long subagents and MCP calls move to the background */
   autoBackgroundTasks?: boolean;
+  /** minutes a shell command in the background may run (30 to 120) */
+  bashBackgroundMinutes?: number;
   /** FORGE installs a waiting Claude Code update when it starts */
   claudeUpdateOnStart?: boolean;
   /** minutes until an idle session's process ends; 0 never */
@@ -1001,8 +1005,10 @@ const TOOL_DEFS: readonly ToolDef[] = [
       limit_warnings: { type: "boolean", optional: true },
       subagent_effort: { type: "string", optional: true, enum: [...EffortLevel.options, "default"] },
       idle_compaction: { type: "boolean", optional: true },
+      full_context_window: { type: "boolean", optional: true },
       prompt_suggestions: { type: "boolean", optional: true },
       auto_background_tasks: { type: "boolean", optional: true },
+      bash_background_minutes: { type: "number", optional: true, min: 30, max: 120 },
       claude_update_on_start: { type: "boolean", optional: true },
       idle_close_minutes: { type: "number", optional: true, min: 0, max: 1440 },
       long_session_tokens: { type: "number", optional: true, min: 0, max: 2000000 },
@@ -1034,8 +1040,10 @@ const TOOL_DEFS: readonly ToolDef[] = [
         limitWarnings: optBool(a.limit_warnings),
         subagentEffort: [...EffortLevel.options, "default" as const].find((x) => x === a.subagent_effort),
         idleCompaction: optBool(a.idle_compaction),
+        fullContextWindow: optBool(a.full_context_window),
         promptSuggestions: optBool(a.prompt_suggestions),
         autoBackgroundTasks: optBool(a.auto_background_tasks),
+        bashBackgroundMinutes: optNum(a.bash_background_minutes),
         claudeUpdateOnStart: optBool(a.claude_update_on_start),
         idleCloseMinutes: optNum(a.idle_close_minutes),
         longSessionTokens: optNum(a.long_session_tokens),

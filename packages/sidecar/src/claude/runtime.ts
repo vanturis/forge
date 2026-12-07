@@ -67,6 +67,8 @@ export interface StartOptions {
   confineFiles?: { allow: string[] };
   /** false turns off Claude Code's compaction of long idle conversations */
   idleCompaction?: boolean;
+  /** compact only near the full window; `models` are canonical model names (claude-opus-5-5) to name one by one */
+  fullContextWindow?: { models: string[] };
   /** Claude Code sends its guess at the user's next message after a turn (prompt_suggestion) */
   promptSuggestions?: boolean;
   /** a call that would wait for an approval is denied at once; Claude gets no questions and no plan tools */
@@ -130,6 +132,8 @@ export interface SessionSink {
   onApproval(req: ApprovalRequest, signal: AbortSignal): Promise<ApprovalDecision>;
   /** an MCP server asks the user for input; without this the CLI declines such requests by itself */
   onElicitation?(req: ElicitationRequest, signal: AbortSignal): Promise<ElicitationResult>;
+  /** the turn was interrupted (Interrupt hook); also FORGE's own interrupt(), which says "user" via "client" */
+  onInterrupt?(info: InterruptInfo): void;
   /** hard policy check; runs as PreToolUse hook, so it applies in every permission mode */
   preToolUse(toolName: string, input: Record<string, unknown>, toolUseId: string | null): Promise<{ rule: string; message: string } | null>;
   /**
@@ -138,6 +142,13 @@ export interface SessionSink {
    */
   toolContext?(phase: "pre" | "post", toolName: string, input: Record<string, unknown>): string | null;
   onEnd(error: Error | null): void;
+}
+
+/** Who stopped a turn and how (InterruptHookInput, CLI 2.1.335 and later). */
+export interface InterruptInfo {
+  source: "user" | "session" | "system";
+  reason: "stop" | "permission_denied" | "rewind" | "other";
+  via: "terminal" | "client" | null;
 }
 
 /** A user turn: text plus optional content blocks (images, PDFs, files) and a client id for rewinding. */
@@ -172,8 +183,11 @@ export interface RuntimeSession {
    * Loads changed plugins and MCP servers into the running session and returns its servers. Without
    * `apply` it holds back when that would invalidate the prompt cache; the next start picks it up then.
    */
-  /** "busy": the session works and nothing was reloaded (only without `apply`); ask again once it is idle */
-  reloadPlugins(apply: boolean): Promise<Array<{ name: string; status: string }> | "busy">;
+  /**
+   * "busy": the session works and nothing was reloaded (only without `apply`); ask again once it is idle.
+   * "idle": applies even when that costs the prompt cache, but only while the session is idle.
+   */
+  reloadPlugins(apply: boolean | "idle"): Promise<Array<{ name: string; status: string }> | "busy">;
   /** connects an MCP server again, e.g. after a sign-in */
   reconnectMcp(name: string): Promise<void>;
   /** context window usage estimated from the last response (cheap, no token-count calls) */
@@ -437,6 +451,15 @@ export class AgentSdkRuntime implements ClaudeRuntime {
         return null;
       }
     };
+    const interrupted: HookCallback = async (hookInput) => {
+      if (hookInput.hook_event_name !== "Interrupt") return {};
+      try {
+        sink.onInterrupt?.({ source: hookInput.source, reason: hookInput.reason, via: hookInput.via ?? null });
+      } catch {
+        /* only shown in the timeline; the CLI ignores the hook's output */
+      }
+      return {};
+    };
     const after: HookCallback = async (hookInput) => {
       if (hookInput.hook_event_name !== "PostToolUse") return {};
       const ti = (hookInput.tool_input && typeof hookInput.tool_input === "object" ? hookInput.tool_input : {}) as Record<string, unknown>;
@@ -490,10 +513,11 @@ export class AgentSdkRuntime implements ClaudeRuntime {
         pathToClaudeCodeExecutable: opts.claudePath,
         canUseTool,
         ...(opts.promptSuggestions ? { promptSuggestions: true } : {}),
-        ...(opts.idleCompaction === false || opts.confineFiles || opts.denyPrompts
+        ...(opts.idleCompaction === false || opts.confineFiles || opts.denyPrompts || opts.fullContextWindow
           ? {
               settings: {
                 ...(opts.idleCompaction === false ? { idleCompaction: false } : {}),
+                ...(opts.fullContextWindow ? fullWindowSettings(opts.fullContextWindow.models) : {}),
                 ...(opts.confineFiles || opts.denyPrompts
                   ? {
                       permissions: {
@@ -521,7 +545,12 @@ export class AgentSdkRuntime implements ClaudeRuntime {
         ...(opts.context ? { systemPrompt: { type: "preset", preset: "claude_code", append: opts.context } } : {}),
         // The guard fails closed by itself; "block" also covers an answer that never reaches the CLI.
         // The SDK refuses a CLI that does not know the option (before 2.1.317), reported as "please update".
-        hooks: { PreToolUse: [{ onFailure: "block", hooks: [guard] }], ...(sink.toolContext ? { PostToolUse: [{ hooks: [after] }] } : {}) },
+        hooks: {
+          PreToolUse: [{ onFailure: "block", hooks: [guard] }],
+          ...(sink.toolContext ? { PostToolUse: [{ hooks: [after] }] } : {}),
+          // A CLI before 2.1.335 does not know the event and never calls it.
+          ...(sink.onInterrupt ? { Interrupt: [{ hooks: [interrupted] }] } : {}),
+        },
         ...(opts.tools?.length
           ? {
               mcpServers: { [FORGE_MCP]: forgeServer(opts.tools) },
@@ -601,7 +630,7 @@ export class AgentSdkRuntime implements ClaudeRuntime {
       reloadPlugins: async (apply) => {
         try {
           // Noticed in the background, a reload waits for the session to be idle instead of changing the tools of a running turn.
-          const r = await q.reloadPlugins(apply ? {} : { holdOnCacheImpact: true, refuseIfBusy: true });
+          const r = await q.reloadPlugins(apply === true ? {} : apply === "idle" ? { refuseIfBusy: true } : { holdOnCacheImpact: true, refuseIfBusy: true });
           return (r.mcpServers ?? []).map((s) => ({ name: s.name, status: s.status }));
         } catch (e) {
           if ((e as { errorCode?: unknown } | null)?.errorCode === "reload_plugins_busy") return "busy";
@@ -843,6 +872,23 @@ export class AgentSdkRuntime implements ClaudeRuntime {
     });
     return this.oneShot("Claude-Code-Abfrage", q, ac, q.initializationResult(), () => input.end());
   }
+}
+
+/** The full context window Claude Code knows of (1M); a model with a smaller one is capped at its own. */
+export const FULL_CONTEXT_WINDOW = 1_000_000;
+
+/**
+ * Settings that keep the auto-compact window at the full context. Since 2.1.334 Claude Code's per-model
+ * "auto" window is about 400K on most 1M models; the SDK changelog names modelSettings.<model> as the way
+ * back. The top-level value covers models not named (and a model switched to later); measured with
+ * 2.1.337 it is capped at a model's own window (200K for claude-haiku-4-5).
+ */
+export function fullWindowSettings(models: string[]): { autoCompactWindow: number; modelSettings?: Record<string, { autoCompactWindow: number }> } {
+  const named = [...new Set(models.map((m) => m.replace(/\[1m\]$/i, "")).filter((m) => /^claude-/i.test(m)))];
+  return {
+    autoCompactWindow: FULL_CONTEXT_WINDOW,
+    ...(named.length ? { modelSettings: Object.fromEntries(named.map((m) => [m, { autoCompactWindow: FULL_CONTEXT_WINDOW }])) } : {}),
+  };
 }
 
 /** The FORGE tools as an in-process MCP server. */

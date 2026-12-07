@@ -33,6 +33,20 @@ describe("toPlanUsage", () => {
     ]);
   });
 
+  it("takes the one-decimal value where Claude Code sends it, but a reached limit stays at 100", () => {
+    const u = toPlanUsage({
+      rate_limits_available: true,
+      rate_limits: {
+        five_hour: { utilization: 17, utilization_precise: 17.4, resets_at: null },
+        seven_day: { utilization: 100, utilization_precise: 99.8, resets_at: null },
+        seven_day_opus: { utilization: 3, utilization_precise: null, resets_at: null },
+        model_scoped: [{ display_name: "Fable", utilization: 31, utilization_precise: 30.56, resets_at: null }],
+      },
+    });
+    expect(u.windows.map((w) => w.utilization)).toEqual([17.4, 100, 3, 30.6]);
+    expect(describeUsage(u, { status: "ok", limitType: null, resetsAt: null, utilization: null, updatedAt: null } as RateLimitState)).toContain("5 Stunden: 17,4 % genutzt");
+  });
+
   it("reports unavailable for API-key sessions or garbage", () => {
     expect(toPlanUsage({ rate_limits_available: false, rate_limits: null }).available).toBe(false);
     expect(toPlanUsage(null)).toMatchObject({ available: false, windows: [] });

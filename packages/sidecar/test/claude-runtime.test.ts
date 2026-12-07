@@ -42,7 +42,7 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
   getSessionMessages: vi.fn(),
 }));
 
-const { AgentSdkRuntime, REMOTE_UNAVAILABLE, USAGE_UNAVAILABLE, REPLAY_FLAG, mcpShares, withStderr } = await import("../src/claude/runtime.js");
+const { AgentSdkRuntime, REMOTE_UNAVAILABLE, USAGE_UNAVAILABLE, REPLAY_FLAG, fullWindowSettings, mcpShares, withStderr } = await import("../src/claude/runtime.js");
 
 const opts = { cwd: process.cwd(), env: {}, claudePath: "claude" };
 const last = () => sdk.calls.at(-1)!;
@@ -102,6 +102,17 @@ describe("session hooks", () => {
     start(sink({ preToolUse: () => Promise.reject(new Error("DB gesperrt")) }));
     const out = await hookOf()(preToolUse as never, "t1", { signal: new AbortController().signal });
     expect(out).toMatchObject({ hookSpecificOutput: { permissionDecision: "deny", permissionDecisionReason: expect.stringContaining("guard-error") } });
+  });
+
+  it("hand who interrupted a turn to the sink, and register the hook only when the sink wants it", async () => {
+    const seen: unknown[] = [];
+    start(sink({ onInterrupt: (i) => seen.push(i) }));
+    const hook = last().options.hooks!.Interrupt![0]!.hooks[0] as HookCallback;
+    const input = { hook_event_name: "Interrupt", source: "session", reason: "stop", session_id: "s", transcript_path: "", cwd: "" };
+    expect(await hook(input as never, undefined, { signal: new AbortController().signal })).toEqual({});
+    expect(seen).toEqual([{ source: "session", reason: "stop", via: null }]);
+    start(sink({}));
+    expect(last().options.hooks!.Interrupt).toBeUndefined();
   });
 
   it("let the call through only when the check passes", async () => {
@@ -186,6 +197,25 @@ describe("session hooks", () => {
   it("asks the CLI to echo user messages for Remote Control", () => {
     start(sink({}));
     expect(last().options.extraArgs).toEqual({ [REPLAY_FLAG]: null });
+  });
+});
+
+describe("fullWindowSettings", () => {
+  it("names canonical models without [1m] and keeps a top-level window for the others", () => {
+    expect(fullWindowSettings(["claude-opus-5-5", "claude-sonnet-5-5[1m]", "opus", "claude-opus-5-5"])).toEqual({
+      autoCompactWindow: 1_000_000,
+      modelSettings: { "claude-opus-5-5": { autoCompactWindow: 1_000_000 }, "claude-sonnet-5-5": { autoCompactWindow: 1_000_000 } },
+    });
+    expect(fullWindowSettings([])).toEqual({ autoCompactWindow: 1_000_000 });
+  });
+
+  it("goes into the session's settings only when asked for", () => {
+    const base = { cwd: process.cwd(), model: null, effort: null, permissionMode: "default" as const, resume: null, disallowedTools: [], env: {}, claudePath: "claude", firstMessage: null };
+    const s = { onMessage: () => {}, onApproval: async () => ({ behavior: "allow" as const, scope: "once" as const }), preToolUse: async () => null, onEnd: () => {} };
+    new AgentSdkRuntime().startSession({ ...base, fullContextWindow: { models: ["claude-fable-5-2"] } }, s);
+    expect(last().options.settings).toEqual({ autoCompactWindow: 1_000_000, modelSettings: { "claude-fable-5-2": { autoCompactWindow: 1_000_000 } } });
+    new AgentSdkRuntime().startSession(base, s);
+    expect(last().options.settings).toBeUndefined();
   });
 });
 

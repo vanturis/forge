@@ -47,6 +47,11 @@ export interface LifecycleParts {
 export class SessionLifecycle {
   /** start/resume in progress per session; a second resume or send waits for it instead of starting another CLI */
   private attaching = new Map<string, Promise<unknown>>();
+  /**
+   * Sessions whose conversation Claude Code could not find to resume (resume_target_not_found); the next
+   * message starts a new one. Only in memory: after a restart the CLI reports it once more.
+   */
+  private readonly lostConversations = new Set<string>();
   private readonly automation: TurnAutomation;
   private readonly remote: RemoteBridge;
   private readonly turns: TurnDispatch;
@@ -160,7 +165,7 @@ export class SessionLifecycle {
     const claudePath = locateClaude(settings.claudePath);
     if (!claudePath) throw new ForgeError("CLAUDE_NOT_INSTALLED", tr().core.sessions.claudeNotFound);
     const permissionMode = rec.permissionMode === "plan" ? "plan" : profile.permissionMode;
-    const claudeSessionId = rec.claudeSessionId;
+    const claudeSessionId = this.lostConversations.delete(sessionId) ? null : rec.claudeSessionId;
     await this.exclusive(sessionId, async () => {
       const hold = this.automation.isBusy(sessionId);
       const first = prompt === null ? null : await this.turns.build(sessionId, prompt, attachments, !hold, source, task);
@@ -242,6 +247,8 @@ export class SessionLifecycle {
       thinkingPublishedAt: 0,
       cliTurn: false,
       reloadPending: false,
+      pluginsMissing: false,
+      startupFailure: null,
     };
     this.core.live.set(rec.id, live);
     const sink = this.sinkFor(rec.id, live);
@@ -270,10 +277,13 @@ export class SessionLifecycle {
             ...(settings.subagentEffort ? { CLAUDE_CODE_SUBAGENT_EFFORT: settings.subagentEffort } : {}),
             // Also what lets an SDK session run a long MCP call as a background task (task_type "mcp_task").
             ...(settings.autoBackgroundTasks ? { CLAUDE_AUTO_BACKGROUND_TASKS: "1" } : {}),
+            // Only lengthens: Claude Code keeps 30 min for anything lower and caps it at 2 h (measured with 2.1.337).
+            ...(settings.bashBackgroundMinutes > 30 ? { BASH_DEFAULT_BACKGROUND_TIMEOUT_MS: String(settings.bashBackgroundMinutes * 60_000) } : {}),
             // system/session_state_changed: names a turn the CLI starts by itself before its first output.
             CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: "1",
           },
           idleCompaction: settings.idleCompaction,
+          ...(settings.fullContextWindow ? { fullContextWindow: { models: [...this.catalog.modelIds(), ...(rec.model ? [rec.model] : [])] } } : {}),
           promptSuggestions: settings.promptSuggestions,
           // Plan mode needs its own approval (ExitPlanMode), which the CLI withholds together with the prompts.
           denyPrompts: tags.includes(NO_PROMPTS_TAG) && rec.permissionMode !== "plan",
@@ -311,6 +321,7 @@ export class SessionLifecycle {
       onElicitation: (req, signal) => this.approvals.elicit(id, live, req, signal),
       preToolUse: (toolName, input, toolUseId) => this.approvals.guard(id, live, toolName, input, toolUseId),
       ...(this.toolContext ? { toolContext: (phase: "pre" | "post", toolName: string, input: Record<string, unknown>) => this.toolContext!(id, phase, toolName, input) } : {}),
+      onInterrupt: (info) => this.stream.interrupted(id, live, info),
       onEnd: (error) => this.onEnd(id, live, error),
     };
   }
@@ -326,7 +337,9 @@ export class SessionLifecycle {
     this.remote.drop(id);
     this.automation.dropHeld(id, tr().core.sessions.sessionEnded);
     if (error) {
-      const msg = describeRuntimeError(error);
+      const msg = describeRuntimeError(error, live.startupFailure);
+      // The next message starts a new conversation instead of asking for the lost one again.
+      if (live.startupFailure === "resume_target_not_found") this.lostConversations.add(id);
       this.core.record(id, { type: "error", message: msg, retryable: true });
       this.core.setStatus(id, "error", msg, { lastError: msg });
       if (isAuthFailure(error.message)) this.core.emit({ event: "claude.authRequired", payload: { sessionId: id } });

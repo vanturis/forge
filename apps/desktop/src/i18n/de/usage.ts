@@ -16,7 +16,7 @@ export const usage = {
       large_tool_results: "Große Werkzeug-Ergebnisse: Ausgaben begrenzen, zum Beispiel lange Logs.",
     },
   },
-  used: (pct: number) => `${pct} % genutzt`,
+  used: (pct: string) => `${pct} % genutzt`,
   fetched: (relative: string) => `Stand ${relative}`,
   skeletonLabel: "Lädt Nutzung",
   loginEnds: {
@@ -53,7 +53,7 @@ export const usage = {
     apiValue: (usd: string) => `Entspricht ${usd} zu API-Preisen. Das Abo rechnet das nicht ab.`,
     windowsTitle: "Anteil an den Limits",
     windowShare: (pct: string) => `ca. ${pct} %`,
-    windowDetail: (tokens: string, total: number) => `${tokens} Tokens in diesem Fenster, Fenster insgesamt ${total} % genutzt`,
+    windowDetail: (tokens: string, total: string) => `${tokens} Tokens in diesem Fenster, Fenster insgesamt ${total} % genutzt`,
     estimate:
       "Claude Code meldet nur, wie voll ein Fenster für das ganze Konto ist. FORGE verteilt jeden Anstieg nach den Kosten der Durchläufe, die es selbst gezählt hat. Nutzung im Terminal oder auf claude.ai zählt keiner Session.",
     none: "Diese Session hat noch nichts verbraucht.",

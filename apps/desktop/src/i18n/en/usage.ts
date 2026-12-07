@@ -17,7 +17,7 @@ export const usage: typeof De = {
       large_tool_results: "Large tool results: limit output, such as long logs.",
     },
   },
-  used: (pct: number) => `${pct}% used`,
+  used: (pct) => `${pct}% used`,
   fetched: (relative) => `Updated ${relative}`,
   skeletonLabel: "Loading usage",
   loginEnds: {

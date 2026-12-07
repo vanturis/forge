@@ -405,6 +405,18 @@ export const SessionEventBody = z.discriminatedUnion("type", [
     type: z.literal("cli.notice"),
     level: z.enum(["notice", "suggestion", "warning"]),
     text: z.string(),
+    /** what the line is about, when Claude Code names it (settings_not_in_effect, managed_hooks_not_loaded, ...) */
+    tag: z.string().optional(),
+  }),
+  /**
+   * The turn was stopped by someone other than FORGE (Interrupt hook): a person in the Claude app or the
+   * terminal, another session, or the system (a hook, a plugin, a permission check).
+   */
+  z.object({
+    type: z.literal("turn.interrupted"),
+    source: z.enum(["user", "session", "system"]),
+    reason: z.enum(["stop", "permission_denied", "rewind", "other"]),
+    via: z.enum(["terminal", "client"]).nullable(),
   }),
   /** The model refused to answer. With `fallbackModel` the turn was retried on that model. */
   z.object({
@@ -466,6 +478,10 @@ export const SessionEventBody = z.discriminatedUnion("type", [
     summary: z.string().nullable(),
     /** the tool call that started it; missing in events of older FORGE versions */
     toolUseId: z.string().nullable().optional(),
+    /** how long a shell command ran (CLI 2.1.334 and later) */
+    durationMs: z.number().optional(),
+    /** an earlier Claude process ended before the task did; the resumed one closed it without a result */
+    unfinished: z.boolean().optional(),
   }),
   /** what a subagent used, when it ended (foreground or background) */
   z.object({
@@ -667,10 +683,17 @@ export const Settings = z.object({
   subagentEffort: EffortLevel.nullable(),
   /** Claude Code compacts a long conversation left idle, before its prompt cache expires (next process start) */
   idleCompaction: z.boolean(),
+  /**
+   * 1M models compact only near the full window (modelSettings.<model>.autoCompactWindow); off, Claude Code's
+   * own window applies, since 2.1.334 about 400K on most 1M models (rolled out step by step)
+   */
+  fullContextWindow: z.boolean(),
   /** Claude Code suggests the next message after a turn; the composer shows it, Tab takes it over */
   promptSuggestions: z.boolean(),
   /** subagents and MCP calls that run longer than about two minutes move to the background (CLAUDE_AUTO_BACKGROUND_TASKS) */
   autoBackgroundTasks: z.boolean(),
+  /** minutes a shell command in the background may run before Claude Code stops it (BASH_DEFAULT_BACKGROUND_TIMEOUT_MS); 30 is Claude Code's own */
+  bashBackgroundMinutes: z.number().int().min(30).max(120),
   /** FORGE installs a waiting Claude Code update when it starts, before sessions can start (ClaudeStartUpdate) */
   claudeUpdateOnStart: z.boolean(),
   /** context size (tokens) from which the composer suggests going on in a new session; 0 never */
@@ -748,6 +771,9 @@ export const LONG_SESSION_CHOICES = [0, 100_000, 200_000, 400_000, 600_000, 800_
 
 /** Choices for idleCloseMinutes in the settings; 0 is off. */
 export const IDLE_CLOSE_CHOICES = [0, 15, 30, 60, 120, 240] as const;
+
+/** Choices for bashBackgroundMinutes: Claude Code's own 30 minutes up to its limit of 2 hours. */
+export const BASH_BACKGROUND_CHOICES = [30, 60, 90, 120] as const;
 
 const IDLE_CLOSED_DETAILS = {
   en: "Claude process ended after inactivity. The next message continues the session.",

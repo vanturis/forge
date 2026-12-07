@@ -14,7 +14,7 @@ import { DropdownMenu } from "@/components/ui/dropdown";
 import { claudeAccountItems } from "@/components/settings/ClaudeLoginDialog";
 import { contextItems } from "@/lib/context-menu";
 import { useUi, type View } from "@/stores/ui";
-import { cn, planLabel, relativeTime } from "@/lib/utils";
+import { cn, formatPercent, planLabel, relativeTime } from "@/lib/utils";
 import { Logo } from "./Logo";
 import { AppUpdateCard } from "./AppUpdate";
 import { splitProjects } from "@/lib/project-tree";
@@ -289,7 +289,7 @@ function UsageBar({ w }: { w: UsageWindow }) {
     <div title={title}>
       <div className="mb-0.5 flex justify-between gap-2 whitespace-nowrap text-caption">
         <span className="min-w-0 truncate text-muted">{label}</span>
-        <span className="shrink-0 tabular-nums text-subtle">{value} %</span>
+        <span className="shrink-0 tabular-nums text-subtle">{formatPercent(value)} %</span>
       </div>
       <div className="h-1 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuenow={width} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
         <div className={cn("h-full rounded-full", tone)} style={{ width: `${width}%` }} />

@@ -38,7 +38,7 @@ const fixture = readFileSync(path.join(import.meta.dirname, "fixtures", "stream-
 
 /** Replays recorded CLI output and lets tests drive approvals/hooks like the real CLI would. */
 class FakeRuntime implements ClaudeRuntime {
-  reloads: boolean[] = [];
+  reloads: Array<boolean | "idle"> = [];
   /** a reload noticed in the background finds the session at work */
   reloadBusy = false;
   reconnects: string[] = [];
@@ -154,6 +154,8 @@ class FakeRuntime implements ClaudeRuntime {
       },
       interrupt: async () => {
         this.interrupted++;
+        // Like CLI 2.1.337: an SDK program's interrupt() reports a person via a client.
+        sink.onInterrupt?.({ source: "user", reason: "stop", via: "client" });
         sink.onMessage({ type: "result", subtype: "error_during_execution", is_error: true, errors: ["interrupted"] });
       },
       close: () => {
@@ -2665,6 +2667,37 @@ describe("what newer Claude Code versions report", () => {
     rt.sinks[0]!.onMessage(done);
     await Promise.resolve();
     expect(rt.reloads).toEqual([false, false]);
+  });
+
+  it("loads plugins that did not load at the start once the first turn has ended, at the cost of the cache", async () => {
+    await svc.start({ projectId, prompt: "Lies a.txt" });
+    rt.sinks[0]!.onMessage({ type: "system", subtype: "init", session_id: "c1", plugin_errors: [{ plugin: "x@m", type: "plugin-not-installed", message: "" }] });
+    rt.sinks[0]!.onMessage(done);
+    await Promise.resolve();
+    expect(rt.reloads).toEqual(["idle"]);
+    rt.sinks[0]!.onMessage(done);
+    await Promise.resolve();
+    expect(rt.reloads).toEqual(["idle"]);
+  });
+
+  it("shows a stop from elsewhere in the timeline, but not FORGE's own", async () => {
+    const s = await svc.start({ projectId, prompt: "Lies a.txt" });
+    await svc.stop(s.id);
+    expect(persistedTypes(s.id)).not.toContain("turn.interrupted");
+    await svc.send(s.id, "weiter");
+    rt.sinks[0]!.onInterrupt!({ source: "session", reason: "stop", via: null });
+    expect(db.listEvents(s.id).at(-1)!.body).toEqual({ type: "turn.interrupted", source: "session", reason: "stop", via: null });
+  });
+
+  it("starts a new conversation after Claude Code could not find the one to resume", async () => {
+    const s = await svc.start({ projectId, prompt: "Lies a.txt" });
+    rt.sinks[0]!.onMessage({ type: "system", subtype: "init", session_id: "gone-1" });
+    expect(db.getSession(s.id)!.claudeSessionId).toBe("gone-1");
+    rt.sinks[0]!.onMessage({ type: "result", subtype: "error_during_execution", is_error: true, errors: ["No conversation found with session ID: gone-1"], startup_failure_reason: "resume_target_not_found" });
+    rt.sinks[0]!.onEnd(new Error("Claude Code returned an error result: No conversation found with session ID: gone-1"));
+    expect(db.listEvents(s.id).map((e) => e.body).find((b) => b.type === "error")).toMatchObject({ retryable: true, message: expect.stringContaining("neue Unterhaltung") });
+    await svc.send(s.id, "nochmal");
+    expect(rt.started.at(-1)!.resume).toBeNull();
   });
 
   it("shows a failed API request that is sent again until an answer arrives", async () => {

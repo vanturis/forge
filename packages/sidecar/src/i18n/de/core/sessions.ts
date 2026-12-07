@@ -20,6 +20,12 @@ export const sessions = {
   authFailed: "Claude Code ist nicht angemeldet oder die Anmeldung ist ungültig. In den Einstellungen unter Claude Code mit „Mit Claude-Konto anmelden“ neu anmelden.",
   cliTooOld: "Diese Claude-Code-Version ist zu alt für FORGE. Bitte Claude Code aktualisieren (Update-Knopf in der Seitenleiste).",
   cliNotStarted: "Claude Code CLI konnte nicht gestartet werden. Pfad in den Einstellungen prüfen.",
+  resumeTargetNotFound:
+    "Claude Code findet die Unterhaltung dieser Session nicht mehr, etwa weil ihr Transkript gelöscht wurde. Schick die Nachricht noch einmal: Dann beginnt hier eine neue Unterhaltung ohne den bisherigen Verlauf.",
+  consumerTermsTerminal: "Claude hat neue Nutzungsbedingungen. Starte einmal claude in einem Terminal und beantworte sie dort. Danach startet die Session wieder.",
+  consumerTermsWeb: (url: string | null) => `Claude hat neue Nutzungsbedingungen. Bestätige sie auf claude.ai${url ? ` (${url})` : ""}. Danach startet die Session wieder.`,
+  sideloadDisabled:
+    "Die verwalteten Einstellungen deiner Organisation verbieten eigene MCP-Server und Subagenten beim Start (disableSideloadFlags). FORGE bringt so seine Werkzeuge mit. Bitte die Verwaltung, das für FORGE freizugeben.",
 
   // approvals.ts
   guardError: "Die Policy-Prüfung ist fehlgeschlagen, der Aufruf wurde vorsichtshalber abgelehnt.",

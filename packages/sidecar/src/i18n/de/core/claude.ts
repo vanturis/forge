@@ -25,6 +25,7 @@ export const claude = {
 
   // normalize.ts
   truncationMark: "\n[… gekürzt]",
+  unfinishedTask: (taskType: string | null): string => (taskType === "local_agent" ? "Subagent" : taskType === "local_workflow" ? "Workflow" : "Hintergrundbefehl"),
 
   // diagnostics.ts
   notFound: "nicht gefunden",
@@ -97,7 +98,7 @@ export const claude = {
   limitWarning: (percent: number | null, reset: string | null) =>
     `Limit fast erreicht${percent !== null ? ` (${percent} %)` : ""}${reset ? `, Reset ${reset}` : ""}.`,
   usageUnavailableLine: (error: string | null) => `Nutzung nicht verfügbar${error ? `: ${error}` : ""}.`,
-  windowLine: (label: string, percent: number, reset: string | null, outlook: string | null) =>
+  windowLine: (label: string, percent: string, reset: string | null, outlook: string | null) =>
     `${label}: ${percent} % genutzt${reset ? `, Reset ${reset}` : ""}${outlook ? `. Prognose: ${outlook}` : ""}`,
   adviceLine: (pct: number, title: string, detail: string | null) => `Tipp (${pct} % des Verbrauchs): ${title}${detail ? `, ${detail}` : ""}`,
   mcpLoginWhat: "Anmeldung am MCP-Server",

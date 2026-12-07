@@ -42,6 +42,11 @@ export function formatDuration(ms: number | null): string {
   return `${Math.floor(s / 60)} min ${s % 60} s`;
 }
 
+/** A percentage to at most one decimal in the interface language ("12,3", "12"); plan usage comes that precise. */
+export function formatPercent(n: number): string {
+  return n.toLocaleString(locale, { maximumFractionDigits: 1 });
+}
+
 export function formatTokens(n: number | null): string {
   if (n === null) return t.lib.tokensUnknown;
   if (n < 1000) return String(n);

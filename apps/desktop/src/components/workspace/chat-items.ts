@@ -1,11 +1,15 @@
 import { isIdleClosedDetail, isUsageLimitText, type SessionEvent, type SessionEventBody, type TaskMessageRef, type AgentReturnRef } from "@forge/protocol";
 import { pathInside } from "@/lib/platform";
 import { limitLabel, limitTime } from "@/lib/rate-limit";
+import { formatDuration } from "@/lib/utils";
 import { t } from "@/i18n";
 
 type Body<T extends SessionEventBody["type"]> = Extract<SessionEventBody, { type: T }>;
 
-export type NoticeIcon = "commit" | "push" | "merge" | "skip" | "rewind" | "compact" | "background" | "limit" | "notify" | "update" | "cli" | "refusal" | "disk" | "memory" | "goal";
+export type NoticeIcon = "commit" | "push" | "merge" | "skip" | "rewind" | "compact" | "background" | "limit" | "notify" | "update" | "cli" | "refusal" | "disk" | "memory" | "goal" | "interrupt";
+
+/** What a button on a notice card does. */
+export type NoticeAction = "settings";
 
 export interface TodoEntry {
   content: string;
@@ -40,7 +44,7 @@ export type ChatItem =
       text: string;
       tone: "info" | "warning" | "success" | "danger";
       /** shown as an event card when set: title, a highlighted reference (hash, branch) and a detail line */
-      card?: { title: string; ref: string | null; detail: string; icon: NoticeIcon };
+      card?: { title: string; ref: string | null; detail: string; icon: NoticeIcon; action?: NoticeAction };
     }
   | { kind: "check"; key: string; ts: string; body: Body<"check.result"> }
   /** before/after screenshots of the web app around a turn that changed UI files */
@@ -358,6 +362,19 @@ function itemFolder(thread: string | null = null) {
         items.push({ kind: "error", key: `e${ev.seq}`, ts: ev.ts, message: b.message, retryable: b.retryable });
         break;
       case "background.task": {
+        if (b.unfinished) {
+          const title = t.chat.events.backgroundUnfinished;
+          items.push({
+            kind: "notice",
+            key: `n${ev.seq}`,
+            ts: ev.ts,
+            text: t.chat.events.backgroundUnfinishedText(b.description),
+            tone: "warning",
+            card: { title, ref: null, detail: t.chat.events.backgroundUnfinishedDetail(b.description), icon: "background" },
+          });
+          break;
+        }
+        const ran = b.durationMs !== undefined && b.state !== "started" ? formatDuration(b.durationMs) : null;
         const text =
           b.state === "started"
             ? t.chat.events.backgroundStartedText(b.description)
@@ -375,7 +392,7 @@ function itemFolder(thread: string | null = null) {
           ts: ev.ts,
           text,
           tone,
-          card: { title, ref: null, detail: b.state === "started" ? t.chat.events.backgroundStartedDetail(b.description) : b.description, icon: "background" },
+          card: { title, ref: null, detail: b.state === "started" ? t.chat.events.backgroundStartedDetail(b.description) : ran ? t.chat.events.backgroundRan(b.description, ran) : b.description, icon: "background" },
         });
         break;
       }
@@ -411,16 +428,26 @@ function itemFolder(thread: string | null = null) {
         if (b.state === "scheduled") openPlan = items.length;
         items.push({ kind: "autoContinue", key: `l${ev.seq}`, ts: ev.ts, body: b, open: b.state === "scheduled" });
         break;
-      case "cli.notice":
+      case "cli.notice": {
+        // A broken settings file or managed hook: the card leads to where hooks and settings are edited.
+        const settings = b.tag === "settings_not_in_effect" || b.tag === "managed_hooks_not_loaded";
+        const title =
+          b.tag === "settings_not_in_effect" ? t.chat.events.settingsNotInEffect : b.tag === "managed_hooks_not_loaded" ? t.chat.events.managedHooksNotLoaded : b.level === "warning" ? t.chat.events.cliWarning : t.chat.events.cliNotice;
         items.push({
           kind: "notice",
           key: `i${ev.seq}`,
           ts: ev.ts,
           text: b.text,
           tone: b.level === "warning" ? "warning" : "info",
-          card: { title: b.level === "warning" ? t.chat.events.cliWarning : t.chat.events.cliNotice, ref: null, detail: b.text, icon: "cli" },
+          card: { title, ref: null, detail: b.text, icon: "cli", ...(settings ? { action: "settings" as const } : {}) },
         });
         break;
+      }
+      case "turn.interrupted": {
+        const detail = t.chat.events.interruptedDetail(b.source, b.via, b.reason);
+        items.push({ kind: "notice", key: `x${ev.seq}`, ts: ev.ts, text: `${t.chat.events.interrupted}: ${detail}`, tone: "warning", card: { title: t.chat.events.interrupted, ref: null, detail, icon: "interrupt" } });
+        break;
+      }
       case "model.refusal": {
         const why = b.explanation ?? b.category;
         const title = !b.fallbackModel ? t.chat.events.refused : b.scope === "local" ? t.chat.events.refusalRetriedLocal : t.chat.events.refusalRetried;
