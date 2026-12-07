@@ -29,6 +29,7 @@ export class SessionCore {
       retry: live?.retry ?? null,
       thinkingTokens: live?.thinkingTokens ?? null,
       thinking: (live?.thinkingBlock ?? 0) > 0,
+      fast: live?.fast ?? null,
     };
   }
 

@@ -49,6 +49,7 @@ export const claude: typeof De = {
 
   // runtime.ts
   remoteUnavailable: "Remote Control is not available with this version of Claude Code.",
+  sideQuestionUnavailable: "Side questions are not available with this version of Claude Code.",
   usageUnavailable: "Plan usage is not available with this version of Claude Code.",
   oneShotTimeout: (what, seconds) => `${what}: Claude Code did not respond within ${seconds} seconds.`,
   oneShotCommands: "Loading slash commands",

@@ -627,7 +627,10 @@ export function toolSummary(name: string, input: Record<string, unknown>, projec
     case "Monitor":
       return s("description");
     case "ReportFindings":
+    case "propose_skills":
       return "";
+    case "Workflow":
+      return s("name") || /\bname\s*:\s*['"`]([^'"`]+)/.exec(s("script"))?.[1] || s("scriptPath");
     default:
       return Object.values(input).find((v): v is string => typeof v === "string")?.slice(0, 120) ?? "";
   }

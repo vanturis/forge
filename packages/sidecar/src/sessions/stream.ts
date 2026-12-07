@@ -89,6 +89,7 @@ export class SessionStream {
       return;
     }
     if (m.type === "result") this.catalog.noteLoginExpiry(m.credential_expires_at);
+    if ((m.type === "result" || (m.type === "system" && m.subtype === "init")) && !m.parent_tool_use_id) this.noteFastMode(id, live, m);
     // A finished background task makes the CLI start a turn on its own, without a user message.
     // A subagent in the background goes on talking after its starter's turn ended; that is not a turn.
     const turnOutput = !m.parent_tool_use_id && (m.type === "assistant" || (m.type === "stream_event" && (m.event as Record<string, unknown> | undefined)?.type === "message_start"));
@@ -156,6 +157,17 @@ export class SessionStream {
   }
 
   /** A failed API request the CLI sends again: the turn is not stuck, it waits. */
+  /** fast_mode_state comes with system/init and every result; a request may turn it off (no usage credits). */
+  private noteFastMode(id: string, live: LiveSession, m: Record<string, unknown>) {
+    const state = m.fast_mode_state;
+    if (state !== "on" && state !== "off" && state !== "cooldown") return;
+    const reason = typeof m.fast_mode_disabled_reason === "string" ? m.fast_mode_disabled_reason : null;
+    if (live.fast?.state === state && live.fast.reason === reason) return;
+    live.fast = { state, reason };
+    // A result publishes the session itself when it sets the status.
+    if (m.type !== "result") this.core.publish(this.core.db.getSession(id));
+  }
+
   private noteRetry(id: string, live: LiveSession, m: Record<string, unknown>) {
     const attempt = finite(m.attempt);
     if (attempt === null) return;

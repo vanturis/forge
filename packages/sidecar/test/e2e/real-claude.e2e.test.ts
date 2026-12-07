@@ -339,6 +339,10 @@ describe.skipIf(!enabled)("E2E: sidecar with real Claude Code", () => {
     const inner = bodiesNow().filter((b) => b.type === "assistant.text" && b.parentToolUseId === agentId);
     if (!inner.length) console.log("[e2e] subagent events", JSON.stringify(bodiesNow().filter((b) => b.type !== "assistant.delta").map((b) => b.type + ("parentToolUseId" in b ? `:${b.parentToolUseId}` : ""))));
     expect(inner.map((b) => (b.type === "assistant.text" ? b.text : "")).join(" ")).toMatch(/SUBAGENT-OK/);
+    // The same steps read back from the subagent's transcript (listSubagents/getSubagentMessages).
+    const fromTranscript = await c.request("sessions.subagentHistory", { sessionId: s.id, toolUseId: agentId });
+    expect(fromTranscript.found).toBe(true);
+    expect(fromTranscript.events.some((e) => e.body.type === "assistant.text" && e.body.parentToolUseId === agentId && /SUBAGENT-OK/.test(e.body.text))).toBe(true);
 
     const bg = (await c.request("sessions.get", { sessionId: s.id })).background.find((t) => t.taskType === "local_bash");
     expect(bg?.toolUseId).toBeTruthy();
@@ -373,6 +377,26 @@ describe.skipIf(!enabled)("E2E: sidecar with real Claude Code", () => {
     expect(after.live).toBe(true);
     await c.request("sessions.close", { sessionId: s.id });
   }, 240_000);
+
+  it("answers a side question (/btw) while a turn runs, outside the conversation", async () => {
+    const before = c.events.length;
+    const s = await c.request("sessions.start", {
+      projectId,
+      model: MODEL,
+      prompt: "Remember the code word KIWI-42. Then write the numbers from 1 to 300, each on its own line. No tools.",
+    });
+    await c.waitFor(
+      (e) => c.events.indexOf(e) >= before && e.event === "session.event" && e.payload.sessionId === s.id && e.payload.body.type === "assistant.delta",
+      120_000,
+      "first delta",
+    );
+    const { answer } = await c.request("sessions.sideQuestion", { sessionId: s.id, question: "Which code word did I give you? Only the word." });
+    expect(answer).toMatch(/KIWI-42/);
+    await c.waitTurn(s.id, before, 180_000);
+    const bodies = c.events.slice(before).flatMap((e) => (e.event === "session.event" && e.payload.sessionId === s.id ? [e.payload.body] : [])) as SessionEventBody[];
+    expect(bodies.some((b) => b.type === "user.message" && /code word did I give/.test(b.text))).toBe(false);
+    await c.request("sessions.close", { sessionId: s.id });
+  }, 300_000);
 
   it("answers a question from Claude, also in Autonomous, and reports the context usage", async () => {
     await c.request("projects.update", { projectId, profile: "autonomous" });
@@ -462,6 +486,7 @@ describe.skipIf(!enabled)("E2E: sidecar with real Claude Code", () => {
         },
         details: async () => (calls.push("details"), "Letztes Ergebnis: Alle Tests grün."),
         sendMessage: async (s, text) => (calls.push(`send:${s}:${text}`), "Gesendet."),
+        sideQuestion: async () => (calls.push("side"), "Antwort."),
         startSession: async () => (calls.push("start"), "Gestartet."),
         tempChat: async () => (calls.push("temp"), "Gestartet."),
         respond: async () => (calls.push("respond"), "Erledigt."),

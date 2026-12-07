@@ -31,6 +31,8 @@ import { hasUltrathink } from "./ultrathink";
 import { composerMention, ProjectMentionMenu, useMentionTargets, withMentions } from "./project-mentions";
 import { insertMention, MENTION_INSERT_EVENT } from "@/lib/project-mention";
 import { ArchivedBar } from "./SessionArchive";
+import { FastModeButton } from "./FastModeButton";
+import { SideAnswerCard, sideQuestionText, useSideQuestion } from "./SideQuestion";
 import { TemplateSuggestions } from "@/components/templates/TemplateSuggestions";
 import { TemplateFillDialog } from "@/components/templates/TemplateFillDialog";
 import { t } from "@/i18n";
@@ -386,7 +388,10 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
 
   const clearTyped = isClearCommand(text);
   const typedInfo = infoCommand(text, customTyped ? custom : null);
-  const localTyped = clearTyped || !!typedInfo;
+  // "/btw <question>": answered beside the conversation, also while Claude works or waits for an answer.
+  const sideTyped = sideQuestionText(text);
+  const side = useSideQuestion(session?.id ?? null);
+  const localTyped = clearTyped || !!typedInfo || sideTyped !== null;
   // The field still holds live words or waits for the finished text; sent now, the rest would land in an empty draft.
   const dictating = dictation.state !== "idle";
   const mentionOpen = !dictating && (mentionMatches.length > 0 || mentionLoading);
@@ -418,6 +423,13 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   const submit = () => {
     if (dictating) return;
     if (typedInfo) return openInfo(typedInfo);
+    if (sideTyped !== null) {
+      if (!sideTyped) return;
+      rememberSent(project.id, text);
+      side.ask(sideTyped);
+      setText("");
+      return;
+    }
     if (waiting && !clearTyped) return;
     setSentTick((n) => n + 1);
     rememberSent(project.id, text);
@@ -518,6 +530,16 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
       )}
       <InfoCommandDialog command={info} project={project} session={session} onClose={() => setInfo(null)} />
       {session && <LongSessionHint session={session} draftKey={key} disabled={waiting || sending} />}
+      {side.side && (
+        <SideAnswerCard
+          side={side.side}
+          onClose={side.close}
+          onTake={(answer) => {
+            setText(answer);
+            requestAnimationFrame(() => ref.current?.focus());
+          }}
+        />
+      )}
       {(toggled || sendAfter) && !held && (
         <DictationToggleBar state={dictation.state} seconds={dictation.seconds} sending={sendAfter} onSend={sendDictation} onStop={() => void dictation.stop()} onDiscard={discardDictation} />
       )}
@@ -767,6 +789,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
               <span className="hidden @2xl/composer:inline">{t.chat.composer.plan}</span>
             </Button>
           </Tooltip>
+          {session && (modelInfo?.supportsFastMode === true || session.fastMode) && <FastModeButton session={session} onChange={options.changeFastMode} />}
           {/* The displays give way first: still too narrow after the breakpoints, they are cut off here instead of pushing send and stop out of the window. */}
           <div className="flex min-w-0 flex-1 items-center justify-end gap-2 overflow-hidden">
             {isTmpChat(project) && <TempChatBadge />}

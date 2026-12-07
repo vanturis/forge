@@ -10,6 +10,8 @@ import {
   unarchiveSession as sdkUnarchiveSession,
   forkSession as sdkForkSession,
   getSessionMessages,
+  getSubagentMessages,
+  listSubagents,
   query,
   type AgentDefinition,
   type CanUseTool,
@@ -44,6 +46,8 @@ export interface StartOptions {
   cwd: string;
   model: string | null;
   effort: EffortLevel | null;
+  /** Fast Mode (settings.fastMode); an SDK session has it only when asked for */
+  fastMode?: boolean;
   permissionMode: PermissionMode;
   /** Claude session id to resume; null starts a fresh conversation */
   resume: string | null;
@@ -168,6 +172,9 @@ export interface RuntimeSession {
   setPermissionMode(mode: PermissionMode): Promise<void>;
   /** null returns to the model's default effort */
   setEffort(effort: EffortLevel | null): Promise<void>;
+  setFastMode(on: boolean): Promise<void>;
+  /** a side question (/btw): answered from the conversation without tools, also during a turn; null without an answer */
+  sideQuestion(question: string, signal?: AbortSignal): Promise<string | null>;
   /**
    * Loads changed plugins and MCP servers into the running session and returns its servers. Without
    * `apply` it holds back when that would invalidate the prompt cache; the next start picks it up then.
@@ -206,6 +213,8 @@ export interface ClaudeRuntime {
   startSession(opts: StartOptions, sink: SessionSink): RuntimeSession;
   listSessions(dir: string): Promise<ExternalSession[]>;
   sessionHistory(claudeSessionId: string, dir: string): Promise<unknown[]>;
+  /** the transcript of the subagent that the Agent call `toolUseId` started; null when there is none */
+  subagentHistory(claudeSessionId: string, dir: string, toolUseId: string): Promise<unknown[] | null>;
   /** removes the CLI's transcript, so the session is gone from `claude --resume` too */
   deleteTranscript(claudeSessionId: string, dir: string): Promise<void>;
   /** writes a new title into the CLI's transcript; for sessions without a running process */
@@ -250,6 +259,11 @@ interface TaskOutputQuery {
 /** Not in the SDK typings (0.3.x) but used by the official IDE hosts; checked at runtime before use. */
 interface McpAuthQuery {
   mcpAuthenticate?: (serverName: string, redirectUri?: string) => Promise<{ authUrl?: unknown } | undefined>;
+}
+
+/** Not in the SDK typings (0.3.337): the CLI's side_question control request (/btw). Checked at runtime before use. */
+interface SideQuestionQuery {
+  askSideQuestion?: (question: string, opts?: { signal?: AbortSignal }) => Promise<{ response?: unknown } | null>;
 }
 
 /** Experimental in SDK 0.3.x and announced to be renamed; checked at runtime before use. */
@@ -490,10 +504,11 @@ export class AgentSdkRuntime implements ClaudeRuntime {
         pathToClaudeCodeExecutable: opts.claudePath,
         canUseTool,
         ...(opts.promptSuggestions ? { promptSuggestions: true } : {}),
-        ...(opts.idleCompaction === false || opts.confineFiles || opts.denyPrompts
+        ...(opts.idleCompaction === false || opts.confineFiles || opts.denyPrompts || opts.fastMode
           ? {
               settings: {
                 ...(opts.idleCompaction === false ? { idleCompaction: false } : {}),
+                ...(opts.fastMode ? { fastMode: true } : {}),
                 ...(opts.confineFiles || opts.denyPrompts
                   ? {
                       permissions: {
@@ -598,6 +613,13 @@ export class AgentSdkRuntime implements ClaudeRuntime {
         await q.setPermissionMode(mode);
       },
       setEffort: (effort) => q.applyFlagSettings({ effortLevel: effort }),
+      setFastMode: (on) => q.applyFlagSettings({ fastMode: on }),
+      sideQuestion: async (question, signal) => {
+        const sq = q as unknown as SideQuestionQuery;
+        if (typeof sq.askSideQuestion !== "function") throw new Error(tr().core.claude.sideQuestionUnavailable);
+        const r = await sq.askSideQuestion.call(q, question, signal ? { signal } : undefined);
+        return typeof r?.response === "string" && r.response.trim() ? r.response : null;
+      },
       reloadPlugins: async (apply) => {
         try {
           // Noticed in the background, a reload waits for the session to be idle instead of changing the tools of a running turn.
@@ -715,6 +737,15 @@ export class AgentSdkRuntime implements ClaudeRuntime {
 
   async sessionHistory(claudeSessionId: string, dir: string): Promise<unknown[]> {
     return getSessionMessages(claudeSessionId, { dir });
+  }
+
+  async subagentHistory(claudeSessionId: string, dir: string, toolUseId: string): Promise<unknown[] | null> {
+    // Every message of a subagent's transcript names the Agent call that started it (checked with 2.1.337).
+    for (const agentId of await listSubagents(claudeSessionId, { dir })) {
+      const first = await getSubagentMessages(claudeSessionId, agentId, { dir, limit: 1 });
+      if (first[0]?.parent_tool_use_id === toolUseId) return getSubagentMessages(claudeSessionId, agentId, { dir });
+    }
+    return null;
   }
 
   async deleteTranscript(claudeSessionId: string, dir: string): Promise<void> {

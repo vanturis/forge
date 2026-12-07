@@ -390,6 +390,10 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE sessions ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;
   `,
+  // Fast Mode asked for a session (settings.fastMode of its CLI process).
+  `
+  ALTER TABLE sessions ADD COLUMN fast_mode INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 /** user_version once the agents_enabled migration ran */
@@ -547,6 +551,7 @@ interface SessionRow {
   title: string | null;
   model: string | null;
   effort: string | null;
+  fast_mode: number;
   profile: string;
   permission_mode: string;
   status: string;
@@ -757,6 +762,7 @@ function toSession(r: SessionRow): SessionRecord {
     archived: r.archived === 1,
     model: r.model,
     effort: (r.effort as EffortLevel | null) ?? null,
+    ...(r.fast_mode === 1 ? { fastMode: true } : {}),
     profile: r.profile as ProfileId,
     permissionMode: r.permission_mode as PermissionMode,
     status: r.status as SessionStatus,
@@ -1153,6 +1159,10 @@ export class Db {
         sets.push(`${col} = ?`);
         vals.push(v as string | null);
       }
+    }
+    if (patch.fastMode !== undefined) {
+      sets.push("fast_mode = ?");
+      vals.push(patch.fastMode ? 1 : 0);
     }
     if (patch.mirror !== undefined) {
       sets.push("crew_mirror = ?");

@@ -461,6 +461,14 @@ export const methods = {
     result: z.object({ output: z.string(), totalBytes: z.number(), truncated: z.boolean() }),
   },
   /**
+   * A subagent's steps read from Claude Code's transcript of it, for sessions whose timeline lacks them
+   * (imported from the terminal, older FORGE versions). `found` is false when the transcript has none.
+   */
+  "sessions.subagentHistory": {
+    params: sessionRef.extend({ toolUseId: z.string().min(1).max(200) }),
+    result: z.object({ found: z.boolean(), events: z.array(SessionEvent) }),
+  },
+  /**
    * A message to a background task, by task id or the call that started it. A subagent gets it
    * through Claude (SendMessage), a command cannot read input: Claude gets it with the task named.
    */
@@ -520,6 +528,14 @@ export const methods = {
     }),
     result: Session,
   },
+  /**
+   * A side question (/btw in the terminal): Claude answers from the conversation so far, without tools,
+   * also while a turn runs. Neither question nor answer enter the conversation. answer null: no answer.
+   */
+  "sessions.sideQuestion": {
+    params: sessionRef.extend({ question: z.string().min(1).max(MAX_PROMPT_CHARS) }),
+    result: z.object({ answer: z.string().nullable() }),
+  },
   "sessions.send": { params: sessionRef.extend({ text: z.string().min(1).max(MAX_PROMPT_CHARS), attachments: z.array(Attachment).max(10).default([]) }), result: Session },
   "sessions.rewind": { params: sessionRef.extend({ messageUuid: z.string().max(100), dryRun: z.boolean().default(false) }), result: RewindResult },
   /**
@@ -549,6 +565,8 @@ export const methods = {
   "sessions.close": { params: sessionRef, result: Session },
   "sessions.setModel": { params: sessionRef.extend({ model: z.string().max(100) }), result: Session },
   "sessions.setEffort": { params: sessionRef.extend({ effort: EffortLevel.nullable() }), result: Session },
+  /** Fast Mode for this session; Claude Code may still keep it off (usage credits, model), see Session.fast */
+  "sessions.setFastMode": { params: sessionRef.extend({ on: z.boolean() }), result: Session },
   "sessions.setPermissionMode": { params: sessionRef.extend({ mode: PermissionMode }), result: Session },
   "sessions.respondApproval": {
     params: sessionRef.extend({

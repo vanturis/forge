@@ -18,6 +18,12 @@ export const phoneTools: typeof De = {
       text: "Instruction for Claude Code, fully written out. When the caller refers to another project (\"as in project cento\"), write it as @projectname in the text: Claude then gets its folder",
     },
   },
+  side_question: {
+    description: "Asks a running session a side question (like /btw in the terminal): Claude answers right away from the conversation so far, without tools and without interrupting the running turn. Neither question nor answer enter the history. For work instructions use send_message.",
+    params: {
+      question: "the question in the caller's words",
+    },
+  },
   start_session: {
     description: "Starts a new Claude Code session in a project, optionally as a parallel agent in its own worktree.",
     params: {
@@ -59,6 +65,7 @@ export const phoneTools: typeof De = {
     params: {
       model: "opus, sonnet, haiku or a model ID",
       effort: "Thinking effort",
+      fast_mode: "Fast Mode on or off: faster answers with Opus and Fable, on a subscription billed from usage credits only. Tell the caller about the cost before switching it on",
       permission_mode: "default = asks first, acceptEdits = edits without asking, plan = only plans, bypassPermissions = everything without asking",
     },
   },
@@ -67,7 +74,7 @@ export const phoneTools: typeof De = {
   },
   background_task: {
     description:
-      "Background tasks and subagents of a session, as details lists them. output: what a background command printed last. stop: end one task or subagent, the rest keeps running. to_background: move running foreground work into the background so Claude can go on (without task: all of it). message: send a message (text) from the caller to the task; a subagent gets it through Claude, for a command Claude reads it and reacts itself.",
+      "Background tasks and subagents of a session, as details lists them. output: what a background command printed last. steps: what a subagent did, also a finished one (without task: the latest). stop: end one task or subagent, the rest keeps running. to_background: move running foreground work into the background so Claude can go on (without task: all of it). message: send a message (text) from the caller to the task; a subagent gets it through Claude, for a command Claude reads it and reacts itself.",
     params: {
       task: "Description of the task or part of it, as details names it",
       text: "only with message: the message in the caller's words",

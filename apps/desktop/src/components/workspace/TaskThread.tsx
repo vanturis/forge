@@ -59,13 +59,25 @@ function AgentThread({ task, projectDir }: { task: Extract<TaskView, { kind: "ag
   const session = useSession(task.sessionId).data ?? null;
   const events = buffer?.events ?? NO_EVENTS;
   const [builder] = useState(() => new IncrementalItems(task.toolUseId));
-  const items = useMemo(() => builder.build(events), [builder, events]);
+  const ownItems = useMemo(() => builder.build(events), [builder, events]);
   const { use, result } = useMemo(() => agentCall(events, task.toolUseId), [events, task.toolUseId]);
   const { hasOlder, loading, loadOlder } = useOlderHistory(task.sessionId);
   const live = session?.subagents.find((a) => a.toolUseId === task.toolUseId) ?? session?.background.find((b) => b.toolUseId === task.toolUseId) ?? null;
   const [openedAt] = useState(() => new Date().toISOString());
   const running = !result && !!session?.live;
   const prompt = typeof use?.input.prompt === "string" ? use.input.prompt : null;
+  // A finished subagent without steps in the timeline (session from the terminal, older FORGE): its transcript has them.
+  const needsTranscript = !!buffer?.loaded && !ownItems.length && !running && !!session?.claudeSessionId;
+  const transcript = useQuery({
+    queryKey: ["subagentHistory", task.sessionId, task.toolUseId],
+    queryFn: () => call("sessions.subagentHistory", { sessionId: task.sessionId, toolUseId: task.toolUseId }),
+    enabled: needsTranscript,
+    retry: false,
+    staleTime: Infinity,
+  });
+  const transcriptItems = useMemo(() => (transcript.data?.found ? new IncrementalItems(task.toolUseId).build(transcript.data.events) : null), [transcript.data, task.toolUseId]);
+  const fromTranscript = !ownItems.length && !!transcriptItems?.length;
+  const items = fromTranscript ? transcriptItems! : ownItems;
 
   if (!buffer?.loaded) return <AgentThreadSkeleton />;
   return (
@@ -85,6 +97,9 @@ function AgentThread({ task, projectDir }: { task: Extract<TaskView, { kind: "ag
         </Section>
       )}
       <Section label={t.chat.task.steps}>
+        {needsTranscript && transcript.isPending && <StepsSkeleton />}
+        {transcript.error && <p className="mb-2 text-small text-danger">{t.chat.task.transcriptUnreadable(errorMessage(transcript.error))}</p>}
+        {fromTranscript && <p className="mb-2 text-small text-subtle">{t.chat.task.fromTranscript}</p>}
         {items.length > 0 && (
           <div className="space-y-2">
             {items.map((item) => (
@@ -92,7 +107,7 @@ function AgentThread({ task, projectDir }: { task: Extract<TaskView, { kind: "ag
             ))}
           </div>
         )}
-        {!items.length && !running && <p className="text-body text-subtle">{t.chat.task.noSteps}</p>}
+        {!items.length && !running && !(needsTranscript && transcript.isPending) && <p className="text-body text-subtle">{t.chat.task.noSteps}</p>}
         {running && (
           <div className={items.length ? "mt-3" : undefined}>
             <TaskWorking startedAt={live?.startedAt ?? openedAt} progress={live?.summary} />
@@ -119,13 +134,22 @@ function AgentThreadSkeleton() {
         <Skeleton className="h-3 w-[55%]" />
       </SectionSkeleton>
       <SectionSkeleton>
-        {[60, 45, 70, 35].map((w, i) => (
-          <div key={i} className="flex items-center gap-2.5">
-            <Skeleton className="h-3.5 w-3.5 shrink-0 rounded-sm" />
-            <Skeleton className="h-3" style={{ width: `${w}%` }} />
-          </div>
-        ))}
+        <StepsSkeleton />
       </SectionSkeleton>
+    </div>
+  );
+}
+
+/** Steps as chat rows: a dot and a line each. */
+function StepsSkeleton() {
+  return (
+    <div className="space-y-2" role="status" aria-label={t.chat.task.loading}>
+      {[60, 45, 70, 35].map((w, i) => (
+        <div key={i} className="flex items-center gap-2.5">
+          <Skeleton className="h-3.5 w-3.5 shrink-0 rounded-sm" />
+          <Skeleton className="h-3" style={{ width: `${w}%` }} />
+        </div>
+      ))}
     </div>
   );
 }

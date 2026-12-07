@@ -32,6 +32,7 @@ function toolset(calls: string[] = []): PhoneToolset {
     status: rec("status"),
     details: rec("details"),
     sendMessage: rec("sendMessage"),
+    sideQuestion: rec("sideQuestion"),
     startSession: rec("startSession"),
     tempChat: rec("tempChat"),
     respond: rec("respond"),

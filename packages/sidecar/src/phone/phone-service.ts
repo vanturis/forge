@@ -83,6 +83,7 @@ import { tr } from "../i18n/index.js";
 import { AUTO_MERGE_TAG } from "../automation/agent-auto-merge.js";
 import { localDate, reportText } from "../reports/daily-report.js";
 import { tokenMeter } from "../claude/token-meter.js";
+import { toolActivity } from "../sessions/task-activity.js";
 import { DEFAULT_STT_MODEL, DEFAULT_TTS_MODEL, DEFAULT_VOICE, OpenAiVoice, type VoiceProvider } from "./voice.js";
 
 /** longest daily report handed to the conversation partner */
@@ -1556,6 +1557,28 @@ export class PhoneService {
       }
       return hits[0]!;
     };
+    /** What a subagent did: from the timeline, or from its transcript when the timeline lacks its steps. */
+    const subagentSteps = async (sessionId: string, r: string, task: string | undefined): Promise<string> => {
+      const m = tr().phone.tasks;
+      const events = sessions.events(sessionId);
+      const calls = events.flatMap((e) =>
+        e.body.type === "tool.use" && (e.body.name === "Agent" || e.body.name === "Task") && !e.body.parentToolUseId
+          ? [{ toolUseId: e.body.toolUseId, description: typeof e.body.input.description === "string" ? e.body.input.description : m.subagent }]
+          : [],
+      );
+      if (!calls.length) throw new Error(m.noAgents(r));
+      const q = (task ?? "").trim().toLowerCase();
+      const hits = q ? calls.filter((c) => c.description.toLowerCase().includes(q)) : calls;
+      const call = hits.at(-1);
+      if (!call) throw new Error(m.notFound(task ?? "", r, calls.map((c) => asData(c.description)).join(", ")));
+      let bodies = events.map((e) => e.body).filter((b) => (b.type === "tool.use" || b.type === "assistant.text") && b.parentToolUseId === call.toolUseId);
+      if (!bodies.length) bodies = (await sessions.subagentHistory(sessionId, call.toolUseId)).events.map((e) => e.body);
+      const tools = bodies.flatMap((b) => (b.type === "tool.use" ? [toolActivity(b.name, b.input)] : []));
+      const last = bodies.flatMap((b) => (b.type === "assistant.text" ? [b.text] : [])).at(-1);
+      const desc = asData(call.description);
+      if (!tools.length && !last) return m.noSteps(desc);
+      return m.steps(desc, tools.length, tools.length ? excerptData(tools.slice(-8).join("; "), 800) : null, last ? excerptData(last, 800) : null);
+    };
     /**
      * A project by name. Worktrees (agents) are named "<project> · <branch>"; one only counts when the
      * caller names its branch part, so "shop" means the project and not every agent of it.
@@ -1829,6 +1852,14 @@ export class PhoneService {
           await sessions.send(s.id, text);
           return tr().phone.session.sent(refFor(s.id));
         }),
+      sideQuestion: (ref, question) =>
+        run(true, async () => {
+          const m = tr().phone.session;
+          const s = resolve(ref);
+          if (!question.trim()) return m.emptyMessage;
+          const { answer } = await sessions.sideQuestion(s.id, question.trim());
+          return answer ? m.sideAnswer(refFor(s.id), excerptData(answer, 3000)) : m.sideNoAnswer(refFor(s.id));
+        }),
       tempChat: (prompt, o) =>
         run(true, async () => {
           const m = tr().phone.session;
@@ -1934,6 +1965,10 @@ export class PhoneService {
             await sessions.setEffort(s.id, patch.effort);
             done.push(m.effort(patch.effort));
           }
+          if (patch.fastMode !== undefined) {
+            await sessions.setFastMode(s.id, patch.fastMode);
+            done.push(patch.fastMode ? m.fastOn : m.fastOff);
+          }
           if (patch.permissionMode) {
             await sessions.setPermissionMode(s.id, patch.permissionMode);
             done.push(m.mode(patch.permissionMode));
@@ -1957,6 +1992,7 @@ export class PhoneService {
             ...s.subagents.map((t) => ({ taskId: t.taskId, toolUseId: t.toolUseId, description: t.description, background: false, command: false, summary: t.summary })),
           ];
           const names = (list: typeof all) => list.map((t) => asData(t.description)).join(", ");
+          if (action === "steps") return subagentSteps(s.id, r, task);
           const find = () => {
             if (!all.length) throw new Error(m.none(r));
             const q = (task ?? "").trim().toLowerCase();

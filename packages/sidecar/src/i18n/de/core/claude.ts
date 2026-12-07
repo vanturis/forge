@@ -50,6 +50,7 @@ export const claude = {
 
   // runtime.ts
   remoteUnavailable: "Remote Control ist mit dieser Claude-Code-Version nicht verfügbar.",
+  sideQuestionUnavailable: "Nebenfragen sind mit dieser Claude-Code-Version nicht verfügbar.",
   usageUnavailable: "Die Plan-Auslastung ist mit dieser Claude-Code-Version nicht verfügbar.",
   oneShotTimeout: (what: string, seconds: number) => `${what}: Claude Code hat nicht innerhalb von ${seconds} Sekunden geantwortet.`,
   oneShotCommands: "Slash-Commands laden",

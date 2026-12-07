@@ -110,6 +110,13 @@ class FakeRuntime implements ClaudeRuntime {
   async sessionHistory() {
     return this.history;
   }
+  /** transcripts of subagents by the Agent call that started them */
+  subagents = new Map<string, unknown[]>();
+  async subagentHistory(_claudeSessionId: string, _dir: string, toolUseId: string) {
+    return this.subagents.get(toolUseId) ?? null;
+  }
+  fastModes: boolean[] = [];
+  sideQuestions: string[] = [];
   forks: Array<{ claudeSessionId: string; upTo: string | null; title: string }> = [];
   stoppedTasks: string[] = [];
   backgrounded: string[] = [];
@@ -170,6 +177,13 @@ class FakeRuntime implements ClaudeRuntime {
       },
       setEffort: async (e) => {
         this.efforts.push(e);
+      },
+      setFastMode: async (on) => {
+        this.fastModes.push(on);
+      },
+      sideQuestion: async (q) => {
+        this.sideQuestions.push(q);
+        return `answer to ${q}`;
       },
       contextUsage: async () => ({ totalTokens: 62_000, maxTokens: 200_000, percentage: 31, categories: [{ name: "Messages", tokens: 40_000, kind: "used" as const }], updatedAt: new Date().toISOString() }),
       setRemoteControl: async (enabled, name) => {
@@ -932,6 +946,45 @@ describe("turn automation via project tags", () => {
     expect(rt.efforts).toEqual(["max"]);
     const reset = await svc.setEffort(s.id, null);
     expect(reset.effort).toBeNull();
+  });
+
+  it("switches Fast Mode for a session and starts its next process with it", async () => {
+    const s = await svc.start({ projectId, prompt: "a" });
+    expect(rt.started[0]!.fastMode).toBe(false);
+    const on = await svc.setFastMode(s.id, true);
+    expect(on.fastMode).toBe(true);
+    expect(rt.fastModes).toEqual([true]);
+    rt.sinks[0]!.onMessage({ type: "system", subtype: "init", session_id: "c1", model: "opus", fast_mode_state: "on" });
+    expect(svc.get(s.id).fast).toEqual({ state: "on", reason: null });
+    rt.sinks[0]!.onMessage({ type: "result", subtype: "success", is_error: false, result: "ok", fast_mode_state: "off", fast_mode_disabled_reason: "extra_usage_disabled" });
+    expect(svc.get(s.id).fast).toEqual({ state: "off", reason: "extra_usage_disabled" });
+    expect((await svc.setFastMode(s.id, false)).fastMode).toBeUndefined();
+  });
+
+  it("asks a side question of a running session and refuses one without a process", async () => {
+    const s = await svc.start({ projectId, prompt: "a" });
+    expect(await svc.sideQuestion(s.id, "was war das?")).toEqual({ answer: "answer to was war das?" });
+    svc.close(s.id);
+    rt.sinks[0]!.onEnd(null);
+    await expect(svc.sideQuestion(s.id, "noch eine")).rejects.toThrow();
+    expect(rt.sideQuestions).toEqual(["was war das?"]);
+  });
+
+  it("reads a subagent's steps from its transcript", async () => {
+    const s = await svc.start({ projectId, prompt: "a" });
+    expect(await svc.subagentHistory(s.id, "toolu_agent")).toEqual({ found: false, events: [] });
+    rt.sinks[0]!.onMessage({ type: "system", subtype: "init", session_id: "c1", model: "opus" });
+    rt.subagents.set("toolu_agent", [
+      { type: "user", uuid: "u1", session_id: "c1", parent_tool_use_id: "toolu_agent", message: { role: "user", content: "run echo" } },
+      { type: "assistant", uuid: "a1", session_id: "c1", parent_tool_use_id: "toolu_agent", message: { id: "m1", content: [{ type: "tool_use", id: "toolu_bash", name: "Bash", input: { command: "echo alpha" } }] } },
+      { type: "user", uuid: "u2", session_id: "c1", parent_tool_use_id: "toolu_agent", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_bash", content: "alpha" }] } },
+      { type: "assistant", uuid: "a2", session_id: "c1", parent_tool_use_id: "toolu_agent", message: { id: "m2", content: [{ type: "text", text: "alpha" }] } },
+    ]);
+    const h = await svc.subagentHistory(s.id, "toolu_agent");
+    expect(h.found).toBe(true);
+    expect(h.events.map((e) => e.body.type)).toEqual(["tool.use", "tool.result", "assistant.text"]);
+    expect(h.events[0]!.body).toMatchObject({ name: "Bash", parentToolUseId: "toolu_agent" });
+    expect(h.events.every((e) => e.seq < 0)).toBe(true);
   });
 
   it("accepts a message while Claude works and keeps the session running until the CLI is done", async () => {

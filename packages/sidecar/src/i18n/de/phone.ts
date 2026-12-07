@@ -394,6 +394,8 @@ Sicherheit:
   session: {
     emptyMessage: "Fehler: Die Nachricht ist leer.",
     sent: (ref: string) => `An ${ref} gesendet. Claude arbeitet daran.`,
+    sideAnswer: (ref: string, answer: string) => `Antwort von ${ref} auf die Nebenfrage: ${answer}`,
+    sideNoAnswer: (ref: string) => `${ref} hat auf die Nebenfrage nicht geantwortet.`,
     emptyPrompt: "Fehler: Der Auftrag ist leer.",
     agentNeedsGit: (gitOff: string) => `${gitOff} Ohne Git gibt es keine parallelen Agenten, nur eine normale Session.`,
     agentsOff: (name: string) =>
@@ -412,6 +414,8 @@ Sicherheit:
     closed: (ref: string) => `${ref} geschlossen.`,
     model: (m: string) => `Modell ${m}`,
     effort: (e: string) => `Denkaufwand ${e}`,
+    fastOn: "Fast Mode an (läuft im Abo nur über Nutzungsguthaben, nicht über das Abo-Kontingent)",
+    fastOff: "Fast Mode aus",
     mode: (m: string) => `Modus ${m}`,
     nothingToChange: "Fehler: Es wurde nichts zum Ändern angegeben.",
     settingsSet: (ref: string, done: string) => `${ref}: ${done} gesetzt.`,
@@ -434,6 +438,11 @@ Sicherheit:
     noSummary: (desc: string) => `${desc} hat noch keinen Zwischenstand gemeldet.`,
     noOutput: (desc: string) => `${desc} hat noch nichts ausgegeben.`,
     output: (desc: string, out: string) => `Letzte Ausgabe von ${desc}: ${out}`,
+    subagent: "Subagent",
+    noAgents: (ref: string) => `${ref} hat keine Subagenten gestartet.`,
+    noSteps: (desc: string) => `Zu ${desc} sind keine Schritte gespeichert.`,
+    steps: (desc: string, count: number, tools: string | null, last: string | null) =>
+      `${desc}: ${count === 1 ? "1 Werkzeugaufruf" : `${count} Werkzeugaufrufe`}.${tools ? ` Zuletzt: ${tools}.` : ""}${last ? ` Antwort: ${last}` : ""}`,
   },
 
   windows: {

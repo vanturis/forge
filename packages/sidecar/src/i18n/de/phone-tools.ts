@@ -17,6 +17,12 @@ export const phoneTools = {
       text: "Anweisung an Claude Code, vollständig ausformuliert. Verweist der Anrufer auf ein anderes Projekt („wie im Projekt cento“), schreibe es als @Projektname in den Text: Claude bekommt dann dessen Ordner",
     },
   },
+  side_question: {
+    description: "Stellt einer laufenden Session eine Nebenfrage (wie /btw im Terminal): Claude antwortet sofort aus dem bisherigen Gespräch, ohne Werkzeuge und ohne den laufenden Durchlauf zu unterbrechen. Frage und Antwort kommen nicht in den Verlauf. Für Arbeitsaufträge send_message nehmen.",
+    params: {
+      question: "die Frage im Wortlaut des Anrufers",
+    },
+  },
   start_session: {
     description: "Startet eine neue Claude-Code-Session in einem Projekt, auf Wunsch als parallelen Agenten in einem eigenen Worktree.",
     params: {
@@ -57,6 +63,7 @@ export const phoneTools = {
     params: {
       model: "opus, sonnet, haiku oder eine Modell-ID",
       effort: "Denkaufwand",
+      fast_mode: "Fast Mode an oder aus: schnellere Antworten bei Opus und Fable, im Abo nur über Nutzungsguthaben abgerechnet. Vor dem Einschalten den Anrufer auf die Kosten hinweisen",
       permission_mode: "default = fragt nach, acceptEdits = Änderungen ohne Nachfrage, plan = nur planen, bypassPermissions = alles ohne Nachfrage",
     },
   },
@@ -64,7 +71,7 @@ export const phoneTools = {
     description: "Bricht das geplante automatische Weitermachen einer Session nach einem Nutzungslimit ab.",
   },
   background_task: {
-    description: "Hintergrund-Aufgaben und Subagenten einer Session, wie details sie auflistet. output: was ein Hintergrund-Befehl zuletzt ausgegeben hat. stop: eine Aufgabe oder einen Subagenten beenden, der Rest läuft weiter. to_background: laufende Arbeit aus dem Vordergrund in den Hintergrund schieben, damit Claude weitermachen kann (ohne task: alles). message: dem Anrufer eine Nachricht (text) an die Aufgabe schreiben lassen; ein Subagent bekommt sie über Claude, zu einem Befehl liest Claude sie und reagiert selbst.",
+    description: "Hintergrund-Aufgaben und Subagenten einer Session, wie details sie auflistet. output: was ein Hintergrund-Befehl zuletzt ausgegeben hat. steps: was ein Subagent getan hat, auch ein fertiger (ohne task: der letzte). stop: eine Aufgabe oder einen Subagenten beenden, der Rest läuft weiter. to_background: laufende Arbeit aus dem Vordergrund in den Hintergrund schieben, damit Claude weitermachen kann (ohne task: alles). message: dem Anrufer eine Nachricht (text) an die Aufgabe schreiben lassen; ein Subagent bekommt sie über Claude, zu einem Befehl liest Claude sie und reagiert selbst.",
     params: {
       task: "Beschreibung der Aufgabe oder ein Teil davon, wie details sie nennt",
       text: "nur bei message: die Nachricht im Wortlaut des Anrufers",

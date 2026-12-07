@@ -5,6 +5,7 @@ import { tr, type SidecarMessages } from "../i18n/index.js";
 export interface SessionSettingsPatch {
   model?: string;
   effort?: EffortLevel;
+  fastMode?: boolean;
   permissionMode?: PermissionMode;
 }
 
@@ -48,7 +49,7 @@ export const GIT_ACTIONS = [
   "remote",
 ] as const;
 export type GitAction = (typeof GIT_ACTIONS)[number];
-export type TaskAction = "output" | "stop" | "to_background" | "message";
+export type TaskAction = "output" | "steps" | "stop" | "to_background" | "message";
 export const CREW_ACTIONS = [
   "status",
   "create",
@@ -370,6 +371,8 @@ export interface PhoneToolset {
   /** `summary`: a summary of the whole history, written by Claude */
   details(session: string, o?: { summary?: boolean }): Promise<string>;
   sendMessage(session: string, text: string): Promise<string>;
+  /** a side question (/btw): answered from the conversation so far, also while Claude works; not part of it */
+  sideQuestion(session: string, question: string): Promise<string>;
   startSession(project: string, prompt: string, o?: StartSessionOptions): Promise<string>;
   /** a session without a project of its own, in the subfolder tmp of the folder for new projects or of FORGE's data folder */
   tempChat(prompt: string, o?: { model?: string; effort?: EffortLevel }): Promise<string>;
@@ -516,7 +519,7 @@ const optNum = (v: unknown) => (typeof v === "number" ? v : undefined);
 const pick = <T extends string>(v: unknown, options: readonly T[], fallback: T): T => (options.includes(v as T) ? (v as T) : fallback);
 const DEV_SERVER_ACTIONS = ["start", "stop", "restart", "status", "output", "setup", "prepare"] as const;
 const TEST_DB_ACTIONS = ["start", "stop", "restart", "reset", "status", "log"] as const;
-const TASK_ACTIONS = ["output", "stop", "to_background", "message"] as const;
+const TASK_ACTIONS = ["output", "steps", "stop", "to_background", "message"] as const;
 
 const TOOL_DEFS: readonly ToolDef[] = [
   {
@@ -536,6 +539,11 @@ const TOOL_DEFS: readonly ToolDef[] = [
     name: "send_message",
     params: { session, text: { type: "string" } },
     run: (t, a) => t.sendMessage(str(a.session), str(a.text)),
+  },
+  {
+    name: "side_question",
+    params: { session, question: { type: "string" } },
+    run: (t, a) => t.sideQuestion(str(a.session), str(a.question)),
   },
   {
     name: "start_session",
@@ -601,9 +609,11 @@ const TOOL_DEFS: readonly ToolDef[] = [
       session,
       model: { type: "string", optional: true },
       effort: { type: "string", optional: true, enum: EffortLevel.options },
+      fast_mode: { type: "boolean", optional: true },
       permission_mode: { type: "string", optional: true, enum: PermissionMode.options },
     },
-    run: (t, a) => t.sessionSettings(str(a.session), { model: opt(a.model), effort: opt(a.effort) as EffortLevel | undefined, permissionMode: opt(a.permission_mode) as PermissionMode | undefined }),
+    run: (t, a) =>
+      t.sessionSettings(str(a.session), { model: opt(a.model), effort: opt(a.effort) as EffortLevel | undefined, fastMode: optBool(a.fast_mode), permissionMode: opt(a.permission_mode) as PermissionMode | undefined }),
   },
   {
     name: "cancel_auto_continue",

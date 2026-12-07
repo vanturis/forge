@@ -17,6 +17,7 @@ export type Command = ResultOf<"system.commands">[number] & {
 export const CLEAR_COMMANDS = ["clear", "reset", "new"];
 const BUILT_IN: Command[] = [
   { name: "clear", description: t.chat.slash.clear, argumentHint: "" },
+  { name: "btw", description: t.chat.slash.btw, argumentHint: t.chat.slash.btwHint },
   ...INFO_COMMANDS.map((c) => ({ name: c.name, description: c.description, argumentHint: "" })),
 ];
 /** Handled by FORGE; the CLI's own entries of the same name are left out. */

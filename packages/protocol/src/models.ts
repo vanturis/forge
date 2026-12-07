@@ -197,6 +197,13 @@ export const ContextUsage = z.object({
 });
 export type ContextUsage = z.infer<typeof ContextUsage>;
 
+/** Fast Mode as Claude Code reports it; reason names what keeps it off (e.g. extra_usage_disabled). */
+export const FastModeStatus = z.object({
+  state: z.enum(["off", "cooldown", "on"]),
+  reason: z.string().nullable(),
+});
+export type FastModeStatus = z.infer<typeof FastModeStatus>;
+
 /** A request to the Claude API that failed and that Claude Code sends again by itself. */
 export const ApiRetry = z.object({
   attempt: z.number(),
@@ -221,6 +228,8 @@ export const Session = z.object({
   model: z.string().nullable(),
   /** reasoning effort; null = Claude Code's default for the model */
   effort: EffortLevel.nullable(),
+  /** Fast Mode asked for this session (faster output, billed from usage credits on a subscription); missing = off */
+  fastMode: z.boolean().optional(),
   profile: ProfileId,
   permissionMode: PermissionMode,
   status: SessionStatus,
@@ -246,6 +255,8 @@ export const Session = z.object({
   thinkingTokens: z.number().nullable().optional(),
   /** a thinking block runs right now (not persisted) */
   thinking: z.boolean().optional(),
+  /** what Claude Code reports for Fast Mode (not persisted): on, off or a pause after its rate limit, and why it cannot run */
+  fast: FastModeStatus.nullable().optional(),
   /** a crew member's session shown here read-only (crew.shareAsk view); missing for own sessions */
   mirror: CrewMirror.optional(),
 });
@@ -838,6 +849,7 @@ export const ModelInfo = z.object({
   description: z.string(),
   supportsEffort: z.boolean().optional(),
   supportedEffortLevels: z.array(EffortLevel).optional(),
+  supportsFastMode: z.boolean().optional(),
 });
 export type ModelInfo = z.infer<typeof ModelInfo>;
 

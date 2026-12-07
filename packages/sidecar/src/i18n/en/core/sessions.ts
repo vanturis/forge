@@ -4,6 +4,7 @@ export const sessions: typeof De = {
   // shared errors
   notFound: "Session not found.",
   mirrorReadOnly: "This is a view of a crew member's session and takes no messages. Take it over to go on yourself.",
+  sideQuestionNotLive: "Side questions only work while the session runs. Ask it as a normal message.",
   notActive: "Session is not active.",
   claudeNotFound: "Claude Code CLI was not found.",
   claudeNotFoundCheckPath: "Claude Code CLI was not found. Check the path in the settings.",

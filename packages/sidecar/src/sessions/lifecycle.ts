@@ -261,6 +261,7 @@ export class SessionLifecycle {
           cwd: rec.cwd,
           model: rec.model,
           effort: rec.effort,
+          fastMode: rec.fastMode === true,
           permissionMode: rec.permissionMode,
           resume,
           resumeAt,

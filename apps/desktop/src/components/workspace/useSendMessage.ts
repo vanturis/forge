@@ -51,13 +51,18 @@ export function useComposerOptions(project: Project, session: Session | null, dr
     await update({ effort: next }, () => call("sessions.setEffort", { sessionId: session.id, effort: next }), t.chat.send.effortNotChanged);
   };
 
+  const changeFastMode = async (on: boolean) => {
+    if (!session) return;
+    await update({ fastMode: on || undefined }, () => call("sessions.setFastMode", { sessionId: session.id, on }), t.chat.send.fastNotChanged);
+  };
+
   const togglePlan = async () => {
     if (!session) return useDrafts.getState().setOptions(draftKey, { planOnly: !planOnly });
     const mode: PermissionMode = isPlan ? PROFILE_MODE[session.profile] : "plan";
     await update({ permissionMode: mode }, () => call("sessions.setPermissionMode", { sessionId: session.id, mode }), t.chat.send.modeNotChanged);
   };
 
-  return { model, effort, planOnly, isPlan, changeModel, changeEffort, togglePlan };
+  return { model, effort, planOnly, isPlan, changeModel, changeEffort, changeFastMode, togglePlan };
 }
 
 /** Starts a session or sends into the running one; afterwards drops only what was sent from the draft. */

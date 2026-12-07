@@ -28,6 +28,7 @@ import { SAMPLE_MAX_AGE_MS } from "../claude/usage-forecast.js";
 import { sessionUsage } from "../claude/session-usage.js";
 import { ContextRecovery } from "./context-recovery.js";
 import { findTask, TASK_EVENT_TYPES, taskNote, type TaskQuery } from "./task-message.js";
+import { subagentEvents } from "./subagent-history.js";
 import { IdleClose } from "./idle-close.js";
 import { HISTORY_PAGE_LIMIT, type Db, type SessionRecord } from "../persistence/db.js";
 import type { GitEngine } from "../git/git.js";
@@ -862,6 +863,24 @@ ${crew.context}` } : own;
     return live.rt.taskOutput(taskId);
   }
 
+  /** A subagent's steps from Claude Code's transcript, for a timeline that lacks them. */
+  async subagentHistory(sessionId: string, toolUseId: string) {
+    const rec = this.db.getSession(sessionId);
+    if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
+    if (!rec.claudeSessionId) return { found: false, events: [] };
+    const messages = await this.runtime.subagentHistory(rec.claudeSessionId, rec.cwd, toolUseId);
+    if (!messages) return { found: false, events: [] };
+    return { found: true, events: subagentEvents(sessionId, messages, toolUseId) };
+  }
+
+  /** A side question to the running session (/btw); stays out of the conversation and does not wait for the turn. */
+  async sideQuestion(sessionId: string, question: string): Promise<{ answer: string | null }> {
+    if (!this.db.getSession(sessionId)) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
+    const live = this.core.live.get(sessionId);
+    if (!live) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.sideQuestionNotLive);
+    return { answer: await live.rt.sideQuestion(question) };
+  }
+
   /** Moves running foreground work into the background, so the turn goes on (Ctrl+B in the terminal). */
   async toBackground(sessionId: string, toolUseId?: string) {
     const live = this.core.live.get(sessionId);
@@ -971,6 +990,13 @@ ${crew.context}` } : own;
     const live = this.core.live.get(sessionId);
     if (live) await live.rt.setEffort(effort);
     this.core.publish(this.db.updateSession(sessionId, { effort }));
+    return this.get(sessionId);
+  }
+
+  async setFastMode(sessionId: string, on: boolean): Promise<Session> {
+    const live = this.core.live.get(sessionId);
+    if (live) await live.rt.setFastMode(on);
+    this.core.publish(this.db.updateSession(sessionId, { fastMode: on }));
     return this.get(sessionId);
   }
 

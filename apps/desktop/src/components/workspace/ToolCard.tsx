@@ -19,7 +19,9 @@ import {
   Search,
   ShieldAlert,
   ShieldQuestion,
+  Sparkles,
   SquareTerminal,
+  Workflow,
   Wrench,
   X,
 } from "lucide-react";
@@ -36,6 +38,8 @@ import { Input } from "@/components/ui/input";
 import { TOOL_LABELS, toolDisplayName, toolSummary, type ChatItem, type TodoEntry } from "./chat-items";
 import { PlanCard, QuestionCard } from "./InteractiveCards";
 import { FindingsCard } from "./FindingsCard";
+import { WorkflowCard } from "./WorkflowCard";
+import { SkillProposalsCard } from "./SkillProposalsCard";
 import { ForgeToolCard } from "./ForgeToolCard";
 import { forgeToolName, forgeToolView, previewShot } from "./forge-tool";
 import { PreviewShot } from "./PreviewShot";
@@ -73,6 +77,8 @@ const ICONS: Record<string, ReactNode> = {
   CronList: <CalendarClock className="h-3.5 w-3.5" />,
   Monitor: <Activity className="h-3.5 w-3.5" />,
   ReportFindings: <ClipboardCheck className="h-3.5 w-3.5" />,
+  Workflow: <Workflow className="h-3.5 w-3.5" />,
+  propose_skills: <Sparkles className="h-3.5 w-3.5" />,
   AskUserQuestion: <MessageCircleQuestion className="h-3.5 w-3.5" />,
   ExitPlanMode: <ClipboardList className="h-3.5 w-3.5" />,
 };
@@ -128,6 +134,13 @@ export function ToolCard({ item, sessionId, sessionLive, projectDir }: { item: T
       </ChatRow>
     );
 
+  if (use.name === "Workflow" && !blocked && !approval)
+    return (
+      <ChatRow className="text-body" markerClassName="mt-2.25" marker={<StateDot state={state} />}>
+        <WorkflowCard sessionId={sessionId} toolUseId={use.toolUseId} input={use.input} result={result ? { text: result.content.text, isError: result.isError } : null} />
+      </ChatRow>
+    );
+
   const blockedNote = blocked && (
     <Guide className="mt-1">
       <div className="flex items-start gap-1.5 text-small text-danger">
@@ -149,6 +162,16 @@ export function ToolCard({ item, sessionId, sessionLive, projectDir }: { item: T
         <ApprovalBlock req={approval.req} resolved={null} sessionId={sessionId} projectDir={projectDir} />
       </div>
     ));
+  // The CLI may ask before it shows proposals; the approval stays under the card.
+  if (use.name === "propose_skills")
+    return (
+      <ChatRow className="text-body" markerClassName="mt-2.25" marker={<StateDot state={state} />}>
+        <SkillProposalsCard sessionId={sessionId} itemKey={item.key} input={use.input} />
+        {blockedNote}
+        {approvalNote}
+      </ChatRow>
+    );
+
   const details = (
     <>
       <Pre label={t.chat.tool.input} text={inputJson(use.input)} />

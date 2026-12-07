@@ -392,6 +392,8 @@ Security:
   session: {
     emptyMessage: "Error: The message is empty.",
     sent: (ref: string) => `Sent to ${ref}. Claude is working on it.`,
+    sideAnswer: (ref: string, answer: string) => `Answer from ${ref} to the side question: ${answer}`,
+    sideNoAnswer: (ref: string) => `${ref} did not answer the side question.`,
     emptyPrompt: "Error: The task is empty.",
     agentNeedsGit: (gitOff: string) => `${gitOff} Without git there are no parallel agents, only a regular session.`,
     agentsOff: (name: string) =>
@@ -410,6 +412,8 @@ Security:
     closed: (ref: string) => `Closed ${ref}.`,
     model: (m: string) => `model ${m}`,
     effort: (e: string) => `thinking effort ${e}`,
+    fastOn: "Fast Mode on (on a subscription it is billed from usage credits only, not from the plan's limits)",
+    fastOff: "Fast Mode off",
     mode: (m: string) => `mode ${m}`,
     nothingToChange: "Error: Nothing to change was given.",
     settingsSet: (ref: string, done: string) => `${ref}: ${done} set.`,
@@ -432,6 +436,11 @@ Security:
     noSummary: (desc: string) => `${desc} hasn't reported an interim status yet.`,
     noOutput: (desc: string) => `${desc} hasn't produced any output yet.`,
     output: (desc: string, out: string) => `Latest output of ${desc}: ${out}`,
+    subagent: "Subagent",
+    noAgents: (ref: string) => `${ref} has not started any subagents.`,
+    noSteps: (desc: string) => `No steps are stored for ${desc}.`,
+    steps: (desc: string, count: number, tools: string | null, last: string | null) =>
+      `${desc}: ${count === 1 ? "1 tool call" : `${count} tool calls`}.${tools ? ` Last: ${tools}.` : ""}${last ? ` Answer: ${last}` : ""}`,
   },
 
   windows: {

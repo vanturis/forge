@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, Camera, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, Eye, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, Languages, Lightbulb, Link, Link2Off, ListChecks, ListPlus, LogIn, LogOut, MessageSquare, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, QrCode, RefreshCcw, RefreshCw, RotateCcw, Search, Server, Settings2, Shield, ShieldBan, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, UserPlus, Users, Wand2, History, MessageSquareDashed, type LucideIcon } from "lucide-react";
+import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, Camera, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, Eye, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, Languages, Lightbulb, Link, Link2Off, ListChecks, ListPlus, LogIn, LogOut, MessageSquare, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, QrCode, RefreshCcw, RefreshCw, RotateCcw, Search, Server, Settings2, Shield, ShieldBan, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, UserPlus, Users, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
 import { isTmpChat, mentionable } from "@forge/protocol";
 import { openTempChat } from "@/lib/temp-chat";
 import { insertMentionSoon } from "@/lib/project-mention";
@@ -32,7 +32,7 @@ import { checkInstall, installFromFile, installFull, installUpdate, supportsFull
 import { call, keys, refreshUsage } from "@/lib/queries";
 import { openDevServer, prepareWorktree } from "@/lib/dev-server-actions";
 import { askShare, openCrew, pullCrew } from "@/lib/crew";
-import { EFFORT_LEVELS, modelLabel } from "@/lib/models";
+import { EFFORT_LEVELS, findModel, modelLabel } from "@/lib/models";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
 import { openChatWindow, pinChatWindow, recallChatWindow, type ChatWindowList } from "@/lib/chat-windows";
 import { setAlwaysOnTop } from "@/lib/window-options";
@@ -63,6 +63,7 @@ import { runGitSync } from "@/components/git/Sync";
 import { checkRemote } from "@/stores/remote-check";
 import { SECTIONS as PROJECT_SECTION_DEFS, TAG_INFO } from "@/components/workspace/ProjectSettingsTab";
 import { compactSession, PROFILE_MODE, stopSession } from "@/components/workspace/useSendMessage";
+import { focusComposer } from "@/components/workspace/chat-slot";
 import { useSessionUsageDialog } from "@/stores/session-usage";
 import { useSessionArchiveDialog } from "@/stores/session-archive";
 import { archiveSession, canArchive, unarchiveSession } from "@/components/workspace/session-archive";
@@ -448,6 +449,13 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
           ui.openTask({ ...task, compose: true });
         }, { keywords: "nachricht schreiben subagent befehl hintergrund aufgabe sendmessage message write background task" });
       }
+      if (s.live) {
+        act("session-side-question", t.chat.side.palette, icon(MessageCircleQuestion), () => {
+          useDrafts.getState().setText(draftKey(s.projectId, s.id), "/btw ");
+          ui.setWorkspaceTab("chat");
+          requestAnimationFrame(() => focusComposer({ pane: null }));
+        }, { keywords: t.chat.side.paletteKeywords });
+      }
       const inWindow = ctx.chatWindows?.sessions.includes(s.id) ?? false;
       const pinned = ctx.chatWindows?.pinned.includes(s.id) ?? false;
       if (!inWindow) {
@@ -494,6 +502,13 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
         act(`session-effort-${level}`, t.layout.actions.effort(level), icon(Gauge), () => {
           void updateSession(qc, s, { effort: level }, () => call("sessions.setEffort", { sessionId: s.id, effort: level as EffortLevel }), t.layout.actions.effortNotSwitched);
         }, { keywords: "denkaufwand effort aufwand thinking nachdenken", hint: s.effort ? t.layout.actions.now(s.effort) : undefined });
+      }
+      if (s.fastMode || findModel(s.model, ctx.models)?.supportsFastMode === true) {
+        const on = s.fastMode === true;
+        // Choosing it is the consent, like the button's dialog; the hint names the cost.
+        act("session-fast-mode", on ? t.layout.actions.fastOff : t.layout.actions.fastOn, icon(on ? ZapOff : Zap), () => {
+          void updateSession(qc, s, { fastMode: on ? undefined : true }, () => call("sessions.setFastMode", { sessionId: s.id, on: !on }), t.chat.send.fastNotChanged);
+        }, { keywords: "fast mode schnell schneller modus nutzungsguthaben extra usage faster speed", hint: on ? undefined : t.layout.actions.fastCost });
       }
       const mode: PermissionMode = s.permissionMode === "plan" ? PROFILE_MODE[s.profile] : "plan";
       act("session-mode", s.permissionMode === "plan" ? t.layout.actions.planOff : t.layout.actions.planOn, icon(ListChecks), () => {

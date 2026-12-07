@@ -1,4 +1,4 @@
-import type { ApiRetry, BackgroundTask, ContextUsage, SessionStatus, SubagentProgress } from "@forge/protocol";
+import type { ApiRetry, BackgroundTask, ContextUsage, FastModeStatus, SessionStatus, SubagentProgress } from "@forge/protocol";
 import type { ApprovalDecision, ApprovalRequest, RuntimeSession } from "../claude/runtime.js";
 import type { Normalizer } from "../claude/normalize.js";
 import type { ProfileConfig } from "../policy/profiles.js";
@@ -52,6 +52,8 @@ export interface LiveSession {
   thinkingBlock: number;
   /** when thinkingTokens was last published (ms) */
   thinkingPublishedAt: number;
+  /** Fast Mode as the CLI last reported it (system/init, result); missing until it said so */
+  fast?: FastModeStatus | null;
   /** the CLI reported a turn of its own (session_state_changed) that has no result yet */
   cliTurn: boolean;
   /** plugins changed while the session worked; they are loaded once its turn has ended */
