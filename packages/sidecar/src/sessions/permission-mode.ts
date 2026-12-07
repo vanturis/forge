@@ -5,7 +5,14 @@ import { closeLive, describeRuntimeError, endLive, type LiveSession } from "./li
 import type { SessionCore } from "./session-core.js";
 import { tr } from "../i18n/index.js";
 
-const MODE_RANK: Record<PermissionMode, number> = { plan: 0, default: 1, acceptEdits: 2, bypassPermissions: 3 };
+const MODE_RANK: Record<PermissionMode, number> = { plan: 0, default: 1, acceptEdits: 2, auto: 3, bypassPermissions: 4 };
+
+/** Why Claude Code refused auto mode, from its error text ("auto mode unavailable for this model", "auto mode disabled by settings"). */
+export function autoModeRefusal(e: unknown): "model" | "settings" | "other" | null {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (!/auto mode/i.test(msg)) return null;
+  return /model/i.test(msg) ? "model" : /setting/i.test(msg) ? "settings" : "other";
+}
 
 export interface PermissionModeHost {
   /** starts a new CLI process for the session, without a message */
@@ -25,6 +32,34 @@ export class PermissionModes {
    * process is started with allowDangerouslySkipPermissions (so a profile switch can move it to bypass),
    * hence a reported mode above the profile is reset instead of stored.
    */
+  /**
+   * The mode a new process started in. Where auto mode is not available Claude Code starts in "default"
+   * without an error; the timeline says so and the session keeps the mode it really has.
+   */
+  noteStartMode(id: string, raw: string) {
+    const rec = this.core.db.getSession(id);
+    if (!rec || rec.permissionMode !== "auto" || raw === "auto" || !PermissionMode.safeParse(raw).success) return;
+    this.core.record(id, { type: "cli.notice", level: "warning", text: tr().core.sessions.autoModeUnavailable(null) });
+    this.sync(id, raw);
+  }
+
+  /**
+   * Sets the mode of a running process. A refused auto mode falls back to "default" (asking) with a note
+   * in the timeline instead of failing; returns the mode now in effect.
+   */
+  private async apply(id: string, live: LiveSession, mode: PermissionMode): Promise<PermissionMode> {
+    try {
+      await live.rt.setPermissionMode(mode);
+      return mode;
+    } catch (e) {
+      const why = mode === "auto" ? autoModeRefusal(e) : null;
+      if (!why) throw e;
+      await live.rt.setPermissionMode("default");
+      this.core.record(id, { type: "cli.notice", level: "warning", text: tr().core.sessions.autoModeUnavailable(why === "other" ? null : why) });
+      return "default";
+    }
+  }
+
   sync(id: string, raw: string) {
     const { db } = this.core;
     const mode = PermissionMode.safeParse(raw);
@@ -42,7 +77,7 @@ export class PermissionModes {
         message: tr().core.sessions.modeReset(mode.data, profile.label, profile.permissionMode, target),
       });
       if (live) {
-        live.rt.setPermissionMode(target).catch((e: unknown) => {
+        this.apply(id, live, target).catch((e: unknown) => {
           // A process stuck above its profile must not keep working.
           if (this.core.live.get(id) !== live) return;
           this.core.record(id, { type: "error", message: tr().core.sessions.modeNotReset(describeRuntimeError(e)), retryable: true });
@@ -64,8 +99,8 @@ export class PermissionModes {
       throw new ForgeError("POLICY_DENIED", tr().core.sessions.profileForbidsMode(profile.label, mode));
     }
     const live = this.core.live.get(sessionId);
-    if (live) await live.rt.setPermissionMode(mode);
-    this.core.publish(this.core.db.updateSession(sessionId, { permissionMode: mode }));
+    const applied = live ? await this.apply(sessionId, live, mode) : mode;
+    this.core.publish(this.core.db.updateSession(sessionId, { permissionMode: applied }));
   }
 
   /**
@@ -91,7 +126,8 @@ export class PermissionModes {
         continue;
       }
       try {
-        await live.rt.setPermissionMode(mode);
+        const applied = await this.apply(id, live, mode);
+        if (applied !== mode) this.core.publish(this.core.db.updateSession(id, { permissionMode: applied }));
       } catch (e) {
         // A process that keeps the old mode must not keep working; resumed, it starts with the new profile.
         if (this.core.live.get(id) !== live || live.closing) continue;

@@ -75,7 +75,7 @@
   <tr>
     <td valign="top">
       <h3>Sicher arbeiten</h3>
-      Rechteprofile (Safe, Balanced, Autonomous) und eine Sperrliste, die gefährliche Befehle immer blockiert.
+      Rechteprofile (Safe, Balanced, Auto, Autonomous) und eine Sperrliste, die gefährliche Befehle immer blockiert.
     </td>
     <td valign="top">
       <h3>Projektwissen</h3>

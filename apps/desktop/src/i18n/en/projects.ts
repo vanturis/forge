@@ -6,6 +6,9 @@ export const projects: typeof De = {
   profile: {
     safe: "Approve every action, no web tools",
     balanced: "File edits in the project automatic, commands need approval",
+    auto: "Claude Code checks each action itself and only asks when unsure. The FORGE blocklist still applies",
+    autoUnavailable: "Claude Code does not offer auto mode here, for none of the account's models",
+    autoUnavailableShort: "not available",
     autonomous: "No questions. The FORGE blocklist still applies",
   },
   add: {

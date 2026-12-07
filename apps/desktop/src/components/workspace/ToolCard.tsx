@@ -146,7 +146,13 @@ export function ToolCard({ item, sessionId, sessionLive, projectDir }: { item: T
       <div className="flex items-start gap-1.5 text-small text-danger">
         <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         <span className="min-w-0 break-words">
-          {t.chat.tool.blockedByPolicy} {blocked.message} <span className="font-mono text-subtle">({blocked.rule})</span>
+          {blocked.by === "auto" ? (
+            blocked.message
+          ) : (
+            <>
+              {t.chat.tool.blockedByPolicy} {blocked.message} <span className="font-mono text-subtle">({blocked.rule})</span>
+            </>
+          )}
         </span>
       </div>
     </Guide>

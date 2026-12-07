@@ -12,7 +12,7 @@ import { isClearCommand } from "./SlashCommandMenu";
 import { focusComposer, MAIN_SLOT, type ChatSlot } from "./chat-slot";
 import { t } from "@/i18n";
 
-export const PROFILE_MODE: Record<Project["profile"], PermissionMode> = { safe: "default", balanced: "acceptEdits", autonomous: "bypassPermissions" };
+export const PROFILE_MODE: Record<Project["profile"], PermissionMode> = { safe: "default", balanced: "acceptEdits", auto: "auto", autonomous: "bypassPermissions" };
 
 /**
  * Model, effort and plan mode for the composer. A running session changes them over RPC; for a session

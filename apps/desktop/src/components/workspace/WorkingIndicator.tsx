@@ -1,5 +1,5 @@
 import { memo, useEffect, useState, type ReactNode } from "react";
-import { ArrowDownToLine, Bot, Hourglass, MessageSquareText, MessagesSquare, RefreshCw, Square, SquareTerminal } from "lucide-react";
+import { ArrowDownToLine, Bot, ChevronDown, ChevronUp, Hourglass, MessageSquareText, MessagesSquare, RefreshCw, Square, SquareTerminal } from "lucide-react";
 import type { ApiRetry, BackgroundTask, SubagentProgress } from "@forge/protocol";
 import { call } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
@@ -44,6 +44,33 @@ export function taskMenu(task: TaskView | null, more: MenuItem[] = []): MenuItem
   ];
 }
 
+/** Rows shown while a long task list is folded; a list one row longer is shown whole, hiding a single row saves nothing. */
+const FOLDED_ROWS = 3;
+
+/**
+ * Many background tasks or subagents would push the chat out of view: past FOLDED_ROWS + 1 the list
+ * folds to its first rows, and unfolded it scrolls within a fixed height.
+ */
+function useFolded<T>(items: T[]) {
+  const [open, setOpen] = useState(false);
+  const foldable = items.length > FOLDED_ROWS + 1;
+  const shown = foldable && !open ? items.slice(0, FOLDED_ROWS) : items;
+  const toggle = foldable ? (
+    <ChatRow>
+      <button
+        type="button"
+        className="flex items-center gap-1 text-subtle underline-offset-2 hover:text-fg hover:underline"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+        {open ? t.ui.showFewer : t.chat.working.moreTasks(items.length - FOLDED_ROWS)}
+      </button>
+    </ChatRow>
+  ) : null;
+  return { shown, toggle, scrolls: foldable && open };
+}
+
 /** Name of a task; a button that opens its own history when there is one. */
 function TaskTitle({ task, className, children }: { task: TaskView | null; className?: string; children: ReactNode }) {
   const openTask = useUi((s) => s.openTask);
@@ -78,42 +105,46 @@ export const BackgroundIndicator = memo(function BackgroundIndicator({ tasks, se
       });
     }
   };
+  const fold = useFolded(tasks);
   return (
     <div className="flex flex-col gap-0.5 px-6 pb-4 text-small">
-      {tasks.map((task) => (
-        <ChatRow key={task.taskId} marker={<Hourglass className="animate-soft-pulse h-3.5 w-3.5 text-accent" />}>
-          <div
-            className="group/task flex min-w-0 items-baseline gap-2"
-            onContextMenu={contextItems(() =>
-              taskMenu(taskViewOf(task, sessionId), sessionId ? [{ label: t.chat.working.stopTask, icon: <Square className="h-3.5 w-3.5" />, onSelect: () => void stop(task.taskId) }] : []),
-            )}
-          >
-            <TaskTitle task={taskViewOf(task, sessionId)} className="text-fg">
-              {t.chat.working.inBackground(task.description)}
-            </TaskTitle>
-            {task.summary && (
-              <span className="min-w-0 truncate text-muted" title={task.summary}>
-                · {task.summary}
-              </span>
-            )}
-            <span className="shrink-0 tabular-nums text-subtle">{t.chat.working.since(formatElapsed(now - new Date(task.startedAt).getTime()))}</span>
-            {sessionId && (
-              <Tooltip content={t.chat.working.stopTask}>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  className="h-5 w-5 shrink-0 self-center opacity-0 group-hover/task:opacity-100 focus-visible:opacity-100"
-                  aria-label={t.chat.working.stopNamed(task.description)}
-                  loading={stopping.has(task.taskId)}
-                  onClick={() => void stop(task.taskId)}
-                >
-                  {!stopping.has(task.taskId) && <Square className="h-3 w-3" />}
-                </Button>
-              </Tooltip>
-            )}
-          </div>
-        </ChatRow>
-      ))}
+      <div className={cn("flex flex-col gap-0.5", fold.scrolls && "max-h-48 overflow-y-auto")}>
+        {fold.shown.map((task) => (
+          <ChatRow key={task.taskId} marker={<Hourglass className="animate-soft-pulse h-3.5 w-3.5 text-accent" />}>
+            <div
+              className="group/task flex min-w-0 items-baseline gap-2"
+              onContextMenu={contextItems(() =>
+                taskMenu(taskViewOf(task, sessionId), sessionId ? [{ label: t.chat.working.stopTask, icon: <Square className="h-3.5 w-3.5" />, onSelect: () => void stop(task.taskId) }] : []),
+              )}
+            >
+              <TaskTitle task={taskViewOf(task, sessionId)} className="text-fg">
+                {t.chat.working.inBackground(task.description)}
+              </TaskTitle>
+              {task.summary && (
+                <span className="min-w-0 truncate text-muted" title={task.summary}>
+                  · {task.summary}
+                </span>
+              )}
+              <span className="shrink-0 tabular-nums text-subtle">{t.chat.working.since(formatElapsed(now - new Date(task.startedAt).getTime()))}</span>
+              {sessionId && (
+                <Tooltip content={t.chat.working.stopTask}>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    className="h-5 w-5 shrink-0 self-center opacity-0 group-hover/task:opacity-100 focus-visible:opacity-100"
+                    aria-label={t.chat.working.stopNamed(task.description)}
+                    loading={stopping.has(task.taskId)}
+                    onClick={() => void stop(task.taskId)}
+                  >
+                    {!stopping.has(task.taskId) && <Square className="h-3 w-3" />}
+                  </Button>
+                </Tooltip>
+              )}
+            </div>
+          </ChatRow>
+        ))}
+      </div>
+      {fold.toggle}
       <ChatRow>
         <span className="text-subtle">{t.chat.working.backgroundNote(tasks.length)}</span>
       </ChatRow>
@@ -172,6 +203,7 @@ export const WorkingIndicator = memo(function WorkingIndicator({
 }) {
   const now = useNow();
   const elapsed = now - new Date(startedAt).getTime();
+  const agents = useFolded(subagents);
   const toBackground = async (toolUseId: string | null) => {
     if (!sessionId) return;
     try {
@@ -196,7 +228,7 @@ export const WorkingIndicator = memo(function WorkingIndicator({
           </span>
         </ChatRow>
       )}
-      {subagents.map((a) => (
+      {agents.shown.map((a) => (
         <ChatRow key={a.taskId} marker={<Bot className="h-3.5 w-3.5 text-accent" />}>
           <div
             className="group/agent flex min-w-0 items-baseline gap-2"
@@ -229,6 +261,7 @@ export const WorkingIndicator = memo(function WorkingIndicator({
           </div>
         </ChatRow>
       ))}
+      {agents.toggle}
     </div>
   );
 });

@@ -273,6 +273,9 @@ export class SessionLifecycle {
             ...(settings.autoBackgroundTasks ? { CLAUDE_AUTO_BACKGROUND_TASKS: "1" } : {}),
             // system/session_state_changed: names a turn the CLI starts by itself before its first output.
             CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: "1",
+            // Calls auto mode could not check end the turn as an error otherwise; FORGE shows them on the
+            // tool card (permission_denials[].auto_mode_unchecked) and the turn ends normally.
+            CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR: "1",
           },
           idleCompaction: settings.idleCompaction,
           promptSuggestions: settings.promptSuggestions,

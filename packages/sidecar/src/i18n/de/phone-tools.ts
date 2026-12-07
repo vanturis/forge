@@ -64,7 +64,7 @@ export const phoneTools = {
       model: "opus, sonnet, haiku oder eine Modell-ID",
       effort: "Denkaufwand",
       fast_mode: "Fast Mode an oder aus: schnellere Antworten bei Opus und Fable, im Abo nur über Nutzungsguthaben abgerechnet. Vor dem Einschalten den Anrufer auf die Kosten hinweisen",
-      permission_mode: "default = fragt nach, acceptEdits = Änderungen ohne Nachfrage, plan = nur planen, bypassPermissions = alles ohne Nachfrage",
+      permission_mode: "default = fragt nach, acceptEdits = Änderungen ohne Nachfrage, plan = nur planen, auto = Claude Code prüft selbst und fragt nur bei Zweifel (nur im Profil auto oder autonomous), bypassPermissions = alles ohne Nachfrage",
     },
   },
   cancel_auto_continue: {
@@ -220,7 +220,7 @@ export const phoneTools = {
       delete_github_repo: "remove: true löscht das ganze GitHub-Repository; nur wenn der Anrufer ausdrücklich das Repository löschen will, nie für Branches. Er muss es danach über die Tastatur bestätigen",
       favorite: "favorite: true markiert, false nimmt die Markierung weg",
       group: "group: Name der Gruppe, z. B. ein Kunde; leer nimmt das Projekt aus seiner Gruppe. rename_group und dissolve_group: die bestehende Gruppe",
-      profile: "settings: safe fragt viel nach, balanced ist der Standard, autonomous arbeitet ohne Nachfrage",
+      profile: "settings: safe fragt viel nach, balanced ist der Standard, auto lässt Claude Code selbst prüfen und fragt nur bei Zweifel, autonomous arbeitet ohne Nachfrage",
       default_model: "settings: opus, sonnet, haiku oder eine Modell-ID; default nimmt die globale Einstellung",
       default_effort: "settings: Denkaufwand neuer Sessions; default nimmt die globale Einstellung",
       test_command: "settings: Testbefehl, z. B. pnpm test; leer entfernt ihn; landet in .forge/project.json im Repo",

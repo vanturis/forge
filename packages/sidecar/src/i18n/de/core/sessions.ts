@@ -75,6 +75,8 @@ export const sessions = {
     `Claude Code meldete den Modus ${reported}, das Profil ${profile} erlaubt höchstens ${max}. FORGE hat den Modus auf ${target} zurückgesetzt.`,
   modeNotReset: (error: string) => `Modus ließ sich nicht zurücksetzen, Session beendet: ${error}`,
   profileForbidsMode: (profile: string, mode: string) => `Das Profil ${profile} erlaubt den Modus ${mode} nicht.`,
+  autoModeUnavailable: (why: "model" | "settings" | null) =>
+    `${why === "model" ? "Auto Mode geht mit diesem Modell nicht" : why === "settings" ? "Auto Mode ist in den Claude-Code-Einstellungen abgeschaltet" : "Auto Mode ist hier nicht verfügbar"}. Claude fragt in dieser Session wie im Modus „Jede Aktion freigeben“ nach.`,
   profileNotApplied: (error: string) => `Profil ließ sich nicht übernehmen, Session beendet: ${error}`,
   profileRestarted: (profile: string, interrupted: boolean) =>
     `Profil ${profile}: Session neu gestartet, Freigaben für die ganze Session gelten nicht mehr.${interrupted ? " Der laufende Durchlauf wurde dabei beendet." : ""}`,

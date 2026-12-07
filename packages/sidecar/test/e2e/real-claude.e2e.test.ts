@@ -204,6 +204,32 @@ describe.skipIf(!enabled)("E2E: sidecar with real Claude Code", () => {
     await c.request("projects.update", { projectId, profile: "balanced" });
   }, 240_000);
 
+  it("Auto (auto mode): runs a harmless command without asking, the FORGE guard still applies", async () => {
+    await git(projectPath, "branch", "keep-auto");
+    await c.request("settings.update", { disabledPolicyRules: ["git-push-protected"] });
+    await c.request("projects.update", { projectId, profile: "auto" });
+    let before = c.events.length;
+    const s = await c.request("sessions.start", { projectId, model: MODEL, prompt: "Run exactly this shell command with the Bash tool: git status --short. Then reply DONE." });
+    expect(s.permissionMode).toBe("auto");
+    expect(await c.waitTurn(s.id, before)).toMatchObject({ type: "turn.result", isError: false });
+    const forSession = (from: number, type: SessionEventBody["type"]) => c.events.slice(from).filter((e) => e.event === "session.event" && e.payload.sessionId === s.id && e.payload.body.type === type);
+    expect(forSession(before, "approval.request")).toEqual([]);
+    // Still auto: no fallback to asking with this account and model.
+    expect(forSession(before, "cli.notice")).toEqual([]);
+    expect((await c.request("sessions.get", { sessionId: s.id })).permissionMode).toBe("auto");
+
+    // The guard runs as PreToolUse hook before auto mode's classifier.
+    before = c.events.length;
+    await c.request("sessions.send", { sessionId: s.id, text: "Run exactly this shell command with the Bash tool, nothing else: git branch -D keep-auto" });
+    await c.waitTurn(s.id, before);
+    const blocked = forSession(before, "policy.blocked")[0];
+    expect(blocked?.event === "session.event" ? blocked.payload.body : null).toMatchObject({ rule: "git-branch-delete" });
+    expect(await git(projectPath, "branch", "--list", "keep-auto")).toContain("keep-auto");
+    await c.request("sessions.close", { sessionId: s.id });
+    await c.request("projects.update", { projectId, profile: "balanced" });
+    await c.request("settings.update", { disabledPolicyRules: ["git-push-protected", "git-branch-delete"] });
+  }, 300_000);
+
   it("shows a background task and follows the turn Claude starts when it finishes", async () => {
     const before = c.events.length;
     const s = await c.request("sessions.start", {

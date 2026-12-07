@@ -16,7 +16,7 @@ import { DropdownMenu } from "@/components/ui/dropdown";
 import { Badge, Tooltip } from "@/components/ui/misc";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProjectIcon } from "@/components/projects/ProjectIcon";
-import { PROFILE_IDS, PROFILE_INFO, ProfileBadge, ProfileIcon } from "@/components/projects/ProfileBadge";
+import { PROFILE_IDS, PROFILE_INFO, ProfileBadge, ProfileIcon, useAutoModeOffered } from "@/components/projects/ProfileBadge";
 import { tagLabel } from "@/components/workspace/ProjectSettingsTab";
 import { RemoteControlButton } from "@/components/workspace/RemoteControl";
 import { InTitleBar } from "@/components/layout/TitleBar";
@@ -200,6 +200,7 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
   const controls = !pane && !split;
 
   const sandboxOnly = project.tags.includes("sandbox-only");
+  const autoOffered = useAutoModeOffered();
 
   /** Shows a project change at once; the refetch afterwards brings the stored state, also after an error. */
   const optimistic = (patch: Partial<typeof project>) => qc.setQueryData(keys.project(projectId), (p: typeof project | undefined) => (p ? { ...p, ...patch } : p));
@@ -332,8 +333,8 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
         }
         items={PROFILE_IDS.map((p) => ({
           label: `${PROFILE_INFO[p].label}${p === project.profile ? m.active : ""}`,
-          disabled: p === "autonomous" && sandboxOnly,
-          hint: p === "autonomous" && sandboxOnly ? "sandbox-only" : undefined,
+          disabled: (p === "autonomous" && sandboxOnly) || (p === "auto" && !autoOffered && project.profile !== p),
+          hint: p === "autonomous" && sandboxOnly ? "sandbox-only" : p === "auto" && !autoOffered && project.profile !== p ? t.projects.profile.autoUnavailableShort : undefined,
           icon: <ProfileIcon profile={p} />,
           onSelect: () => void setProfile(p),
         }))}

@@ -149,6 +149,11 @@ export interface OutgoingMessage {
   text: string;
   blocks: ContentBlock[];
   uuid: string;
+  /**
+   * FORGE wrote it (agent reports, notes, /compact, continuing after a limit), not the person. Auto mode
+   * does not take such a message as the user's wish; without the mark it counts as typed by the user.
+   */
+  synthetic?: boolean;
 }
 
 export interface RuntimeSession {
@@ -284,7 +289,8 @@ const MCP_LOGIN_POLL_MS = 1_000;
 
 function userMessage(m: OutgoingMessage): SDKUserMessage {
   const content = m.blocks.length ? [...m.blocks, { type: "text", text: m.text }] : m.text;
-  return { type: "user", message: { role: "user", content }, parent_tool_use_id: null, session_id: "", uuid: m.uuid } as SDKUserMessage;
+  const by = m.synthetic ? { isSynthetic: true } : { origin: { kind: "human" as const } };
+  return { type: "user", message: { role: "user", content }, parent_tool_use_id: null, session_id: "", uuid: m.uuid, ...by } as SDKUserMessage;
 }
 
 /**

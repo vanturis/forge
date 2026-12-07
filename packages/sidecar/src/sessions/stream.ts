@@ -58,7 +58,10 @@ export class SessionStream {
     // A process that was replaced or shut down must not write into the session any more.
     if (this.core.live.get(id) !== live) return;
     const m = msg as Record<string, unknown>;
-    if (m.type === "system" && m.subtype === "init") this.catalog.noteSystemInit(m);
+    if (m.type === "system" && m.subtype === "init") {
+      this.catalog.noteSystemInit(m);
+      if (typeof m.permissionMode === "string") this.modes.noteStartMode(id, m.permissionMode);
+    }
     if (m.type === "system" && m.subtype === "status" && typeof m.permissionMode === "string") this.modes.sync(id, m.permissionMode);
     if (this.remote.handleInput(id, live, m)) return;
     if (m.type === "system" && m.subtype === "background_tasks_changed") {

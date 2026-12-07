@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Select } from "@/components/ui/select";
-import { PROFILE_IDS, PROFILE_INFO } from "@/components/projects/ProfileBadge";
+import { PROFILE_IDS, PROFILE_INFO, useAutoModeOffered } from "@/components/projects/ProfileBadge";
 import { RemoveProjectDialog } from "@/components/projects/RemoveProjectDialog";
 import { switchProjectAgents } from "@/components/projects/AgentsSwitch";
 import { MemoryEditor } from "@/components/settings/MemoryEditor";
@@ -247,6 +247,7 @@ function CommandInput({ value, placeholder, onSave }: { value: string | null; pl
 }
 
 function PermissionsSection({ project, update }: SectionProps) {
+  const autoOffered = useAutoModeOffered();
   return (
     <Group
       title={m.profileTitle}
@@ -254,14 +255,15 @@ function PermissionsSection({ project, update }: SectionProps) {
     >
       <div className="flex flex-col gap-2 p-4">
         {PROFILE_IDS.map((p) => {
-          const locked = p === "autonomous" && project.tags.includes("sandbox-only");
           const active = project.profile === p;
+          const unoffered = p === "auto" && !autoOffered && !active;
+          const locked = (p === "autonomous" && project.tags.includes("sandbox-only")) || unoffered;
           return (
             <button
               key={p}
               onClick={() => void update({ profile: p })}
               disabled={locked}
-              title={locked ? SANDBOX_INFO : undefined}
+              title={unoffered ? t.projects.profile.autoUnavailable : locked ? SANDBOX_INFO : undefined}
               className={cn(
                 "flex items-start gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors duration-120 disabled:cursor-not-allowed disabled:opacity-50",
                 active ? "border-accent bg-accent-soft" : "border-border hover:border-border-strong hover:bg-surface-2",
@@ -273,7 +275,7 @@ function PermissionsSection({ project, update }: SectionProps) {
                 <span className="flex items-center gap-2 text-body font-medium">
                   {PROFILE_INFO[p].label}
                   {p === "autonomous" && <ShieldAlert className="h-3.5 w-3.5 text-danger" />}
-                  {locked && <Badge>{m.locked}</Badge>}
+                  {locked && <Badge>{unoffered ? t.projects.profile.autoUnavailableShort : m.locked}</Badge>}
                 </span>
                 <span className="block text-xs text-muted">{PROFILE_INFO[p].description}</span>
               </span>

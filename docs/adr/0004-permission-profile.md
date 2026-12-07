@@ -10,6 +10,7 @@ Date: 2026-10-10 · Status: accepted
 |---|---|---|---|
 | Safe | `default` | each request individually in FORGE, no "allow for Session" | `WebFetch`/`WebSearch` disabled |
 | Balanced | `acceptEdits` | file edits in the project automatic, everything else individually or for the Session | - |
+| Auto | `auto` | Claude Code's classifier decides, only unclear calls come as approvals | writes outside the project blocked, see below |
 | Autonomous | `bypassPermissions` | no prompts | default for new projects, see below |
 
 Additionally per Session: **Plan only** (`plan`), independent of the profile.
@@ -27,7 +28,22 @@ weaken it:
   `~/.pgpass`, `~/.docker/config.json`, `~/.claude/.credentials.json`, browser profiles (Chrome, Edge, Firefox),
   Windows Credential Store. Grep and Glob, if the pattern or search folder can reach one of these paths.
 - If the hook itself fails, the call is denied (`guard-error`).
-- In the Autonomous profile additionally: write access outside the project folder.
+- In the Auto and Autonomous profiles additionally: write access outside the project folder.
+
+## Auto (revision 2026-12-07)
+
+Claude Code's auto mode (CLI 2.1.337 and later): a classifier checks every action. Order of the modes in
+`permission-mode.ts`: `plan` < `default` < `acceptEdits` < `auto` < `bypassPermissions`.
+
+- The blocklist runs as PreToolUse hook before the classifier and applies unchanged.
+- When the classifier refuses, the tool card shows `policy.blocked` with `by: "auto"`. Actions it could not check
+  (`auto_mode_unchecked`) too, with rule `auto-mode-unchecked`; the turn ends normally
+  (`CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR=1`).
+- Where auto mode is not available (model, `disableAutoMode`), the CLI starts in `default` without an error and
+  `setPermissionMode("auto")` throws. FORGE then takes `default` and writes a note into the timeline.
+- Messages FORGE sends itself (agent reports, `/compact`, continuing after the limit) go to the CLI with
+  `isSynthetic: true`, typed ones with `origin: { kind: "human" }`. The classifier only takes typed messages as the
+  user's wish.
 
 ## Autonomous as default (revision 2026-10-10)
 

@@ -75,7 +75,7 @@
   <tr>
     <td valign="top">
       <h3>Safe by default</h3>
-      Permission profiles (Safe, Balanced, Autonomous) and a blocklist that always blocks dangerous commands.
+      Permission profiles (Safe, Balanced, Auto, Autonomous) and a blocklist that always blocks dangerous commands.
     </td>
     <td valign="top">
       <h3>Project knowledge</h3>

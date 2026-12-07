@@ -11,6 +11,7 @@ export const chat = {
   activity: {
     approvalRequested: "Freigabe angefragt",
     blockedByPolicy: "Von Policy blockiert",
+    blockedByAutoMode: "Von Auto Mode abgelehnt",
     loading: "Lädt Aktivität",
     emptyTitle: "Noch keine Aktivität",
     emptyHint: "Tool-Aufrufe der aktiven Session erscheinen hier.",
@@ -40,6 +41,7 @@ export const chat = {
   item: {
     waitingForApproval: "wartet auf Freigabe",
     blockedByForgePolicy: "Von der FORGE-Policy blockiert",
+    blockedByAutoMode: "Von Auto Mode abgelehnt",
     resend: "Erneut senden",
     copyAnswer: "Antwort kopieren",
     writing: "schreibt",
@@ -208,6 +210,7 @@ export const chat = {
         default: "Jede Aktion freigeben",
         acceptEdits: "Datei-Edits automatisch",
         plan: "Nur planen",
+        auto: "Auto Mode",
         bypassPermissions: "Ohne Rückfragen",
       },
       loading: "Lädt Status",
@@ -598,6 +601,7 @@ export const chat = {
     inBackground: (description: string) => `Im Hintergrund: ${description}`,
     since: (elapsed: string) => `seit ${elapsed}`,
     stopNamed: (description: string) => `${description} stoppen`,
+    moreTasks: (n: number) => `${n} weitere anzeigen`,
     backgroundNote: (tasks: number) => `Claude meldet sich in dieser Session, sobald ${tasks === 1 ? "die Aufgabe" : "eine Aufgabe"} fertig ist.`,
     nothingMoved: "Nichts verschoben",
     subagentDone: "Der Subagent ist schon fertig.",
