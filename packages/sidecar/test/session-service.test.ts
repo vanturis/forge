@@ -59,6 +59,10 @@ class FakeRuntime implements ClaudeRuntime {
   remoteCalls: Array<{ enabled: boolean; name: string; session: number }> = [];
   efforts: Array<string | null> = [];
   modes: string[] = [];
+  /** how setPermissionMode("auto") fails, like a CLI where auto mode is not available */
+  autoRefusal: string | null = null;
+  /** per message sent: FORGE's own (synthetic) or typed by the user */
+  sentSynthetic: boolean[] = [];
   /** close() does not end the process right away; the test calls onEnd itself */
   deferEnd = false;
   remoteError: Error | null = null;
@@ -132,6 +136,7 @@ class FakeRuntime implements ClaudeRuntime {
       sendMessage: (m) => {
         this.sent.push(m.text);
         this.sentUuids.push(m.uuid);
+        this.sentSynthetic.push(m.synthetic === true);
         for (const b of m.blocks) if (b.type === "text") this.sentNotes.push(b.text);
       },
       rewindFiles: async () => ({ canRewind: true, error: null, filesChanged: ["a.txt"], insertions: 1, deletions: 0 }),
@@ -166,6 +171,7 @@ class FakeRuntime implements ClaudeRuntime {
       },
       setModel: async () => {},
       setPermissionMode: async (mode) => {
+        if (mode === "auto" && this.autoRefusal) throw new Error(this.autoRefusal);
         this.modes.push(mode);
       },
       setEffort: async (e) => {
@@ -1353,6 +1359,37 @@ describe("policy inside the session", () => {
     expect(db.listEvents(s.id).find((e) => e.body.type === "policy.blocked")?.body).toMatchObject({ rule: "permission-mode", toolName: "PermissionMode" });
     rt.sinks[0]!.onMessage({ type: "system", subtype: "status", status: null, permissionMode: "default" });
     expect(svc.get(s.id).permissionMode).toBe("default");
+  });
+
+  it("starts the Auto profile in auto mode and falls back to asking where Claude Code refuses it", async () => {
+    projects.update(projectId, { profile: "auto" });
+    const s = await svc.start({ projectId, prompt: "x" });
+    expect(rt.started[0]).toMatchObject({ permissionMode: "auto" });
+    // Claude Code started in "default" without an error (model without auto mode): noted once, mode kept in line.
+    rt.sinks[0]!.onMessage({ type: "system", subtype: "init", session_id: "c1", model: "m", permissionMode: "default" });
+    rt.sinks[0]!.onMessage({ type: "system", subtype: "init", session_id: "c1", model: "m", permissionMode: "default" });
+    expect(svc.get(s.id).permissionMode).toBe("default");
+    expect(db.listEvents(s.id).filter((e) => e.body.type === "cli.notice")).toHaveLength(1);
+
+    // Leaving plan mode asks for auto again; a refusal ends in "default" with a note instead of an error.
+    await svc.setPermissionMode(s.id, "plan");
+    rt.autoRefusal = "Cannot set permission mode to auto: auto mode unavailable for this model";
+    expect((await svc.setPermissionMode(s.id, "auto")).permissionMode).toBe("default");
+    expect(rt.modes.at(-1)).toBe("default");
+    expect(db.listEvents(s.id).at(-1)?.body).toMatchObject({ type: "cli.notice", level: "warning", text: expect.stringContaining("diesem Modell") });
+    // Above the profile is still refused.
+    await expect(svc.setPermissionMode(s.id, "bypassPermissions")).rejects.toThrow();
+  });
+
+  it("marks FORGE's own messages as synthetic and the user's as typed", async () => {
+    const s = await svc.start({ projectId, prompt: "von Hand" });
+    rt.replay();
+    await svc.send(s.id, "weiter", [], "auto");
+    expect(rt.sentSynthetic.slice(-1)).toEqual([true]);
+    rt.replay();
+    await svc.send(s.id, "noch was");
+    expect(rt.sentSynthetic.slice(-1)).toEqual([false]);
+    expect(rt.started[0]!.firstMessage?.synthetic).toBeUndefined();
   });
 
   it("stores a large tool input shortened but approves the full input", async () => {

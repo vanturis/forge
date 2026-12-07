@@ -37,7 +37,7 @@ import { ClaudeSetupCard } from "@/components/settings/ClaudeSetupCard";
 import { GitHubAccountCard, useAutoOpenGitHub } from "@/components/github/GitHubPanel";
 import { SyncAvailableList } from "@/components/settings/SyncSettings";
 import { effortOptions, fromChoice, modelOptions, toChoice } from "@/components/settings/model-options";
-import { PROFILE_IDS, PROFILE_INFO } from "@/components/projects/ProfileBadge";
+import { autoModeOffered, PROFILE_IDS, PROFILE_INFO } from "@/components/projects/ProfileBadge";
 import { LanguageChoice } from "@/components/settings/LanguageSelect";
 import { SchemePicker, TransparencyChoice } from "@/components/settings/SchemePicker";
 import { useTransparencySupported } from "@/lib/design";
@@ -343,7 +343,10 @@ function BasicsStep({
           <Select<ProfileId>
             value={s.defaultProfile}
             onChange={(v) => saveNow({ defaultProfile: v })}
-            options={PROFILE_IDS.map((p) => ({ value: p, label: PROFILE_INFO[p].label, description: PROFILE_INFO[p].description }))}
+            options={PROFILE_IDS.map((p) => {
+              const off = p === "auto" && !autoModeOffered(models) && s.defaultProfile !== p;
+              return { value: p, label: PROFILE_INFO[p].label, description: off ? t.projects.profile.autoUnavailable : PROFILE_INFO[p].description, disabled: off };
+            })}
             aria-label={ts.basics.profileAria}
           />
         </Field>

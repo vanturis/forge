@@ -35,7 +35,7 @@ import { FormSkeleton, Skeleton, SkeletonRegion } from "@/components/ui/skeleton
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Group, Row, SettingsLayout, SwitchRow, type SettingsSectionDef } from "@/components/settings/layout";
-import { PROFILE_IDS, PROFILE_INFO } from "@/components/projects/ProfileBadge";
+import { PROFILE_IDS, PROFILE_INFO, useAutoModeOffered } from "@/components/projects/ProfileBadge";
 import { ClaudeSetupCard } from "@/components/settings/ClaudeSetupCard";
 import { UsageSettings } from "@/components/settings/UsageSettings";
 import { MemoryEditor } from "@/components/settings/MemoryEditor";
@@ -139,6 +139,7 @@ export function SettingsView() {
 }
 
 function GeneralSection({ s, save }: { s: Settings; save: Save }) {
+  const autoOffered = useAutoModeOffered();
   return (
     <>
       <Group title={sv.newSessionsTitle} description={sv.newSessionsDescription}>
@@ -156,7 +157,10 @@ function GeneralSection({ s, save }: { s: Settings; save: Save }) {
             value={s.defaultProfile}
             onChange={(v) => void save({ defaultProfile: v })}
             className="w-64"
-            options={PROFILE_IDS.map((p) => ({ value: p, label: PROFILE_INFO[p].label, description: PROFILE_INFO[p].description }))}
+            options={PROFILE_IDS.map((p) => {
+              const off = p === "auto" && !autoOffered && s.defaultProfile !== p;
+              return { value: p, label: PROFILE_INFO[p].label, description: off ? t.projects.profile.autoUnavailable : PROFILE_INFO[p].description, disabled: off };
+            })}
           />
         </Row>
         {s.defaultProfile === "autonomous" && (

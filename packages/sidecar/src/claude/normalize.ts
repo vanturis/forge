@@ -42,6 +42,8 @@ export class Normalizer {
   private agentCalls = new Map<string, string>();
   /** SDK message uuid -> what the message put into the timeline, so a later message can take it back */
   private emitted = new Map<string, { texts: string[]; toolUseIds: string[] }>();
+  /** calls of the running turn shown as not checked by auto mode; the result lists them again */
+  private uncheckedShown = new Set<string>();
 
   /**
    * The call a task belongs to. SendMessage resumes a finished subagent as a task with the same id,
@@ -69,9 +71,11 @@ export class Normalizer {
         return this.assistant(m);
       case "user":
         return this.user(m);
-      case "result":
+      case "result": {
+        const unchecked = this.uncheckedDenials(m.permission_denials);
         this.endTurn();
-        return [this.result(m)];
+        return [...unchecked, this.result(m)];
+      }
       case "rate_limit_event": {
         const info = (m.rate_limit_info ?? {}) as Record<string, unknown>;
         return [
@@ -120,6 +124,39 @@ export class Normalizer {
     this.streamedTextIdx.clear();
     this.finalTextCount.clear();
     this.thinkingSeen.clear();
+    this.uncheckedShown.clear();
+  }
+
+  /**
+   * A call auto mode refused. Only the classifier's refusals: FORGE's guard reports its own, and rules or
+   * modes refuse what the user set up. The denial code is internal in the SDK but says "not checked".
+   */
+  private autoDenied(m: Record<string, unknown>): SessionEventBody[] {
+    if (m.decision_reason_type !== "classifier") return [];
+    const toolUseId = str(m.tool_use_id);
+    const code = str(m.denial_code) ?? "";
+    const toolName = str(m.tool_name) ?? "";
+    if (code.startsWith("auto_mode_") || code === "classifier_transcript_too_long") {
+      if (toolUseId) this.uncheckedShown.add(toolUseId);
+      const kind = code.includes("no_check_in_session") ? "no_check_in_session" : "no_verdict";
+      return [{ type: "policy.blocked", by: "auto", toolUseId, toolName, rule: "auto-mode-unchecked", message: tr().core.claude.autoModeUnchecked(kind) }];
+    }
+    const reason = str(m.decision_reason)?.replace(/^\[(.*)\]$/, "$1").trim() || null;
+    return [{ type: "policy.blocked", by: "auto", toolUseId, toolName, rule: "auto-mode", message: tr().core.claude.autoModeDenied(reason?.slice(0, MAX_NOTICE) ?? null) }];
+  }
+
+  /** Calls the turn result names as not checked by auto mode and no permission_denied message showed. */
+  private uncheckedDenials(raw: unknown): SessionEventBody[] {
+    if (!Array.isArray(raw)) return [];
+    const out: SessionEventBody[] = [];
+    for (const d of raw as Array<Record<string, unknown>>) {
+      const kind = d?.auto_mode_unchecked;
+      if (kind !== "no_check_in_session" && kind !== "no_verdict") continue;
+      const toolUseId = str(d.tool_use_id);
+      if (toolUseId && this.uncheckedShown.has(toolUseId)) continue;
+      out.push({ type: "policy.blocked", by: "auto", toolUseId, toolName: str(d.tool_name) ?? "", rule: "auto-mode-unchecked", message: tr().core.claude.autoModeUnchecked(kind) });
+    }
+    return out;
   }
 
   private system(m: Record<string, unknown>): SessionEventBody[] {
@@ -149,6 +186,7 @@ export class Normalizer {
       const state = status === "completed" ? "completed" : status === "failed" ? "failed" : "stopped";
       return [{ type: "background.task", taskId, description, state, summary: str(m.summary), toolUseId: call }, ...used];
     }
+    if (m.subtype === "permission_denied") return this.autoDenied(m);
     if (m.subtype === "compact_boundary") {
       const meta = (m.compact_metadata ?? {}) as Record<string, unknown>;
       return [{ type: "context.compacted", trigger: meta.trigger === "auto" ? "auto" : "manual", preTokens: num(meta.pre_tokens), postTokens: num(meta.post_tokens) }];
@@ -310,11 +348,14 @@ export class Normalizer {
 
   private result(m: Record<string, unknown>): SessionEventBody {
     const usage = (m.usage ?? {}) as Record<string, unknown>;
-    const errors = Array.isArray(m.errors) ? m.errors.filter((e): e is string => typeof e === "string").join("\n") : null;
+    const list = Array.isArray(m.errors) ? m.errors.filter((e): e is string => typeof e === "string") : null;
+    // Calls auto mode could not check mark the turn as failed (CLI 2.1.337); the tool cards show them, the turn itself went fine.
+    const onlyUnchecked = m.subtype === "success" && !!list?.length && list.every((e) => e.includes("[auto_mode_unchecked]"));
+    const errors = list && !onlyUnchecked ? list.join("\n") : null;
     return {
       type: "turn.result",
       subtype: str(m.subtype) ?? "unknown",
-      isError: m.is_error === true,
+      isError: m.is_error === true && !onlyUnchecked,
       durationMs: num(m.duration_ms),
       numTurns: num(m.num_turns),
       inputTokens: num(usage.input_tokens),

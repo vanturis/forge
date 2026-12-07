@@ -52,7 +52,7 @@ export function ActivityFeed({ projectId, projectDir }: { projectId: string; pro
       } else if (b.type === "approval.request")
         out.push({ key: `a${e.seq}`, icon: <ShieldQuestion className="h-3.5 w-3.5" />, title: t.chat.activity.approvalRequested, detail: b.toolName, ts: e.ts, tone: "text-warning" });
       else if (b.type === "policy.blocked")
-        out.push({ key: `b${e.seq}`, icon: <ShieldAlert className="h-3.5 w-3.5" />, title: t.chat.activity.blockedByPolicy, detail: b.message, ts: e.ts, tone: "text-danger" });
+        out.push({ key: `b${e.seq}`, icon: <ShieldAlert className="h-3.5 w-3.5" />, title: b.by === "auto" ? t.chat.activity.blockedByAutoMode : t.chat.activity.blockedByPolicy, detail: b.message, ts: e.ts, tone: "text-danger" });
     }
     return out;
   }, [events, projectDir]);

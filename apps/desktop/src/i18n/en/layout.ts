@@ -449,6 +449,7 @@ export const layout: typeof De = {
       default: "Approve every action",
       acceptEdits: "File edits automatically",
       plan: "Plan only",
+      auto: "Auto mode",
       bypassPermissions: "No questions",
     },
     settingNotSaved: "Setting not saved",

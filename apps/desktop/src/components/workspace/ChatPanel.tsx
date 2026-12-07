@@ -38,6 +38,7 @@ import { JumpToEnd, useDragRelease, type JumpKind } from "./FollowScroll";
 import { LeadMarker } from "./ChatRow";
 import { ClaudeMark } from "./ClaudeMark";
 import { t } from "@/i18n";
+import { PROFILE_INFO } from "@/components/projects/ProfileBadge";
 
 /** Claude's mark in the gutter of the first entry of each answer, like the avatar of a chat. */
 const CLAUDE_LEAD = <ClaudeMark size={20} />;
@@ -214,7 +215,7 @@ function NewSessionPane({ project, external }: { project: Project; external: Ext
           </EmptyState>
         ) : (
           <EmptyState icon={<MessageSquarePlus className="h-9 w-9" />} title={t.chat.panel.newSessionTitle(project.name)}>
-            {t.chat.panel.newSessionBody(project.profile === "safe" ? "Safe" : project.profile === "balanced" ? "Balanced" : "Autonomous")}
+            {t.chat.panel.newSessionBody(PROFILE_INFO[project.profile].label)}
           </EmptyState>
         )}
       </div>

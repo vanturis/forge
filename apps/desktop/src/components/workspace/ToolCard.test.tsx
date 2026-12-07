@@ -46,6 +46,16 @@ describe("ToolCard", () => {
     expect(screen.getByRole("button", { name: "Weniger anzeigen" })).toBeTruthy();
   });
 
+  it("tells a refusal by auto mode apart from FORGE's blocklist", () => {
+    const blocked = (by: "auto" | undefined, message: string) => ({ type: "policy.blocked" as const, toolUseId: null, toolName: "Bash", rule: by ? "auto-mode" : "git-force-push", message, ...(by ? { by } : {}) });
+    show(tool("Bash", { command: "git push" }, { text: "denied", isError: true }, { blocked: blocked("auto", "Auto Mode hat die Aktion abgelehnt: Destructive") }));
+    expect(screen.getByText("Auto Mode hat die Aktion abgelehnt: Destructive")).toBeTruthy();
+    expect(screen.queryByText(/FORGE-Policy/)).toBeNull();
+    cleanup();
+    show(tool("Bash", { command: "git push" }, { text: "denied", isError: true }, { blocked: blocked(undefined, "Force-Push ist gesperrt.") }));
+    expect(screen.getByText(/Von der FORGE-Policy blockiert/)).toBeTruthy();
+  });
+
   it("counts the lines of a Read instead of showing the file", () => {
     show(tool("Read", { file_path: "C:\\p1\\README.md" }, { text: "     1\t# Titel\n     2\tText\n     3\tMehr" }));
     expect(screen.getByText("README.md")).toBeTruthy();

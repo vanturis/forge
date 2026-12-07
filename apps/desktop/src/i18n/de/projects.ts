@@ -6,6 +6,9 @@ export const projects = {
   profile: {
     safe: "Jede Aktion einzeln freigeben, keine Web-Tools",
     balanced: "Datei-Edits im Projekt automatisch, Befehle mit Freigabe",
+    auto: "Claude Code prüft jede Aktion selbst und fragt nur, wenn es unsicher ist. Die FORGE-Sperrliste gilt weiterhin",
+    autoUnavailable: "Claude Code bietet Auto Mode hier nicht an, für kein Modell des Kontos",
+    autoUnavailableShort: "nicht verfügbar",
     autonomous: "Keine Rückfragen. Die FORGE-Sperrliste gilt weiterhin",
   },
   add: {

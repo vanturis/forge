@@ -198,6 +198,7 @@ function toRuntimeInfo(init: SDKControlInitializeResponse): RuntimeInfo {
       description: m.description,
       supportsEffort: m.supportsEffort,
       supportedEffortLevels: m.supportedEffortLevels,
+      supportsAutoMode: m.supportsAutoMode,
     })),
     commands: (init.commands ?? []).map((c) => ({ name: c.name, description: c.description })),
     agents: (init.agents ?? []).map((a) => ({ name: a.name, description: a.description })),

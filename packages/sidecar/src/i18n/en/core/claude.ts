@@ -59,6 +59,11 @@ export const claude: typeof De = {
   approvalFailed: "The approval request could not be processed.",
   policyCheckFailed: "The policy check failed, so the call was denied to be safe.",
   policyDenied: (rule, message) => `FORGE policy (${rule}): ${message}`,
+  autoModeDenied: (reason) => (reason ? `Auto mode refused the action: ${reason}` : "Auto mode refused the action."),
+  autoModeUnchecked: (kind) =>
+    kind === "no_check_in_session"
+      ? "Auto mode does not check in this session, so the action did not run. That does not mean it is unsafe. Another profile runs it."
+      : "Auto mode could not check the action, so it did not run. That does not mean it is unsafe. Try again later or pick another profile.",
   noTaskOutput: "This version of Claude Code does not provide output of background tasks.",
   toolError: (message) => `Error: ${message}`,
   capabilities: {
@@ -72,7 +77,7 @@ export const claude: typeof De = {
     resume: { label: "Resume", note: "options.resume, terminal sessions too" },
     sessionsList: { label: "List sessions", note: "listSessions({ dir })" },
     modelSwitch: { label: "Switch model", note: "setModel()" },
-    permissionModes: { label: "Permission modes", note: "default, acceptEdits, plan, bypassPermissions" },
+    permissionModes: { label: "Permission modes", note: "default, acceptEdits, plan, auto, bypassPermissions" },
     policyHook: { label: "Hard blocklist", note: "PreToolUse hook, applies in bypass mode too" },
     slashCommands: "Slash commands",
     slashReported: (n) => `${n} commands/skills reported; interactive built-ins not available`,

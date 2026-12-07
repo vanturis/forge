@@ -63,6 +63,8 @@ export class ContextRecovery {
         // Goes to Claude in front of the message sent again; the timeline shows only the message.
         blocks: [{ type: "text", text: tr().core.sessions.resendNote }, ...sent.flatMap((t) => t.msg.blocks)],
         uuid: randomUUID(),
+        // Still the person's words, unless everything sent again was FORGE's own.
+        ...(sent.every((t) => t.msg.synthetic) ? { synthetic: true } : {}),
       },
       meta: sent.flatMap((t) => t.meta),
       source: "auto",

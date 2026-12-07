@@ -29,6 +29,15 @@ export const PROFILES: Record<ProfileId, ProfileConfig> = {
     disallowedTools: [],
     confineWritesToProject: false,
   },
+  // Claude Code's classifier decides instead of asking; what it cannot decide still comes as an approval.
+  auto: {
+    id: "auto",
+    label: "Auto",
+    permissionMode: "auto",
+    allowSessionScope: true,
+    disallowedTools: [],
+    confineWritesToProject: true,
+  },
   autonomous: {
     id: "autonomous",
     label: "Autonomous",

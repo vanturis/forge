@@ -10,6 +10,7 @@ Datum: 2026-10-10 · Status: angenommen
 |---|---|---|---|
 | Safe | `default` | jede Anfrage einzeln in FORGE, kein „für Session erlauben" | `WebFetch`/`WebSearch` deaktiviert |
 | Balanced | `acceptEdits` | Datei-Edits im Projekt automatisch, Rest einzeln oder für die Session | – |
+| Auto | `auto` | Claude Codes Klassifizierer entscheidet, nur Unklares kommt als Freigabe | Schreiben außerhalb des Projekts gesperrt, siehe unten |
 | Autonomous | `bypassPermissions` | keine Rückfragen | Standard für neue Projekte, siehe unten |
 
 Zusätzlich pro Session: **Nur planen** (`plan`), unabhängig vom Profil.
@@ -27,7 +28,22 @@ aufweichen können:
   `~/.pgpass`, `~/.docker/config.json`, `~/.claude/.credentials.json`, Browserprofile (Chrome, Edge, Firefox),
   Windows Credential Store. Grep und Glob, wenn Muster oder Suchordner einen dieser Pfade erreichen können.
 - Schlägt der Hook selbst fehl, wird der Aufruf abgelehnt (`guard-error`).
-- Im Autonomous-Profil zusätzlich: Schreibzugriffe außerhalb des Projektordners.
+- In den Profilen Auto und Autonomous zusätzlich: Schreibzugriffe außerhalb des Projektordners.
+
+## Auto (Revision 2026-12-07)
+
+Claude Codes Auto Mode (CLI ab 2.1.337): ein Klassifizierer prüft jede Aktion. Rangfolge der Modi in
+`permission-mode.ts`: `plan` < `default` < `acceptEdits` < `auto` < `bypassPermissions`.
+
+- Die Sperrliste läuft als PreToolUse-Hook vor dem Klassifizierer und gilt unverändert.
+- Lehnt der Klassifizierer ab, zeigt die Werkzeugkarte `policy.blocked` mit `by: "auto"`. Aktionen, die er nicht
+  prüfen konnte (`auto_mode_unchecked`), ebenso, mit Regel `auto-mode-unchecked`; der Durchlauf endet normal
+  (`CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR=1`).
+- Ist Auto Mode nicht verfügbar (Modell, `disableAutoMode`), startet die CLI ohne Fehler in `default` und
+  `setPermissionMode("auto")` wirft. FORGE nimmt dann `default` und schreibt einen Hinweis in die Zeitleiste.
+- Nachrichten, die FORGE selbst schickt (Agenten-Rückmeldungen, `/compact`, Weiterarbeiten nach dem Limit),
+  gehen mit `isSynthetic: true` an die CLI, getippte mit `origin: { kind: "human" }`. Der Klassifizierer wertet nur
+  getippte Nachrichten als Wunsch des Nutzers.
 
 ## Autonomous als Standard (Revision 2026-10-10)
 
