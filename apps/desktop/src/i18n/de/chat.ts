@@ -527,6 +527,7 @@ export const chat = {
     inBackground: (description: string) => `Im Hintergrund: ${description}`,
     since: (elapsed: string) => `seit ${elapsed}`,
     stopNamed: (description: string) => `${description} stoppen`,
+    moreTasks: (n: number) => `${n} weitere anzeigen`,
     backgroundNote: (tasks: number) => `Claude meldet sich in dieser Session, sobald ${tasks === 1 ? "die Aufgabe" : "eine Aufgabe"} fertig ist.`,
     nothingMoved: "Nichts verschoben",
     subagentDone: "Der Subagent ist schon fertig.",

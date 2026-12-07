@@ -524,6 +524,7 @@ export const chat: typeof De = {
     inBackground: (description) => `In background: ${description}`,
     since: (elapsed) => `for ${elapsed}`,
     stopNamed: (description) => `Stop ${description}`,
+    moreTasks: (n) => `Show ${n} more`,
     backgroundNote: (tasks) => `Claude reports back in this session once ${tasks === 1 ? "the task" : "a task"} is done.`,
     nothingMoved: "Nothing moved",
     subagentDone: "The subagent has finished already.",
