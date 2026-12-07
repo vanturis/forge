@@ -377,6 +377,10 @@ Security:
     retry: (attempt: number, max: number, overloaded: boolean) =>
       `The session waits for the Claude API, ${overloaded ? "it is overloaded" : "the last request failed"}. Claude Code tries again by itself, attempt ${attempt} of ${max}.`,
     suggestion: (text: string) => `Claude Code suggests as the next message: ${text}. Send it with send_message if the caller wants that.`,
+    interrupted: (source, via) =>
+      `The last turn was not stopped by FORGE but ${source === "session" ? "by another session" : source === "system" ? "by the system, such as a hook, a plugin or a permission check" : via === "terminal" ? "by a person in the terminal" : "by a person in another app, such as the Claude app"}.`,
+    unfinished: (tasks) => `Closed after a restart without finishing: ${tasks}. Claude knows and can start them again.`,
+    settingsNotInEffect: (text) => `Claude Code reports settings that are not in effect: ${text}`,
     usage: (tokens, windows) => `Session usage: ${tokens} tokens${windows ? `, estimated share of the plan: ${windows}` : ""}.`,
     usageWindow: (label, percent) => `${label} ${percent} percent`,
     tokens: (n) => (n >= 1e6 ? `${(n / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })} million` : n >= 1000 ? `${Math.round(n / 1000)} thousand` : String(n)),
@@ -994,6 +998,8 @@ Security:
     idleCompaction: (v: boolean) => `compacting long idle sessions ${on(v)}`,
     promptSuggestions: (v: boolean) => `suggestion for the next message ${on(v)}`,
     autoBackgroundTasks: (v: boolean) => `moving long tasks to the background ${on(v)}`,
+    fullContextWindow: (v: boolean) => `full context window for 1M models ${on(v)}`,
+    bashBackground: (minutes: number) => `background commands run for at most ${minutes} minutes`,
     claudeUpdateOnStart: (v: boolean) => `updating Claude Code when FORGE starts ${on(v)}`,
     idleClose: (m: number) => `idle Claude processes close after ${m} ${m === 1 ? "minute" : "minutes"}`,
     idleOpen: "idle Claude processes stay open",
@@ -1198,6 +1204,6 @@ Security:
     noRate: "Claude isn't producing any tokens right now.",
     unavailable: (error: string | null) => `Usage not available${error ? `: ${error}` : ""}.`,
     loginEnds: (days: number) => `The Claude sign-in ends ${days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}. After that you have to sign in again at the computer.`,
-    window: (label: string, percent: number, reset: string | null, forecast: string) => `${label}: ${percent} percent${reset ? `, resets ${reset}` : ""}. ${forecast}`,
+    window: (label: string, percent: string, reset: string | null, forecast: string) => `${label}: ${percent} percent${reset ? `, resets ${reset}` : ""}. ${forecast}`,
   },
 };

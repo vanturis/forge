@@ -41,7 +41,7 @@ import {
   loginDaysLeft,
 } from "@forge/protocol";
 import type { Db } from "../persistence/db.js";
-import { limitWarning } from "../claude/usage.js";
+import { limitWarning, percentText } from "../claude/usage.js";
 import { resetFromText } from "../sessions/auto-continue.js";
 import type { ProjectManager } from "../projects/project-manager.js";
 import type { SessionService } from "../sessions/session-service.js";
@@ -63,7 +63,7 @@ import { DEFAULT_GEMINI_STT_MODEL, DEFAULT_GEMINI_TTS_MODEL, DEFAULT_GEMINI_VOIC
 import { LiveCallController, type LiveControllerDeps } from "./live-controller.js";
 import type { ChatWindowState } from "../util/chat-windows.js";
 import { asData, PhoneAgent, type PhoneToolset } from "./phone-agent.js";
-import { bestByName, excerptData, nameScore, lastAnswer, openRequest, pendingText, questionTexts } from "./session-info.js";
+import { bestByName, excerptData, nameScore, lastAnswer, openRequest, pendingText, questionTexts, timelineNotes } from "./session-info.js";
 import { DEFAULT_PIN_LIMITS, hashPin, PinGuard, verifyPin, type PinGuardState, type PinLimits } from "./pin-guard.js";
 import { RtpSession } from "./rtp.js";
 import { answerDirection, buildSdp, chooseCodec, parseSdp, PT_PCMA } from "./sdp.js";
@@ -495,6 +495,10 @@ function settingText(s: Settings, key: keyof ForgeSettingsPatch | "alwaysOnTop")
       return m.settings.promptSuggestions(s.promptSuggestions);
     case "autoBackgroundTasks":
       return m.settings.autoBackgroundTasks(s.autoBackgroundTasks);
+    case "fullContextWindow":
+      return m.settings.fullContextWindow(s.fullContextWindow);
+    case "bashBackgroundMinutes":
+      return m.settings.bashBackground(s.bashBackgroundMinutes);
     case "claudeUpdateOnStart":
       return m.settings.claudeUpdateOnStart(s.claudeUpdateOnStart);
     case "idleCloseMinutes":
@@ -1841,6 +1845,7 @@ export class PhoneService {
             s.retry && s.status === "running" ? m.details.retry(s.retry.attempt, s.retry.maxRetries, s.retry.error === "overloaded") : "",
             s.thinkingTokens != null && s.status === "running" && !s.retry ? m.details.thinking(m.details.tokens(s.thinkingTokens), s.thinking === true) : "",
             s.suggestion && s.status === "idle" ? m.details.suggestion(excerptData(s.suggestion, 300)) : "",
+            ...timelineNotes(db, s.id),
           ]
             .filter(Boolean)
             .join("\n");
@@ -3287,7 +3292,7 @@ export class PhoneService {
           const cur = await call("settings.get", {});
           const update: Partial<Settings> = {};
           const changed: Array<keyof ForgeSettingsPatch> = [];
-          const flags = ["sounds", "desktopNotifications", "enterToSend", "autoContinueAfterLimit", "limitWarnings", "idleCompaction", "promptSuggestions", "autoBackgroundTasks", "claudeUpdateOnStart", "updateChecks", "debugLogs", "stripApiKey", "screenshotKey", "uiCompare", "learnTemplates", "askPushOnClose", "usageStats"] as const;
+          const flags = ["sounds", "desktopNotifications", "enterToSend", "autoContinueAfterLimit", "limitWarnings", "idleCompaction", "fullContextWindow", "promptSuggestions", "autoBackgroundTasks", "claudeUpdateOnStart", "updateChecks", "debugLogs", "stripApiKey", "screenshotKey", "uiCompare", "learnTemplates", "askPushOnClose", "usageStats"] as const;
           for (const k of flags) {
             const v = patch[k];
             if (v === undefined) continue;
@@ -3310,6 +3315,10 @@ export class PhoneService {
           if (patch.idleCloseMinutes !== undefined) {
             update.idleCloseMinutes = Math.min(1440, Math.max(0, Math.round(patch.idleCloseMinutes)));
             changed.push("idleCloseMinutes");
+          }
+          if (patch.bashBackgroundMinutes !== undefined) {
+            update.bashBackgroundMinutes = Math.min(120, Math.max(30, Math.round(patch.bashBackgroundMinutes)));
+            changed.push("bashBackgroundMinutes");
           }
           if (patch.longSessionTokens !== undefined) {
             update.longSessionTokens = Math.min(2_000_000, Math.max(0, Math.round(patch.longSessionTokens)));
@@ -3346,7 +3355,7 @@ export class PhoneService {
             update.disabledPolicyRules = patch.policyRuleOn ? off : [...off, rule];
             changed.push("policyRule");
           }
-          if (!changed.length) return `${(["defaultModel", "defaultEffort", "defaultProfile", "defaultProjectDir", ...flags, "updateChannel", "subagentEffort", "idleCloseMinutes", "longSessionTokens", "alwaysOnTop", "colorScheme", "transparency", "policyRule"] as const).map((k) => settingText(cur, k)).join(", ")}.`;
+          if (!changed.length) return `${(["defaultModel", "defaultEffort", "defaultProfile", "defaultProjectDir", ...flags, "updateChannel", "subagentEffort", "idleCloseMinutes", "bashBackgroundMinutes", "longSessionTokens", "alwaysOnTop", "colorScheme", "transparency", "policyRule"] as const).map((k) => settingText(cur, k)).join(", ")}.`;
           const next = await call("settings.update", update);
           return tr().phone.settings.saved(changed.map((k) => settingText(next, k)).join(", "));
         }),
@@ -3661,7 +3670,7 @@ export class PhoneService {
           const loginDays = loginDaysLeft(u);
           const login = loginDays !== null ? um.loginEnds(loginDays) : "";
           if (!u.available || !u.windows.length) return [reached || um.unavailable(u.error ?? null), rate, login].filter(Boolean).join("\n");
-          const windows = u.windows.map((w) => um.window(w.label, Math.round(w.utilization), w.resetsAt ? spokenTime(w.resetsAt) : null, spokenForecast(w)));
+          const windows = u.windows.map((w) => um.window(w.label, percentText(w.utilization), w.resetsAt ? spokenTime(w.resetsAt) : null, spokenForecast(w)));
           return [reached, ...windows, rate, login].filter(Boolean).join("\n");
         }),
     };

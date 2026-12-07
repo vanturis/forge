@@ -58,6 +58,10 @@ export interface LiveSession {
   cliTurn: boolean;
   /** plugins changed while the session worked; they are loaded once its turn has ended */
   reloadPending: boolean;
+  /** system/init named plugins that did not load (plugin_errors); reloaded once after the first turn */
+  pluginsMissing: boolean;
+  /** why Claude Code refused to start (result startup_failure_reason), for the error message at the end */
+  startupFailure: string | null;
 }
 
 /** Statuses in which the CLI may be touching files. */
@@ -129,8 +133,25 @@ export function isAuthFailure(msg: string): boolean {
   return /not logged in|please run \/login|invalid api key|authenticat|oauth token has expired|token has been revoked/i.test(msg);
 }
 
-export function describeRuntimeError(e: unknown): string {
+/**
+ * The error of a failed or ended CLI process in plain words. `startupFailure` is the result's
+ * startup_failure_reason, when Claude Code refused to start.
+ */
+export function describeRuntimeError(e: unknown, startupFailure: string | null = null): string {
   const msg = e instanceof Error ? e.message : String(e);
+  const s = tr().core.sessions;
+  switch (startupFailure) {
+    case "resume_target_not_found":
+      return s.resumeTargetNotFound;
+    case "consumer_terms_review_in_terminal":
+      return s.consumerTermsTerminal;
+    case "consumer_terms_accept_on_web":
+      return s.consumerTermsWeb(/https:\/\/\S+/.exec(msg)?.[0]?.replace(/[).,]+$/, "") ?? null);
+    case "sideload_flags_disabled":
+      return s.sideloadDisabled;
+    case "cli_version_too_old":
+      return s.cliTooOld;
+  }
   if (isAuthFailure(msg)) {
     return tr().core.sessions.authFailed;
   }

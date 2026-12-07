@@ -237,6 +237,12 @@ export const views: typeof De = {
     claudeUpdateOnStartLabel: "Update Claude Code at start",
     claudeUpdateOnStartDescription: "If there is a Claude Code update when FORGE starts, FORGE installs it right away. Until it is done, FORGE stays locked and no session starts. Without network FORGE starts without the update. Later you find updates through the button in the sidebar.",
     autoBackgroundTasksDescription: "Subagents and MCP calls that run longer than about two minutes move to the background. You can keep writing meanwhile, and Claude reports the result once it is there. Takes effect the next time a session starts.",
+    fullContextWindowLabel: "Full context window for 1M models",
+    fullContextWindowDescription:
+      "Claude Code is rolling out compaction at about 400,000 tokens for most models with 1M context. On: sessions compact only shortly before 1M. Every message then sends more history and uses the plan faster. Takes effect the next time a session starts.",
+    bashBackgroundLabel: "Time limit for background commands",
+    bashBackgroundDescription:
+      "How long a shell command may run in the background, such as a dev server or a long build. After that Claude Code stops it. Claude Code uses 30 minutes, more than 2 hours is not possible. Takes effect the next time a session starts.",
     idleCompactionDescription: "Claude Code summarizes a conversation of 200,000 tokens or more after about 54 idle minutes, before the prompt cache expires. That makes the next message cheaper, but the summary uses tokens itself. Takes effect the next time a session starts.",
     idleCloseLabel: "Close idle sessions after",
     idleCloseDescription: "Only ends the Claude process. The session keeps its history and continues with the next message.",

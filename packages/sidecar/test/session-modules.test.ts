@@ -77,6 +77,8 @@ function liveSession(rt: Partial<RuntimeSession> = {}): LiveSession {
     thinkingPublishedAt: 0,
     cliTurn: false,
     reloadPending: false,
+    pluginsMissing: false,
+    startupFailure: null,
   };
   core.live.set(SID, live);
   return live;

@@ -74,6 +74,36 @@ export function bestByName<T>(spoken: string, items: readonly T[], text: (item: 
   return { best: close.length === 1 ? top.item : null, close };
 }
 
+/**
+ * What happened since the last message to the session that FORGE did not do itself: a stop from elsewhere,
+ * tasks an earlier process left unfinished, settings Claude Code could not use. One line each.
+ */
+export function timelineNotes(db: Db, sessionId: string): string[] {
+  const events = db.listEvents(sessionId);
+  let from = 0;
+  for (let i = events.length - 1; i >= 0; i--) {
+    if (events[i]!.body.type === "user.message") {
+      from = i;
+      break;
+    }
+  }
+  const d = tr().phone.details;
+  const unfinished: string[] = [];
+  let stop: Extract<SessionEventBody, { type: "turn.interrupted" }> | null = null;
+  let settings: string | null = null;
+  for (const e of events.slice(from)) {
+    const b = e.body;
+    if (b.type === "turn.interrupted") stop = b;
+    else if (b.type === "background.task" && b.unfinished) unfinished.push(b.description);
+    else if (b.type === "cli.notice" && b.tag === "settings_not_in_effect") settings = b.text;
+  }
+  return [
+    stop ? d.interrupted(stop.source, stop.via) : "",
+    unfinished.length ? d.unfinished(asData(unfinished.join(", "))) : "",
+    settings ? d.settingsNotInEffect(excerptData(settings, 600)) : "",
+  ].filter(Boolean);
+}
+
 export type ApprovalRequest =Extract<SessionEventBody, { type: "approval.request" }>;
 
 export function openRequest(db: Db, sessionId: string): ApprovalRequest | null {

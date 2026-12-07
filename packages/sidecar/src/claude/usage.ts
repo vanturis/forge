@@ -3,7 +3,20 @@ import { language, tr } from "../i18n/index.js";
 
 interface RawWindow {
   utilization?: number | null;
+  /** the same to one decimal (CLI 2.1.335 and later); a blocked account can read just under 100 here */
+  utilization_precise?: number | null;
   resets_at?: string | null;
+}
+
+/** Percent used to one decimal where Claude Code sends it; a reached limit stays at 100. */
+function used(w: RawWindow & { utilization: number }): number {
+  if (w.utilization >= 100 || typeof w.utilization_precise !== "number" || !Number.isFinite(w.utilization_precise)) return clamp(w.utilization);
+  return Math.max(0, Math.min(100, Math.round(w.utilization_precise * 10) / 10));
+}
+
+/** "12,3" (de) or "12.3" (en); whole numbers without a decimal. */
+export function percentText(n: number): string {
+  return n.toLocaleString(localeOf(language()), { maximumFractionDigits: 1 });
 }
 
 /** Only documented windows are shown; codenamed or undocumented keys are ignored on purpose. */
@@ -25,12 +38,12 @@ export function toPlanUsage(raw: unknown): PlanUsage {
   if (limits) {
     for (const [key, label] of known()) {
       const w = limits[key] as RawWindow | null | undefined;
-      if (w && typeof w.utilization === "number") windows.push({ key, label, utilization: clamp(w.utilization), resetsAt: w.resets_at ?? null });
+      if (w && typeof w.utilization === "number") windows.push({ key, label, utilization: used(w as RawWindow & { utilization: number }), resetsAt: w.resets_at ?? null });
     }
     const scoped = Array.isArray(limits.model_scoped) ? (limits.model_scoped as Array<RawWindow & { display_name?: unknown }>) : [];
     for (const m of scoped) {
       if (typeof m.utilization !== "number" || typeof m.display_name !== "string") continue;
-      windows.push({ key: `model:${m.display_name}`, label: tr().core.claude.windowWeekModel(m.display_name), utilization: clamp(m.utilization), resetsAt: m.resets_at ?? null });
+      windows.push({ key: `model:${m.display_name}`, label: tr().core.claude.windowWeekModel(m.display_name), utilization: used(m as RawWindow & { utilization: number }), resetsAt: m.resets_at ?? null });
     }
   }
   return {
@@ -61,7 +74,7 @@ export function describeUsage(usage: PlanUsage, limit: RateLimitState, now = Dat
   if (limit.status === "reached") lines.push(t.limitReached(limit.resetsAt ? at(limit.resetsAt) : null));
   else if (limit.status === "warning") lines.push(t.limitWarning(limit.utilization !== null ? Math.round(limit.utilization) : null, limit.resetsAt ? at(limit.resetsAt) : null));
   if (!u.available || !u.windows.length) lines.push(t.usageUnavailableLine(u.error));
-  for (const w of u.windows) lines.push(t.windowLine(w.label, w.utilization, w.resetsAt ? at(w.resetsAt) : null, forecastText(w, at)));
+  for (const w of u.windows) lines.push(t.windowLine(w.label, percentText(w.utilization), w.resetsAt ? at(w.resetsAt) : null, forecastText(w, at)));
   if (u.windows.length && !u.windows.some((w) => w.forecast)) lines.push(t.noForecast);
   for (const a of u.advice?.slice(0, 3) ?? []) lines.push(t.adviceLine(a.pct, a.title, a.detail));
   if (u.subscriptionType) lines.push(t.subscription(planName(u.subscriptionType, u.rateLimitTier)));

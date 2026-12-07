@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Collapse } from "@/components/ui/collapse";
-import { ArrowUpCircle, BellRing, Brain, ChevronRight, GitCommitHorizontal, GitMerge, HardDrive, Hourglass, Info, ShieldAlert, Shrink, SkipForward, Target, Undo2, Upload, Gauge } from "lucide-react";
+import { ArrowUpCircle, BellRing, Brain, ChevronRight, CircleStop, GitCommitHorizontal, GitMerge, HardDrive, Hourglass, Info, ShieldAlert, Shrink, SkipForward, Target, Undo2, Upload, Gauge } from "lucide-react";
 import { clockTime, cn } from "@/lib/utils";
 import type { NoticeIcon } from "./chat-items";
 import { ChatRow, Guide, HoverTime } from "./ChatRow";
@@ -37,6 +37,7 @@ const ICONS: Record<NoticeIcon, ReactNode> = {
   disk: <HardDrive className={EVENT_ICON} />,
   memory: <Brain className={EVENT_ICON} />,
   goal: <Target className={EVENT_ICON} />,
+  interrupt: <CircleStop className={EVENT_ICON} />,
 };
 
 export function noticeIcon(icon: NoticeIcon): ReactNode {

@@ -61,7 +61,7 @@ export function UsageWindows({ usage }: { usage: PlanUsage }) {
     <div className="space-y-4">
       <LoginExpiryWarning usage={usage} />
       {usage.windows.map((w) => (
-        <Meter key={w.key} label={w.label} value={w.utilization} detail={<WindowDetail w={w} />} toneOf={usageTone} />
+        <Meter key={w.key} label={w.label} value={w.utilization} detail={<WindowDetail w={w} />} toneOf={usageTone} precise />
       ))}
       <UsageAdvice usage={usage} />
       <div className="text-caption text-subtle">{t.usage.fetched(relativeTime(usage.fetchedAt))}</div>

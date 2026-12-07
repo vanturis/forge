@@ -95,6 +95,11 @@ export class RuntimeCatalog {
     return this.runtime.mcpLogin({ cwd: dir, env: sessionEnv(settings.stripApiKey), claudePath }, name);
   }
 
+  /** Canonical names of the models Claude Code offered (claude-opus-5-5), for settings keyed by model. */
+  modelIds(): string[] {
+    return [...new Set((this.initCache?.models ?? []).flatMap((m) => (m.resolvedModel ? [m.resolvedModel] : [])))];
+  }
+
   cliSupports(capability: string): boolean {
     return this.cliCapabilities.includes(capability);
   }

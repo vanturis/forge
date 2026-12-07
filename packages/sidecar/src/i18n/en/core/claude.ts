@@ -24,6 +24,7 @@ export const claude: typeof De = {
 
   // normalize.ts
   truncationMark: "\n[… truncated]",
+  unfinishedTask: (taskType) => (taskType === "local_agent" ? "Subagent" : taskType === "local_workflow" ? "Workflow" : "Background command"),
 
   // diagnostics.ts
   notFound: "not found",

@@ -316,6 +316,10 @@ export const phoneTools: typeof De = {
       limit_warnings: "warnings before the usage limit is reached (badge in the composer, forecast notices, hints to Claude); off only shows a reached limit",
       idle_close_minutes:
         "After how many minutes without activity FORGE closes the Claude process of a session (the session stays); 0 switches this off. Choices in the settings: 15, 30, 60, 120, 240",
+      full_context_window:
+        "Models with 1M context compact only shortly before the full window instead of at about 400000 tokens like Claude Code. Longer sessions, but every request sends more context and uses the plan faster. Takes effect the next time a session starts",
+      bash_background_minutes:
+        "How many minutes a shell command in the background may run before Claude Code stops it, such as a dev server or a long build. 30 to 120, default 30. Takes effect the next time a session starts",
       long_session_tokens:
         "From how many tokens of context FORGE suggests continuing in a new session; 0 switches the hint off. Choices in the settings: 100000, 200000, 400000, 800000",
       claude_update_on_start: "Install a Claude Code update by itself when FORGE starts, before sessions start",

@@ -309,6 +309,30 @@ describe("process closed for being idle", () => {
   });
 });
 
+describe("what newer Claude Code versions report", () => {
+  it("shows how long a background command ran and a task an earlier process left unfinished", () => {
+    seq = 0;
+    const items = buildEventItems([
+      ev({ type: "background.task", taskId: "b1", state: "completed", description: "pnpm build", summary: null, durationMs: 3112 }),
+      ev({ type: "background.task", taskId: "b2", state: "stopped", description: "Hintergrundbefehl", summary: "x", unfinished: true }),
+    ]);
+    expect(items[0]).toMatchObject({ kind: "notice", tone: "success", card: { detail: expect.stringMatching(/pnpm build · (lief|ran) 3 s/) } });
+    expect(items[1]).toMatchObject({ kind: "notice", tone: "warning", card: { title: expect.stringMatching(/Neustart|restart/) } });
+  });
+
+  it("shows a stop from elsewhere and leads a settings warning to the settings", () => {
+    seq = 0;
+    const items = buildEventItems([
+      ev({ type: "turn.interrupted", source: "session", reason: "stop", via: null }),
+      ev({ type: "cli.notice", level: "warning", text: "Some settings did not load", tag: "settings_not_in_effect" }),
+      ev({ type: "cli.notice", level: "warning", text: "Achtung" }),
+    ]);
+    expect(items[0]).toMatchObject({ kind: "notice", card: { icon: "interrupt" } });
+    expect(items[1]).toMatchObject({ card: { action: "settings" } });
+    expect((items[2] as { card: object }).card).not.toHaveProperty("action");
+  });
+});
+
 describe("notifications stored as prompts", () => {
   it("hides task notifications and reminders that older versions stored as user messages", () => {
     seq = 0;

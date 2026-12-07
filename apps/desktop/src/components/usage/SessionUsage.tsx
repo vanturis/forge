@@ -127,7 +127,7 @@ function WindowShare({ w }: { w: SessionUsageWindow }) {
         <div className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: `${Math.min(100, w.share)}%` }} />
       </div>
       <div className="mt-1 text-caption text-subtle">
-        <div>{m.windowDetail(formatTokens(w.tokens), Math.round(w.utilization))}</div>
+        <div>{m.windowDetail(formatTokens(w.tokens), percent(w.utilization))}</div>
         {reset && <div>{reset}</div>}
       </div>
     </div>

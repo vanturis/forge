@@ -1,12 +1,13 @@
 import { memo, type ReactNode } from "react";
-import { AlertTriangle, CheckCircle2, Copy, Info, RotateCcw, ShieldAlert, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, Info, RotateCcw, Settings2, ShieldAlert, XCircle } from "lucide-react";
 import { ELICITATION_TOOL } from "@forge/protocol";
 import { contextItems, copyText } from "@/lib/context-menu";
 import { clockTime, cn, formatDuration, formatTokens } from "@/lib/utils";
 import { useThrottledValue } from "@/lib/timing-hooks";
 import { isInterrupted } from "@/lib/working";
 import { Button } from "@/components/ui/button";
-import type { ChatItem, NoticeIcon } from "./chat-items";
+import type { ChatItem, NoticeAction, NoticeIcon } from "./chat-items";
+import { useUi } from "@/stores/ui";
 import { Markdown, StreamingMarkdown } from "./Markdown";
 import { ApprovalBlock, ToolCard } from "./ToolCard";
 import { ElicitationCard } from "./InteractiveCards";
@@ -112,6 +113,7 @@ export const ItemView = memo(function ItemView({ item, sessionId, live, projectD
             detail={item.card.detail}
             ts={item.ts}
             highlight={FORGE_NOTICES.has(item.card.icon)}
+            action={item.card.action && <NoticeActionButton action={item.card.action} />}
           />
         );
       return (
@@ -129,6 +131,18 @@ export const ItemView = memo(function ItemView({ item, sessionId, live, projectD
       return <HandoffCard body={item.body} ts={item.ts} sessionId={sessionId} />;
   }
 });
+
+function NoticeActionButton({ action }: { action: NoticeAction }) {
+  const openExtensions = useUi((s) => s.openExtensions);
+  switch (action) {
+    case "settings":
+      return (
+        <Button size="sm" variant="outline" onClick={() => openExtensions("hooks")}>
+          <Settings2 className="h-3.5 w-3.5" /> {t.chat.events.openSettings}
+        </Button>
+      );
+  }
+}
 
 function AssistantMessage({ item }: { item: Extract<ChatItem, { kind: "assistant" }> }) {
   const text = useThrottledValue(item.text, item.streaming ? STREAM_RENDER_MS : 0);

@@ -293,6 +293,9 @@ export const phoneTools = {
       auto_continue: "nach einem Nutzungslimit automatisch weitermachen",
       limit_warnings: "Warnungen, bevor das Nutzungslimit erreicht ist (Hinweis im Eingabefeld, Prognose-Hinweise, Hinweise an Claude); aus zeigt nur noch ein erreichtes Limit",
       idle_close_minutes: "nach wie vielen Minuten ohne Aktivität FORGE den Claude-Prozess einer Session schließt (sie bleibt erhalten); 0 schaltet das aus. In den Einstellungen wählbar: 15, 30, 60, 120, 240",
+      full_context_window:
+        "Modelle mit 1M Kontext komprimieren erst kurz vor dem vollen Fenster statt bei etwa 400000 Tokens wie Claude Code. Längere Sessions, aber jede Anfrage schickt mehr Kontext und verbraucht das Abo schneller. Wirkt ab dem nächsten Start einer Session",
+      bash_background_minutes: "wie viele Minuten ein Shell-Befehl im Hintergrund laufen darf, bevor Claude Code ihn stoppt, etwa ein Dev-Server oder ein langer Build. 30 bis 120, Standard 30. Wirkt ab dem nächsten Start einer Session",
       long_session_tokens: "ab wie vielen Tokens Kontext FORGE vorschlägt, in einer neuen Session weiterzumachen; 0 schaltet den Hinweis aus. In den Einstellungen wählbar: 100000, 200000, 400000, 800000",
       claude_update_on_start: "ein Update von Claude Code beim Start von FORGE von selbst installieren, bevor Sessions starten",
       update_checks: "nach Updates von FORGE suchen",

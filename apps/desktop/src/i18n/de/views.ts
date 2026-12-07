@@ -238,6 +238,12 @@ export const views = {
     claudeUpdateOnStartDescription: "Gibt es beim Start von FORGE ein Update von Claude Code, installiert FORGE es sofort. Bis es fertig ist, bleibt FORGE gesperrt und keine Session startet. Ohne Netz startet FORGE ohne Update. Später findest du Updates über den Knopf in der Seitenleiste.",
     autoBackgroundTasksDescription: "Subagenten und MCP-Aufrufe, die länger als etwa zwei Minuten laufen, gehen in den Hintergrund. Du kannst währenddessen weiterschreiben, Claude meldet das Ergebnis, sobald es da ist. Wirkt ab dem nächsten Start einer Session.",
     idleCompactionDescription: "Claude Code fasst ein Gespräch ab 200.000 Tokens nach etwa 54 Minuten Leerlauf zusammen, bevor der Prompt-Cache abläuft. Die nächste Nachricht wird dadurch günstiger, die Zusammenfassung verbraucht aber selbst Tokens. Wirkt ab dem nächsten Start einer Session.",
+    fullContextWindowLabel: "Volles Kontextfenster bei 1M-Modellen",
+    fullContextWindowDescription:
+      "Claude Code führt schrittweise ein, dass die meisten Modelle mit 1M Kontext schon bei etwa 400.000 Tokens komprimieren. An: Sessions komprimieren erst kurz vor 1M. Jede Nachricht schickt dann mehr Verlauf mit und verbraucht das Abo schneller. Wirkt ab dem nächsten Start einer Session.",
+    bashBackgroundLabel: "Zeitlimit für Hintergrund-Befehle",
+    bashBackgroundDescription:
+      "So lange darf ein Shell-Befehl im Hintergrund laufen, etwa ein Dev-Server oder ein langer Build. Danach stoppt Claude Code ihn. Claude Code nimmt 30 Minuten, mehr als 2 Stunden gehen nicht. Wirkt ab dem nächsten Start einer Session.",
     idleCloseLabel: "Untätige Sessions schließen nach",
     idleCloseDescription: "Beendet nur den Claude-Prozess. Die Session bleibt mit Verlauf erhalten und läuft mit der nächsten Nachricht weiter.",
     longSessionLabel: "Lange Sessions melden",

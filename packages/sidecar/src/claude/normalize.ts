@@ -179,12 +179,27 @@ export class Normalizer {
         usage && call && typeof usage.total_tokens === "number"
           ? [{ type: "task.usage", toolUseId: call, tokens: usage.total_tokens, toolUses: num(usage.tool_uses) ?? 0, durationMs: num(usage.duration_ms) ?? 0 }]
           : [];
-      const description = this.backgroundTasks.get(taskId);
+      // Left open by an earlier process (FORGE restarted, the session was closed): this one never saw it start.
+      const unfinished = m.reason === "unfinished_at_resume" || m.reason === "worker_restart";
+      const description = this.backgroundTasks.get(taskId) ?? (unfinished ? tr().core.claude.unfinishedTask(str(m.task_type)) : undefined);
       if (description === undefined) return used;
       this.backgroundTasks.delete(taskId);
       const status = str(m.status);
       const state = status === "completed" ? "completed" : status === "failed" ? "failed" : "stopped";
-      return [{ type: "background.task", taskId, description, state, summary: str(m.summary), toolUseId: call }, ...used];
+      const durationMs = num(m.duration_ms);
+      return [
+        {
+          type: "background.task",
+          taskId,
+          description,
+          state,
+          summary: str(m.summary),
+          toolUseId: call,
+          ...(durationMs !== null ? { durationMs } : {}),
+          ...(unfinished ? { unfinished: true } : {}),
+        },
+        ...used,
+      ];
     }
     if (m.subtype === "permission_denied") return this.autoDenied(m);
     if (m.subtype === "compact_boundary") {
@@ -196,7 +211,8 @@ export class Normalizer {
       const text = str(m.content)?.trim();
       // "info" is for the CLI's transcript view; a notice bound to a tool call is its progress line.
       if (!level || !text || (level === "notice" && m.tool_use_id)) return [];
-      return [{ type: "cli.notice", level, text: text.slice(0, MAX_NOTICE) }];
+      const tag = str(m.tag);
+      return [{ type: "cli.notice", level, text: text.slice(0, MAX_NOTICE), ...(tag ? { tag } : {}) }];
     }
     if (m.subtype === "model_refusal_fallback") {
       const gone = this.retract(m.retracted_message_uuids);

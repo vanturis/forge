@@ -25,7 +25,7 @@ import type {
   Settings,
   TestDbState,
 } from "@forge/protocol";
-import { activeColorScheme, colorSchemes, TRANSPARENCY_LEVELS, IDLE_CLOSE_CHOICES, LANGUAGE_NAMES, LANGUAGES, LONG_SESSION_CHOICES, SUPPORT_LINKS, STATS_PAGE_URL, redactRemoteUrl } from "@forge/protocol";
+import { activeColorScheme, colorSchemes, TRANSPARENCY_LEVELS, IDLE_CLOSE_CHOICES, BASH_BACKGROUND_CHOICES, LANGUAGE_NAMES, LANGUAGES, LONG_SESSION_CHOICES, SUPPORT_LINKS, STATS_PAGE_URL, redactRemoteUrl } from "@forge/protocol";
 import { t } from "@/i18n";
 import { openExternal } from "@/lib/native";
 import { checkInstall, installFromFile, installFull, installUpdate, supportsFullInstall } from "@/lib/app-install";
@@ -148,6 +148,7 @@ const SETTING_TOGGLES: Record<Exclude<BooleanSetting, keyof typeof UNLISTED_SETT
   sounds: { label: t.layout.actions.toggles.sounds, section: "general", keywords: "töne ton sound sounds signal klang audio klingel crew anfrage beitritt doorbell request" },
   autoContinueAfterLimit: { label: t.layout.actions.toggles.autoContinueAfterLimit, section: "claude", keywords: "auto weitermachen nutzungslimit limit reset continue usage" },
   idleCompaction: { label: t.layout.actions.toggles.idleCompaction, section: "claude", keywords: "komprimieren zusammenfassen leerlauf lange session cache tokens compact idle compaction summarize" },
+  fullContextWindow: { label: t.layout.actions.toggles.fullContextWindow, section: "claude", keywords: "kontext kontextfenster 1m million 400k komprimieren autocompact voll fenster opus sonnet context window full compact" },
   promptSuggestions: { label: t.layout.actions.toggles.promptSuggestions, section: "claude", keywords: "vorschlag vorschläge nächste nachricht eingabefeld tab grau prompt suggestion suggestions next message ghost text" },
   autoBackgroundTasks: { label: t.layout.actions.toggles.autoBackgroundTasks, section: "claude", keywords: "hintergrund lange aufgaben subagenten mcp aufruf task warten background long tasks subagents auto" },
   claudeUpdateOnStart: { label: t.layout.actions.toggles.claudeUpdateOnStart, section: "claude", keywords: "claude code update aktualisieren start starten automatisch version cli sperre neueste update on start automatic latest lock" },
@@ -175,6 +176,7 @@ const SETTING_OPTIONS: ReadonlyArray<{ id: string; label: string; section: Setti
   { id: "claude-setup", label: t.layout.actions.options.claudeSetup, section: "claude", keywords: "claude code installieren anmelden login abo update version install subscription" },
   { id: "claude-path", label: t.layout.actions.options.claudePath, section: "claude", keywords: "pfad claude cli executable programm path program" },
   { id: "idle-close", label: t.layout.actions.options.idleClose, section: "claude", keywords: "untätige sessions claude-prozess beenden inaktiv leerlauf timeout automatisch schließen minuten stunden idle close process minutes hours" },
+  { id: "bash-background", label: t.layout.actions.options.bashBackground, section: "claude", keywords: "hintergrund befehl shell bash zeitlimit timeout dev-server build lange laufzeit minuten stunden background command time limit minutes hours" },
   { id: "long-session", label: t.layout.actions.options.longSession, section: "claude", keywords: "lange sessions melden kontext tokens verbrauch limit warnung neue session übergabe fortsetzen long session context usage limit warning new session handoff continue" },
   { id: "phone-setup", label: t.layout.actions.options.phoneSetup, section: "phone", keywords: "telefon einrichten anruf sip gemini openai stimme tischtelefon phone call voice desk phone set up" },
   { id: "phone-numbers", label: t.layout.actions.options.phoneNumbers, section: "phone", keywords: "telefonnummern nummer handy rufnummer erlaubte anrufer benachrichtigung einschalten ausschalten phone numbers mobile allowed callers notification" },
@@ -863,6 +865,14 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
       setting(`idle-close-${m}`, label, icon(Timer), () => void saveSetting(qc, { idleCloseMinutes: m }, label), {
         hint: t.layout.actions.now(idleCloseLabel(settings.idleCloseMinutes)),
         keywords: "untätige sessions claude-prozess beenden inaktiv leerlauf timeout automatisch schließen idle close process inactive automatic",
+      });
+    }
+    for (const m of BASH_BACKGROUND_CHOICES) {
+      if (m === settings.bashBackgroundMinutes) continue;
+      const label = t.layout.actions.bashBackground(idleCloseLabel(m));
+      setting(`bash-background-${m}`, label, icon(Timer), () => void saveSetting(qc, { bashBackgroundMinutes: m }, label), {
+        hint: t.layout.actions.now(idleCloseLabel(settings.bashBackgroundMinutes)),
+        keywords: "hintergrund befehl shell bash zeitlimit timeout dev-server build lange laufzeit stoppen background command time limit long running",
       });
     }
     for (const tokens of LONG_SESSION_CHOICES) {

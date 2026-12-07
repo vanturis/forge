@@ -214,6 +214,24 @@ describe("Normalizer retractions and notices", () => {
     expect(info("notice", { tool_use_id: "t1" })).toEqual([]);
     expect(info("warning", { tool_use_id: "t1" })).toHaveLength(1);
     expect(info("info")).toEqual([]);
+    expect(info("warning", { tag: "settings_not_in_effect" })).toEqual([{ type: "cli.notice", level: "warning", text: "Hinweis", tag: "settings_not_in_effect" }]);
+  });
+
+  // Shapes as CLI 2.1.337 sent them: sleep 3 in the background, then a resume after the process was closed.
+  it("reports how long a shell task ran and tasks an earlier process left unfinished", () => {
+    const n = new Normalizer();
+    n.normalize({ type: "system", subtype: "task_started", task_id: "b1", tool_use_id: "t1", description: "Run short sleep", is_backgrounded: true, task_type: "local_bash" });
+    expect(n.normalize({ type: "system", subtype: "task_notification", task_id: "b1", tool_use_id: "t1", status: "completed", summary: "done", duration_ms: 3112 })).toEqual([
+      { type: "background.task", taskId: "b1", description: "Run short sleep", state: "completed", summary: "done", toolUseId: "t1", durationMs: 3112 },
+    ]);
+    const resumed = new Normalizer();
+    const [left] = resumed.normalize({ type: "system", subtype: "task_notification", task_id: "b2", tool_use_id: "t2", status: "stopped", reason: "unfinished_at_resume", output_file: "", summary: "Background shell command didn't finish" });
+    expect(left).toMatchObject({ type: "background.task", taskId: "b2", state: "stopped", toolUseId: "t2", unfinished: true });
+    expect((left as { description: string }).description).toMatch(/Hintergrundbefehl|Background command/);
+    const [agent] = resumed.normalize({ type: "system", subtype: "task_notification", task_id: "a3", status: "failed", reason: "unfinished_at_resume", task_type: "local_agent", summary: "" });
+    expect(agent).toMatchObject({ state: "failed", description: "Subagent", unfinished: true });
+    // A foreground call this process never saw start stays out of the timeline, as before.
+    expect(resumed.normalize({ type: "system", subtype: "task_notification", task_id: "f4", status: "completed", summary: "" })).toEqual([]);
   });
 
   it("reports lost writes, recalled memories and the state of a goal", () => {

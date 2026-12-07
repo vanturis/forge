@@ -41,7 +41,7 @@ import { UsageSettings } from "@/components/settings/UsageSettings";
 import { MemoryEditor } from "@/components/settings/MemoryEditor";
 import { ScreenshotKeyRow } from "@/components/screenshot/ScreenshotKeyRow";
 import { effortOptions, fromChoice, modelOptions, toChoice } from "@/components/settings/model-options";
-import { idleCloseOptions } from "@/components/settings/idle-close";
+import { bashBackgroundOptions, idleCloseOptions } from "@/components/settings/idle-close";
 import { longSessionOptions } from "@/components/workspace/handoff";
 import { PhoneSettings } from "@/components/settings/PhoneSettings";
 import { BackupSettings } from "@/components/settings/BackupSettings";
@@ -307,6 +307,12 @@ function ClaudeSection({ s, save }: { s: Settings; save: Save }) {
           onChange={(v) => void save({ idleCompaction: v })}
         />
         <SwitchRow
+          label={sv.fullContextWindowLabel}
+          description={sv.fullContextWindowDescription}
+          checked={s.fullContextWindow}
+          onChange={(v) => void save({ fullContextWindow: v })}
+        />
+        <SwitchRow
           label={sv.promptSuggestionsLabel}
           description={sv.promptSuggestionsDescription}
           checked={s.promptSuggestions}
@@ -318,6 +324,15 @@ function ClaudeSection({ s, save }: { s: Settings; save: Save }) {
           checked={s.autoBackgroundTasks}
           onChange={(v) => void save({ autoBackgroundTasks: v })}
         />
+        <Row label={sv.bashBackgroundLabel} description={sv.bashBackgroundDescription}>
+          <Select
+            value={String(s.bashBackgroundMinutes)}
+            onChange={(v) => void save({ bashBackgroundMinutes: Number(v) })}
+            className="w-64"
+            options={bashBackgroundOptions(s.bashBackgroundMinutes)}
+            aria-label={sv.bashBackgroundLabel}
+          />
+        </Row>
         <Row label={sv.idleCloseLabel} description={sv.idleCloseDescription}>
           <Select
             value={String(s.idleCloseMinutes)}

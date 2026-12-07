@@ -22,6 +22,12 @@ export const sessions: typeof De = {
   authFailed: "Claude Code is not signed in or the sign-in is invalid. Sign in again in the settings under Claude Code with \"Sign in with Claude account\".",
   cliTooOld: "This Claude Code version is too old for FORGE. Please update Claude Code (update button in the sidebar).",
   cliNotStarted: "Claude Code CLI could not be started. Check the path in the settings.",
+  resumeTargetNotFound:
+    "Claude Code can no longer find this session's conversation, for example because its transcript was deleted. Send the message again: a new conversation starts here, without the earlier history.",
+  consumerTermsTerminal: "Claude has updated its terms of use. Run claude once in a terminal and answer them there. After that the session starts again.",
+  consumerTermsWeb: (url) => `Claude has updated its terms of use. Accept them on claude.ai${url ? ` (${url})` : ""}. After that the session starts again.`,
+  sideloadDisabled:
+    "Your organization's managed settings forbid own MCP servers and subagents at start (disableSideloadFlags). FORGE brings its tools that way. Ask your admin to allow it for FORGE.",
 
   // approvals.ts
   guardError: "The policy check failed, so the call was denied as a precaution.",

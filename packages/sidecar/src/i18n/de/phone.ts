@@ -378,6 +378,10 @@ Sicherheit:
     retry: (attempt: number, max: number, overloaded: boolean) =>
       `Die Session wartet auf die Claude-API, ${overloaded ? "sie ist überlastet" : "die letzte Anfrage ist fehlgeschlagen"}. Claude Code versucht es von selbst erneut, Versuch ${attempt} von ${max}.`,
     suggestion: (text: string) => `Claude Code schlägt als nächste Nachricht vor: ${text}. Mit send_message schicken, wenn der Anrufer das will.`,
+    interrupted: (source: "user" | "session" | "system", via: "terminal" | "client" | null) =>
+      `Der letzte Durchlauf wurde nicht von FORGE gestoppt, sondern ${source === "session" ? "von einer anderen Session" : source === "system" ? "vom System, etwa einem Hook, einem Plugin oder einer Rechteprüfung" : via === "terminal" ? "von einer Person im Terminal" : "von einer Person in einer anderen App, etwa der Claude-App"}.`,
+    unfinished: (tasks: string) => `Nach einem Neustart geschlossen, ohne fertig zu werden: ${tasks}. Claude weiß davon und kann sie neu starten.`,
+    settingsNotInEffect: (text: string) => `Claude Code meldet Einstellungen, die nicht wirken: ${text}`,
     usage: (tokens: string, windows: string) => `Verbrauch der Session: ${tokens} Tokens${windows ? `, geschätzter Anteil am Abo: ${windows}` : ""}.`,
     usageWindow: (label: string, percent: string) => `${label} ${percent} Prozent`,
     tokens: (n: number) =>
@@ -997,6 +1001,8 @@ Sicherheit:
     idleCompaction: (v: boolean) => `Komprimieren langer Sessions im Leerlauf ${on(v)}`,
     promptSuggestions: (v: boolean) => `Vorschlag für die nächste Nachricht ${on(v)}`,
     autoBackgroundTasks: (v: boolean) => `lange Aufgaben automatisch in den Hintergrund ${on(v)}`,
+    fullContextWindow: (v: boolean) => `volles Kontextfenster bei 1M-Modellen ${on(v)}`,
+    bashBackground: (minutes: number) => `Hintergrund-Befehle laufen höchstens ${minutes} Minuten`,
     claudeUpdateOnStart: (v: boolean) => `Claude Code beim Start von FORGE aktualisieren ${on(v)}`,
     idleClose: (m: number) => `untätige Claude-Prozesse schließen nach ${m} Minuten`,
     idleOpen: "untätige Claude-Prozesse bleiben offen",
@@ -1205,6 +1211,6 @@ Sicherheit:
     noRate: "Gerade gibt Claude keine Tokens aus.",
     unavailable: (error: string | null) => `Nutzung nicht verfügbar${error ? `: ${error}` : ""}.`,
     loginEnds: (days: number) => `Die Anmeldung bei Claude endet ${days === 0 ? "heute" : days === 1 ? "morgen" : `in ${days} Tagen`}. Danach muss man sich am Computer neu anmelden.`,
-    window: (label: string, percent: number, reset: string | null, forecast: string) => `${label}: ${percent} Prozent${reset ? `, zurückgesetzt ${reset}` : ""}. ${forecast}`,
+    window: (label: string, percent: string, reset: string | null, forecast: string) => `${label}: ${percent} Prozent${reset ? `, zurückgesetzt ${reset}` : ""}. ${forecast}`,
   },
 };

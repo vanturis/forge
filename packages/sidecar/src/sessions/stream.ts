@@ -1,4 +1,5 @@
 import type { BackgroundTask } from "@forge/protocol";
+import type { InterruptInfo } from "../claude/runtime.js";
 import type { AutoContinue } from "./auto-continue.js";
 import type { ContextRecovery } from "./context-recovery.js";
 import { isAuthFailure, pruneSeenUuids, type LiveSession } from "./live-session.js";
@@ -61,7 +62,10 @@ export class SessionStream {
     if (m.type === "system" && m.subtype === "init") {
       this.catalog.noteSystemInit(m);
       if (typeof m.permissionMode === "string") this.modes.noteStartMode(id, m.permissionMode);
+      // A plugin Claude Code fetches during a headless first start may load only after a reload (2.1.335).
+      if (Array.isArray(m.plugin_errors) && m.plugin_errors.length) live.pluginsMissing = true;
     }
+    if (m.type === "result" && typeof m.startup_failure_reason === "string") live.startupFailure = m.startup_failure_reason;
     if (m.type === "system" && m.subtype === "status" && typeof m.permissionMode === "string") this.modes.sync(id, m.permissionMode);
     if (this.remote.handleInput(id, live, m)) return;
     if (m.type === "system" && m.subtype === "background_tasks_changed") {
@@ -138,7 +142,8 @@ export class SessionStream {
         if (!wasInterrupt && !body.isError) this.automation.schedule(id);
         this.autoContinue.onTurnResult(id, body, wasInterrupt);
         this.recovery.onTurnResult(id, body, wasInterrupt);
-        if (live.reloadPending) this.reloadWhenIdle(live);
+        if (live.pluginsMissing) this.reloadMissingPlugins(live);
+        else if (live.reloadPending) this.reloadWhenIdle(live);
       }
     }
   }
@@ -157,6 +162,32 @@ export class SessionStream {
       },
       () => {},
     );
+  }
+
+  /**
+   * Plugins that did not load at the start, e.g. fetched in the background by this first start: loaded
+   * once the first turn has ended, even at the cost of the prompt cache, which is small this early.
+   */
+  private reloadMissingPlugins(live: LiveSession) {
+    if (live.closing) return;
+    live.pluginsMissing = false;
+    live.reloadPending = false;
+    void live.rt.reloadPlugins("idle").then(
+      (servers) => {
+        if (servers === "busy") live.pluginsMissing = true;
+        else this.catalog.extensionsChanged(servers);
+      },
+      () => {},
+    );
+  }
+
+  /**
+   * A turn stopped by someone other than FORGE (Interrupt hook). FORGE's own stop reports "user" via
+   * "client" as well; `interrupting` is what tells it apart.
+   */
+  interrupted(id: string, live: LiveSession, info: InterruptInfo) {
+    if (this.core.live.get(id) !== live || live.interrupting || live.closing) return;
+    this.core.record(id, { type: "turn.interrupted", source: info.source, reason: info.reason, via: info.via });
   }
 
   /** A failed API request the CLI sends again: the turn is not stuck, it waits. */
