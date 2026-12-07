@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { appendFile, copyFile, cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { HOOK_EVENTS as SDK_HOOK_EVENTS } from "@anthropic-ai/claude-agent-sdk";
 import { ForgeError, type ConfigDoc, type ConfigDocKind, type ConfigScope, type MemoryFile, type MemoryScope } from "@forge/protocol";
 import { tr } from "../i18n/index.js";
 import { dataDir } from "../util/paths.js";
@@ -242,30 +243,8 @@ export function settingsPath(scope: SettingsScope, projectDir: string | null): s
   return path.join(projectDir, ".claude", scope === "project" ? "settings.json" : "settings.local.json");
 }
 
-const HOOK_EVENTS = new Set([
-  "PreToolUse",
-  "PostToolUse",
-  "PostToolUseFailure",
-  "Notification",
-  "UserPromptSubmit",
-  "SessionStart",
-  "SessionEnd",
-  "Stop",
-  "SubagentStart",
-  "SubagentStop",
-  "PreCompact",
-  "PostCompact",
-  "PermissionRequest",
-  "PermissionDenied",
-  "TaskCreated",
-  "TaskCompleted",
-  "ConfigChange",
-  "CwdChanged",
-  "FileChanged",
-  "InstructionsLoaded",
-  "WorktreeCreate",
-  "WorktreeRemove",
-]);
+// From the SDK, so events added by a newer Claude Code are accepted without touching this file.
+const HOOK_EVENTS = new Set<string>(SDK_HOOK_EVENTS);
 
 /** Structural check of a hooks object: { Event: [{ matcher?, hooks: [{ type, command|... }] }] }. */
 export function validateHooks(value: unknown): string | null {

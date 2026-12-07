@@ -329,7 +329,7 @@ describe("SessionService", () => {
       lastViewed: () => null,
       capture: async (_projectId, url) => {
         captures.push(url);
-        return { data: Buffer.from("jpeg").toString("base64"), mimeType: "image/jpeg", width: 1280, height: 800, cut: false, url };
+        return { data: Buffer.from(`jpeg-${captures.length}`).toString("base64"), mimeType: "image/jpeg", width: 1280, height: 800, cut: false, url };
       },
       settleMs: 0,
     });

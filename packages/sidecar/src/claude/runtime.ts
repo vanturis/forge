@@ -594,7 +594,9 @@ export class AgentSdkRuntime implements ClaudeRuntime {
         if (child) killTree(child);
       },
       setModel: (model) => q.setModel(model),
-      setPermissionMode: (mode) => q.setPermissionMode(mode),
+      setPermissionMode: async (mode) => {
+        await q.setPermissionMode(mode);
+      },
       setEffort: (effort) => q.applyFlagSettings({ effortLevel: effort }),
       reloadPlugins: async (apply) => {
         try {
