@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { Folders } from "lucide-react";
 import { call, keys, useProjects } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
@@ -7,34 +7,48 @@ import { groupKey, groupNames, splitProjects } from "@/lib/project-tree";
 import { cn } from "@/lib/utils";
 import { toast } from "@/stores/toast";
 import { useProjectGroupDialogs } from "@/stores/project-groups";
+import { useProjectFolderDialogs } from "@/stores/project-folders";
 import { useUi } from "@/stores/ui";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/misc";
-import { ListSkeleton } from "@/components/ui/skeleton";
+import { Checkbox, ToggleRow } from "@/components/ui/misc";
+import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { ProjectIcon } from "./ProjectIcon";
+import { MoveList, ProjectFolderDialogs, refreshFolders } from "./ProjectFolderDialogs";
 import { t } from "@/i18n";
 
 const m = t.projects.groups;
+const fm = t.projects.folders;
 const MAX_LENGTH = 60;
 
-async function refresh(qc: QueryClient, projectId?: string) {
-  await qc.invalidateQueries({ queryKey: keys.projects });
-  if (projectId) void qc.invalidateQueries({ queryKey: keys.project(projectId) });
+const refresh = refreshFolders;
+
+/**
+ * Projects in the folder for new projects can take their folder along into the group's folder (or
+ * back out). The user is asked; null: cancelled, otherwise the projects whose folder moves.
+ */
+async function folderChoice(projectIds: string[], group: string | null): Promise<Set<string> | null> {
+  const plan = await call("projects.folderPlan", { projectIds, group }).catch(() => null);
+  if (!plan?.moves.length) return new Set();
+  const answer = await useProjectFolderDialogs.getState().askMove(group, plan.moves);
+  if (answer === "cancel") return null;
+  return new Set(answer === "move" ? plan.moves.filter((mv) => !mv.blocker).map((mv) => mv.projectId) : []);
 }
 
-/** Puts a project into a group (null: out of its group); false when it failed (the toast is shown). */
+/** Puts a project into a group (null: out of its group); false when it failed or was cancelled (a toast tells). */
 export async function setProjectGroup(qc: QueryClient, p: { id: string; name: string }, group: string | null): Promise<boolean> {
+  const move = await folderChoice([p.id], group);
+  if (!move) return false;
   try {
-    const next = await call("projects.update", { projectId: p.id, group });
+    const next = await call("projects.update", { projectId: p.id, group, ...(move.has(p.id) ? { moveFolder: true } : {}) });
     await refresh(qc, p.id);
     if (next.group) useProjectGroupDialogs.getState().removeEmptyGroup(next.group);
-    toast.success(next.group ? m.saved(next.name, next.group) : m.removed(next.name));
+    toast.success(next.group ? m.saved(next.name, next.group) : m.removed(next.name), move.size ? fm.moved(1) : undefined);
     return true;
   } catch (e) {
-    toast.error(m.notSaved, errorMessage(e));
+    toast.error(move.size ? fm.moveFailed : m.notSaved, errorMessage(e));
     return false;
   }
 }
@@ -42,7 +56,9 @@ export async function setProjectGroup(qc: QueryClient, p: { id: string; name: st
 /** Puts several projects into one group with a single toast; false when one of them failed. */
 export async function moveProjectsToGroup(qc: QueryClient, projects: readonly { id: string; name: string }[], group: string): Promise<boolean> {
   if (projects.length === 1) return setProjectGroup(qc, projects[0]!, group);
-  const results = await Promise.allSettled(projects.map((p) => call("projects.update", { projectId: p.id, group })));
+  const move = await folderChoice(projects.map((p) => p.id), group);
+  if (!move) return false;
+  const results = await Promise.allSettled(projects.map((p) => call("projects.update", { projectId: p.id, group, ...(move.has(p.id) ? { moveFolder: true } : {}) })));
   await refresh(qc);
   const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
   if (failed) {
@@ -51,8 +67,29 @@ export async function moveProjectsToGroup(qc: QueryClient, projects: readonly { 
   }
   useProjectGroupDialogs.getState().removeEmptyGroup(group);
   const first = results[0] as PromiseFulfilledResult<{ group: string | null }>;
-  toast.success(m.moved(projects.length, first.value.group ?? group));
+  toast.success(m.moved(projects.length, first.value.group ?? group), move.size ? fm.moved(move.size) : undefined);
   return true;
+}
+
+/** What renaming or dissolving does to the group's folder; loads while a dialog for the group is open. */
+function useGroupFolder(group: string | null) {
+  return useQuery({ queryKey: [...keys.groupFolders, "info", group ?? ""], queryFn: () => call("projects.groupFolderInfo", { group: group! }), enabled: !!group, staleTime: 0, gcTime: 0 });
+}
+
+/** The switch for the group's folder: hidden without folder, off and explained when a project in it is busy. */
+function FolderOption({ info, checked, onChange, label, hint }: { info: ReturnType<typeof useGroupFolder>; checked: boolean; onChange: (v: boolean) => void; label: string; hint: (path: string) => string }) {
+  if (info.isLoading) return <Skeleton className="mt-4 h-9 w-full" />;
+  const d = info.data;
+  if (!d?.exists || !d.path) return null;
+  const blocked = d.moves.filter((mv) => mv.blocker);
+  return (
+    <div className="mt-4 flex flex-col gap-2">
+      <ToggleRow checked={checked && !blocked.length} onChange={onChange} label={label} disabled={blocked.length > 0}>
+        {hint(d.path)}
+      </ToggleRow>
+      {blocked.length > 0 && <MoveList moves={blocked} />}
+    </div>
+  );
 }
 
 /** Assigning, renaming and dissolving groups, wherever they were asked for. */
@@ -64,6 +101,7 @@ export function ProjectGroupDialogs() {
       {s.create && <CreateDialog key={s.create.group ?? ""} group={s.create.group} onClose={s.close} />}
       {s.rename && <RenameDialog key={s.rename} group={s.rename} onClose={s.close} />}
       <DissolveDialog group={s.dissolve} onClose={s.close} />
+      <ProjectFolderDialogs />
     </>
   );
 }
@@ -184,6 +222,21 @@ function CreateDialog({ group, onClose }: { group: string | null; onClose: () =>
 
   const save = async () => {
     if (blocked || busy) return;
+    // A new group gets its folder in the folder for new projects right away.
+    if (group === null && !exists) {
+      setBusy(true);
+      const made = await call("projects.createGroup", { group: name }).then(
+        () => true,
+        (e: unknown) => {
+          toast.error(m.notSaved, errorMessage(e));
+          return false;
+        },
+      );
+      setBusy(false);
+      if (!made) return;
+      void qc.invalidateQueries({ queryKey: keys.groupFolders });
+      void qc.invalidateQueries({ queryKey: keys.untracked });
+    }
     if (chosen.length === 0) {
       useProjectGroupDialogs.getState().addEmptyGroup(name);
       // The new section must be visible: no filter for another group, and the projects page.
@@ -266,13 +319,16 @@ function RenameDialog({ group, onClose }: { group: string; onClose: () => void }
   const qc = useQueryClient();
   const [value, setValue] = useState(group);
   const [busy, setBusy] = useState(false);
+  const [withFolder, setWithFolder] = useState(true);
+  const info = useGroupFolder(group);
   const name = value.trim();
   const blocked = !name || name === group;
+  const moveFolders = withFolder && !!info.data?.exists && !info.data.moves.some((mv) => mv.blocker);
 
   const save = async () => {
     setBusy(true);
     try {
-      await call("projects.renameGroup", { from: group, to: name });
+      await call("projects.renameGroup", { from: group, to: name, moveFolders });
       await refresh(qc);
       // The page filter follows the group to its new name.
       if (useUi.getState().projectGroupFilter === groupKey(group)) useUi.setState({ projectGroupFilter: groupKey(name) });
@@ -312,6 +368,7 @@ function RenameDialog({ group, onClose }: { group: string; onClose: () => void }
           <Input value={value} onChange={(e) => setValue(e.target.value)} maxLength={MAX_LENGTH} autoFocus onFocus={(e) => e.target.select()} />
         </Field>
       </form>
+      <FolderOption info={info} checked={withFolder} onChange={setWithFolder} label={fm.renameFolder} hint={fm.renameFolderHint} />
     </Dialog>
   );
 }
@@ -319,6 +376,10 @@ function RenameDialog({ group, onClose }: { group: string; onClose: () => void }
 function DissolveDialog({ group, onClose }: { group: string | null; onClose: () => void }) {
   const qc = useQueryClient();
   const projects = useProjects();
+  const [withFolder, setWithFolder] = useState(true);
+  const info = useGroupFolder(group);
+  useEffect(() => setWithFolder(true), [group]);
+  const moveFolders = withFolder && !!info.data?.exists && !info.data.moves.some((mv) => mv.blocker);
   const count = group ? (projects.data ?? []).filter((p) => !p.parentId && groupKey(p.group) === groupKey(group)).length : 0;
   return (
     <ConfirmDialog
@@ -330,15 +391,17 @@ function DissolveDialog({ group, onClose }: { group: string | null; onClose: () 
       onConfirm={async () => {
         if (!group) return;
         try {
-          await call("projects.renameGroup", { from: group, to: null });
+          const r = await call("projects.renameGroup", { from: group, to: null, moveFolders });
           await refresh(qc);
           if (useUi.getState().projectGroupFilter === groupKey(group)) useUi.setState({ projectGroupFilter: null });
-          toast.success(m.dissolved(group));
+          toast.success(m.dissolved(group), r.note ?? (moveFolders && info.data?.moves.length ? fm.moved(info.data.moves.length) : undefined));
         } catch (e) {
           toast.error(m.notSaved, errorMessage(e));
           throw e;
         }
       }}
-    />
+    >
+      <FolderOption info={info} checked={withFolder} onChange={setWithFolder} label={fm.dissolveFolder} hint={fm.dissolveFolderHint} />
+    </ConfirmDialog>
   );
 }

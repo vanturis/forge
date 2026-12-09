@@ -21,6 +21,7 @@ import { Db } from "../src/persistence/db.js";
 import { GitEngine } from "../src/git/git.js";
 import { localDate } from "../src/reports/daily-report.js";
 import { ProjectManager } from "../src/projects/project-manager.js";
+import { ProjectFolders } from "../src/projects/project-folders.js";
 import type { SessionService } from "../src/sessions/session-service.js";
 import type { DevServerService } from "../src/devserver/dev-server.js";
 import { tempDir } from "./helpers.js";
@@ -1523,6 +1524,16 @@ describe("PhoneService end to end with a test PBX", () => {
     mkdirSync(path.join(dir, "src"), { recursive: true });
     writeFileSync(path.join(dir, "package.json"), '{ "name": "shop" }');
     db.updateSettings({ defaultProjectDir: t.dir });
+    const folders = new ProjectFolders({
+      db,
+      git: new GitEngine(),
+      projects,
+      root: () => db.getSettings().defaultProjectDir,
+      liveProjects: () => new Set(),
+      devServerRunning: async () => false,
+      claudeDir: path.join(t.dir, ".claude-home"),
+      claudeJson: () => path.join(t.dir, ".claude.json"),
+    });
     const repo = (fullName: string) => ({ fullName, description: null, private: true, updatedAt: "", cloneUrl: `https://github.com/${fullName}.git` });
     rpcResults = {
       "settings.get": () => db.getSettings(),
@@ -1536,8 +1547,21 @@ describe("PhoneService end to end with a test PBX", () => {
       "projects.import": (p: { path: string; gitEnabled: boolean }) => ({ id: "p-imp", name: path.basename(p.path), gitEnabled: p.gitEnabled }),
       "github.publish": (p: { owner?: string }) => ({ url: `https://github.com/${p.owner ?? "me"}/landing` }),
       "projects.clone": () => ({ id: "p-clone", name: "shop-api" }),
-      "projects.update": ({ projectId: id, ...patch }: { projectId: string }) => projects.update(id, patch),
-      "projects.renameGroup": ({ from, to }: { from: string; to: string | null }) => ({ count: projects.renameGroup(from, to) }),
+      // As the handlers do: the folder first, then the group.
+      "projects.update": async ({ projectId: id, moveFolder, ...patch }: { projectId: string; moveFolder?: boolean; group?: string | null }) => {
+        if (moveFolder && patch.group !== undefined) await folders.move(id, patch.group ?? null);
+        return projects.update(id, patch);
+      },
+      "projects.renameGroup": async ({ from, to, moveFolders }: { from: string; to: string | null; moveFolders?: boolean }) => {
+        projects.assertGroup(from);
+        const note = moveFolders ? (to ? (await folders.renameGroup(from, to), null) : await folders.dissolveGroup(from)) : null;
+        return { count: projects.renameGroup(from, to), note };
+      },
+      "projects.folderPlan": (p: { projectIds: string[]; group: string | null }) => folders.plan(p.projectIds, p.group),
+      "projects.groupFolderInfo": (p: { group: string }) => folders.groupInfo(p.group),
+      "projects.createGroup": (p: { group: string }) => folders.createGroup(p.group),
+      "projects.untracked": () => folders.untracked(),
+      "projects.hideFolder": (p: { path: string; hidden: boolean }) => (folders.setHidden(p.path, p.hidden), { ok: true }),
       "projects.removalInfo": () => ({ path: dir, folderExists: true, folderBlocker: null, isWorktree: false, worktrees: 0, githubRepo: "me/shop", githubSignedIn: true, githubCanDelete: true }),
       "projects.remove": () => ({ removed: true, folderDeleted: true, githubDeleted: false }),
       "projects.listFiles": (p: { projectId: string; dir: string }) => projects.listFiles(p.projectId, p.dir),
@@ -1589,7 +1613,11 @@ describe("PhoneService end to end with a test PBX", () => {
     expect(callOf("projects.update")).toMatchObject({ agentsEnabled: false });
     expect(await conv.tools.startSession("shop", "Baue den CSV-Export", { agent: true })).toMatch(/^Fehler: In shop sind parallele Agenten ausgeschaltet\./);
     expect(await conv.tools.project("shop", "settings", { agents: true })).toMatch(/, mit Git\.$/);
-    expect(await conv.tools.project("shop", "group", { group: "Kunde A" })).toBe("shop ist jetzt in der Gruppe Kunde A.");
+    // shop lies in the folder for new projects: moving its folder is asked first.
+    expect(await conv.tools.project("shop", "group", { group: "Kunde A" })).toMatch(/^Rückfrage: .*move_folder true oder false/);
+    expect(projects.get(projectId).group).toBeNull();
+    expect(await conv.tools.project("shop", "group", { group: "Kunde A", moveFolder: false })).toBe("shop ist jetzt in der Gruppe Kunde A.");
+    expect(projects.get(projectId).path).toBe(dir);
     expect(await conv.tools.project("shop", "info")).toMatch(/, mit Git, Gruppe Kunde A\.$/);
     expect(await conv.tools.projects()).toMatch(/^shop, Gruppe Kunde A/m);
     expect(await conv.tools.project("", "rename_group", { group: "kunde a", name: "Kunde B" })).toBe("Die Gruppe Kunde A heißt jetzt Kunde B, 1 Projekt.");
@@ -1597,6 +1625,17 @@ describe("PhoneService end to end with a test PBX", () => {
     expect(await conv.tools.project("", "dissolve_group", { group: "Kunde B" })).toBe("Die Gruppe Kunde B ist aufgelöst. 1 Projekt ist jetzt ohne Gruppe.");
     expect(await conv.tools.project("", "dissolve_group", { group: "Kunde B" })).toMatch(/Es gibt keine Gruppe Kunde B\./);
     expect(projects.get(projectId).group).toBeNull();
+    expect(await conv.tools.project("", "create_group", { name: "Kunde C" })).toBe(`Die Gruppe Kunde C ist angelegt, mit dem Ordner <<<SESSION-DATEN>>>${path.join(t.dir, "Kunde C")}<<<ENDE SESSION-DATEN>>>.`);
+    expect(await conv.tools.project("shop", "group", { group: "Kunde C", moveFolder: true })).toBe("shop ist jetzt in der Gruppe Kunde C. Der Ordner ist mit umgezogen.");
+    expect(projects.get(projectId).path).toBe(path.join(t.dir, "Kunde C", path.basename(dir)));
+    expect(await conv.tools.project("", "dissolve_group", { group: "Kunde C" })).toMatch(/^Rückfrage: /);
+    expect(await conv.tools.project("", "dissolve_group", { group: "Kunde C", moveFolder: true })).toBe("Die Gruppe Kunde C ist aufgelöst. 1 Projekt ist jetzt ohne Gruppe. Der Ordner ist mit umgezogen.");
+    expect(projects.get(projectId).path).toBe(dir);
+    mkdirSync(path.join(t.dir, "liegt-rum"));
+    expect(await conv.tools.project("", "folders")).toContain("liegt-rum");
+    expect(await conv.tools.project("", "hide_folder", { path: "liegt-rum" })).toBe("<<<SESSION-DATEN>>>liegt-rum<<<ENDE SESSION-DATEN>>> ist ausgeblendet.");
+    expect(await conv.tools.project("", "folders")).not.toContain("liegt-rum");
+    expect(await conv.tools.project("", "show_folder", { path: "liegt-rum" })).toContain("wieder angezeigt");
 
     const listing = await conv.tools.files("shop", "list");
     // .forge holds the test command saved above.

@@ -1,11 +1,14 @@
 import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, BookOpen, Blocks, CheckCheck, FileText, FolderMinus, Folders, GitBranch, GitCommitHorizontal, History, ListPlus, PackageSearch, Pencil, PenLine, Server, Sparkles } from "lucide-react";
+import { Archive, BookOpen, Blocks, CheckCheck, FileText, Folder, FolderInput, FolderMinus, FolderPlus, Folders, GitBranch, GitCommitHorizontal, History, ListPlus, PackageSearch, Pencil, PenLine, Server, Sparkles } from "lucide-react";
 import type { ProjectWithStatus } from "@forge/protocol";
 import { call, keys, useArchivedSessions, useKnowledgeStale, useProjects } from "@/lib/queries";
 import { relativeTime } from "@/lib/utils";
 import { knowledgeFixRequest, useUi } from "@/stores/ui";
 import { useProjectGroupDialogs } from "@/stores/project-groups";
+import { useProjectFolderDialogs } from "@/stores/project-folders";
+import { useUntracked } from "@/components/projects/ProjectFolderDialogs";
+import { addUntracked, UNTRACKED_ID, UNTRACKED_KEY } from "@/components/projects/UntrackedFolders";
 import { groupKey, groupProjects } from "@/lib/project-tree";
 import { markKnowledgeChecked } from "@/components/knowledge/knowledge-actions";
 import { refsMissingLabel, staleById } from "@/components/knowledge/knowledge-text";
@@ -62,6 +65,7 @@ export function usePaletteSources(query: string, project: ProjectWithStatus | nu
   const mcp = useQuery({ queryKey: ["mcp", extProjectId ?? "global"], queryFn: () => call("mcp.list", { projectId: extProjectId }), enabled: typed, staleTime: 60_000 });
   const skills = useQuery({ queryKey: ["docs", "skill", extProjectId ?? "global"], queryFn: () => call("config.docs", { kind: "skill", projectId: extProjectId }), enabled: typed });
   const plugins = useQuery({ queryKey: ["plugins"], queryFn: () => call("plugins.catalog", {}), enabled: typed, staleTime: 10 * 60_000 });
+  const untracked = useUntracked(typed);
 
   const entries = useMemo(() => {
     const ui = useUi.getState();
@@ -87,6 +91,41 @@ export function usePaletteSources(query: string, project: ProjectWithStatus | nu
       list.push({ id: `group-add-${g.key}`, group: "Aktionen", label: gm.addTitle(name), keywords: `${keywords} hinzufügen verschieben einordnen add move`, icon: <ListPlus className="h-4 w-4" />, run: () => groups.openCreate(name) });
       list.push({ id: `group-rename-${g.key}`, group: "Aktionen", label: gm.renameNamed(name), keywords: `${keywords} umbenennen rename`, icon: <Pencil className="h-4 w-4" />, run: () => groups.openRename(name) });
       list.push({ id: `group-dissolve-${g.key}`, group: "Aktionen", label: gm.dissolveNamed(name), keywords: `${keywords} auflösen löschen entfernen dissolve delete remove`, icon: <FolderMinus className="h-4 w-4" />, run: () => groups.openDissolve(name) });
+    }
+    const fm = t.projects.folders;
+    for (const p of projects.data ?? []) {
+      if (p.exists || p.parentId) continue;
+      list.push({
+        id: `relocate-${p.id}`,
+        group: "Aktionen",
+        label: fm.paletteMissing(p.name),
+        keywords: `ordner fehlt pfad verschoben neu festlegen zuordnen missing folder path moved relocate ${p.path}`,
+        icon: <FolderInput className="h-4 w-4" />,
+        run: () => useProjectFolderDialogs.getState().openRelocate(p),
+      });
+    }
+    list.push({
+      id: "untracked-folders",
+      group: "Projekte",
+      label: fm.paletteUntracked,
+      keywords: "nicht erfasst ordner projektordner unbekannt hinzufügen ausblenden untracked folders not added unknown",
+      icon: <Folder className="h-4 w-4" />,
+      run: () => {
+        ui.showProjectGroup(null);
+        ui.toggleProjectGroup(UNTRACKED_KEY, false);
+        setTimeout(() => document.getElementById(UNTRACKED_ID)?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
+      },
+    });
+    for (const f of untracked.data?.folders ?? []) {
+      list.push({
+        id: `untracked-${f.path}`,
+        group: "Aktionen",
+        label: fm.paletteAddFolder(f.name),
+        keywords: `nicht erfasst ordner projekt hinzufügen aufnehmen importieren add import folder ${f.path} ${f.group ?? ""}`,
+        hint: f.group ?? undefined,
+        icon: <FolderPlus className="h-4 w-4" />,
+        run: () => void addUntracked(qc, f),
+      });
     }
     for (const s of sessions.data ?? []) {
       list.push({
@@ -223,7 +262,7 @@ export function usePaletteSources(query: string, project: ProjectWithStatus | nu
       });
     }
     return list;
-  }, [projects.data, sessions.data, archived.data, project, branches.data, commits.data, knowledge.data, stale.data, owner, files.data, mcp.data, skills.data, plugins.data, qc]);
+  }, [projects.data, sessions.data, archived.data, project, branches.data, commits.data, knowledge.data, stale.data, owner, files.data, mcp.data, skills.data, plugins.data, untracked.data, qc]);
 
   const pending = [archived, branches, commits, knowledge, files, mcp, skills, plugins].some((q) => q.isLoading);
   return { entries, loading: typed && pending };

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Bot, CalendarDays, Code2, Copy, FileStack, FolderMinus, FolderSearch, Folders, GitBranch, GitCompareArrows, History, Link, MessageSquarePlus, MoreHorizontal, Settings2, Shield, ShieldAlert, ShieldCheck, ShieldHalf, Star, Tag, Trash2 } from "lucide-react";
+import { AlertTriangle, Bot, CalendarDays, Code2, Copy, FileStack, FolderInput, FolderMinus, FolderSearch, Folders, GitBranch, GitCompareArrows, History, Link, MessageSquarePlus, MoreHorizontal, Settings2, Shield, ShieldAlert, ShieldCheck, ShieldHalf, Star, Tag, Trash2 } from "lucide-react";
 import type { ProjectWithStatus } from "@forge/protocol";
 import { call, keys } from "@/lib/queries";
 import { contextItems, copyText } from "@/lib/context-menu";
@@ -11,6 +11,7 @@ import { useUi } from "@/stores/ui";
 import { toast } from "@/stores/toast";
 import { useTemplateDialogs } from "@/stores/templates";
 import { useProjectGroupDialogs } from "@/stores/project-groups";
+import { useProjectFolderDialogs } from "@/stores/project-folders";
 import { useGitRemoteDialog } from "@/stores/git-remote";
 import type { MenuItem } from "@/components/ui/dropdown";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,8 @@ export function ProjectCard({
   };
   // Shared by the context menu and the "…" button so both offer the same actions.
   const menuItems = (): MenuItem[] => [
+    // A worktree's folder is FORGE's own; only a main project gets its folder set again.
+    ...(!p.exists && !p.parentId ? [{ label: t.projects.folders.relocate, icon: <FolderInput className="h-3.5 w-3.5" />, onSelect: () => useProjectFolderDialogs.getState().openRelocate(p) }] : []),
     { label: t.projects.card.newSession, icon: <MessageSquarePlus className="h-3.5 w-3.5" />, onSelect: () => openProject(p.id, null) },
     ...(p.lastSession ? [{ label: t.projects.card.openLastSession, icon: <History className="h-3.5 w-3.5" />, onSelect: () => openProject(p.id, p.lastSession!.id) }] : []),
     { label: t.projects.card.dailyReport, icon: <CalendarDays className="h-3.5 w-3.5" />, onSelect: () => openReport(p.parentId ?? p.id) },
@@ -132,6 +135,14 @@ export function ProjectCard({
               {t.projects.card.tagCount(p.tags.length)}
             </Summary>
           )}
+        </div>
+      )}
+
+      {!p.exists && !p.parentId && (
+        <div className="px-4 pb-3">
+          <Button size="sm" className="w-full" onClick={() => useProjectFolderDialogs.getState().openRelocate(p)}>
+            <FolderInput className="h-3.5 w-3.5" /> {t.projects.folders.relocate}
+          </Button>
         </div>
       )}
 

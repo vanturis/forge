@@ -337,6 +337,8 @@ Security:
       commitFileMany: "files of this commit",
       repoNone: "No GitHub repository",
       repoMany: "GitHub repositories",
+      folderNone: "No folder",
+      folderMany: "Folders",
       pluginNone: "No plugin",
       pluginMany: "plugins",
       missingNone: "No missing project",
@@ -804,6 +806,22 @@ Security:
     whatGroupName: "Error: What should the group be called?",
     groupRenamed: (from: string, to: string, n: number) => `The group ${from} is now called ${to}, ${n} ${n === 1 ? "project" : "projects"}.`,
     groupDissolved: (name: string, n: number) => `The group ${name} is dissolved. ${n} ${n === 1 ? "project is" : "projects are"} now without a group.`,
+    askMoveFolders: (paths: string) =>
+      `Question: this concerns folders in the projects folder (${paths}). Ask the caller whether FORGE should move the folders along, then call the action again with move_folder true or false.`,
+    folderBlocked: (why: string) => `Error: ${why}`,
+    foldersMoved: (n: number) => (n === 1 ? " The folder moved along." : ` ${n} folders moved along.`),
+    folderNote: (note: string) => ` ${note}`,
+    groupCreated: (name: string, path: string | null) => (path ? `The group ${name} is created, with the folder ${path}.` : `The group ${name} is created. Without a projects folder in the settings it has no folder.`),
+    noUntracked: "There are no folders in the projects folder that are not a project yet.",
+    untracked: (list: string) => `Not added: ${list}`,
+    untrackedItem: (name: string, group: string | null, missing: string | null) =>
+      [name, group ? `in group ${group}` : "", missing ? `probably the moved folder of ${missing}` : ""].filter(Boolean).join(", "),
+    missingFolders: (list: string) => ` Without folder: ${list}.`,
+    whichUntracked: "Error: Which folder? Name it as in the list of folders.",
+    folderHidden: (name: string) => `${name} is hidden.`,
+    folderShown: (name: string) => `${name} is shown again.`,
+    relocated: (name: string, path: string) => `${name} is now in ${path}.`,
+    noSuggestion: (name: string) => `Error: I found no matching folder for ${name}. Name the path.`,
   },
 
   files: {

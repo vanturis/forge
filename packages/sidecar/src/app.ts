@@ -51,6 +51,7 @@ import { TemplateLearner } from "./templates/learner.js";
 const SYNC_KEY_SECRET = "sync-key";
 import { Db } from "./persistence/db.js";
 import { ProjectManager } from "./projects/project-manager.js";
+import { ProjectFolders } from "./projects/project-folders.js";
 import { TmpChatCleanup } from "./projects/tmp-chat-cleanup.js";
 import { createHandlers, invokeHandler, type Handlers } from "./rpc/handlers.js";
 import { RpcServer, type Writer } from "./rpc/server.js";
@@ -247,6 +248,16 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     log: (m) => opts.log?.(m),
   });
   sessions.useCrew(crew);
+  const folders = new ProjectFolders({
+    db,
+    git,
+    projects,
+    root: () => db.getSettings().defaultProjectDir,
+    liveProjects: () => new Set(sessions.listLive().map((s) => s.projectId)),
+    devServerRunning: async (projectId) => devServers.isRunning(projectId),
+    claudeDir: claudeHome(),
+    claudeJson: claudeJsonPath,
+  });
   void crew.start().catch((e: unknown) => opts.log?.(`Crew: ${e instanceof Error ? e.message : String(e)}`));
   let handlers: Handlers | null = null;
   phone = new PhoneService({
@@ -495,6 +506,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     testDb,
     knowledge,
     phone,
+    folders,
     github,
     claudeSetup,
     claudeStartUpdate,

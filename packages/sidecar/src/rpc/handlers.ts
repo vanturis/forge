@@ -5,6 +5,7 @@ import { collectDiagnostics } from "../claude/diagnostics.js";
 import type { Db } from "../persistence/db.js";
 import type { GitEngine } from "../git/git.js";
 import type { ProjectManager } from "../projects/project-manager.js";
+import type { ProjectFolders } from "../projects/project-folders.js";
 import type { SessionService } from "../sessions/session-service.js";
 import type { UploadStore } from "../claude/uploads.js";
 import type { UiCompareService } from "../preview/ui-compare.js";
@@ -44,6 +45,8 @@ export interface Services {
   db: Db;
   git: GitEngine;
   projects: ProjectManager;
+  /** group folders, untracked folders, setting a missing project's folder anew */
+  folders: ProjectFolders;
   sessions: SessionService;
   uploads: UploadStore;
   uiCompare: UiCompareService;
@@ -273,7 +276,10 @@ export function createHandlers(s: Services): Handlers {
 
     "projects.list": () => s.projects.list(),
     "projects.get": async ({ projectId }) => s.projects.withStatus(s.projects.get(projectId)),
-    "projects.import": ({ path, gitEnabled }) => s.projects.import(path, null, gitEnabled),
+    "projects.import": async ({ path, gitEnabled, group }) => {
+      const p = await s.projects.import(path, null, gitEnabled);
+      return group ? s.projects.update(p.id, { group }) : p;
+    },
     "projects.inspectFolder": ({ path }) => s.projects.inspectFolder(path),
     "projects.tmpChat": () => s.projects.tmpChat(),
     "projects.create": async ({ github, ...p }) => {
@@ -288,15 +294,37 @@ export function createHandlers(s: Services): Handlers {
       }
     },
     "projects.clone": ({ url, parentDir, dirName }) => s.projects.clone(url, parentDir, dirName),
-    "projects.update": async ({ projectId, ...patch }) => {
+    "projects.update": async ({ projectId, moveFolder, ...patch }) => {
       const before = s.projects.get(projectId);
+      // The folder first: when it cannot move, the group stays as it was.
+      if (moveFolder && patch.group !== undefined && (patch.group ?? null) !== before.group) await s.folders.move(projectId, patch.group ?? null);
       const project = s.projects.update(projectId, patch);
       if (project.profile !== before.profile) await s.sessions.applyProjectProfile(projectId);
       if (project.gitEnabled !== before.gitEnabled) s.sessions.projectGitChanged(projectId, project.gitEnabled);
       if (project.agentsEnabled !== before.agentsEnabled) s.sessions.projectAgentsChanged(projectId, project.agentsEnabled);
       return project;
     },
-    "projects.renameGroup": ({ from, to }) => ({ count: s.projects.renameGroup(from, to) }),
+    "projects.renameGroup": async ({ from, to, moveFolders }) => {
+      // Unknown groups fail before a folder moves.
+      s.projects.assertGroup(from);
+      let note: string | null = null;
+      if (moveFolders) {
+        if (to) await s.folders.renameGroup(from, to);
+        else note = await s.folders.dissolveGroup(from);
+      }
+      return { count: s.projects.renameGroup(from, to), note };
+    },
+    "projects.folderPlan": ({ projectIds, group }) => s.folders.plan(projectIds, group),
+    "projects.groupFolderInfo": ({ group }) => s.folders.groupInfo(group),
+    "projects.groupFolders": () => s.folders.groupFolders(),
+    "projects.createGroup": ({ group }) => s.folders.createGroup(group),
+    "projects.removeEmptyGroup": ({ group }) => s.folders.removeEmptyGroup(group),
+    "projects.untracked": () => s.folders.untracked(),
+    "projects.hideFolder": ({ path, hidden }) => {
+      s.folders.setHidden(path, hidden);
+      return { ok: true };
+    },
+    "projects.relocate": ({ projectId, path }) => s.folders.relocate(projectId, path),
     "projects.removalInfo": ({ projectId }) => removalInfo(projectId, s),
     "projects.remove": ({ projectId, deleteFolder, deleteGitHubRepo }) => removeProject(projectId, { deleteFolder, deleteGitHubRepo }, s),
     "projects.touch": ({ projectId }) => s.projects.touch(projectId),

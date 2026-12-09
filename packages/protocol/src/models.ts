@@ -102,6 +102,29 @@ export const ProjectWithStatus = Project.extend({
 });
 export type ProjectWithStatus = z.infer<typeof ProjectWithStatus>;
 
+/** A project folder that moves into a group folder or back (local only, never synced). */
+export const FolderMove = z.object({
+  projectId: z.string(),
+  name: z.string(),
+  from: z.string(),
+  to: z.string(),
+  /** why it cannot move right now (session, agent, dev server, target taken); null: it can */
+  blocker: z.string().nullable(),
+});
+export type FolderMove = z.infer<typeof FolderMove>;
+
+/** A folder in the folder for new projects (or one of its group folders) that is no FORGE project. */
+export const UntrackedFolder = z.object({
+  name: z.string(),
+  path: z.string(),
+  /** the group whose folder holds it; null: directly in the folder for new projects */
+  group: z.string().nullable(),
+  hasGit: z.boolean(),
+  /** a project whose folder is missing and had the same folder name: probably this one, moved */
+  missingProject: z.object({ id: z.string(), name: z.string() }).nullable(),
+});
+export type UntrackedFolder = z.infer<typeof UntrackedFolder>;
+
 export const SessionStatus = z.enum([
   "starting",
   "running",

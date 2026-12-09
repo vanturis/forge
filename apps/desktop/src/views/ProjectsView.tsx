@@ -1,8 +1,8 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Eye, FolderMinus, FolderPlus, Folders, ListPlus, MoreHorizontal, Pencil, Search, X } from "lucide-react";
 import type { ProjectWithStatus } from "@forge/protocol";
-import { useProjects } from "@/lib/queries";
+import { call, keys, useProjects } from "@/lib/queries";
 import { contextItems } from "@/lib/context-menu";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
@@ -18,6 +18,7 @@ import { AddProjectActions } from "@/components/projects/AddProjectActions";
 import { ProjectCard } from "@/components/projects/ProjectCard";
 import { RemoveProjectDialog } from "@/components/projects/RemoveProjectDialog";
 import { setProjectGroup } from "@/components/projects/ProjectGroupDialogs";
+import { MissingFoldersBanner, UntrackedFolders } from "@/components/projects/UntrackedFolders";
 import { ProjectDragGhost, dropTargetProps, useDropState, useProjectDrag } from "@/components/projects/project-drag";
 import { CardGridSkeleton } from "@/components/ui/skeleton";
 import { groupKey, groupNames, groupProjects, splitProjects, withEmptyGroups, type ProjectGroupSection } from "@/lib/project-tree";
@@ -39,12 +40,24 @@ export function ProjectsView() {
   const openCreate = useProjectGroupDialogs((s) => s.openCreate);
   const draggingGrouped = useProjectDrag((s) => !!s.project?.group);
   const qc = useQueryClient();
+  const groupFolders = useQuery({ queryKey: keys.groupFolders, queryFn: () => call("projects.groupFolders", {}), staleTime: 60_000 });
+  // The folders on disk are read again when the project list changes (structural sharing keeps the
+  // reference while nothing changed), not on every refetch.
+  useEffect(() => {
+    if (projects.data) void qc.invalidateQueries({ queryKey: keys.untracked });
+  }, [projects.data, qc]);
 
   // Agents (worktrees) are shown inside the card of their project, not as projects of their own.
   const { roots, agentsOf } = useMemo(() => splitProjects(projects.data ?? []), [projects.data]);
   const groups = useMemo(() => groupNames(roots), [roots]);
-  // Groups made a moment ago hold no project yet; they stand as empty sections to drag projects into.
-  const pending = useMemo(() => emptyGroups.filter((g) => !groups.some((x) => groupKey(x) === groupKey(g))), [emptyGroups, groups]);
+  // Groups without a project yet (made a moment ago, or a group folder FORGE made) stand as empty sections to drag projects into.
+  const pending = useMemo(() => {
+    const out: string[] = [];
+    for (const g of [...emptyGroups, ...(groupFolders.data?.groups ?? [])]) {
+      if (!groups.some((x) => groupKey(x) === groupKey(g)) && !out.some((x) => groupKey(x) === groupKey(g))) out.push(g);
+    }
+    return out;
+  }, [emptyGroups, groupFolders.data, groups]);
   const grouped = groups.length > 0 || pending.length > 0;
   // A filter for a group that no longer exists (renamed elsewhere, on the phone) shows all again.
   const activeGroup = grouped && groupFilter !== null && (groupFilter === "" || groups.some((g) => groupKey(g) === groupFilter)) ? groupFilter : null;
@@ -126,6 +139,7 @@ export function ProjectsView() {
           ]}
         />
       </div>
+      {projects.isSuccess && filter !== "missing" && <MissingFoldersBanner roots={roots} onShow={() => setFilter("missing")} />}
       {projects.isLoading && <CardGridSkeleton count={6} min={300} gap="gap-3" body={1} label={t.views.projects.loading} />}
       {projects.isError && <ErrorBanner>{t.views.common.projectsLoadFailed}</ErrorBanner>}
       {projects.isSuccess && items.length === 0 && (
@@ -145,10 +159,19 @@ export function ProjectsView() {
       ) : (
         <div className={GRID}>{items.map(card)}</div>
       )}
+      {projects.isSuccess && <UntrackedFolders hide={filtering || activeGroup !== null} />}
       <RemoveProjectDialog project={removing} onClose={() => setRemoving(null)} />
       <ProjectDragGhost />
     </Page>
   );
+}
+
+/** An empty group goes from the page, and its folder from disk when empty. */
+async function removeEmptyGroup(qc: ReturnType<typeof useQueryClient>, name: string) {
+  useProjectGroupDialogs.getState().removeEmptyGroup(name);
+  await call("projects.removeEmptyGroup", { group: name }).catch(() => null);
+  void qc.invalidateQueries({ queryKey: keys.groupFolders });
+  void qc.invalidateQueries({ queryKey: keys.untracked });
 }
 
 function GroupSection({ section, forceOpen, filtered, children }: { section: ProjectGroupSection; forceOpen: boolean; filtered: boolean; children: ReactNode }) {
@@ -156,6 +179,7 @@ function GroupSection({ section, forceOpen, filtered, children }: { section: Pro
   const toggle = useUi((s) => s.toggleProjectGroup);
   const showProjectGroup = useUi((s) => s.showProjectGroup);
   const dialogs = useProjectGroupDialogs();
+  const qc = useQueryClient();
   const drop = useDropState(section.key);
   // An empty group exists only on this screen (or appears while dragging): nothing to fold, rename or filter.
   const empty = section.projects.length === 0;
@@ -167,7 +191,7 @@ function GroupSection({ section, forceOpen, filtered, children }: { section: Pro
   const items = (): MenuItem[] =>
     empty
       ? section.name
-        ? [addProjects, { label: m.removeEmpty, icon: <X className="h-3.5 w-3.5" />, onSelect: () => dialogs.removeEmptyGroup(section.name!) }]
+        ? [addProjects, { label: m.removeEmpty, icon: <X className="h-3.5 w-3.5" />, onSelect: () => void removeEmptyGroup(qc, section.name!) }]
         : []
       : [
           { label: open ? m.collapse : m.expand, icon: <ChevronRight className={cn("h-3.5 w-3.5", open && "rotate-90")} />, onSelect: () => toggle(section.key, open) },

@@ -79,6 +79,11 @@ export class DevServerService {
     return { projectId, status: "stopped", command: null, url: null, startedAt: null, exitCode: null, error: null, effectiveCommand };
   }
 
+  /** A server of the project is up or starting (cheap: no command detection). */
+  isRunning(projectId: string): boolean {
+    return this.starting.has(projectId) || this.servers.get(projectId)?.state.status === "running";
+  }
+
   output(projectId: string): string {
     const r = this.servers.get(projectId);
     return r ? r.log + r.pending : "";

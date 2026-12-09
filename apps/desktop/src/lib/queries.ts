@@ -20,6 +20,10 @@ export const queryClient = new QueryClient({
 
 export const keys = {
   projects: ["projects"] as const,
+  /** folders in the folder for new projects that are no project (read when the projects page opens) */
+  untracked: ["untrackedFolders"] as const,
+  /** groups whose folder FORGE made, also without projects */
+  groupFolders: ["groupFolders"] as const,
   project: (id: string) => ["project", id] as const,
   git: (id: string) => ["git", id] as const,
   diff: (id: string, path: string, staged: boolean) => ["diff", id, path, staged] as const,

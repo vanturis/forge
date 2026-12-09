@@ -397,7 +397,7 @@ function SettingsLink({ onClick }: { onClick: () => void }) {
   );
 }
 
-function FolderInput({ value, onChange, title }: { value: string; onChange: (v: string) => void; title: string }) {
+export function FolderInput({ value, onChange, title }: { value: string; onChange: (v: string) => void; title: string }) {
   return (
     <div className="flex gap-2">
       <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={t.projects.newProject.folderPlaceholder} className="font-mono text-xs" />

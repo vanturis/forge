@@ -338,6 +338,8 @@ Sicherheit:
       commitFileMany: "Dateien dieses Commits",
       repoNone: "Kein GitHub-Repository",
       repoMany: "GitHub-Repositorys",
+      folderNone: "Kein Ordner",
+      folderMany: "Ordner",
       pluginNone: "Kein Plugin",
       pluginMany: "Plugins",
       missingNone: "Kein fehlendes Projekt",
@@ -807,6 +809,22 @@ Sicherheit:
     whatGroupName: "Fehler: Wie soll die Gruppe heißen?",
     groupRenamed: (from: string, to: string, n: number) => `Die Gruppe ${from} heißt jetzt ${to}, ${n} ${n === 1 ? "Projekt" : "Projekte"}.`,
     groupDissolved: (name: string, n: number) => `Die Gruppe ${name} ist aufgelöst. ${n} ${n === 1 ? "Projekt ist" : "Projekte sind"} jetzt ohne Gruppe.`,
+    askMoveFolders: (paths: string) =>
+      `Rückfrage: Das betrifft Ordner im Projektordner (${paths}). Frag den Anrufer, ob FORGE die Ordner mit verschieben soll, und ruf die Aktion dann mit move_folder true oder false noch einmal auf.`,
+    folderBlocked: (why: string) => `Fehler: ${why}`,
+    foldersMoved: (n: number) => (n === 1 ? " Der Ordner ist mit umgezogen." : ` ${n} Ordner sind mit umgezogen.`),
+    folderNote: (note: string) => ` ${note}`,
+    groupCreated: (name: string, path: string | null) => (path ? `Die Gruppe ${name} ist angelegt, mit dem Ordner ${path}.` : `Die Gruppe ${name} ist angelegt. Ohne Projektordner in den Einstellungen gibt es keinen Ordner dazu.`),
+    noUntracked: "Im Projektordner liegen keine Ordner, die noch kein Projekt sind.",
+    untracked: (list: string) => `Nicht erfasst: ${list}`,
+    untrackedItem: (name: string, group: string | null, missing: string | null) =>
+      [name, group ? `in Gruppe ${group}` : "", missing ? `vermutlich der verschobene Ordner von ${missing}` : ""].filter(Boolean).join(", "),
+    missingFolders: (list: string) => ` Ohne Ordner: ${list}.`,
+    whichUntracked: "Fehler: Welcher Ordner? Nenne ihn wie in der Liste von folders.",
+    folderHidden: (name: string) => `${name} ist ausgeblendet.`,
+    folderShown: (name: string) => `${name} wird wieder angezeigt.`,
+    relocated: (name: string, path: string) => `${name} liegt jetzt in ${path}.`,
+    noSuggestion: (name: string) => `Fehler: Für ${name} habe ich keinen passenden Ordner gefunden. Nenne den Pfad.`,
   },
 
   files: {

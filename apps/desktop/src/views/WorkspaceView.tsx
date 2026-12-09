@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useShallow } from "zustand/react/shallow";
-import { Activity, Bot, FolderTree, GitCompare, BookOpen, FileText, FlaskConical, GitBranch, MessageSquare, Settings2, Users } from "lucide-react";
+import { Activity, Bot, FolderInput, FolderTree, GitCompare, BookOpen, FileText, FlaskConical, GitBranch, MessageSquare, Settings2, Users } from "lucide-react";
 import { isTmpChat } from "@forge/protocol";
 import { call, keys, useProject } from "@/lib/queries";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
 import { useUi, workspaceTabsFor, type WorkspaceTab } from "@/stores/ui";
+import { useProjectFolderDialogs } from "@/stores/project-folders";
 import { Badge, EmptyState, ErrorBanner } from "@/components/ui/misc";
+import { Button } from "@/components/ui/button";
 import { TabBar, type TabDef } from "@/components/ui/tabs";
 import { ChatPanel, ChatPanelSkeleton } from "@/components/workspace/ChatPanel";
 import { SplitWorkspace } from "@/components/workspace/SplitView";
@@ -91,7 +93,16 @@ function Workspace({ projectId }: { projectId: string }) {
 
       {!project.exists && (
         <div className="px-4 pt-3">
-          <ErrorBanner title={wv.folderMissingTitle}>
+          <ErrorBanner
+            title={wv.folderMissingTitle}
+            action={
+              !project.parentId && (
+                <Button size="sm" onClick={() => useProjectFolderDialogs.getState().openRelocate(project)}>
+                  <FolderInput className="h-3.5 w-3.5" /> {t.projects.folders.relocate}
+                </Button>
+              )
+            }
+          >
             {wv.folderMissingBody(project.path)}
           </ErrorBanner>
         </div>

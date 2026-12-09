@@ -145,7 +145,25 @@ export interface DevSettingsPatch {
   envFromFile?: string;
 }
 
-export const PROJECT_ACTIONS = ["info", "create", "import", "clone", "remove", "rename", "favorite", "group", "rename_group", "dissolve_group", "settings"] as const;
+export const PROJECT_ACTIONS = [
+  "info",
+  "create",
+  "import",
+  "clone",
+  "remove",
+  "rename",
+  "favorite",
+  "group",
+  "rename_group",
+  "dissolve_group",
+  "create_group",
+  "folders",
+  "add_folder",
+  "hide_folder",
+  "show_folder",
+  "relocate",
+  "settings",
+] as const;
 export type ProjectAction = (typeof PROJECT_ACTIONS)[number];
 
 export interface ProjectOptions extends TargetOptions {
@@ -168,6 +186,8 @@ export interface ProjectOptions extends TargetOptions {
   favorite?: boolean;
   /** group: the group to put the project in ("" takes it out); rename_group, dissolve_group: the existing group */
   group?: string;
+  /** group, rename_group, dissolve_group: the folders move along (true) or stay (false); unset asks first */
+  moveFolder?: boolean;
   profile?: ProfileId;
   /** "" or "default" clears it */
   defaultModel?: string;
@@ -872,6 +892,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
       delete_github_repo: { type: "boolean", optional: true },
       favorite: { type: "boolean", optional: true },
       group: { type: "string", optional: true },
+      move_folder: { type: "boolean", optional: true },
       profile: { type: "string", optional: true, enum: ProfileId.options },
       default_model: { type: "string", optional: true },
       default_effort: { type: "string", optional: true, enum: [...EffortLevel.options, "default"] },
@@ -892,6 +913,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
         deleteGitHubRepo: optBool(a.delete_github_repo),
         favorite: optBool(a.favorite),
         group: opt(a.group),
+        moveFolder: optBool(a.move_folder),
         profile: ProfileId.options.find((x) => x === a.profile),
         defaultModel: opt(a.default_model),
         defaultEffort: [...EffortLevel.options, "default" as const].find((x) => x === a.default_effort),

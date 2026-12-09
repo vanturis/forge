@@ -273,10 +273,15 @@ export class ProjectManager {
     return this.db.listProjects().find((p) => p.id !== exceptId && p.group?.toLowerCase() === lower)?.group ?? name;
   }
 
+  /** Fails for a group no project is in. */
+  assertGroup(name: string) {
+    if (!this.db.listProjects().some((p) => p.group?.toLowerCase() === name.toLowerCase())) throw new ForgeError("NOT_FOUND", tr().system.projects.groupNotFound(name));
+  }
+
   /** Renames group `from` in all its projects (merging into an existing group of that name); null dissolves it. */
   renameGroup(from: string, to: string | null): number {
+    this.assertGroup(from);
     const members = this.db.listProjects().filter((p) => p.group?.toLowerCase() === from.toLowerCase());
-    if (!members.length) throw new ForgeError("NOT_FOUND", tr().system.projects.groupNotFound(from));
     const ids = new Set(members.map((p) => p.id));
     const target = to && (this.db.listProjects().find((p) => !ids.has(p.id) && p.group?.toLowerCase() === to.toLowerCase())?.group ?? to);
     return this.db.renameProjectGroup(from, target);

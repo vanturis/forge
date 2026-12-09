@@ -39,6 +39,7 @@ import {
   activeColorScheme,
   colorSchemes,
   loginDaysLeft,
+  isTmpChat,
 } from "@forge/protocol";
 import type { Db } from "../persistence/db.js";
 import { limitWarning, percentText } from "../claude/usage.js";
@@ -2872,17 +2873,68 @@ export class PhoneService {
             const to = action === "rename_group" ? o?.name?.trim() : null;
             if (to === "" || to === undefined) return pj.whatGroupName;
             const members = this.d.projects.all().filter((x) => x.group?.toLowerCase() === from.toLowerCase());
-            const { count } = await call("projects.renameGroup", { from, to });
+            // Folders move only when the caller said so; unasked FORGE asks first.
+            const info = await call("projects.groupFolderInfo", { group: from });
+            if (info.exists && o?.moveFolder === undefined) return pj.askMoveFolders(asData(info.path ?? ""));
+            const blocked = o?.moveFolder ? info.moves.find((m) => m.blocker) : undefined;
+            if (blocked?.blocker) return pj.folderBlocked(blocked.blocker);
+            const { count, note } = await call("projects.renameGroup", { from, to, moveFolders: o?.moveFolder === true });
             for (const x of members) projectChanged(x.id);
             const name = members[0]?.group ?? from;
-            return to ? pj.groupRenamed(name, to, count) : pj.groupDissolved(name, count);
+            const moved = o?.moveFolder && info.exists ? (to ? pj.foldersMoved(1) : info.moves.length ? pj.foldersMoved(info.moves.length) : "") : "";
+            return `${to ? pj.groupRenamed(name, to, count) : pj.groupDissolved(name, count)}${moved}${note ? pj.folderNote(note) : ""}`;
+          }
+          if (action === "create_group") {
+            const name = o?.name?.trim() || o?.group?.trim();
+            if (!name) return pj.whatGroupName;
+            const r = await call("projects.createGroup", { group: name });
+            return pj.groupCreated(name, r.path ? asData(r.path) : null);
+          }
+          if (action === "folders") {
+            const r = await call("projects.untracked", {});
+            const missing = this.d.projects.all().filter((x) => !x.exists && !x.parentId && !isTmpChat(x));
+            const list = r.folders.map((f) => pj.untrackedItem(f.name, f.group, f.missingProject?.name ?? null)).join("; ");
+            const gone = missing.length ? pj.missingFolders(missing.map((x) => x.name).join(", ")) : "";
+            return `${r.folders.length ? pj.untracked(asData(list)) : pj.noUntracked}${gone}`;
+          }
+          if (action === "add_folder" || action === "hide_folder" || action === "show_folder") {
+            const r = await call("projects.untracked", {});
+            const pool = action === "show_folder" ? r.hidden : r.folders;
+            const needle = (o?.path ?? o?.name ?? "").trim().toLowerCase();
+            if (!needle) return pj.whichUntracked;
+            const f = pickOne(pool, needle, (x) => [x.path.toLowerCase(), x.name.toLowerCase()], { none: tr().phone.common.what.folderNone, many: tr().phone.common.what.folderMany });
+            if (action === "add_folder") {
+              const p = await call("projects.import", { path: f.path, gitEnabled: true, group: f.group });
+              projectChanged(p.id);
+              return pj.imported(p.name, p.gitEnabled, "");
+            }
+            await call("projects.hideFolder", { path: f.path, hidden: action === "hide_folder" });
+            return action === "hide_folder" ? pj.folderHidden(asData(f.name)) : pj.folderShown(asData(f.name));
           }
           const p = target(projectName, o);
+          if (action === "relocate") {
+            let dir = o?.path?.trim();
+            if (!dir) {
+              const r = await call("projects.untracked", {});
+              dir = [...r.folders, ...r.hidden].find((f) => f.missingProject?.id === p.id)?.path;
+              if (!dir) return pj.noSuggestion(p.name);
+            }
+            const next = await call("projects.relocate", { projectId: p.id, path: dir });
+            projectChanged(next.id);
+            return pj.relocated(next.name, asData(next.path));
+          }
           if (action === "group") {
             // A worktree shows under its project's group, so the project is the one that moves.
-            const next = await call("projects.update", { projectId: p.parentId ?? p.id, group: o?.group?.trim() || null });
+            const owner = p.parentId ?? p.id;
+            const group = o?.group?.trim() || null;
+            const plan = await call("projects.folderPlan", { projectIds: [owner], group });
+            const mv = plan.moves[0];
+            if (mv && o?.moveFolder === undefined) return pj.askMoveFolders(asData(`${mv.from} -> ${mv.to}`));
+            if (mv?.blocker && o?.moveFolder) return pj.folderBlocked(mv.blocker);
+            const next = await call("projects.update", { projectId: owner, group, moveFolder: o?.moveFolder === true });
             projectChanged(next.id);
-            return next.group ? pj.grouped(next.name, next.group) : pj.ungrouped(next.name);
+            const moved = mv && o?.moveFolder ? pj.foldersMoved(1) : "";
+            return `${next.group ? pj.grouped(next.name, next.group) : pj.ungrouped(next.name)}${moved}`;
           }
           if (action === "info") return pj.info(p.name, !!p.favorite, !!p.parentId, projectText(p));
           if (action === "remove") {

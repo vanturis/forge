@@ -75,6 +75,8 @@ import {
   SessionUsage,
   Project,
   ProjectGroup,
+  FolderMove,
+  UntrackedFolder,
   ProjectTag,
   ProjectWithStatus,
   PullRequest,
@@ -352,7 +354,11 @@ export const methods = {
   "projects.list": { params: empty, result: z.array(ProjectWithStatus) },
   "projects.get": { params: projectRef, result: ProjectWithStatus },
   /** gitEnabled is ignored for a folder that already has a .git: such a folder is always imported with git. */
-  "projects.import": { params: z.object({ path: z.string().min(1).max(4096), gitEnabled: z.boolean().default(true) }), result: Project },
+  "projects.import": {
+    /** group: the new project starts in it (a folder found in a group folder) */
+    params: z.object({ path: z.string().min(1).max(4096), gitEnabled: z.boolean().default(true), group: ProjectGroup.nullable().optional() }),
+    result: Project,
+  },
   /** What the import dialog shows before importing; a missing or unreadable folder is no error, just no git. */
   "projects.inspectFolder": { params: z.object({ path: z.string().min(1).max(4096) }), result: z.object({ hasGit: z.boolean() }) },
   /** The project behind temporary chats, in the subfolder tmp of the folder for new projects, or of FORGE's data folder when none is set; made on first use. */
@@ -391,14 +397,45 @@ export const methods = {
       devCommand: z.string().max(500).nullable().optional(),
       gitEnabled: z.boolean().optional(),
       agentsEnabled: z.boolean().optional(),
+      /** with a group change: the folder moves into the group's folder (or back), see projects.folderPlan */
+      moveFolder: z.boolean().optional(),
     }),
     result: Project,
   },
-  /** Renames a group in every project that has it; `to: null` dissolves it (the projects stay, without group). */
+  /**
+   * Renames a group in every project that has it; `to: null` dissolves it (the projects stay, without group).
+   * moveFolders: the group's folder is renamed, on dissolving its projects go back into the folder for new projects.
+   */
   "projects.renameGroup": {
-    params: z.object({ from: ProjectGroup, to: ProjectGroup.nullable() }),
-    result: z.object({ count: z.number().int() }),
+    params: z.object({ from: ProjectGroup, to: ProjectGroup.nullable(), moveFolders: z.boolean().default(false) }),
+    /** note: the group folder stayed (other folders still inside) */
+    result: z.object({ count: z.number().int(), note: z.string().nullable().optional() }),
   },
+  /** Which folders putting these projects into the group (null: out of their group) would move; only projects in the folder for new projects. */
+  "projects.folderPlan": {
+    params: z.object({ projectIds: z.array(z.string()).max(500), group: ProjectGroup.nullable() }),
+    result: z.object({ root: z.string().nullable(), moves: z.array(FolderMove) }),
+  },
+  /** The group's folder and the projects in it (what renaming or dissolving would move). */
+  "projects.groupFolderInfo": {
+    params: z.object({ group: ProjectGroup }),
+    result: z.object({ path: z.string().nullable(), exists: z.boolean(), moves: z.array(FolderMove) }),
+  },
+  /** Groups whose folder FORGE made and that still exists; groups without projects show as empty sections. */
+  "projects.groupFolders": { params: empty, result: z.object({ root: z.string().nullable(), groups: z.array(z.string()) }) },
+  /** Makes the group's folder in the folder for new projects; path null when none is set. */
+  "projects.createGroup": { params: z.object({ group: ProjectGroup }), result: z.object({ path: z.string().nullable() }) },
+  /** Forgets a group without projects; its folder goes when empty. */
+  "projects.removeEmptyGroup": { params: z.object({ group: ProjectGroup }), result: z.object({ removed: z.boolean() }) },
+  /** Folders in the folder for new projects and its group folders that are no project ("Nicht erfasst"). */
+  "projects.untracked": {
+    params: empty,
+    result: z.object({ root: z.string().nullable(), folders: z.array(UntrackedFolder), hidden: z.array(UntrackedFolder) }),
+  },
+  /** Leaves a folder out of "Nicht erfasst" (kept on this computer) or shows it again. */
+  "projects.hideFolder": { params: z.object({ path: z.string().min(1).max(4096), hidden: z.boolean() }), result: z.object({ ok: z.boolean() }) },
+  /** Sets the folder of a project anew (moved outside FORGE); sessions and Claude's transcripts follow. */
+  "projects.relocate": { params: projectRef.extend({ path: z.string().min(1).max(4096) }), result: Project },
   "projects.removalInfo": { params: projectRef, result: ProjectRemovalInfo },
   "projects.remove": {
     params: projectRef.extend({ deleteFolder: z.boolean().default(false), deleteGitHubRepo: z.boolean().default(false) }),

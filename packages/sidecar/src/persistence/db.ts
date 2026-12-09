@@ -1078,6 +1078,34 @@ export class Db {
       .run(...(Object.values(cols) as Array<string | number | null>), id);
   }
 
+  /** The project's folder moved (group folder, or set again after it went missing). */
+  setProjectPath(id: string, path: string, pathKey: string) {
+    this.sql.prepare("UPDATE projects SET path = ?, path_key = ? WHERE id = ?").run(path, pathKey, id);
+  }
+
+  /** Working directories of all sessions; a moved project folder takes its sessions along. */
+  listSessionCwds(): Array<{ id: string; cwd: string }> {
+    return this.sql.prepare("SELECT id, cwd FROM sessions").all() as Array<{ id: string; cwd: string }>;
+  }
+
+  setSessionCwd(id: string, cwd: string) {
+    this.sql.prepare("UPDATE sessions SET cwd = ? WHERE id = ?").run(cwd, id);
+  }
+
+  /**
+   * Lists kept on this computer only, beside the settings but not part of them (never synced):
+   * groupFolders (groups whose folder FORGE made) and hiddenFolders (folders left out of "Nicht erfasst").
+   */
+  getLocalList(key: "groupFolders" | "hiddenFolders"): string[] {
+    const r = this.stmt("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined;
+    const v = r ? (JSON.parse(r.value) as unknown) : [];
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  }
+
+  setLocalList(key: "groupFolders" | "hiddenFolders", values: string[]) {
+    this.stmt("INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, JSON.stringify(values));
+  }
+
   /** Sets `to` for every project in group `from` (any case); null takes them out of it. Returns how many. */
   renameProjectGroup(from: string, to: string | null): number {
     return Number(this.sql.prepare("UPDATE projects SET group_name = ? WHERE lower(group_name) = lower(?)").run(to, from).changes);
