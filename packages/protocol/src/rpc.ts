@@ -416,6 +416,16 @@ export const methods = {
     params: z.object({ projectIds: z.array(z.string()).max(500), group: ProjectGroup.nullable() }),
     result: z.object({ root: z.string().nullable(), moves: z.array(FolderMove) }),
   },
+  /** Projects of the group (null: of all groups) whose folder is not yet in the group's folder. */
+  "projects.sortFoldersPlan": {
+    params: z.object({ group: ProjectGroup.nullable() }),
+    result: z.object({ root: z.string().nullable(), moves: z.array(FolderMove) }),
+  },
+  /** Moves the folders of these projects into the folders of their groups; failures are listed, the rest moves. */
+  "projects.sortFolders": {
+    params: z.object({ projectIds: z.array(z.string()).max(500) }),
+    result: z.object({ moved: z.number().int(), failed: z.array(z.object({ projectId: z.string(), name: z.string(), error: z.string() })) }),
+  },
   /** The group's folder and the projects in it (what renaming or dissolving would move). */
   "projects.groupFolderInfo": {
     params: z.object({ group: ProjectGroup }),

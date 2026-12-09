@@ -1559,6 +1559,8 @@ describe("PhoneService end to end with a test PBX", () => {
       },
       "projects.folderPlan": (p: { projectIds: string[]; group: string | null }) => folders.plan(p.projectIds, p.group),
       "projects.groupFolderInfo": (p: { group: string }) => folders.groupInfo(p.group),
+      "projects.sortFoldersPlan": (p: { group: string | null }) => folders.sortPlan(p.group),
+      "projects.sortFolders": (p: { projectIds: string[] }) => folders.sort(p.projectIds),
       "projects.createGroup": (p: { group: string }) => folders.createGroup(p.group),
       "projects.untracked": () => folders.untracked(),
       "projects.hideFolder": (p: { path: string; hidden: boolean }) => (folders.setHidden(p.path, p.hidden), { ok: true }),
@@ -1630,6 +1632,15 @@ describe("PhoneService end to end with a test PBX", () => {
     expect(projects.get(projectId).path).toBe(path.join(t.dir, "Kunde C", path.basename(dir)));
     expect(await conv.tools.project("", "dissolve_group", { group: "Kunde C" })).toMatch(/^Rückfrage: /);
     expect(await conv.tools.project("", "dissolve_group", { group: "Kunde C", moveFolder: true })).toBe("Die Gruppe Kunde C ist aufgelöst. 1 Projekt ist jetzt ohne Gruppe. Der Ordner ist mit umgezogen.");
+    expect(projects.get(projectId).path).toBe(dir);
+    // Already in a group, folder still outside: sort_folders asks, then moves.
+    projects.update(projectId, { group: "Kunde D" });
+    expect(await conv.tools.project("", "sort_folders")).toMatch(/^Rückfrage: Diese Ordner würden verschoben: .*Kunde D/);
+    expect(projects.get(projectId).path).toBe(dir);
+    expect(await conv.tools.project("", "sort_folders", { moveFolder: true })).toBe("Ein Ordner ist jetzt im Gruppenordner.");
+    expect(projects.get(projectId).path).toBe(path.join(t.dir, "Kunde D", path.basename(dir)));
+    expect(await conv.tools.project("", "sort_folders", { group: "Kunde D" })).toMatch(/^Alle Projektordner liegen schon/);
+    expect(await conv.tools.project("", "dissolve_group", { group: "Kunde D", moveFolder: true })).toMatch(/aufgelöst/);
     expect(projects.get(projectId).path).toBe(dir);
     mkdirSync(path.join(t.dir, "liegt-rum"));
     expect(await conv.tools.project("", "folders")).toContain("liegt-rum");

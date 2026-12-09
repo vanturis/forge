@@ -157,6 +157,7 @@ export const PROJECT_ACTIONS = [
   "rename_group",
   "dissolve_group",
   "create_group",
+  "sort_folders",
   "folders",
   "add_folder",
   "hide_folder",

@@ -9,6 +9,7 @@ const callMock = vi.fn();
 vi.mock("@/lib/rpc", async (orig) => ({ ...(await orig<typeof RpcModuleNs>()), rpc: { call: (...a: unknown[]) => callMock(...a), subscribe: () => () => {} } }));
 
 const { ProjectGroupDialogs, setProjectGroup } = await import("./ProjectGroupDialogs");
+const { sortGroupFolders } = await import("./ProjectFolderDialogs");
 const { useProjectFolderDialogs } = await import("@/stores/project-folders");
 const { useProjectGroupDialogs } = await import("@/stores/project-groups");
 
@@ -42,6 +43,8 @@ beforeEach(() => {
   callMock.mockReset();
   callMock.mockImplementation(async (method: string, params: Record<string, unknown>) => {
     if (method === "projects.folderPlan") return { root: "D:\\Coding", moves };
+    if (method === "projects.sortFoldersPlan") return { root: "D:\\Coding", moves };
+    if (method === "projects.sortFolders") return { moved: (params.projectIds as string[]).length, failed: [] };
     if (method === "projects.update") return { id: params.projectId, name: "shop", group: params.group };
     if (method === "projects.list") return [{ id: "shop", name: "shop", group: "Alt", parentId: null, exists: true }];
     if (method === "projects.groupFolderInfo") return groupInfo;
@@ -123,6 +126,38 @@ describe("moving folders with the group", () => {
     await waitFor(() => expect(calls("projects.renameGroup")).toHaveLength(2));
     expect(calls("projects.renameGroup")[1]).toEqual({ from: "Alt", to: "Neu", moveFolders: false });
     expect(toggle).toBeTruthy();
+  });
+});
+
+describe("sorting folders into their group folders", () => {
+  it("asks with the list and moves only the folders that are free", async () => {
+    moves = [move(), move({ projectId: "api", name: "api", from: "D:\\Coding\\api", to: "D:\\Coding\\Kunde A\\api", blocker: "In api läuft noch eine Sitzung." })];
+    setup();
+    let done: Promise<void> = Promise.resolve();
+    act(() => {
+      done = sortGroupFolders(qc, null);
+    });
+    expect(await screen.findByText("2 Ordner einsortieren?")).toBeTruthy();
+    // Only moving or not: the group stays as it is anyway.
+    expect(screen.queryByRole("button", { name: "Nur Gruppe ändern" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Verschieben" }));
+    await done;
+    expect(calls("projects.sortFoldersPlan")).toEqual([{ group: null }]);
+    expect(calls("projects.sortFolders")).toEqual([{ projectIds: ["shop"] }]);
+  });
+
+  it("moves nothing when cancelled or when nothing is left to sort", async () => {
+    setup();
+    await sortGroupFolders(qc, "Kunde A");
+    expect(calls("projects.sortFolders")).toEqual([]);
+    moves = [move()];
+    let done: Promise<void> = Promise.resolve();
+    act(() => {
+      done = sortGroupFolders(qc, "Kunde A");
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Abbrechen" }));
+    await done;
+    expect(calls("projects.sortFolders")).toEqual([]);
   });
 });
 

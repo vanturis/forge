@@ -196,6 +196,34 @@ describe("group folders", () => {
     expect(pm.get(b.id).path).toBe(path.join(root, "b"));
   });
 
+  it("sorts the folders of projects already in a group into their group folders", async () => {
+    const a = await project("a");
+    const b = await project("b");
+    const c = await project("c");
+    const d = await project("d", path.join(t.dir, "Anderswo"));
+    pm.update(a.id, { group: "Kunde A" });
+    pm.update(b.id, { group: "Kunde B" });
+    pm.update(d.id, { group: "Kunde A" });
+    live.add(b.id);
+
+    const one = await folders.sortPlan("kunde a");
+    expect(one.moves.map((mv) => [mv.name, mv.to])).toEqual([["a", path.join(root, "Kunde A", "a")]]);
+    const all = await folders.sortPlan(null);
+    expect(all.moves.map((mv) => [mv.name, mv.blocker !== null])).toEqual([
+      ["a", false],
+      ["b", true],
+    ]);
+
+    const r = await folders.sort([a.id, b.id, c.id]);
+    expect(r.moved).toBe(1);
+    expect(r.failed.map((f) => f.name)).toEqual(["b"]);
+    expect(pm.get(a.id).path).toBe(path.join(root, "Kunde A", "a"));
+    expect(pm.get(b.id).path).toBe(path.join(root, "b"));
+    expect(pm.get(c.id).path).toBe(path.join(root, "c"));
+    // Already in place: nothing left to sort for that group.
+    expect((await folders.sortPlan("Kunde A")).moves).toEqual([]);
+  });
+
   it("repairs git worktrees inside the moved folder", async () => {
     const dir = path.join(root, "repo");
     mkdirSync(dir);

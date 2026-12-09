@@ -44,33 +44,56 @@ export async function relocateProject(qc: QueryClient, p: { id: string; name: st
   }
 }
 
+/**
+ * Folders of projects already in a group (null: in any group) go into their group folders, after
+ * the same question with the list of what moves where.
+ */
+export async function sortGroupFolders(qc: QueryClient, group: string | null) {
+  try {
+    const plan = await call("projects.sortFoldersPlan", { group });
+    if (!plan.moves.length) {
+      toast.info(m.sortNothing);
+      return;
+    }
+    const answer = await useProjectFolderDialogs.getState().askMove(group, plan.moves, "sort");
+    if (answer !== "move") return;
+    const r = await call("projects.sortFolders", { projectIds: plan.moves.filter((mv) => !mv.blocker).map((mv) => mv.projectId) });
+    await refreshFolders(qc);
+    if (r.failed.length) toast.error(m.sortFailed(r.failed.length), r.failed.map((f) => `${f.name}: ${f.error}`).join("\n"));
+    if (r.moved) toast.success(m.moved(r.moved));
+  } catch (e) {
+    toast.error(m.moveFailed, errorMessage(e));
+  }
+}
+
 /** The question before a folder moves, and setting the folder of a missing project. */
 export function ProjectFolderDialogs() {
   const ask = useProjectFolderDialogs((s) => s.ask);
   const relocate = useProjectFolderDialogs((s) => s.relocate);
   return (
     <>
-      {ask && <FolderMoveDialog group={ask.group} moves={ask.moves} />}
+      {ask && <FolderMoveDialog mode={ask.mode} group={ask.group} moves={ask.moves} />}
       {relocate && <RelocateDialog key={relocate.id} project={relocate} />}
     </>
   );
 }
 
-function FolderMoveDialog({ group, moves }: { group: string | null; moves: FolderMove[] }) {
+function FolderMoveDialog({ mode, group, moves }: { mode: "assign" | "sort"; group: string | null; moves: FolderMove[] }) {
   const answer = useProjectFolderDialogs((s) => s.answer);
   const movable = moves.filter((mv) => !mv.blocker).length;
+  const sort = mode === "sort";
   return (
     <Dialog
       open
       onOpenChange={(o) => !o && answer("cancel")}
-      title={m.moveTitle(moves.length)}
-      description={group ? m.moveIntoGroup(group, moves.length) : m.moveOutOfGroup(moves.length)}
+      title={sort ? m.sortTitle(moves.length) : m.moveTitle(moves.length)}
+      description={sort ? m.sortDescription(group) : group ? m.moveIntoGroup(group, moves.length) : m.moveOutOfGroup(moves.length)}
       footer={
         <>
           <Button variant="ghost" className="mr-auto" onClick={() => answer("cancel")}>
             {m.cancel}
           </Button>
-          <Button onClick={() => answer("keep")}>{m.groupOnly}</Button>
+          {!sort && <Button onClick={() => answer("keep")}>{m.groupOnly}</Button>}
           <Button variant="primary" disabled={movable === 0} onClick={() => answer("move")} autoFocus>
             {m.move}
           </Button>
@@ -78,7 +101,7 @@ function FolderMoveDialog({ group, moves }: { group: string | null; moves: Folde
       }
     >
       <MoveList moves={moves} />
-      {movable < moves.length && <p className="mt-2 text-caption text-subtle">{m.blockedNote}</p>}
+      {movable < moves.length && <p className="mt-2 text-caption text-subtle">{sort ? m.sortBlockedNote : m.blockedNote}</p>}
     </Dialog>
   );
 }

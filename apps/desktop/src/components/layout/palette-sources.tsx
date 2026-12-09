@@ -7,7 +7,7 @@ import { relativeTime } from "@/lib/utils";
 import { knowledgeFixRequest, useUi } from "@/stores/ui";
 import { useProjectGroupDialogs } from "@/stores/project-groups";
 import { useProjectFolderDialogs } from "@/stores/project-folders";
-import { useUntracked } from "@/components/projects/ProjectFolderDialogs";
+import { sortGroupFolders, useUntracked } from "@/components/projects/ProjectFolderDialogs";
 import { addUntracked, UNTRACKED_ID, UNTRACKED_KEY } from "@/components/projects/UntrackedFolders";
 import { groupKey, groupProjects } from "@/lib/project-tree";
 import { markKnowledgeChecked } from "@/components/knowledge/knowledge-actions";
@@ -89,6 +89,7 @@ export function usePaletteSources(query: string, project: ProjectWithStatus | nu
       const keywords = `gruppe kunde projektgruppe group client customer ${g.projects.map((p) => p.name).join(" ")}`;
       list.push({ id: `group-${g.key}`, group: "Projekte", label: gm.showNamed(name), keywords, hint: gm.count(g.projects.length), icon: <Folders className="h-4 w-4" />, run: () => ui.showProjectGroup(groupKey(name)) });
       list.push({ id: `group-add-${g.key}`, group: "Aktionen", label: gm.addTitle(name), keywords: `${keywords} hinzufügen verschieben einordnen add move`, icon: <ListPlus className="h-4 w-4" />, run: () => groups.openCreate(name) });
+      list.push({ id: `group-sort-${g.key}`, group: "Aktionen", label: t.projects.folders.sortNamed(name), keywords: `${keywords} ordner verschieben einsortieren gruppenordner folder move sort`, icon: <FolderInput className="h-4 w-4" />, run: () => void sortGroupFolders(qc, name) });
       list.push({ id: `group-rename-${g.key}`, group: "Aktionen", label: gm.renameNamed(name), keywords: `${keywords} umbenennen rename`, icon: <Pencil className="h-4 w-4" />, run: () => groups.openRename(name) });
       list.push({ id: `group-dissolve-${g.key}`, group: "Aktionen", label: gm.dissolveNamed(name), keywords: `${keywords} auflösen löschen entfernen dissolve delete remove`, icon: <FolderMinus className="h-4 w-4" />, run: () => groups.openDissolve(name) });
     }
@@ -102,6 +103,16 @@ export function usePaletteSources(query: string, project: ProjectWithStatus | nu
         keywords: `ordner fehlt pfad verschoben neu festlegen zuordnen missing folder path moved relocate ${p.path}`,
         icon: <FolderInput className="h-4 w-4" />,
         run: () => useProjectFolderDialogs.getState().openRelocate(p),
+      });
+    }
+    if ((projects.data ?? []).some((p) => p.group)) {
+      list.push({
+        id: "sort-group-folders",
+        group: "Aktionen",
+        label: fm.sortAll,
+        keywords: "ordner gruppenordner verschieben einsortieren alle gruppen projektordner folder group folders move sort all",
+        icon: <FolderInput className="h-4 w-4" />,
+        run: () => void sortGroupFolders(qc, null),
       });
     }
     list.push({

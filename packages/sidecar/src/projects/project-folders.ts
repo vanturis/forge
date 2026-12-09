@@ -179,6 +179,39 @@ export class ProjectFolders {
     return this.d.projects.get(projectId);
   }
 
+  /**
+   * Projects already in a group whose folder still lies outside the group's folder (in the folder for
+   * new projects or another group's folder). `group`: only that group; null: all groups.
+   */
+  async sortPlan(group: string | null): Promise<{ root: string | null; moves: FolderMove[] }> {
+    const root = this.root();
+    if (!root) return { root: null, moves: [] };
+    const members = this.d.projects
+      .all()
+      .filter((p) => !p.parentId && p.group && (!group || p.group.toLowerCase() === group.toLowerCase()))
+      .sort((a, b) => a.group!.localeCompare(b.group!) || a.name.localeCompare(b.name));
+    const moves: FolderMove[] = [];
+    for (const p of members) moves.push(...(await this.plan([p.id], p.group)).moves);
+    return { root, moves };
+  }
+
+  /** Moves each project's folder into its group's folder; one that fails does not stop the others. */
+  async sort(projectIds: string[]): Promise<{ moved: number; failed: Array<{ projectId: string; name: string; error: string }> }> {
+    let moved = 0;
+    const failed: Array<{ projectId: string; name: string; error: string }> = [];
+    for (const id of projectIds) {
+      const p = this.d.projects.get(id);
+      if (!p.group) continue;
+      const before = p.path;
+      try {
+        if ((await this.move(id, p.group)).path !== before) moved++;
+      } catch (e) {
+        failed.push({ projectId: id, name: p.name, error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+    return { moved, failed };
+  }
+
   private async moveDir(from: string, to: string) {
     try {
       await rename(from, to);

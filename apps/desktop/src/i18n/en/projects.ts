@@ -235,6 +235,17 @@ export const projects: typeof De = {
     cancel: "Cancel",
     moved: (n) => (n === 1 ? "Folder moved" : `${n} folders moved`),
     moveFailed: "Folder not moved",
+    sort: "Move folders into the group folder",
+    sortAll: "Sort folders of all groups",
+    sortNamed: (group) => `Move folders of ${group} into the group folder`,
+    sortTitle: (n) => (n === 1 ? "Sort the folder in?" : `Sort ${n} folders in?`),
+    sortDescription: (group) =>
+      group
+        ? `These projects are in ${group}, but their folder is still outside the group folder. FORGE moves them and updates the paths.`
+        : "These projects are in a group, but their folder is still outside the group folder. FORGE moves them and updates the paths.",
+    sortBlockedNote: "Blocked folders stay where they are.",
+    sortNothing: "All folders are already in their group folders.",
+    sortFailed: (n) => (n === 1 ? "One folder was not moved" : `${n} folders were not moved`),
     renameFolder: "Rename the group folder too",
     renameFolderHint: (path) => `Renames ${path} and updates the paths of the projects in it.`,
     dissolveFolder: "Move the projects back into the default projects folder",

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Eye, FolderMinus, FolderPlus, Folders, ListPlus, MoreHorizontal, Pencil, Search, X } from "lucide-react";
+import { ChevronRight, Eye, FolderInput, FolderMinus, FolderPlus, Folders, ListPlus, MoreHorizontal, Pencil, Search, X } from "lucide-react";
 import type { ProjectWithStatus } from "@forge/protocol";
 import { call, keys, useProjects } from "@/lib/queries";
 import { contextItems } from "@/lib/context-menu";
@@ -19,6 +19,7 @@ import { ProjectCard } from "@/components/projects/ProjectCard";
 import { RemoveProjectDialog } from "@/components/projects/RemoveProjectDialog";
 import { setProjectGroup } from "@/components/projects/ProjectGroupDialogs";
 import { MissingFoldersBanner, UntrackedFolders } from "@/components/projects/UntrackedFolders";
+import { sortGroupFolders } from "@/components/projects/ProjectFolderDialogs";
 import { ProjectDragGhost, dropTargetProps, useDropState, useProjectDrag } from "@/components/projects/project-drag";
 import { CardGridSkeleton } from "@/components/ui/skeleton";
 import { groupKey, groupNames, groupProjects, splitProjects, withEmptyGroups, type ProjectGroupSection } from "@/lib/project-tree";
@@ -201,6 +202,8 @@ function GroupSection({ section, forceOpen, filtered, children }: { section: Pro
           ...(section.name
             ? [
                 addProjects,
+                { label: t.projects.folders.sort, icon: <FolderInput className="h-3.5 w-3.5" />, onSelect: () => void sortGroupFolders(qc, section.name) },
+                { label: t.projects.folders.sortAll, icon: <FolderInput className="h-3.5 w-3.5" />, onSelect: () => void sortGroupFolders(qc, null) },
                 { label: m.rename, icon: <Pencil className="h-3.5 w-3.5" />, onSelect: () => dialogs.openRename(section.name!) },
                 { label: m.dissolve, icon: <FolderMinus className="h-3.5 w-3.5" />, danger: true, onSelect: () => dialogs.openDissolve(section.name!) },
               ]

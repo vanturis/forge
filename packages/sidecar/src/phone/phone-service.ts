@@ -2890,6 +2890,18 @@ export class PhoneService {
             const r = await call("projects.createGroup", { group: name });
             return pj.groupCreated(name, r.path ? asData(r.path) : null);
           }
+          if (action === "sort_folders") {
+            const group = o?.group?.trim() || null;
+            const plan = await call("projects.sortFoldersPlan", { group });
+            if (!plan.moves.length) return pj.sortNothing;
+            const list = plan.moves.map((mv) => (mv.blocker ? `${mv.name} (${mv.blocker})` : `${mv.name} -> ${mv.to}`)).join("; ");
+            if (o?.moveFolder !== true) return pj.sortAsk(asData(list));
+            const ids = plan.moves.filter((mv) => !mv.blocker).map((mv) => mv.projectId);
+            const r = await call("projects.sortFolders", { projectIds: ids });
+            for (const id of ids) projectChanged(id);
+            const skipped = [...plan.moves.filter((mv) => mv.blocker).map((mv) => `${mv.name} (${mv.blocker})`), ...r.failed.map((f) => `${f.name} (${f.error})`)];
+            return `${pj.sorted(r.moved)}${skipped.length ? pj.sortFailed(asData(skipped.join("; "))) : ""}`;
+          }
           if (action === "folders") {
             const r = await call("projects.untracked", {});
             const missing = this.d.projects.all().filter((x) => !x.exists && !x.parentId && !isTmpChat(x));

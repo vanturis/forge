@@ -316,6 +316,8 @@ export function createHandlers(s: Services): Handlers {
     },
     "projects.folderPlan": ({ projectIds, group }) => s.folders.plan(projectIds, group),
     "projects.groupFolderInfo": ({ group }) => s.folders.groupInfo(group),
+    "projects.sortFoldersPlan": ({ group }) => s.folders.sortPlan(group),
+    "projects.sortFolders": ({ projectIds }) => s.folders.sort(projectIds),
     "projects.groupFolders": () => s.folders.groupFolders(),
     "projects.createGroup": ({ group }) => s.folders.createGroup(group),
     "projects.removeEmptyGroup": ({ group }) => s.folders.removeEmptyGroup(group),

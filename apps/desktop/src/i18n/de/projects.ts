@@ -235,6 +235,17 @@ export const projects = {
     cancel: "Abbrechen",
     moved: (n: number) => (n === 1 ? "Ordner verschoben" : `${n} Ordner verschoben`),
     moveFailed: "Ordner nicht verschoben",
+    sort: "Ordner in Gruppenordner verschieben",
+    sortAll: "Ordner aller Gruppen einsortieren",
+    sortNamed: (group: string) => `Ordner von ${group} in den Gruppenordner verschieben`,
+    sortTitle: (n: number) => (n === 1 ? "Ordner einsortieren?" : `${n} Ordner einsortieren?`),
+    sortDescription: (group: string | null) =>
+      group
+        ? `Diese Projekte sind in ${group}, ihr Ordner liegt aber noch außerhalb des Gruppenordners. FORGE verschiebt sie und passt die Pfade an.`
+        : "Diese Projekte sind in einer Gruppe, ihr Ordner liegt aber noch außerhalb des Gruppenordners. FORGE verschiebt sie und passt die Pfade an.",
+    sortBlockedNote: "Gesperrte Ordner bleiben, wo sie sind.",
+    sortNothing: "Alle Ordner liegen schon in ihren Gruppenordnern.",
+    sortFailed: (n: number) => (n === 1 ? "Ein Ordner wurde nicht verschoben" : `${n} Ordner wurden nicht verschoben`),
     renameFolder: "Gruppenordner mit umbenennen",
     renameFolderHint: (path: string) => `Benennt ${path} um und passt die Pfade der Projekte darin an.`,
     dissolveFolder: "Projekte zurück in den Standard-Projektordner verschieben",

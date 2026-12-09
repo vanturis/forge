@@ -102,6 +102,8 @@ export const PHONE_TOOL_FOR: Partial<Record<MethodName, string>> = {
   "projects.renameGroup": "project",
   "projects.folderPlan": "project",
   "projects.groupFolderInfo": "project",
+  "projects.sortFoldersPlan": "project",
+  "projects.sortFolders": "project",
   "projects.createGroup": "project",
   "projects.untracked": "project",
   "projects.hideFolder": "project",
