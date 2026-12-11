@@ -9,8 +9,9 @@
   --color-backdrop: #0b0b0c;
   --color-bg: #131314;
   --color-sidebar: #19191a;
-  /* the sidebar panel of the shell; translucent with the transparency setting (lib/design.ts), other bg-sidebar panels stay solid */
+  /* the floating panels of the shell (sidebar, main area, chat window); translucent with the transparency setting (lib/design.ts) */
   --color-shell-side: var(--color-sidebar);
+  --color-shell-main: var(--color-bg);
   --color-surface: #19191a;
   --color-surface-2: #202022;
   --color-surface-3: #29292b;

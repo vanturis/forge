@@ -163,7 +163,7 @@ function Shell() {
         <ErrorBoundary>
           <Sidebar />
         </ErrorBoundary>
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-bg shadow-sm">
+        <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-shell-main shadow-sm">
           <ErrorBoundary>
             <InstallRepairBanner />
           </ErrorBoundary>

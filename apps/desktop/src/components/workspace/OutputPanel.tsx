@@ -26,7 +26,7 @@ export function OutputPanel({ projectId, embedded = false }: { projectId: string
   const v = useVirtualizer({ count: events.length, getScrollElement: () => scrollRef.current, estimateSize: () => 18, overscan: 20 });
 
   return (
-    <div className={embedded ? "flex h-full flex-col" : "flex h-56 shrink-0 flex-col border-t border-border bg-bg"}>
+    <div className={embedded ? "flex h-full flex-col" : "flex h-56 shrink-0 flex-col border-t border-border"}>
       <div className={embedded ? "hidden" : "flex h-8 shrink-0 items-center gap-2 border-b border-border px-3 text-xs"}>
         <span className="font-medium">{t.workspace.output.title}</span>
         <span className="text-subtle">{t.workspace.output.events(events.length)}</span>

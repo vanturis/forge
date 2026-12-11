@@ -21,7 +21,7 @@ export const settings = {
     deleteText: "Das lässt sich nicht rückgängig machen. War es gewählt, gilt danach wieder das Schema FORGE.",
     windowTitle: "Fenster",
     transparencyLabel: "Transparenz",
-    transparencyDescription: "Der Desktop scheint weichgezeichnet durch den Hintergrund der Fenster. Text, Flächen und Bedienelemente bleiben deckend.",
+    transparencyDescription: "Der Desktop scheint weichgezeichnet durch Fenster, Seitenleiste und Chat. Text, Karten und Bedienelemente bleiben deckend.",
     levels: { off: "Aus", light: "Leicht", medium: "Mittel", strong: "Stark" },
     syncOn: "Farbschema, eigene Schemata und Transparenz gleicht FORGE über GitHub mit deinen anderen PCs ab.",
     syncOff: "Mit der Synchronisierung über GitHub gelten Farbschema, eigene Schemata und Transparenz auch auf deinen anderen PCs.",

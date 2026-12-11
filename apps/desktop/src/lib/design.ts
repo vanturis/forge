@@ -125,9 +125,12 @@ function paint(scheme: ColorScheme, transparency: Transparency) {
   const base = tokens ?? OWN_TOKENS;
   if (look) {
     root.style.setProperty("--color-backdrop", withAlpha(base["--color-backdrop"]!, look.backdrop));
-    if (look.side < 1) root.style.setProperty("--color-shell-side", withAlpha(base["--color-sidebar"]!, look.side));
-    else root.style.removeProperty("--color-shell-side");
-  } else root.style.removeProperty("--color-shell-side");
+    root.style.setProperty("--color-shell-side", withAlpha(base["--color-sidebar"]!, look.panel));
+    root.style.setProperty("--color-shell-main", withAlpha(base["--color-bg"]!, look.panel));
+  } else {
+    root.style.removeProperty("--color-shell-side");
+    root.style.removeProperty("--color-shell-main");
+  }
   if (isLightScheme(scheme)) root.dataset.tone = "light";
   else delete root.dataset.tone;
   window.dispatchEvent(new Event(DESIGN_EVENT));
@@ -149,12 +152,16 @@ function storedScheme(): ColorScheme {
   return SCHEME_PRESETS[0]!;
 }
 
-/** How solid the window's backdrop and the sidebar are painted per step; the main area and everything on it stay solid. */
-const TRANSPARENCY_LOOK: Record<Transparency, { backdrop: number; side: number } | null> = {
+/**
+ * How solid the window's backdrop and the floating panels (sidebar, main area, chat window) are painted per
+ * step. The panels stay a little more solid than the backdrop, so text on them keeps its contrast; cards,
+ * menus and the composer on them stay solid.
+ */
+const TRANSPARENCY_LOOK: Record<Transparency, { backdrop: number; panel: number } | null> = {
   off: null,
-  light: { backdrop: 0.8, side: 1 },
-  medium: { backdrop: 0.55, side: 0.9 },
-  strong: { backdrop: 0.3, side: 0.7 },
+  light: { backdrop: 0.8, panel: 0.85 },
+  medium: { backdrop: 0.55, panel: 0.7 },
+  strong: { backdrop: 0.3, panel: 0.5 },
 };
 
 const TRANSPARENCY_KEY = "forge.transparency";

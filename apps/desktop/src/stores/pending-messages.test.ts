@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionEvent } from "@forge/protocol";
-import { PENDING_MAX_AGE_MS, usePendingMessages } from "./pending-messages";
+import { DELIVERED_GRACE_MS, PENDING_MAX_AGE_MS, usePendingMessages } from "./pending-messages";
 
 const user = (seq: number, text: string): SessionEvent => ({ seq, sessionId: "s", ts: "t", body: { type: "user.message", text } });
 const list = (key: string) => usePendingMessages.getState().pending[key] ?? [];
@@ -45,5 +45,27 @@ describe("pending messages", () => {
     vi.advanceTimersByTime(PENDING_MAX_AGE_MS + 1);
     st.settle("s2", []);
     expect(list("s2")).toHaveLength(0);
+  });
+
+  it("drops a delivered message whose real text came out different (shortened by the sidecar)", () => {
+    const st = usePendingMessages.getState();
+    const long = st.add("s", { text: "sehr langer Text", files: [], afterSeq: 4 });
+    st.add("s", { text: "noch unterwegs", files: [], afterSeq: 4 });
+    st.settle("s", [user(5, "sehr lang … gekürzt")]);
+    expect(list("s")).toHaveLength(2);
+    st.delivered("s", long);
+    st.settle("s", [user(5, "sehr lang … gekürzt")]);
+    expect(list("s").map((m) => m.text)).toEqual(["noch unterwegs"]);
+  });
+
+  it("drops a delivered message after the grace time even without its event", () => {
+    vi.useFakeTimers();
+    const st = usePendingMessages.getState();
+    const id = st.add("s", { text: "Hallo", files: [], afterSeq: 0 });
+    st.delivered("s", id);
+    vi.advanceTimersByTime(DELIVERED_GRACE_MS - 1);
+    expect(list("s")).toHaveLength(1);
+    vi.advanceTimersByTime(2);
+    expect(list("s")).toHaveLength(0);
   });
 });

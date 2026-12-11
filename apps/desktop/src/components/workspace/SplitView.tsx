@@ -85,12 +85,19 @@ export function SplitWorkspace({ projectId, children }: { projectId: string; chi
         {cells.length > 1 && <SplitControlBar projectId={projectId} />}
         {hidden.length > 0 && <HiddenPanes panes={hidden} />}
         <div
-          className={cn("grid min-h-0 flex-1", cells.length > 1 && "gap-px bg-border")}
+          className={cn("grid min-h-0 flex-1", cells.length > 1 && "gap-px")}
           style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows.length}, minmax(0, 1fr))` }}
         >
           {cells.map((c, i) => (
             // Keyed by area, so it keeps its state when the grid rearranges around it. A container, so headers fit their area.
-            <div key={c.key} data-split-area={c.key} className="@container relative min-h-0 min-w-0 overflow-hidden bg-bg" style={{ gridColumn: `span ${spans[i] ?? cols}` }}>
+            // No background of its own: the main panel shows through (translucent with the transparency setting),
+            // and the outline draws the line in the gap between areas.
+            <div
+              key={c.key}
+              data-split-area={c.key}
+              className={cn("@container relative min-h-0 min-w-0 overflow-hidden", cells.length > 1 && "outline outline-border")}
+              style={{ gridColumn: `span ${spans[i] ?? cols}` }}
+            >
               {c.node}
               {drag?.moved && drag.from === c.key && <div aria-hidden className="pointer-events-none absolute inset-0 z-30 bg-bg/60" />}
               {drag?.over === c.key && (

@@ -141,7 +141,7 @@ function ImagePreview({ url, size, path }: { url: string; size: number; path: st
   }, [url]);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-auto bg-bg">
+      <div className="min-h-0 flex-1 overflow-auto">
         {broken ? (
           <div className="flex h-full items-center justify-center p-6 text-small text-muted">{t.workspace.filePreview.broken}</div>
         ) : (

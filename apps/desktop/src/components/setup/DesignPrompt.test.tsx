@@ -62,13 +62,15 @@ describe("design notice after the update", () => {
     expect(token("--color-bg")).toBe("#13141d");
     expect(JSON.parse(localStorage.getItem("forge.design")!).id).toBe("vampire");
 
-    // Transparency comes in steps, "Leicht" is the default. The backdrop between the panels turns translucent, the rest stays solid.
+    // Transparency comes in steps, "Leicht" is the default. The backdrop and the panels of the shell turn translucent, the tokens themselves stay solid.
     expect(screen.getByRole("radio", { name: "Leicht" }).getAttribute("aria-checked")).toBe("true");
     await waitFor(() => expect(token("--color-backdrop")).toBe("#0b0c12cc"));
+    expect(token("--color-shell-main")).toBe("#13141dd9");
     fireEvent.click(screen.getByRole("radio", { name: "Stark" }));
     await waitFor(() => expect(calls("settings.update")).toContainEqual({ transparency: "strong" }));
     await waitFor(() => expect(token("--color-backdrop")).toBe("#0b0c124d"));
-    expect(token("--color-shell-side")).toBe("#191a26b3");
+    expect(token("--color-shell-side")).toBe("#191a2680");
+    expect(token("--color-shell-main")).toBe("#13141d80");
     expect(token("--color-bg")).toBe("#13141d");
 
     fireEvent.click(screen.getByRole("button", { name: "Fertig" }));

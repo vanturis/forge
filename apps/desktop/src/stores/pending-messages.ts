@@ -12,6 +12,8 @@ export interface PendingMessage {
   /** last seq of the buffer when it was sent; the real event comes after it */
   afterSeq: number;
   sentAt: number;
+  /** the sidecar took it: the real message is recorded, even if its text came out different (shortened) */
+  delivered?: boolean;
 }
 
 interface PendingState {
@@ -21,12 +23,19 @@ interface PendingState {
   remove: (key: string, id: number) => void;
   /** a started session got its id: its pending message moves over */
   move: (from: string, to: string) => void;
+  /** the send call went through; such a message no longer waits for an exact text match */
+  delivered: (key: string, id: number) => void;
   /** drops what the buffer now has as real events (same text, after the recorded seq), and very old ones */
   settle: (key: string, events: readonly SessionEvent[]) => void;
 }
 
 /** Held back messages (sent while Claude works) can take a while; after this they are dropped anyway. */
 export const PENDING_MAX_AGE_MS = 10 * 60_000;
+/**
+ * The sidecar records the message before the send call returns, so a delivered placeholder only bridges
+ * the moment until the event is in the buffer. After this it goes even if nothing matched it.
+ */
+export const DELIVERED_GRACE_MS = 15_000;
 
 let nextId = 1;
 const norm = (t: string) => t.replace(/\s+/g, " ").trim();
@@ -55,18 +64,29 @@ export const usePendingMessages = create<PendingState>((set, get) => ({
       pending[to] = [...(pending[to] ?? []), ...moving.map((m) => ({ ...m, afterSeq: 0 }))];
       return { pending };
     }),
+  delivered: (key, id) => {
+    if (!get().pending[key]?.some((m) => m.id === id)) return;
+    set((s) => ({ pending: { ...s.pending, [key]: s.pending[key]!.map((m) => (m.id === id ? { ...m, delivered: true } : m)) } }));
+    setTimeout(() => get().remove(key, id), DELIVERED_GRACE_MS);
+  },
   settle: (key, events) => {
     const list = get().pending[key];
     if (!list?.length) return;
     const now = Date.now();
     const used = new Set<number>();
-    const keep = list.filter((m) => {
-      if (now - m.sentAt > PENDING_MAX_AGE_MS) return false;
-      const hit = events.find((e) => e.seq > m.afterSeq && !used.has(e.seq) && e.body.type === "user.message" && norm(e.body.text) === norm(m.text));
-      if (!hit) return true;
+    const userAfter = (m: PendingMessage, same: boolean) =>
+      events.find((e) => e.seq > m.afterSeq && !used.has(e.seq) && e.body.type === "user.message" && (!same || norm(e.body.text) === norm(m.text)));
+    const settled = new Set<number>();
+    const take = (m: PendingMessage, same: boolean) => {
+      const hit = userAfter(m, same);
+      if (!hit) return;
       used.add(hit.seq);
-      return false;
-    });
+      settled.add(m.id);
+    };
+    for (const m of list) take(m, true);
+    // A delivered one whose text did not match (the sidecar shortened a very long message): the next real message is it.
+    for (const m of list) if (m.delivered && !settled.has(m.id)) take(m, false);
+    const keep = list.filter((m) => now - m.sentAt <= PENDING_MAX_AGE_MS && !settled.has(m.id));
     if (keep.length === list.length) return;
     set((s) => {
       const pending = { ...s.pending };

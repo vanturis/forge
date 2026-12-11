@@ -21,7 +21,7 @@ export const settings: typeof De = {
     deleteText: "This cannot be undone. If it was selected, the FORGE scheme applies again afterwards.",
     windowTitle: "Window",
     transparencyLabel: "Transparency",
-    transparencyDescription: "The desktop shows blurred through the background of the windows. Text, panels and controls stay solid.",
+    transparencyDescription: "The desktop shows blurred through the windows, the sidebar and the chat. Text, cards and controls stay solid.",
     levels: { off: "Off", light: "Light", medium: "Medium", strong: "Strong" },
     syncOn: "FORGE syncs the color scheme, your own schemes and the transparency with your other PCs over GitHub.",
     syncOff: "With the sync over GitHub, the color scheme, your own schemes and the transparency also apply on your other PCs.",

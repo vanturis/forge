@@ -116,6 +116,7 @@ export function useSendMessage({
           afterSeq: session ? (useSessionEvents.getState().buffers[session.id]?.lastSeq ?? 0) : 0,
         });
     if ((useDrafts.getState().drafts[draftKey]?.text ?? "") === text) useDrafts.getState().setText(draftKey, "");
+    let sessionId = session?.id ?? null;
     try {
       if (!session) {
         const s = await call("sessions.start", { projectId: project.id, prompt, model: options.model, effort: options.effort, planOnly: options.planOnly, resumeClaudeSessionId, attachments });
@@ -124,11 +125,13 @@ export function useSendMessage({
         // The next new session starts from the project defaults again.
         useDrafts.getState().setOptions(draftKey, { planOnly: undefined, model: undefined, effort: undefined });
         usePendingMessages.getState().move(draftKey, s.id);
+        sessionId = s.id;
         slot.select(project.id, s.id);
       } else {
         const s = await call("sessions.send", { sessionId: session.id, text: prompt, attachments });
         qc.setQueryData(keys.session(s.id), s);
       }
+      if (pendingId !== null) settleDelivered(sessionId, pendingId);
       // Only drop what was sent: with sending allowed mid-turn the user may already be typing the next message.
       const sentIds = new Set(files.map((f) => f.id));
       files.forEach((f) => f.preview && URL.revokeObjectURL(f.preview));
@@ -146,6 +149,17 @@ export function useSendMessage({
   };
 
   return { send, sending };
+}
+
+/**
+ * The sidecar recorded the message before the call returned. The placeholder goes when that event is in the
+ * buffer, also if its text differs from what was typed (a very long message arrives shortened).
+ */
+function settleDelivered(sessionId: string | null, pendingId: number) {
+  if (!sessionId) return;
+  const pending = usePendingMessages.getState();
+  pending.delivered(sessionId, pendingId);
+  pending.settle(sessionId, useSessionEvents.getState().buffers[sessionId]?.events ?? []);
 }
 
 /**
