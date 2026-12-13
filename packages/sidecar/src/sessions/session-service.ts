@@ -29,6 +29,8 @@ import { sessionUsage } from "../claude/session-usage.js";
 import { ContextRecovery } from "./context-recovery.js";
 import { findTask, TASK_EVENT_TYPES, taskNote, type TaskQuery } from "./task-message.js";
 import { subagentEvents } from "./subagent-history.js";
+import { transcriptImagesOf } from "./transcript-images.js";
+import { claudeHome } from "../config/claude-config.js";
 import { IdleClose } from "./idle-close.js";
 import { HISTORY_PAGE_LIMIT, type Db, type SessionRecord } from "../persistence/db.js";
 import type { GitEngine } from "../git/git.js";
@@ -67,8 +69,6 @@ import { tr } from "../i18n/index.js";
 /** Entry point for everything session related; wires the session modules and keeps the public API in one place. */
 /** how long a scan of terminal transcripts is reused */
 const EXTERNAL_CACHE_MS = 20_000;
-/** a transcript read for the images of one tool result serves the other image cards of the chat for this long */
-const TRANSCRIPT_CACHE_MS = 10_000;
 /** after the start, so deleting leftover agent folders does not compete with opening the app */
 const REMAINS_DELAY_MS = 15_000;
 
@@ -93,7 +93,6 @@ export class SessionService {
   private readonly agents: AgentRegistry;
   private readonly worktrees: WorktreeService;
   private readonly idle: IdleClose;
-  private readonly transcriptCache = new Map<string, { at: number; messages: Promise<unknown[] | null> }>();
   /** brings the session that started parallel agents back when they are done */
   private readonly agentReturn: AgentReturn;
   /** the session a phone call is about; set by app.ts once the phone exists */
@@ -841,32 +840,15 @@ ${crew.context}` } : own;
 
   /**
    * The images of one tool result, from the session's transcript or, for a call of a subagent, from the
-   * subagent's own. A chat with several images asks for each; the transcript is read once for all of them.
+   * subagent's own. Read straight from the transcript files (transcript-images.ts): they grow to hundreds of MB.
    */
   async toolImages(sessionId: string, toolUseId: string, agentToolUseId: string | null) {
     const rec = this.db.getSession(sessionId);
     if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
     if (!rec.claudeSessionId) throw new ForgeError("NOT_FOUND", tr().core.sessions.imageNotYet);
-    const { claudeSessionId, cwd } = rec;
-    const read = (key: string, load: () => Promise<unknown[] | null>) => {
-      const hit = this.transcriptCache.get(key);
-      if (hit && Date.now() - hit.at < TRANSCRIPT_CACHE_MS) return hit.messages;
-      const messages = load().catch(() => null);
-      this.transcriptCache.set(key, { at: Date.now(), messages });
-      if (this.transcriptCache.size > 8) this.transcriptCache.delete(this.transcriptCache.keys().next().value!);
-      return messages;
-    };
-    const main = await read(claudeSessionId, () => this.runtime.sessionHistory(claudeSessionId, cwd));
-    let images = main ? transcriptToolImages(main, toolUseId) : null;
-    if (!images && agentToolUseId) {
-      const sub = await read(`${claudeSessionId}:${agentToolUseId}`, () => this.runtime.subagentHistory(claudeSessionId, cwd, agentToolUseId));
-      images = sub ? transcriptToolImages(sub, toolUseId) : null;
-    }
-    // The result reaches the transcript a moment after the event: the next ask reads it again.
-    if (!images) {
-      this.transcriptCache.clear();
-      throw new ForgeError("NOT_FOUND", tr().core.sessions.imageMissing);
-    }
+    const images = await transcriptImagesOf(claudeHome(), rec.claudeSessionId, rec.cwd, toolUseId, !!agentToolUseId);
+    // The result reaches the transcript a moment after the event; the frontend asks again.
+    if (!images) throw new ForgeError("NOT_FOUND", tr().core.sessions.imageMissing);
     return images;
   }
 
