@@ -28,6 +28,31 @@ describe("FORGE right-click menu", () => {
     expect(useUi.getState().paletteOpen).toBe(true);
   });
 
+  it("puts copying the selected text above the entries of the message", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    render(
+      <>
+        <div onContextMenu={contextItems(() => [{ label: "Antwort kopieren", onSelect: () => {} }])}>
+          <p>Ein langer Absatz</p>
+        </div>
+        <ContextMenuHost search={false} />
+      </>,
+    );
+    const p = screen.getByText("Ein langer Absatz");
+    const range = document.createRange();
+    range.setStart(p.firstChild!, 4);
+    range.setEnd(p.firstChild!, 10);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    fireEvent.contextMenu(p);
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual(["Auswahl kopierenStrg+C", "Antwort kopieren"]);
+    fireEvent.click(items[0]!);
+    expect(writeText).toHaveBeenCalledWith("langer");
+    window.getSelection()!.removeAllRanges();
+  });
+
   it("offers cut, copy and paste in a text field", async () => {
     render(
       <>

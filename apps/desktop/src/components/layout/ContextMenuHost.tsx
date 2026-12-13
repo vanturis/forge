@@ -94,6 +94,15 @@ function editGroup(target: Element | null): ContextGroup | null {
   ];
 }
 
+/** "Copy selection" for text marked outside a text field (chat messages, reports); null without a selection. */
+export function selectionGroup(target: Element | null): ContextGroup | null {
+  if (target?.closest("[data-context-plain]") || textField(target)) return null;
+  if (target?.closest("[contenteditable='true'], [contenteditable='']")) return null;
+  const text = window.getSelection()?.toString() ?? "";
+  if (!text.trim()) return null;
+  return [{ label: t.layout.contextMenu.copySelection, icon: <Copy className={ICON} />, hint: t.layout.contextMenu.key("C"), onSelect: () => copyText(text) }];
+}
+
 /** What every right click offers besides the entries of the element: the link, the field or the selected text, and the search. */
 export function generalGroups(target: Element | null): ContextGroup[] {
   const groups: ContextGroup[] = [];
@@ -109,10 +118,6 @@ export function generalGroups(target: Element | null): ContextGroup[] {
   const plain = !!target?.closest("[data-context-plain]");
   const edit = plain ? null : editGroup(target);
   if (edit) groups.push(edit);
-  else if (!plain) {
-    const text = window.getSelection()?.toString() ?? "";
-    if (text.trim()) groups.push([{ label: t.layout.contextMenu.copy, icon: <Copy className={ICON} />, hint: t.layout.contextMenu.key("C"), onSelect: () => copyText(text) }]);
-  }
   groups.push([{ label: t.layout.contextMenu.search, icon: <Search className={ICON} />, hint: t.layout.contextMenu.key("K"), onSelect: () => useUi.getState().setPaletteOpen(true) }]);
   return groups;
 }
@@ -137,7 +142,9 @@ export function ContextMenuHost({ search = true }: { search?: boolean }) {
       e.preventDefault();
       const target = e.target instanceof Element ? e.target : null;
       const general = generalGroups(target);
-      const groups = [...offeredGroups(e), ...(search ? general : general.slice(0, -1))].filter((g) => g.length);
+      // Selected text comes first: "Copy answer" of the message must not hide the copy of the selection.
+      const selection = selectionGroup(target);
+      const groups = [...(selection ? [selection] : []), ...offeredGroups(e), ...(search ? general : general.slice(0, -1))].filter((g) => g.length);
       setMenu(groups.length ? { x: e.clientX, y: e.clientY, groups, id: ++id } : null);
     };
     window.addEventListener("contextmenu", onContextMenu);

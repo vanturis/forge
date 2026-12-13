@@ -192,6 +192,7 @@ export const layout: typeof De = {
     redo: "Redo",
     cut: "Cut",
     copy: "Copy",
+    copySelection: "Copy selection",
     paste: "Paste",
     pasteFailed: "Cannot paste",
     pasteFailedDetail: "The clipboard cannot be read. Paste with Ctrl+V.",

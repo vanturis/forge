@@ -192,6 +192,7 @@ export const layout = {
     redo: "Wiederholen",
     cut: "Ausschneiden",
     copy: "Kopieren",
+    copySelection: "Auswahl kopieren",
     paste: "Einfügen",
     pasteFailed: "Einfügen nicht möglich",
     pasteFailedDetail: "Die Zwischenablage ist nicht lesbar. Mit Strg+V einfügen.",
