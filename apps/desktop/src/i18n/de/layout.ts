@@ -334,6 +334,7 @@ export const layout = {
     title: "Entwicklungsversion: FORGE bekommt die Vorabversionen aus dem Branch dev. Klick öffnet die Einstellungen.",
     openSettings: "Entwicklungsversion einstellen",
     toStable: "Entwicklungsversion ausschalten (Updates aus main)",
+    update: (version: string) => `Update ${version}`,
   },
   sidebar: {
     projectCount: (n: number) => (n === 1 ? "1 Projekt" : `${n} Projekte`),
@@ -360,7 +361,10 @@ export const layout = {
     updateNotStarted: "Update nicht gestartet",
     claudeUpdating: "Claude Code wird aktualisiert …",
     claudeUpdate: (version: string) => `Claude-Code-Update auf ${version}`,
+    claudeUpdateShort: (version: string) => `Update auf ${version} installieren`,
     wasReset: (when: string, at: string) => `Wurde ${when} zurückgesetzt (${at})`,
+    resetShort: (when: string) => `Reset ${when}`,
+    resetShortSoon: "Reset gleich",
     resetSoon: (at: string) => `Wird gleich zurückgesetzt (${at})`,
     willReset: (when: string, at: string) => `Wird ${when} zurückgesetzt (${at})`,
   },
@@ -389,6 +393,7 @@ export const layout = {
     title: "Ausgegebene Tokens pro Sekunde, über alle Sessions, Subagenten, Agenten und das Telefon",
     output: "Ausgabe",
     perSecond: (n: string) => `${n} Token/s`,
+    rateShort: (n: string) => `${n}/s`,
   },
   actions: {
     toggles: {

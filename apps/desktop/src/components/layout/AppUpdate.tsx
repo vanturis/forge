@@ -15,17 +15,18 @@ import { Markdown } from "@/components/workspace/Markdown";
 import { useDictationQuiet } from "@/stores/dictation";
 import { useUi } from "@/stores/ui";
 import { Logo } from "./Logo";
+import { useDevChannelOn } from "./DevChannelBadge";
 import { t } from "@/i18n";
 
 /** "kleines Update · 4 MB", "vollständiger Installer · 92 MB" or, in two steps, "erst Installer 0.1.9 · 92 MB, dann kleines Update". */
-function sizeLabel(latest: NonNullable<AppUpdateState["latest"]>): string {
+export function sizeLabel(latest: NonNullable<AppUpdateState["latest"]>): string {
   const kind = latest.via ? t.layout.update.viaInstaller(latest.via) : latest.kind === "patch" ? t.layout.update.smallUpdate : t.layout.update.fullInstaller;
   const sized = latest.size ? `${kind} · ${Math.max(1, Math.round(latest.size / 1048576))} MB` : kind;
   return latest.via ? t.layout.update.thenSmallUpdate(sized) : sized;
 }
 
 /** Downloads the installer if needed, then lets the desktop shell run it; FORGE restarts on its own. */
-function useInstallAction() {
+export function useInstallAction() {
   const qc = useQueryClient();
   const installing = useInstall((s) => s.installing);
   return { install: () => installUpdate(qc), installing };
@@ -48,9 +49,12 @@ export function RestartNote({ className }: { className?: string }) {
 export function AppUpdateCard() {
   const s = useAppUpdate().data;
   const { install, installing } = useInstallAction();
+  const devBadge = useDevChannelOn();
   if (!s?.latest || !["available", "downloading", "ready"].includes(s.phase)) return null;
   const busy = installing || s.phase === "downloading";
   const dev = s.channel === "dev";
+  // A dev build is offered inside the dev badge below the Claude card instead: one red element, not two.
+  if (dev && devBadge) return null;
   const toStable = !dev && s.latest.channelSwitch;
   const details = (
     <div className="flex max-w-64 flex-col gap-1.5 text-xs">
@@ -62,16 +66,18 @@ export function AppUpdateCard() {
   return (
     <div
       className={cn(
-        "mx-3 mt-3 flex h-9 items-center gap-2 rounded-lg border pl-2.5 pr-1 animate-slide-up-in",
-        dev ? "border-dev-border/70 bg-dev/50 text-dev-fg" : "border-accent/40 bg-accent-soft",
+        "mx-3 mt-3 flex h-11 items-center gap-2.5 rounded-xl border pl-2 pr-2 animate-slide-up-in",
+        dev ? "border-dev-border/50 bg-dev/40 text-dev-fg" : "border-accent/25 bg-accent-soft",
       )}
     >
-      {dev ? <FlaskConical className="h-3.5 w-3.5 shrink-0" /> : <ArrowUpCircle className="h-3.5 w-3.5 shrink-0 text-accent" />}
+      <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg", dev ? "bg-dev-border/35" : "bg-accent/15 text-accent")}>
+        {dev ? <FlaskConical className="h-3.5 w-3.5" /> : <ArrowUpCircle className="h-3.5 w-3.5" />}
+      </span>
       <Tooltip content={details}>
         <span className="min-w-0 flex-1 cursor-default truncate text-caption">{dev ? t.layout.update.devAvailable(s.latest.version) : toStable ? t.layout.update.stableAvailable(s.latest.version) : t.layout.update.available(s.latest.version)}</span>
       </Tooltip>
       {s.installable && (
-        <Button size="sm" variant="primary" className="h-6 px-2" loading={busy} onClick={() => void install()}>
+        <Button size="sm" variant="primary" className="h-7 px-3" loading={busy} onClick={() => void install()}>
           {busy ? (s.phase === "downloading" ? t.layout.update.loadingShort : t.layout.update.installingShort) : t.layout.update.install}
         </Button>
       )}

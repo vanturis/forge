@@ -333,6 +333,7 @@ export const layout: typeof De = {
     title: "Development build: FORGE gets the pre-releases from the branch dev. Click to open the settings.",
     openSettings: "Development build settings",
     toStable: "Turn off the development build (updates from main)",
+    update: (version) => `Update ${version}`,
   },
   sidebar: {
     projectCount: (n) => (n === 1 ? "1 project" : `${n} projects`),
@@ -359,7 +360,10 @@ export const layout: typeof De = {
     updateNotStarted: "Update not started",
     claudeUpdating: "Updating Claude Code …",
     claudeUpdate: (version) => `Update Claude Code to ${version}`,
+    claudeUpdateShort: (version) => `Install update ${version}`,
     wasReset: (when, at) => `Was reset ${when} (${at})`,
+    resetShort: (when) => `Resets ${when}`,
+    resetShortSoon: "Resets soon",
     resetSoon: (at) => `Resets soon (${at})`,
     willReset: (when, at) => `Resets ${when} (${at})`,
   },
@@ -388,6 +392,7 @@ export const layout: typeof De = {
     title: "Output tokens per second, across all sessions, subagents, agents and the phone",
     output: "Output",
     perSecond: (n) => `${n} tokens/s`,
+    rateShort: (n) => `${n}/s`,
   },
   actions: {
     toggles: {

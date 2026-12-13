@@ -25,7 +25,8 @@ import { SearchField } from "./SearchField";
 import { DevChannelBadge } from "./DevChannelBadge";
 import { SupportButton } from "@/components/settings/SupportSettings";
 import { ErrorBoundary } from "./ErrorBoundary";
-import { TokenRate } from "./TokenRate";
+import { TokenRateChip } from "./TokenRate";
+import { ClaudeMark } from "@/components/workspace/ClaudeMark";
 import { hasTitleBar } from "@/lib/title-bar";
 import { locale, t } from "@/i18n";
 
@@ -175,54 +176,63 @@ function ClaudeStatusCard() {
     });
   }, [loginDays]);
   const items = () => [...(d?.auth.loggedIn ? usageItems(qc, () => openSettings("claude")) : []), ...claudeAccountItems(d, () => openSettings("claude"))];
+  const top = tightest(windows);
+  const others = windows.filter((w) => w !== top);
   const summary = (
     // The menu hands focus back to the button when it closes; the global focus outline would frame the card.
-    <button className="flex flex-col gap-2 text-left focus-visible:outline-none" title={t.layout.sidebar.cardTitle}>
-      <div className="flex w-full items-center gap-2.5">
+    <button className="flex flex-col gap-4 text-left focus-visible:outline-none" title={t.layout.sidebar.cardTitle}>
+      <div className="flex w-full items-center gap-3">
+        <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-surface-3">
+          <ClaudeMark size={18} />
+          {!diag.isPending && <span className={cn("absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-surface-2", tone)} />}
+        </span>
         <div className="min-w-0 flex-1">
-          <div className="text-body">Claude Code</div>
+          <div className="text-ui font-semibold leading-tight">Claude Code</div>
           {diag.isPending ? (
-            <SkeletonRegion label={t.layout.sidebar.loadingClaude} className="flex h-4 items-center">
-              <Skeleton className="h-2.5 w-24" />
+            <SkeletonRegion label={t.layout.sidebar.loadingClaude} className="mt-1 flex h-4 items-center">
+              <Skeleton className="h-2.5 w-20" />
             </SkeletonRegion>
           ) : (
-            <div className="flex items-center gap-1.5 text-caption text-muted">
-              <span className={cn("h-1.5 w-1.5 rounded-full", tone)} />
-              {line}
+            <div className="mt-0.5 flex h-4 min-w-0 items-center text-small text-muted">
+              <span className="truncate">{line}</span>
             </div>
           )}
         </div>
         <GitHubAvatar />
       </div>
       {usage.isPending ? (
-        <SkeletonRegion label={t.layout.sidebar.loadingUsage} className="flex w-full flex-col gap-1.5">
-          {[0, 1].map((i) => (
-            <div key={i}>
-              <div className="mb-0.5 flex h-4 items-center justify-between">
-                <Skeleton className="h-2.5 w-16" />
-                <Skeleton className="h-2.5 w-8" />
-              </div>
-              <Skeleton className="h-1 rounded-full" />
-            </div>
-          ))}
+        <SkeletonRegion label={t.layout.sidebar.loadingUsage} className="flex w-full flex-col gap-2">
+          <div className="flex h-6 items-end justify-between">
+            <Skeleton className="h-3 w-14" />
+            <Skeleton className="h-5 w-12" />
+          </div>
+          <Skeleton className="h-2 w-full rounded-[3px]" />
+          <Skeleton className="mt-1 h-2.5 w-24" />
         </SkeletonRegion>
       ) : (
-        windows.length > 0 && (
-          <div className="flex w-full flex-col gap-1.5" aria-label={t.layout.sidebar.usageLabel}>
-            {windows.map((w) => (
-              <UsageBar key={w.key} w={w} />
-            ))}
+        top && (
+          <div className="flex w-full flex-col gap-3.5" aria-label={t.layout.sidebar.usageLabel}>
+            <UsageHero w={top} />
+            {others.length > 0 && (
+              <div className="flex flex-col gap-2 border-t border-border pt-3">
+                {others.map((w) => (
+                  <UsageRow key={w.key} w={w} />
+                ))}
+              </div>
+            )}
           </div>
         )
       )}
       {loginDays !== null && <div className="text-caption text-warning">{t.usage.loginEnds.short(loginDays)}</div>}
-      <TokenRate />
     </button>
   );
   return (
     <>
       <AppUpdateCard />
-      <div className="m-3 flex flex-col gap-2.5 rounded-xl border border-border bg-bg/60 px-4 py-3.5 shadow-xs transition-colors duration-120 hover:border-border-strong" onContextMenu={contextItems(items)}>
+      <div
+        className="mx-3 mb-3 mt-2.5 flex flex-col gap-4 rounded-xl border border-border bg-surface-2 p-4 shadow-sm transition-colors duration-120 hover:border-border-strong"
+        onContextMenu={contextItems(items)}
+      >
         <DropdownMenu align="start" header={d?.auth.loggedIn ? `Claude Code · ${line}` : "Claude Code"} items={items()} trigger={summary} />
         <ClaudeUpdateButton />
       </div>
@@ -233,12 +243,12 @@ function ClaudeStatusCard() {
 /** Picture of the signed-in GitHub account; nothing without a login. */
 function GitHubAvatar() {
   const account = useGitHubAccount();
-  if (account.isPending) return <Skeleton className="h-6 w-6 shrink-0 rounded-full" />;
+  if (account.isPending) return <Skeleton className="h-7 w-7 shrink-0 rounded-full" />;
   const a = account.data;
   if (!a) return null;
   return (
     <span title={t.layout.sidebar.githubAs(a.login)}>
-      <AuthorAvatar name={a.name ?? a.login} url={a.avatarUrl} className="h-6 w-6" />
+      <AuthorAvatar name={a.name ?? a.login} url={a.avatarUrl} className="h-7 w-7 ring-2 ring-fg/10" />
     </span>
   );
 }
@@ -253,7 +263,7 @@ function ClaudeUpdateButton() {
     <Button
       size="sm"
       variant="primary"
-      className="w-full"
+      className="h-9 w-full"
       loading={updating}
       disabled={setup.data?.phase === "running"}
       title={info ? t.layout.sidebar.claudeUpdateTitle(info.installed ?? t.layout.sidebar.unknown, info.latest ?? "", info.channel) : undefined}
@@ -261,7 +271,7 @@ function ClaudeUpdateButton() {
     >
       {updating ? t.layout.sidebar.claudeUpdating : (
         <>
-          <Download className="h-3.5 w-3.5" /> {t.layout.sidebar.claudeUpdate(info?.latest ?? "")}
+          <Download className="h-3.5 w-3.5 shrink-0" /> <span className="min-w-0 truncate">{t.layout.sidebar.claudeUpdateShort(info?.latest ?? "")}</span>
         </>
       )}
     </Button>
@@ -278,23 +288,89 @@ export function resetText(resetsAt: string, now = Date.now()): string {
   return left < 45_000 ? t.layout.sidebar.resetSoon(at) : t.layout.sidebar.willReset(when, at);
 }
 
-function UsageBar({ w }: { w: UsageWindow }) {
-  const { label, utilization: value, resetsAt } = w;
-  const tone = value >= 95 ? "bg-danger" : value >= 80 ? "bg-warning" : "bg-accent";
-  const width = Math.min(100, Math.max(0, value));
+type Tone = "danger" | "warning" | "normal";
+
+function usageTone(value: number): Tone {
+  return value >= 95 ? "danger" : value >= 80 ? "warning" : "normal";
+}
+
+function usageTitle(w: UsageWindow): string {
+  return [w.resetsAt ? resetText(w.resetsAt) : null, forecastSentence(w)].filter(Boolean).join("\n");
+}
+
+function toneText(tone: Tone): string {
+  return tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : "text-fg";
+}
+
+function toneBg(tone: Tone): string {
+  return tone === "danger" ? "bg-danger" : tone === "warning" ? "bg-warning" : "bg-accent";
+}
+
+/** The window closest to its limit; on a tie the first (the shorter one). */
+function tightest(windows: UsageWindow[]): UsageWindow | undefined {
+  return windows.reduce<UsageWindow | undefined>((top, w) => (!top || w.utilization > top.utilization ? w : top), undefined);
+}
+
+const SEGMENTS = 24;
+
+/**
+ * The window closest to its limit, large: name and share, a segmented meter, and below it when it
+ * resets (or, near the limit, the forecast) with the live output beside it.
+ */
+function UsageHero({ w }: { w: UsageWindow }) {
+  const value = Math.min(100, Math.max(0, w.utilization));
+  const tone = usageTone(w.utilization);
+  const filled = value > 0 ? Math.max(1, Math.round((value / 100) * SEGMENTS)) : 0;
   const warn = useSettings().data?.limitWarnings ?? true;
   const forecast = warn ? forecastLabel(w) : null;
-  const title = [resetsAt ? resetText(resetsAt) : null, forecastSentence(w)].filter(Boolean).join("\n");
   return (
-    <div title={title}>
-      <div className="mb-0.5 flex justify-between gap-2 whitespace-nowrap text-caption">
-        <span className="min-w-0 truncate text-muted">{label}</span>
-        <span className="shrink-0 tabular-nums text-subtle">{formatPercent(value)} %</span>
+    <div title={usageTitle(w)} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={w.label}>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="min-w-0 truncate text-small text-muted">{w.label}</span>
+        <span className={cn("shrink-0 text-[22px] font-semibold leading-none tracking-tight tabular-nums", toneText(tone))}>
+          {formatPercent(w.utilization)}
+          <span className="ml-0.5 text-small font-medium text-muted">%</span>
+        </span>
       </div>
-      <div className="h-1 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuenow={width} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
-        <div className={cn("h-full rounded-full", tone)} style={{ width: `${width}%` }} />
+      <div className="mt-2.5 flex h-2 gap-[3px]" aria-hidden>
+        {Array.from({ length: SEGMENTS }, (_, i) => (
+          <span key={i} className={cn("flex-1 rounded-[2px] transition-colors duration-300", i < filled ? toneBg(tone) : "bg-fg/[0.08]")} />
+        ))}
+      </div>
+      <div className="mt-2 flex h-5 items-center justify-between gap-2">
+        {forecast?.limit ? (
+          <span className="min-w-0 truncate text-caption tabular-nums text-warning">{forecast.text}</span>
+        ) : (
+          <span className="min-w-0 truncate text-caption text-subtle">{w.resetsAt ? resetShort(w.resetsAt) : ""}</span>
+        )}
+        <TokenRateChip />
+      </div>
+    </div>
+  );
+}
+
+/** Any other window: name, a thin bar and the share on one line. */
+function UsageRow({ w }: { w: UsageWindow }) {
+  const value = Math.min(100, Math.max(0, w.utilization));
+  const tone = usageTone(w.utilization);
+  const warn = useSettings().data?.limitWarnings ?? true;
+  const forecast = warn ? forecastLabel(w) : null;
+  return (
+    <div title={usageTitle(w)} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={w.label}>
+      <div className="flex items-center gap-3 whitespace-nowrap">
+        <span className="w-[76px] shrink-0 truncate text-small text-muted">{w.label}</span>
+        <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-fg/[0.08]">
+          <div className={cn("h-full rounded-full", tone === "normal" ? "bg-fg/45" : toneBg(tone))} style={{ width: `${value}%` }} />
+        </div>
+        <span className={cn("w-11 shrink-0 text-right text-small tabular-nums", tone === "normal" ? "text-fg/80" : toneText(tone))}>{formatPercent(w.utilization)} %</span>
       </div>
       {forecast?.limit && <div className="mt-0.5 truncate text-caption tabular-nums text-warning">{forecast.text}</div>}
     </div>
   );
+}
+
+/** "Reset in 2 Tagen": short line under the large figure; the tooltip has the exact time. */
+function resetShort(resetsAt: string, now = Date.now()): string {
+  const left = new Date(resetsAt).getTime() - now;
+  return left < 45_000 ? t.layout.sidebar.resetShortSoon : t.layout.sidebar.resetShort(relativeTime(resetsAt, now));
 }
