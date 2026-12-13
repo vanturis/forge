@@ -483,6 +483,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultProfile: "autonomous",
   stripApiKey: true,
   enterToSend: true,
+  inlineImages: true,
   sounds: true,
   debugLogs: false,
   defaultProjectDir: null,

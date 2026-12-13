@@ -1,46 +1,121 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Copy, ImageIcon, Maximize2, Minimize2 } from "lucide-react";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
-import { call } from "@/lib/queries";
+import { call, useSettings } from "@/lib/queries";
+import { contextItems } from "@/lib/context-menu";
+import { errorMessage } from "@/lib/rpc";
 import { cn } from "@/lib/utils";
+import { toast } from "@/stores/toast";
 import { cardKey, useCardState } from "@/stores/card-state";
 import { t } from "@/i18n";
 
-/**
- * The screenshot of a preview tool, read back from the Claude Code transcript (the chat event only
- * keeps the text). The result reaches the transcript a moment after the event, hence the retries.
- */
-export function PreviewShot({ sessionId, seq, size }: { sessionId: string; seq: number; size: { width: number; height: number } }) {
-  const [wide, setWide] = useCardState(cardKey(sessionId, `shot${seq}`, "wide"), false);
-  const q = useQuery({
-    queryKey: ["toolImages", sessionId, seq],
-    queryFn: () => call("sessions.images", { sessionId, seq }),
+interface ToolCall {
+  sessionId: string;
+  toolUseId: string;
+  /** the Agent call of the subagent that made the call; its images are in the subagent's transcript */
+  agentToolUseId: string | null;
+}
+
+/** Shown while the images load, before their size is known: a wide picture. */
+const DEFAULT_RATIO = "16 / 10";
+
+function useToolImages({ sessionId, toolUseId, agentToolUseId }: ToolCall, enabled = true) {
+  return useQuery({
+    queryKey: ["toolImages", sessionId, toolUseId],
+    queryFn: () => call("sessions.toolImages", { sessionId, toolUseId, agentToolUseId }),
+    enabled,
     staleTime: Infinity,
+    // The result reaches the transcript a moment after the event.
     retry: 4,
     retryDelay: 1_000,
   });
+}
+
+/** Copies an image to the clipboard as PNG (the clipboard of the WebView takes no other type). */
+async function copyImage(img: { mediaType: string; base64: string }) {
+  try {
+    const blob = await fetch(`data:${img.mediaType};base64,${img.base64}`).then((r) => r.blob());
+    const png =
+      img.mediaType === "image/png"
+        ? blob
+        : await new Promise<Blob>((resolve, reject) => {
+            const el = new Image();
+            el.onload = () => {
+              const c = document.createElement("canvas");
+              c.width = el.naturalWidth;
+              c.height = el.naturalHeight;
+              c.getContext("2d")!.drawImage(el, 0, 0);
+              c.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob"))), "image/png");
+            };
+            el.onerror = () => reject(new Error("decode"));
+            el.src = URL.createObjectURL(blob);
+          });
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+    toast.success(t.chat.toolImages.copied);
+  } catch (e) {
+    toast.error(t.chat.toolImages.notCopied, errorMessage(e));
+  }
+}
+
+/**
+ * The images of a tool result (Read of a PNG, a screenshot), read back from the Claude Code transcript:
+ * the chat event only keeps the text. Shown right away, or behind a button when inline images are off.
+ * `size` (preview screenshots) gives the placeholder its final shape; parts of one full page stack into one picture.
+ */
+export function ToolImages({ call: tc, size, alt }: { call: ToolCall; size?: { width: number; height: number }; alt?: string }) {
+  const inline = useSettings().data?.inlineImages ?? true;
+  const [asked, setAsked] = useState(false);
+  const show = inline || asked;
+  const [wide, setWide] = useCardState(cardKey(tc.sessionId, `img${tc.toolUseId}`, "wide"), false);
+  const q = useToolImages(tc, show);
   const images = q.data ?? [];
   const box = cn("mt-2 w-full overflow-hidden rounded-md border border-border", wide ? "max-w-none" : "max-w-md");
-  const ratio = { aspectRatio: `${size.width} / ${size.height}` };
+  const ratio = { aspectRatio: size ? `${size.width} / ${size.height}` : DEFAULT_RATIO };
+  const label = alt ?? t.chat.toolImages.alt;
 
+  if (!show)
+    return (
+      <button type="button" className="mt-1 flex items-center gap-1.5 text-small text-accent hover:underline" onClick={() => setAsked(true)}>
+        <ImageIcon className="h-3.5 w-3.5" /> {t.chat.toolImages.show}
+      </button>
+    );
   if (q.isPending)
     return (
-      <SkeletonRegion label={t.chat.previewShot.loading} className={box} style={ratio}>
+      <SkeletonRegion label={t.chat.toolImages.loading} className={box} style={ratio}>
         <Skeleton className="h-full w-full rounded-none" />
       </SkeletonRegion>
     );
-  if (!images.length) return <p className="mt-1.5 text-small text-subtle">{t.chat.previewShot.notFound}</p>;
-  // A full page comes in parts from top to bottom; they are shown as one picture.
+  if (!images.length) return <p className="mt-1.5 text-small text-subtle">{t.chat.toolImages.notFound}</p>;
   return (
-    <button type="button" className={cn(box, "flex cursor-zoom-in flex-col", wide && "cursor-zoom-out")} onClick={() => setWide(!wide)} title={wide ? t.chat.previewShot.zoomOut : t.chat.previewShot.zoomIn}>
+    <button
+      type="button"
+      className={cn(box, "relative z-10 flex cursor-zoom-in flex-col bg-surface-2", wide && "cursor-zoom-out")}
+      onClick={() => setWide(!wide)}
+      title={wide ? t.chat.toolImages.zoomOut : t.chat.toolImages.zoomIn}
+      onContextMenu={contextItems(() => [
+        { label: wide ? t.chat.toolImages.zoomOut : t.chat.toolImages.zoomIn, icon: wide ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />, onSelect: () => setWide(!wide) },
+        ...images.map((img, i) => ({
+          label: images.length > 1 ? t.chat.toolImages.copyPart(i + 1, images.length) : t.chat.toolImages.copy,
+          icon: <Copy className="h-3.5 w-3.5" />,
+          onSelect: () => void copyImage(img),
+        })),
+      ])}
+    >
       {images.map((img, i) => (
         <img
           key={i}
           src={`data:${img.mediaType};base64,${img.base64}`}
-          alt={images.length > 1 ? t.chat.previewShot.altPart(i + 1, images.length) : t.chat.previewShot.alt}
-          className="block h-auto w-full"
-          style={i === 0 ? ratio : undefined}
+          alt={images.length > 1 ? t.chat.toolImages.altPart(label, i + 1, images.length) : label}
+          className={cn("block h-auto w-full object-contain", !wide && !size && "max-h-96")}
+          style={i === 0 && size ? ratio : undefined}
         />
       ))}
     </button>
   );
+}
+
+/** The screenshot of a preview tool; its size is known from the result text. */
+export function PreviewShot({ call: tc, size }: { call: ToolCall; size: { width: number; height: number } }) {
+  return <ToolImages call={tc} size={size} alt={t.chat.previewShot.alt} />;
 }

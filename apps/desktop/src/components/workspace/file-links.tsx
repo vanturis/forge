@@ -27,6 +27,51 @@ export interface FileLinkTarget {
 
 export const FileLinkContext = createContext<FileLinkTarget | null>(null);
 
+/**
+ * The folder relative paths in a tool's output start from, when the call names one: the `cd` a command
+ * starts with, the search folder of Grep and Glob. Without it they start from the project folder.
+ */
+export const FileLinkBase = createContext<string | null>(null);
+
+/** `cd X &&`, `cd "X";`, `Set-Location X`, `pushd X` at the start of a command. */
+const CD_RE = /^\s*(?:cd|chdir|pushd|Set-Location|sl)\s+(?:-(?:Literal)?Path\s+)?(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))\s*(?:&&|;|\|\||\r?\n|$)/i;
+
+/** The folder a tool call works in, from its input; null when it names none. */
+export function callDir(name: string, input: Record<string, unknown>): string | null {
+  if ((name === "Bash" || name === "PowerShell") && typeof input.command === "string") {
+    const m = CD_RE.exec(input.command);
+    return m ? (m[1] ?? m[2] ?? m[3])! : null;
+  }
+  if ((name === "Grep" || name === "Glob") && typeof input.path === "string" && !HAS_EXTENSION.test(input.path)) return input.path;
+  return null;
+}
+
+/** Joins a relative path to a folder, with ./ and ../ resolved; forward slashes. */
+function joinPath(dir: string, rel: string): string {
+  const parts = dir.replace(/\/+$/, "").split("/");
+  for (const seg of rel.split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === ".." && parts.length > 1) parts.pop();
+    else parts.push(seg);
+  }
+  return parts.join("/");
+}
+
+/**
+ * A relative path read from the folder it was written in: from `base` (absolute, or relative to the
+ * project folder) when there is one. Absolute paths, ~/ and bare names stay as they are.
+ */
+export function resolveRef(ref: FileRef, base: string | null, root: string | null, p: Platform = currentPlatform): FileRef {
+  if (!base || ref.bare || isAbsolute(ref.path, p) || ref.path.startsWith("~/") || (p === "windows" && ref.path.startsWith("/"))) return ref;
+  let dir = normalize(base.trim(), p);
+  if (dir === "." || dir === "") return ref;
+  if (!isAbsolute(dir, p)) {
+    if (!root || dir.startsWith("~")) return ref;
+    dir = joinPath(normalize(root, p), dir);
+  }
+  return { ...ref, path: joinPath(dir, ref.path) };
+}
+
 export interface FileRef {
   /** with forward slashes (on Windows Git Bash's /c/... as C:/...); relative to the project unless absolute */
   path: string;
@@ -294,8 +339,10 @@ export function LinkedText({ text, linkClassName }: { text: string; linkClassNam
  * A path in the chat: a project file opens in the Files tab (at the line if one is given), a folder or a
  * file outside the project in Explorer.
  */
-export function FileLink({ fileRef, children, className }: { fileRef: FileRef; children: ReactNode; className?: string }) {
+export function FileLink({ fileRef: written, children, className }: { fileRef: FileRef; children: ReactNode; className?: string }) {
   const target = useContext(FileLinkContext);
+  const base = useContext(FileLinkBase);
+  const fileRef = resolveRef(written, base, target?.root ?? null);
   const to = destination(fileRef, target);
   if (!to) return <>{children}</>;
   return (

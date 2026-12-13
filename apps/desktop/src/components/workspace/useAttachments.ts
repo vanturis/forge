@@ -34,8 +34,17 @@ export async function uploadPasted(f: File, name: string, id: string = crypto.ra
   return { id, name: stored, attachment: { kind: "path", path }, preview: isImage ? URL.createObjectURL(blob) : null, isImage };
 }
 
-/** Attachments of one composer draft: file picker, native drag and drop and pasted files. */
-export function useAttachments(draftKey: string) {
+/**
+ * Composers that take dropped files alone while they are open (the input of a subagent's view over
+ * the chat): the composers below them leave the drop to them.
+ */
+let exclusiveDrops = 0;
+
+/**
+ * Attachments of one composer draft: file picker, native drag and drop and pasted files. `exclusive`:
+ * dropped files go only here while this composer is mounted.
+ */
+export function useAttachments(draftKey: string, { exclusive = false }: { exclusive?: boolean } = {}) {
   const files = useDrafts((s) => s.drafts[draftKey]?.files ?? NO_FILES);
   const setFiles = useCallback((fn: (cur: PendingFile[]) => PendingFile[]) => useDrafts.getState().updateFiles(draftKey, fn), [draftKey]);
   const [dragging, setDragging] = useState(false);
@@ -102,8 +111,10 @@ export function useAttachments(draftKey: string) {
     // The listener arrives asynchronously; when cleanup ran first it is removed right away.
     let cancelled = false;
     let unlisten: (() => void) | null = null;
+    if (exclusive) exclusiveDrops++;
     void getCurrentWebview()
       .onDragDropEvent((e) => {
+        if (!exclusive && exclusiveDrops > 0) return setDragging(false);
         if (e.payload.type === "over" || e.payload.type === "enter") setDragging(true);
         else if (e.payload.type === "leave") setDragging(false);
         else if (e.payload.type === "drop") {
@@ -117,9 +128,10 @@ export function useAttachments(draftKey: string) {
       });
     return () => {
       cancelled = true;
+      if (exclusive) exclusiveDrops--;
       unlisten?.();
     };
-  }, [addPaths]);
+  }, [addPaths, exclusive]);
 
   const pick = async () => {
     const r = await open({

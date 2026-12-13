@@ -46,6 +46,16 @@ describe("ToolCard", () => {
     expect(screen.getByRole("button", { name: "Weniger anzeigen" })).toBeTruthy();
   });
 
+  it("shows an image Claude read right in the chat, from the subagent's transcript for a subagent's call", async () => {
+    callMock.mockImplementation((method: string) => (method === "sessions.toolImages" ? Promise.resolve([{ mediaType: "image/png", base64: "UE5H" }]) : new Promise(() => {})));
+    const item = tool("Read", { file_path: "C:\\p1\\shot.png" }, { text: "[Bild]" });
+    show({ ...item, use: { ...item.use, parentToolUseId: "agent1" } });
+    expect(callMock).toHaveBeenCalledWith("sessions.toolImages", { sessionId: "s1", toolUseId: item.use.toolUseId, agentToolUseId: "agent1" });
+    expect(((await screen.findByAltText("Bild aus dem Tool-Ergebnis")) as HTMLImageElement).src).toBe("data:image/png;base64,UE5H");
+    expect(screen.queryByText(/Zeile/)).toBeNull();
+    callMock.mockReset();
+  });
+
   it("tells a refusal by auto mode apart from FORGE's blocklist", () => {
     const blocked = (by: "auto" | undefined, message: string) => ({ type: "policy.blocked" as const, toolUseId: null, toolName: "Bash", rule: by ? "auto-mode" : "git-force-push", message, ...(by ? { by } : {}) });
     show(tool("Bash", { command: "git push" }, { text: "denied", isError: true }, { blocked: blocked("auto", "Auto Mode hat die Aktion abgelehnt: Destructive") }));
@@ -197,11 +207,12 @@ describe("FORGE tools in the chat", () => {
     let resolve: (v: unknown) => void = () => {};
     callMock.mockImplementation(() => new Promise((r) => (resolve = r)));
     const text = "Titel: Start\nAdresse: http://localhost:5173/\nHTTP-Status: 200\nKonsole: keine Meldungen\nScreenshot: 1280x800 JPEG\n[Bild]";
-    show(tool("mcp__forge__preview_screenshot", {}, { text }, { seqs: [7, 8] }));
+    const item = tool("mcp__forge__preview_screenshot", {}, { text }, { seqs: [7, 8] });
+    show(item);
     expect(screen.getByText("Screenshot der Vorschau")).toBeTruthy();
     expect(screen.getByText("http://localhost:5173/")).toBeTruthy();
-    expect(callMock).toHaveBeenCalledWith("sessions.images", { sessionId: "s1", seq: 8 });
-    expect((screen.getByRole("status", { name: "Lädt Screenshot" }) as HTMLElement).style.aspectRatio).toBe("1280 / 800");
+    expect(callMock).toHaveBeenCalledWith("sessions.toolImages", { sessionId: "s1", toolUseId: item.use.toolUseId, agentToolUseId: null });
+    expect((screen.getByRole("status", { name: "Lädt Bild" }) as HTMLElement).style.aspectRatio).toBe("1280 / 800");
     resolve([{ mediaType: "image/jpeg", base64: "QUJD" }]);
     expect(((await screen.findByAltText("Screenshot der Vorschau")) as HTMLImageElement).src).toBe("data:image/jpeg;base64,QUJD");
     callMock.mockReset();
@@ -221,6 +232,6 @@ describe("FORGE tools in the chat", () => {
     cleanup();
     show(tool("mcp__forge__preview_screenshot", {}, { text: "Fehler: Für dieses Projekt läuft kein Dev-Server.", isError: true }));
     expect(screen.getByText("Screenshot der Vorschau fehlgeschlagen")).toBeTruthy();
-    expect(screen.queryByRole("status", { name: "Lädt Screenshot" })).toBeNull();
+    expect(screen.queryByRole("status", { name: "Lädt Bild" })).toBeNull();
   });
 });

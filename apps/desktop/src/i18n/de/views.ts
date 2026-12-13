@@ -195,6 +195,8 @@ export const views = {
     enterSends: "Enter sendet",
     enterSendsOn: "Umschalt+Enter macht eine neue Zeile.",
     enterSendsOff: "Strg+Enter sendet, Enter macht eine neue Zeile.",
+    inlineImages: "Bilder direkt im Chat anzeigen",
+    inlineImagesDescription: "Bilder, die Claude liest (z. B. PNGs, Screenshots), erscheinen gleich im Chat und in der Subagent-Ansicht. Aus: erst auf Klick.",
     notificationsLabel: byPlatform({ windows: "Windows-Benachrichtigungen", macos: "Mitteilungen", linux: "Desktop-Benachrichtigungen" }),
     notificationsDescription:
       `Meldung ${byPlatform({ windows: "von Windows", macos: "von macOS", linux: "des Systems" })}, wenn Claude fertig ist, eine Freigabe oder Antwort braucht oder ein Fehler auftritt. Erscheint auch, wenn FORGE im Hintergrund ist. Ein Klick auf die eingeblendete Meldung öffnet die Session.`,

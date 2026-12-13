@@ -391,6 +391,7 @@ export const layout: typeof De = {
   actions: {
     toggles: {
       enterToSend: "Enter sends",
+      inlineImages: "Show images right in the chat",
       desktopNotifications: byPlatform({ windows: "Windows notifications", macos: "Notifications", linux: "Desktop notifications" }),
       alwaysOnTop: "Stay on top",
       screenshotKey: "Print key for screenshots",

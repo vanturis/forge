@@ -1022,6 +1022,7 @@ Sicherheit:
     subagentEffort: (e: string | null) => `Denkaufwand der Subagenten ${e ?? "von Claude Code"}`,
     idleCompaction: (v: boolean) => `Komprimieren langer Sessions im Leerlauf ${on(v)}`,
     promptSuggestions: (v: boolean) => `Vorschlag für die nächste Nachricht ${on(v)}`,
+    inlineImages: (v: boolean) => `Bilder direkt im Chat ${on(v)}`,
     autoBackgroundTasks: (v: boolean) => `lange Aufgaben automatisch in den Hintergrund ${on(v)}`,
     fullContextWindow: (v: boolean) => `volles Kontextfenster bei 1M-Modellen ${on(v)}`,
     bashBackground: (minutes: number) => `Hintergrund-Befehle laufen höchstens ${minutes} Minuten`,

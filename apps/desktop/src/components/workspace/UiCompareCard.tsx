@@ -221,7 +221,7 @@ function Shot({ sessionId, compare, side, ratio, onClick, large }: { sessionId: 
       </div>
     );
   return (
-    <button type="button" className={cn(box, "cursor-zoom-in")} style={ratio} onClick={onClick} title={t.chat.previewShot.zoomIn}>
+    <button type="button" className={cn(box, "cursor-zoom-in")} style={ratio} onClick={onClick} title={t.chat.toolImages.zoomIn}>
       {image}
     </button>
   );

@@ -392,6 +392,7 @@ export const layout = {
   actions: {
     toggles: {
       enterToSend: "Enter sendet",
+      inlineImages: "Bilder direkt im Chat anzeigen",
       desktopNotifications: byPlatform({ windows: "Windows-Benachrichtigungen", macos: "Mitteilungen", linux: "Desktop-Benachrichtigungen" }),
       alwaysOnTop: "Im Vordergrund bleiben",
       screenshotKey: "Druck-Taste für Screenshots",

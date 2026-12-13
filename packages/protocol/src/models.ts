@@ -301,6 +301,8 @@ export type ExternalSession = z.infer<typeof ExternalSession>;
 export const ToolResultContent = z.object({
   text: z.string(),
   truncated: z.boolean(),
+  /** images in the result (e.g. Read of a PNG, a screenshot); the event keeps only their count, the transcript the data */
+  images: z.number().int().min(0).optional(),
 });
 
 /** Normalized, persisted session events. Deltas are transient and never persisted. */
@@ -709,6 +711,8 @@ export const Settings = z.object({
   defaultProfile: ProfileId,
   stripApiKey: z.boolean(),
   enterToSend: z.boolean(),
+  /** images in tool results (Read of a PNG, screenshots) show right in the chat and the subagent view */
+  inlineImages: z.boolean(),
   sounds: z.boolean(),
   debugLogs: z.boolean(),
   defaultProjectDir: z.string().nullable(),

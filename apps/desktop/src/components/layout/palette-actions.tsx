@@ -142,6 +142,7 @@ export const UNLISTED_SETTINGS = {
 
 const SETTING_TOGGLES: Record<Exclude<BooleanSetting, keyof typeof UNLISTED_SETTINGS>, { label: string; section: SettingsSection; keywords?: string }> = {
   enterToSend: { label: t.layout.actions.toggles.enterToSend, section: "general", keywords: "enter sendet senden zeilenumbruch tastatur send newline keyboard" },
+  inlineImages: { label: t.layout.actions.toggles.inlineImages, section: "general", keywords: "bilder bild inline chat anzeigen png screenshot vorschau subagent images image inline show preview" },
   desktopNotifications: { label: t.layout.actions.toggles.desktopNotifications, section: "general", keywords: "windows desktop benachrichtigung meldung notification" },
   alwaysOnTop: { label: t.layout.actions.toggles.alwaysOnTop, section: "general", keywords: "vordergrund hauptfenster fenster immer oben anheften anpinnen always on top main window pin" },
   screenshotKey: { label: t.layout.actions.toggles.screenshotKey, section: "general", keywords: "screenshot bildschirmfoto snipping druck print taste key screen capture" },

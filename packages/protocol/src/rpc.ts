@@ -520,7 +520,13 @@ export const methods = {
    * through Claude (SendMessage), a command cannot read input: Claude gets it with the task named.
    */
   "sessions.messageTask": {
-    params: sessionRef.extend({ taskId: z.string().min(1).optional(), toolUseId: z.string().min(1).optional(), text: z.string().min(1).max(MAX_PROMPT_CHARS) }),
+    params: sessionRef.extend({
+      taskId: z.string().min(1).optional(),
+      toolUseId: z.string().min(1).optional(),
+      text: z.string().min(1).max(MAX_PROMPT_CHARS),
+      /** images and files for the task, as with any message */
+      attachments: z.array(Attachment).max(10).default([]),
+    }),
     result: Session,
   },
   /** moves running foreground work (a subagent or command, or all with no toolUseId) into the background, like Ctrl+B */
@@ -562,6 +568,14 @@ export const methods = {
   /** the images of a sent user message or of a tool result (seq of the tool.result), read back from the Claude Code transcript */
   "sessions.images": {
     params: sessionRef.extend({ seq: z.number().int() }),
+    result: z.array(z.object({ mediaType: z.string(), base64: z.string() })),
+  },
+  /**
+   * The images in the result of one tool call (Read of a PNG, a screenshot), read back from the Claude Code
+   * transcript; agentToolUseId: the Agent call of the subagent that made the call (its own transcript).
+   */
+  "sessions.toolImages": {
+    params: sessionRef.extend({ toolUseId: z.string().min(1).max(200), agentToolUseId: z.string().max(200).nullable().optional() }),
     result: z.array(z.object({ mediaType: z.string(), base64: z.string() })),
   },
   "sessions.start": {

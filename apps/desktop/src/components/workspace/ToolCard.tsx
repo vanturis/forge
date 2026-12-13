@@ -42,10 +42,10 @@ import { WorkflowCard } from "./WorkflowCard";
 import { SkillProposalsCard } from "./SkillProposalsCard";
 import { ForgeToolCard } from "./ForgeToolCard";
 import { forgeToolName, forgeToolView, previewShot } from "./forge-tool";
-import { PreviewShot } from "./PreviewShot";
+import { PreviewShot, ToolImages } from "./PreviewShot";
 import { ChatRow, Dot, Guide } from "./ChatRow";
 import { cachedEditDiff, cleanToolOutput, countLines, diffStats, inputJson, splitPreview, type DiffLine } from "./tool-view";
-import { FileLink, LinkedText } from "./file-links";
+import { callDir, FileLink, FileLinkBase, LinkedText } from "./file-links";
 import { taskMenu } from "./WorkingIndicator";
 import { t } from "@/i18n";
 
@@ -185,13 +185,14 @@ export function ToolCard({ item, sessionId, sessionLive, projectDir }: { item: T
     </>
   );
 
+  const images = result ? resultImages(result.content) : 0;
+  const imageCall = { sessionId, toolUseId: use.toolUseId, agentToolUseId: use.parentToolUseId };
   const forgeTool = forgeToolName(use.name);
   if (forgeTool) {
     const view = forgeToolView(forgeTool, use.input, result ? { text: result.content.text, isError: result.isError } : null);
     if (view.hidden && !blocked && !approval) return null;
     const tone = state === "error" || state === "blocked" || state === "denied" ? "danger" : state === "waiting" ? "warning" : view.tone;
     const shot = result && !result.isError ? previewShot(forgeTool, result.content.text) : null;
-    const resultSeq = item.seqs?.at(-1);
     return (
       <ForgeToolCard
         sessionId={sessionId}
@@ -201,7 +202,7 @@ export function ToolCard({ item, sessionId, sessionLive, projectDir }: { item: T
         stateLabel={STATE_DOT[state].label}
         pending={state === "running" || state === "waiting"}
         details={details}
-        preview={shot && resultSeq !== undefined ? <PreviewShot sessionId={sessionId} seq={resultSeq} size={shot} /> : null}
+        preview={shot ? <PreviewShot call={imageCall} size={shot} /> : images ? <ToolImages call={imageCall} /> : null}
       >
         {blockedNote}
         {approvalNote}
@@ -213,54 +214,58 @@ export function ToolCard({ item, sessionId, sessionLive, projectDir }: { item: T
   const stats = diff ? diffStats(diff) : null;
   const summary = toolSummary(use.name, use.input, projectDir);
   const label = TOOL_LABELS[use.name];
-  const preview = open ? null : diff?.length ? (
+  const preview = open ? null : images && !result?.isError ? (
+    <ToolImages call={imageCall} />
+  ) : diff?.length ? (
     <DiffPreview lines={diff} expanded={more} onToggle={() => setMore(!more)} truncated={!!use.inputTruncated} />
   ) : result && (result.isError || showsOutput(use.name)) ? (
     <OutputPreview text={cleanToolOutput(result.content.text)} error={result.isError} expanded={more} onToggle={() => setMore(!more)} empty={result.isError ? t.chat.tool.errorWithoutMessage : t.chat.tool.noOutput} />
   ) : null;
 
   return (
-    <ChatRow className="text-body" marker={<StateDot state={state} />}>
-      {/* The whole row toggles the details: the button lies under it; file paths in the row sit above it and open the file. */}
-      <div className="group/tool relative flex w-full min-w-0 items-baseline gap-2 text-left transition-opacity duration-75 has-[>button:active]:opacity-70">
-        <button
-          type="button"
-          className="absolute inset-0 rounded-sm"
-          onClick={() => setOpen(!open)}
-          aria-expanded={open}
-          aria-label={`${toolDisplayName(use.name)}${summary ? ` ${summary}` : ""}`}
-          title={label ? `${label}: ${open ? t.chat.details.hide : t.chat.details.show}` : open ? t.chat.details.hide : t.chat.details.show}
-        />
-        <span className="shrink-0 font-semibold text-fg">{toolDisplayName(use.name)}</span>
-        {summary && (
-          <span className="min-w-0 truncate font-mono text-small text-muted">
-            <ToolTarget name={use.name} input={use.input} summary={summary} />
-          </span>
-        )}
-        {use.name === "Read" && result && !result.isError && <span className="shrink-0 text-small text-subtle">({lineCount(countLines(result.content.text))})</span>}
-        {stats && (stats.add > 0 || stats.del > 0) && (
-          <span className="shrink-0 font-mono text-caption-lg">
-            {stats.add > 0 && <span className="text-success">+{stats.add}</span>}
-            {stats.add > 0 && stats.del > 0 && " "}
-            {stats.del > 0 && <span className="text-danger">-{stats.del}</span>}
-          </span>
-        )}
-        <ChevronRight
-          aria-hidden
-          className={cn(
-            "ml-auto h-3.5 w-3.5 shrink-0 self-center text-subtle transition group-hover/tool:opacity-100 group-has-[>button:focus-visible]/tool:opacity-100",
-            open ? "rotate-90 opacity-100" : "opacity-0",
+    <FileLinkBase.Provider value={callDir(use.name, use.input)}>
+      <ChatRow className="text-body" marker={<StateDot state={state} />}>
+        {/* The whole row toggles the details: the button lies under it; file paths in the row sit above it and open the file. */}
+        <div className="group/tool relative flex w-full min-w-0 items-baseline gap-2 text-left transition-opacity duration-75 has-[>button:active]:opacity-70">
+          <button
+            type="button"
+            className="absolute inset-0 rounded-sm"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            aria-label={`${toolDisplayName(use.name)}${summary ? ` ${summary}` : ""}`}
+            title={label ? `${label}: ${open ? t.chat.details.hide : t.chat.details.show}` : open ? t.chat.details.hide : t.chat.details.show}
+          />
+          <span className="shrink-0 font-semibold text-fg">{toolDisplayName(use.name)}</span>
+          {summary && (
+            <span className="min-w-0 truncate font-mono text-small text-muted">
+              <ToolTarget name={use.name} input={use.input} summary={summary} />
+            </span>
           )}
-        />
-      </div>
-      {blockedNote}
-      <Collapse open={open}>
-        <Guide className="mt-1.5 space-y-2 pb-1">{details}</Guide>
-      </Collapse>
-      {preview && <Guide className="mt-1">{preview}</Guide>}
-      <TaskLink item={item} sessionId={sessionId} title={summary} />
-      {approvalNote}
-    </ChatRow>
+          {use.name === "Read" && result && !result.isError && !images && <span className="shrink-0 text-small text-subtle">({lineCount(countLines(result.content.text))})</span>}
+          {stats && (stats.add > 0 || stats.del > 0) && (
+            <span className="shrink-0 font-mono text-caption-lg">
+              {stats.add > 0 && <span className="text-success">+{stats.add}</span>}
+              {stats.add > 0 && stats.del > 0 && " "}
+              {stats.del > 0 && <span className="text-danger">-{stats.del}</span>}
+            </span>
+          )}
+          <ChevronRight
+            aria-hidden
+            className={cn(
+              "ml-auto h-3.5 w-3.5 shrink-0 self-center text-subtle transition group-hover/tool:opacity-100 group-has-[>button:focus-visible]/tool:opacity-100",
+              open ? "rotate-90 opacity-100" : "opacity-0",
+            )}
+          />
+        </div>
+        {blockedNote}
+        <Collapse open={open}>
+          <Guide className="mt-1.5 space-y-2 pb-1">{details}</Guide>
+        </Collapse>
+        {preview && <Guide className="mt-1">{preview}</Guide>}
+        <TaskLink item={item} sessionId={sessionId} title={summary} />
+        {approvalNote}
+      </ChatRow>
+    </FileLinkBase.Provider>
   );
 }
 
@@ -309,6 +314,12 @@ function ToolTarget({ name, input, summary }: { name: string; input: Record<stri
     );
   }
   return <LinkedText text={summary} linkClassName={ABOVE_ROW} />;
+}
+
+/** How many images a tool result holds; events from before the count know them only by their "[Bild]" line. */
+export function resultImages(content: { text: string; images?: number }): number {
+  if (content.images !== undefined) return content.images;
+  return content.text.split("\n").filter((l) => l === "[Bild]").length;
 }
 
 /** Tools whose output says something on its own; a Read's file content or a todo confirmation does not. */

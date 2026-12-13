@@ -288,6 +288,8 @@ export interface ForgeSettingsPatch {
   sounds?: boolean;
   desktopNotifications?: boolean;
   enterToSend?: boolean;
+  /** images in tool results show right in the chat */
+  inlineImages?: boolean;
   autoContinueAfterLimit?: boolean;
   /** warnings before the usage limit is reached */
   limitWarnings?: boolean;
@@ -1040,6 +1042,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
       idle_compaction: { type: "boolean", optional: true },
       full_context_window: { type: "boolean", optional: true },
       prompt_suggestions: { type: "boolean", optional: true },
+      inline_images: { type: "boolean", optional: true },
       auto_background_tasks: { type: "boolean", optional: true },
       bash_background_minutes: { type: "number", optional: true, min: 30, max: 120 },
       claude_update_on_start: { type: "boolean", optional: true },
@@ -1069,6 +1072,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
         sounds: optBool(a.sounds),
         desktopNotifications: optBool(a.desktop_notifications),
         enterToSend: optBool(a.enter_to_send),
+        inlineImages: optBool(a.inline_images),
         autoContinueAfterLimit: optBool(a.auto_continue),
         limitWarnings: optBool(a.limit_warnings),
         subagentEffort: [...EffortLevel.options, "default" as const].find((x) => x === a.subagent_effort),

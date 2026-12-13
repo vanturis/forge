@@ -346,11 +346,12 @@ export class Normalizer {
       const block = (b ?? {}) as Record<string, unknown>;
       if (block.type !== "tool_result") continue;
       const text = toolResultText(block.content);
+      const images = Array.isArray(block.content) ? block.content.filter((c) => (c as Record<string, unknown> | null)?.type === "image").length : 0;
       out.push({
         type: "tool.result",
         toolUseId: str(block.tool_use_id) ?? "",
         isError: block.is_error === true,
-        content: { text: text.slice(0, MAX_TOOL_RESULT), truncated: text.length > MAX_TOOL_RESULT },
+        content: { text: text.slice(0, MAX_TOOL_RESULT), truncated: text.length > MAX_TOOL_RESULT, ...(images ? { images } : {}) },
       });
     }
     // Taking back a tool result takes back its call: the card shows both.

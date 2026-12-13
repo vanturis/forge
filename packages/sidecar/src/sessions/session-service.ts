@@ -67,6 +67,8 @@ import { tr } from "../i18n/index.js";
 /** Entry point for everything session related; wires the session modules and keeps the public API in one place. */
 /** how long a scan of terminal transcripts is reused */
 const EXTERNAL_CACHE_MS = 20_000;
+/** a transcript read for the images of one tool result serves the other image cards of the chat for this long */
+const TRANSCRIPT_CACHE_MS = 10_000;
 /** after the start, so deleting leftover agent folders does not compete with opening the app */
 const REMAINS_DELAY_MS = 15_000;
 
@@ -91,6 +93,7 @@ export class SessionService {
   private readonly agents: AgentRegistry;
   private readonly worktrees: WorktreeService;
   private readonly idle: IdleClose;
+  private readonly transcriptCache = new Map<string, { at: number; messages: Promise<unknown[] | null> }>();
   /** brings the session that started parallel agents back when they are done */
   private readonly agentReturn: AgentReturn;
   /** the session a phone call is about; set by app.ts once the phone exists */
@@ -836,6 +839,37 @@ ${crew.context}` } : own;
     return images;
   }
 
+  /**
+   * The images of one tool result, from the session's transcript or, for a call of a subagent, from the
+   * subagent's own. A chat with several images asks for each; the transcript is read once for all of them.
+   */
+  async toolImages(sessionId: string, toolUseId: string, agentToolUseId: string | null) {
+    const rec = this.db.getSession(sessionId);
+    if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
+    if (!rec.claudeSessionId) throw new ForgeError("NOT_FOUND", tr().core.sessions.imageNotYet);
+    const { claudeSessionId, cwd } = rec;
+    const read = (key: string, load: () => Promise<unknown[] | null>) => {
+      const hit = this.transcriptCache.get(key);
+      if (hit && Date.now() - hit.at < TRANSCRIPT_CACHE_MS) return hit.messages;
+      const messages = load().catch(() => null);
+      this.transcriptCache.set(key, { at: Date.now(), messages });
+      if (this.transcriptCache.size > 8) this.transcriptCache.delete(this.transcriptCache.keys().next().value!);
+      return messages;
+    };
+    const main = await read(claudeSessionId, () => this.runtime.sessionHistory(claudeSessionId, cwd));
+    let images = main ? transcriptToolImages(main, toolUseId) : null;
+    if (!images && agentToolUseId) {
+      const sub = await read(`${claudeSessionId}:${agentToolUseId}`, () => this.runtime.subagentHistory(claudeSessionId, cwd, agentToolUseId));
+      images = sub ? transcriptToolImages(sub, toolUseId) : null;
+    }
+    // The result reaches the transcript a moment after the event: the next ask reads it again.
+    if (!images) {
+      this.transcriptCache.clear();
+      throw new ForgeError("NOT_FOUND", tr().core.sessions.imageMissing);
+    }
+    return images;
+  }
+
   /** Stops one background task or subagent of a running session. */
   async stopTask(sessionId: string, taskId: string) {
     const live = this.core.live.get(sessionId);
@@ -848,12 +882,12 @@ ${crew.context}` } : own;
    * A message to a background task (subagent or command), running or ended. It goes to the session
    * like any message, with a note naming the task; sent mid-turn it joins the turn or waits as usual.
    */
-  async messageTask(sessionId: string, q: TaskQuery, text: string): Promise<Session> {
+  async messageTask(sessionId: string, q: TaskQuery, text: string, attachments: Attachment[] = []): Promise<Session> {
     if (!q.taskId && !q.toolUseId) throw new ForgeError("VALIDATION", tr().core.sessions.whichTask);
     this.get(sessionId);
     const target = findTask(this.core.db.listEventsOfTypes(sessionId, TASK_EVENT_TYPES), this.core.live.get(sessionId) ?? null, q);
     if (!target) throw new ForgeError("NOT_FOUND", tr().core.sessions.taskNotFound);
-    return this.turns.send(sessionId, text, [], undefined, { ref: target.ref, note: taskNote(target) });
+    return this.turns.send(sessionId, text, attachments, undefined, { ref: target.ref, note: taskNote(target) });
   }
 
   /** What a background command printed so far (its last 8 KiB). */

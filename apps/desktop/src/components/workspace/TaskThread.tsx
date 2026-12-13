@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, History } from "lucide-react";
+import { ArrowDownToLine, ArrowUp, Bot, History, Paperclip, Square } from "lucide-react";
 import type { SessionEvent, SessionEventBody } from "@forge/protocol";
 import { call, keys, useOlderHistory, useSession, useSessionHistory, useSettings } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
@@ -10,6 +10,12 @@ import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip } from "@/components/ui/misc";
+import { useDrafts } from "@/stores/drafts";
+import { cn, formatTokens } from "@/lib/utils";
+import { AttachmentList } from "./AttachmentList";
+import { useAttachments } from "./useAttachments";
+import { formatElapsed } from "./working";
 import { IncrementalItems } from "./chat-items";
 import { ItemView } from "./ChatItemView";
 import { Markdown } from "./Markdown";
@@ -82,6 +88,16 @@ function AgentThread({ task, projectDir }: { task: Extract<TaskView, { kind: "ag
   if (!buffer?.loaded) return <AgentThreadSkeleton />;
   return (
     <div className="space-y-4">
+      <AgentStatus
+        sessionId={task.sessionId}
+        toolUseId={task.toolUseId}
+        input={use?.input ?? null}
+        running={running}
+        failed={!!result?.isError}
+        steps={items.filter((i) => i.kind === "tool").length}
+        live={live}
+        startedAt={live?.startedAt ?? null}
+      />
       {hasOlder && !use && (
         <div className="flex justify-center">
           <Button size="sm" variant="outline" loading={loading} onClick={() => void loadOlder()}>
@@ -125,10 +141,85 @@ function AgentThread({ task, projectDir }: { task: Extract<TaskView, { kind: "ag
   );
 }
 
+type LiveTask = NonNullable<ReturnType<typeof useSession>["data"]>["subagents"][number] | NonNullable<ReturnType<typeof useSession>["data"]>["background"][number];
+
+/**
+ * What the subagent is (type, model), how far it is (state, time, tokens, tool calls) and what can be
+ * done with it while it runs: move it to the background, stop it there.
+ */
+function AgentStatus({ sessionId, toolUseId, input, running, failed, steps, live, startedAt }: {
+  sessionId: string;
+  toolUseId: string;
+  input: Record<string, unknown> | null;
+  running: boolean;
+  failed: boolean;
+  steps: number;
+  live: LiveTask | null;
+  startedAt: string | null;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [running]);
+  const [busy, setBusy] = useState(false);
+  const type = typeof input?.subagent_type === "string" ? input.subagent_type : live && "agentType" in live ? live.agentType : null;
+  const model = typeof input?.model === "string" ? input.model : null;
+  const tokens = live?.tokens ?? null;
+  const toolUses = live && "toolUses" in live ? live.toolUses : steps;
+  /** a subagent in the foreground is in session.subagents; one in the background in session.background */
+  const inForeground = !!live && "toolUses" in live;
+  const act = async (fn: () => Promise<unknown>, failedTitle: string) => {
+    setBusy(true);
+    try {
+      await fn();
+    } catch (e) {
+      toast.error(failedTitle, errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const state = running ? t.chat.task.status.running : failed ? t.chat.task.status.failed : t.chat.task.status.done;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-border bg-surface-2 px-3 py-2 text-small">
+      <span className="flex items-center gap-1.5 font-medium text-fg">
+        <span aria-hidden className={cn("h-2 w-2 rounded-full", running ? "animate-soft-pulse bg-accent" : failed ? "bg-danger" : "bg-success")} />
+        {state}
+      </span>
+      {type && (
+        <span className="flex items-center gap-1 text-muted">
+          <Bot className="h-3.5 w-3.5" /> {type}
+        </span>
+      )}
+      {model && <span className="text-muted">{t.chat.task.status.model(model)}</span>}
+      {running && startedAt && <span className="tabular-nums text-muted">{formatElapsed(now - new Date(startedAt).getTime())}</span>}
+      {toolUses > 0 && <span className="tabular-nums text-muted">{t.chat.task.status.toolUses(toolUses)}</span>}
+      {tokens != null && tokens > 0 && <span className="tabular-nums text-muted">{t.chat.task.status.tokens(formatTokens(tokens))}</span>}
+      {running && live && (
+        <div className="ml-auto flex items-center gap-1.5">
+          {inForeground ? (
+            <Tooltip content={t.chat.working.toBackgroundTooltip}>
+              <Button size="sm" variant="outline" loading={busy} onClick={() => void act(() => call("sessions.toBackground", { sessionId, toolUseId }), t.chat.working.notMoved)}>
+                <ArrowDownToLine className="h-3.5 w-3.5" /> {t.chat.task.status.toBackground}
+              </Button>
+            </Tooltip>
+          ) : (
+            <Button size="sm" variant="outline" loading={busy} onClick={() => void act(() => call("sessions.stopTask", { sessionId, taskId: live.taskId }), t.chat.working.taskNotStopped)}>
+              <Square className="h-3.5 w-3.5" /> {t.chat.working.stopTask}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Same layout as the thread: the task, then steps as chat rows. */
 function AgentThreadSkeleton() {
   return (
     <div className="space-y-4" role="status" aria-label={t.chat.task.loading}>
+      <Skeleton className="h-9.5 w-full rounded-lg" />
       <SectionSkeleton>
         <Skeleton className="h-3 w-[80%]" />
         <Skeleton className="h-3 w-[55%]" />
@@ -272,15 +363,18 @@ export function composerText(kind: TaskView["kind"], sent: boolean): { placehold
 }
 
 /**
- * Writes to the task. Claude Code cannot hand a message to a task itself: the session gets it with
- * the task named, and passes it on to a subagent with SendMessage.
+ * Writes to the task, with images and files as in the chat (paste, drop, picker). Claude Code cannot
+ * hand a message to a task itself: the session gets it with the task named, and passes it on to a
+ * subagent with SendMessage.
  */
 function TaskComposer({ task }: { task: TaskView }) {
+  const draftKey = `task:${task.sessionId}:${task.kind === "agent" ? task.toolUseId : task.taskId}`;
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const qc = useQueryClient();
   const enterToSend = useSettings().data?.enterToSend ?? true;
+  const attachments = useAttachments(draftKey, { exclusive: true });
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (!task.compose) return;
@@ -289,13 +383,18 @@ function TaskComposer({ task }: { task: TaskView }) {
     return () => clearTimeout(t);
   }, [task]);
   const { placeholder, hint } = composerText(task.kind, sent);
+  const hasFiles = attachments.files.length > 0 || attachments.preparing.length > 0;
   const send = async () => {
-    const next = text.trim();
-    if (!next || busy) return;
+    const typed = text.trim();
+    if ((!typed && !hasFiles) || busy) return;
     setBusy(true);
     try {
+      const files = await attachments.settled();
+      const next = typed || t.chat.task.attachmentsOnly;
       const target = task.kind === "agent" ? { toolUseId: task.toolUseId } : { taskId: task.taskId };
-      qc.setQueryData(keys.session(task.sessionId), await call("sessions.messageTask", { sessionId: task.sessionId, ...target, text: next }));
+      qc.setQueryData(keys.session(task.sessionId), await call("sessions.messageTask", { sessionId: task.sessionId, ...target, text: next, attachments: files.map((f) => f.attachment) }));
+      for (const f of files) if (f.preview) URL.revokeObjectURL(f.preview);
+      useDrafts.getState().updateFiles(draftKey, () => []);
       setText("");
       setSent(true);
     } catch (e) {
@@ -306,28 +405,52 @@ function TaskComposer({ task }: { task: TaskView }) {
   };
   return (
     <div className="shrink-0 border-t border-border px-5 py-3">
-      <div className="flex items-end gap-2">
-        <Textarea
-          ref={ref}
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            if (sent) setSent(false);
-          }}
-          placeholder={placeholder}
-          aria-label={placeholder}
-          rows={Math.min(6, Math.max(1, text.split("\n").length))}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-            if (enterToSend ? !e.shiftKey && !e.ctrlKey : e.ctrlKey || e.metaKey) {
-              e.preventDefault();
-              void send();
-            }
-          }}
-        />
-        <Button size="icon" variant="primary" className="h-9 w-9 shrink-0" onClick={() => void send()} loading={busy} disabled={!text.trim()} aria-label={t.chat.composer.sendLabel}>
-          {!busy && <ArrowUp className="h-4 w-4" />}
-        </Button>
+      <div
+        className={cn(
+          "relative rounded-xl border bg-surface transition-colors",
+          attachments.dragging ? "border-accent bg-accent-soft" : "border-border focus-within:border-accent",
+        )}
+      >
+        {attachments.dragging && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl text-body text-accent">{t.chat.composer.dropFiles}</div>
+        )}
+        <AttachmentList files={attachments.files} preparing={attachments.preparing} onRemove={attachments.remove} />
+        <div className="flex items-end gap-1.5 p-1.5">
+          <Tooltip content={t.chat.composer.attachTooltip}>
+            <Button size="icon" variant="ghost" className="h-9 w-9 shrink-0" onClick={() => void attachments.pick()} aria-label={t.chat.composer.attach} disabled={attachments.full}>
+              <Paperclip className="h-4 w-4" />
+            </Button>
+          </Tooltip>
+          <Textarea
+            ref={ref}
+            value={text}
+            className="border-0 bg-transparent shadow-none focus-visible:outline-none"
+            onChange={(e) => {
+              setText(e.target.value);
+              if (sent) setSent(false);
+            }}
+            onPaste={(e) => {
+              const pasted = Array.from(e.clipboardData.files);
+              if (pasted.length) {
+                e.preventDefault();
+                void attachments.addBlobs(pasted);
+              }
+            }}
+            placeholder={placeholder}
+            aria-label={placeholder}
+            rows={Math.min(6, Math.max(1, text.split("\n").length))}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              if (enterToSend ? !e.shiftKey && !e.ctrlKey : e.ctrlKey || e.metaKey) {
+                e.preventDefault();
+                void send();
+              }
+            }}
+          />
+          <Button size="icon" variant="primary" className="h-9 w-9 shrink-0" onClick={() => void send()} loading={busy} disabled={!text.trim() && !hasFiles} aria-label={t.chat.composer.sendLabel}>
+            {!busy && <ArrowUp className="h-4 w-4" />}
+          </Button>
+        </div>
       </div>
       <p className="mt-1.5 text-caption text-subtle">{hint}</p>
     </div>

@@ -202,6 +202,12 @@ function GeneralSection({ s, save }: { s: Settings; save: Save }) {
           onChange={(v) => void save({ enterToSend: v })}
         />
         <SwitchRow
+          label={sv.inlineImages}
+          description={sv.inlineImagesDescription}
+          checked={s.inlineImages}
+          onChange={(v) => void save({ inlineImages: v })}
+        />
+        <SwitchRow
           label={sv.notificationsLabel}
           description={sv.notificationsDescription}
           checked={s.desktopNotifications}

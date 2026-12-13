@@ -292,6 +292,7 @@ export const phoneTools = {
       sounds: "Töne",
       desktop_notifications: "Benachrichtigungen von Windows",
       enter_to_send: "Enter sendet die Nachricht",
+      inline_images: "Bilder aus Tool-Ergebnissen (z. B. gelesene PNGs, Screenshots) direkt im Chat zeigen",
       auto_continue: "nach einem Nutzungslimit automatisch weitermachen",
       limit_warnings: "Warnungen, bevor das Nutzungslimit erreicht ist (Hinweis im Eingabefeld, Prognose-Hinweise, Hinweise an Claude); aus zeigt nur noch ein erreichtes Limit",
       idle_close_minutes: "nach wie vielen Minuten ohne Aktivität FORGE den Claude-Prozess einer Session schließt (sie bleibt erhalten); 0 schaltet das aus. In den Einstellungen wählbar: 15, 30, 60, 120, 240",

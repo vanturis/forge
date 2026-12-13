@@ -254,6 +254,7 @@ export const NOT_ON_PHONE: Partial<Record<MethodName, string>> = {
   "projects.inspectFolder": "Vorschau im Import-Dialog; beim Import per Telefon stellt FORGE Git für einen Ordner mit .git selbst ein und sagt es an.",
   "sessions.events": "Roher Verlauf für die Chat-Ansicht; am Telefon fassen details und search ihn zusammen.",
   "sessions.images": "Bilder einer Nachricht lassen sich nicht vorlesen.",
+  "sessions.toolImages": "Bilder eines Tool-Ergebnisses lassen sich nicht vorlesen.",
   "projects.readFileChunk": "Rohe Bytes für die Bild-, PDF- und Medienvorschau im Dateien-Reiter; am Telefon liest files nur Textdateien vor.",
   "uiCompare.image":"Vorher-Nachher-Bilder lassen sich nicht vorlesen; ui_compare sagt, ob ein Vergleich vorliegt und was er zeigt.",
   "attachments.upload": "Lädt eingefügte Dateien aus dem Eingabefeld hoch; am Telefon gibt es keine Dateien zum Anhängen.",

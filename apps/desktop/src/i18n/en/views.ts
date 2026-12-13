@@ -194,6 +194,8 @@ export const views: typeof De = {
     enterSends: "Enter sends",
     enterSendsOn: "Shift+Enter inserts a new line.",
     enterSendsOff: "Ctrl+Enter sends, Enter inserts a new line.",
+    inlineImages: "Show images right in the chat",
+    inlineImagesDescription: "Images Claude reads (e.g. PNGs, screenshots) appear right in the chat and the subagent view. Off: only on click.",
     notificationsLabel: byPlatform({ windows: "Windows notifications", macos: "Notifications", linux: "Desktop notifications" }),
     notificationsDescription:
       `${byPlatform({ windows: "A Windows notification", macos: "A macOS notification", linux: "A desktop notification" })} when Claude is done, needs an approval or an answer, or an error occurs. Also appears when FORGE is in the background. Clicking the notification opens the session.`,

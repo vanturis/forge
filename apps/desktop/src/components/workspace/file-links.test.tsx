@@ -8,7 +8,7 @@ vi.mock("@/lib/rpc", async (orig) => ({ ...(await orig<typeof RpcModuleNs>()), r
 const explorerMock = vi.fn(async (_path: string) => {});
 vi.mock("@/lib/native", async (orig) => ({ ...(await orig<typeof NativeModuleNs>()), showInExplorer: (p: string) => explorerMock(p) }));
 
-const { findFileRefs, parseFileRef, projectPath, FileLinkContext } = await import("./file-links");
+const { findFileRefs, parseFileRef, projectPath, resolveRef, callDir, FileLinkContext, FileLinkBase, LinkedText } = await import("./file-links");
 const { Markdown } = await import("./Markdown");
 const { useUi } = await import("@/stores/ui");
 const { queryClient } = await import("@/lib/queries");
@@ -96,6 +96,27 @@ describe("file paths on macOS and Linux", () => {
   });
 });
 
+describe("paths relative to the folder a command works in", () => {
+  it("reads the folder from cd, Set-Location and the search folder of Grep", () => {
+    expect(callDir("Bash", { command: "cd /c/GTA_VI/mp && sed -n 30,80p crates/a/src/launch.rs" })).toBe("/c/GTA_VI/mp");
+    expect(callDir("Bash", { command: 'cd "C:/Users/x/claude.ai Work/forge"; git status' })).toBe("C:/Users/x/claude.ai Work/forge");
+    expect(callDir("PowerShell", { command: "Set-Location packages/sidecar; npx tsc" })).toBe("packages/sidecar");
+    expect(callDir("Grep", { pattern: "x", path: "C:\\code\\shop\\src" })).toBe("C:\\code\\shop\\src");
+    expect(callDir("Grep", { pattern: "x", path: "src/a.ts" })).toBeNull();
+    expect(callDir("Bash", { command: "git status" })).toBeNull();
+  });
+
+  it("joins a relative path to that folder; absolute paths and bare names stay", () => {
+    const ref = (path: string, bare = false) => ({ path, line: 72, bare, isFile: true });
+    expect(resolveRef(ref("crates/a/src/launch.rs"), "/c/GTA_VI/mp", "C:/GTA_VI", "windows").path).toBe("C:/GTA_VI/mp/crates/a/src/launch.rs");
+    expect(resolveRef(ref("../b/c.ts"), "packages/sidecar", "C:\\code\\shop", "windows").path).toBe("C:/code/shop/packages/b/c.ts");
+    expect(resolveRef(ref("C:/x/y.ts"), "/c/other", "C:/code", "windows").path).toBe("C:/x/y.ts");
+    expect(resolveRef(ref("y.ts", true), "/c/other", "C:/code", "windows").path).toBe("y.ts");
+    expect(resolveRef(ref("src/a.ts"), null, "C:/code", "windows").path).toBe("src/a.ts");
+    expect(resolveRef(ref("src/a.ts"), "/home/me/p", "/home/me", "linux").path).toBe("/home/me/p/src/a.ts");
+  });
+});
+
 describe("file links in the chat", () => {
   afterEach(cleanup);
   beforeEach(() => {
@@ -125,6 +146,18 @@ describe("file links in the chat", () => {
     await waitFor(() => expect(useUi.getState().workspaceTab).toBe("files"));
     expect(useUi.getState()).toMatchObject({ selectedFile: { shop: "src/cart.ts" }, fileJump: { projectId: "shop", path: "src/cart.ts", line: 2 } });
     fireEvent.click(screen.getByText("den Button"));
+    await waitFor(() => expect(useUi.getState().selectedFile.shop).toBe("src/ui/Button.tsx"));
+  });
+
+  it("opens a path in a command's output from the folder the command went to", async () => {
+    render(
+      <FileLinkContext.Provider value={{ projectId: "shop", root: ROOT, pane: null }}>
+        <FileLinkBase.Provider value="/c/code/shop/src">
+          <LinkedText text={"cart.ts:1: x\nui/Button.tsx:3: y"} />
+        </FileLinkBase.Provider>
+      </FileLinkContext.Provider>,
+    );
+    fireEvent.click(screen.getByText("ui/Button.tsx:3"));
     await waitFor(() => expect(useUi.getState().selectedFile.shop).toBe("src/ui/Button.tsx"));
   });
 

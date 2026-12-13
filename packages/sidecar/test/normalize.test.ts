@@ -87,6 +87,13 @@ describe("Normalizer robustness", () => {
     if (ev?.type === "tool.result") expect(ev.content.text.length).toBe(20_000);
   });
 
+  it("counts the images of a tool result (Read of a PNG), whose data stays in the transcript", () => {
+    const n = new Normalizer();
+    const img = { type: "image", source: { type: "base64", media_type: "image/png", data: "UE5H" } };
+    const [ev] = n.normalize({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t1", content: [img] }] } });
+    expect(ev).toEqual({ type: "tool.result", toolUseId: "t1", isError: false, content: { text: "[Bild]", truncated: false, images: 1 } });
+  });
+
   it("shortens large string fields of tool inputs and flags it", () => {
     const n = new Normalizer();
     const [ev] = n.normalize({

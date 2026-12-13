@@ -314,6 +314,7 @@ export const phoneTools: typeof De = {
       sounds: "Sounds",
       desktop_notifications: "Windows notifications",
       enter_to_send: "Enter sends the message",
+      inline_images: "Show images from tool results (e.g. PNGs read, screenshots) right in the chat",
       auto_continue: "Continue automatically after a usage limit",
       limit_warnings: "warnings before the usage limit is reached (badge in the composer, forecast notices, hints to Claude); off only shows a reached limit",
       idle_close_minutes:

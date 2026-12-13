@@ -53,6 +53,7 @@ beforeEach(() => {
     defaultProfile: "balanced",
     stripApiKey: true,
     enterToSend: true,
+    inlineImages: true,
     sounds: true,
     debugLogs: false,
     defaultProjectDir: "C:\\Projekte",
