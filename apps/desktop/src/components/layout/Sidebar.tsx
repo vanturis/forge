@@ -145,20 +145,15 @@ function ClaudeStatusCard() {
   const qc = useQueryClient();
   const openSettings = useUi((s) => s.openSettings);
   const d = diag.data;
-  let tone = "bg-danger";
   let line = t.layout.sidebar.statusUnknown;
   if (d) {
     if (!d.claude.found && setup?.task === "install" && setup.phase === "running") {
-      tone = "bg-warning animate-soft-pulse";
       line = t.layout.sidebar.installing;
     } else if (!d.claude.found) {
-      tone = "bg-danger";
       line = t.layout.sidebar.cliMissing;
     } else if (!d.auth.loggedIn) {
-      tone = "bg-danger";
       line = t.layout.sidebar.notLoggedIn;
     } else {
-      tone = d.apiKeyEnvPresent && !d.apiKeyStripped ? "bg-warning" : "bg-success";
       line = planLabel(d.auth) ?? d.auth.authMethod ?? t.layout.sidebar.loggedIn;
     }
   }
@@ -182,9 +177,8 @@ function ClaudeStatusCard() {
     // The menu hands focus back to the button when it closes; the global focus outline would frame the card.
     <button className="flex flex-col gap-4 text-left focus-visible:outline-none" title={t.layout.sidebar.cardTitle}>
       <div className="flex w-full items-center gap-3">
-        <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-surface-3">
-          <ClaudeMark size={18} />
-          {!diag.isPending && <span className={cn("absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-surface-2", tone)} />}
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-surface-3">
+          <ClaudeMark size={28} />
         </span>
         <div className="min-w-0 flex-1">
           <div className="text-ui font-semibold leading-tight">Claude Code</div>
