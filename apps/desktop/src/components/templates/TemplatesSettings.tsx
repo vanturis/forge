@@ -47,12 +47,12 @@ export function TemplatesSettings() {
       <SkeletonRegion label={t.templates.common.loading} className="flex flex-col gap-6">
         {[3, 2].map((rows, g) => (
           <div key={g} className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
-            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+            <div className="flex items-center justify-between line-b px-4 py-3">
               <Skeleton className="h-3.5 w-24" />
               <Skeleton className="h-7 w-28 rounded-md" />
             </div>
             {Array.from({ length: rows }, (_, i) => (
-              <div key={i} className="flex items-center gap-4 border-b border-border px-4 py-3 last:border-b-0">
+              <div key={i} className="flex items-center gap-4 line-b px-4 py-3 last:bg-none">
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <Skeleton className="h-3.5" style={{ width: `${30 + ((i * 17) % 25)}%` }} />
                   <Skeleton className="h-2.5" style={{ width: `${55 - ((i * 11) % 20)}%` }} />

@@ -60,7 +60,7 @@ function ChartCard({ title, sub, actions, rows, children, className }: { title: 
           <table className="w-full text-small">
             <tbody>
               {rows.map(([k, v]) => (
-                <tr key={k} className="border-b border-border last:border-0">
+                <tr key={k} className="line-b last:bg-none">
                   <td className="py-1 pr-3 text-muted">{k}</td>
                   <td className="py-1 text-right tabular-nums text-fg">{v}</td>
                 </tr>

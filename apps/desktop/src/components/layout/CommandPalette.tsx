@@ -130,7 +130,7 @@ function PaletteBody({ onClose, openDialog }: { onClose: () => void; openDialog:
   let lastGroup: PaletteGroup | null = null;
   return (
     <>
-      <div className="flex items-center gap-2.5 border-b border-border px-4">
+      <div className="flex items-center gap-2.5 line-b px-4">
         <Search className="h-4 w-4 shrink-0 text-subtle" />
         <input
           autoFocus
@@ -200,7 +200,7 @@ function PaletteBody({ onClose, openDialog }: { onClose: () => void; openDialog:
         })}
         {loading && <ResultSkeleton twoLine={hitsPending} />}
       </div>
-      <div className="flex items-center gap-3 border-t border-border px-4 py-2 text-caption text-subtle">
+      <div className="flex items-center gap-3 line-t px-4 py-2 text-caption text-subtle">
         <span className="flex items-center gap-1">
           <Kbd>
             <ArrowUp className="inline h-2.5 w-2.5" aria-label={t.layout.palette.arrowUp} />

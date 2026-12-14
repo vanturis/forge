@@ -84,7 +84,7 @@ export function InstallRepairBanner() {
   return (
     <div
       role="alert"
-      className="flex shrink-0 items-start gap-3 border-b border-warning/40 bg-warning-soft px-5 py-2.5 animate-slide-up-in"
+      className="flex shrink-0 items-start gap-3 bg-warning-soft px-5 py-2.5 animate-slide-up-in"
       onContextMenu={contextItems(() => menuItems(qc, s, () => setDismissed(true)))}
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />

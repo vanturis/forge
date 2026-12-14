@@ -93,7 +93,7 @@ function SectionButton<Id extends string>({ section: x, active, onSelect }: { se
 export function Group({ title, description, action, danger, children }: { title: ReactNode; description?: ReactNode; action?: ReactNode; danger?: boolean; children: ReactNode }) {
   return (
     <section className={cn("overflow-hidden rounded-xl border bg-surface shadow-sm", danger ? "border-danger/30" : "border-border")}>
-      <header className="flex items-center justify-between gap-4 border-b border-border px-4 py-3.5">
+      <header className="flex items-center justify-between gap-4 line-b px-4 py-3.5">
         <LabelWithDescription description={description}>
           <h2 className="text-ui font-semibold">{title}</h2>
         </LabelWithDescription>

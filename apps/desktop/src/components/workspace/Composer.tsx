@@ -560,7 +560,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
         )}
         <AttachmentList files={files} preparing={attachments.preparing} onRemove={attachments.remove} />
         {dictation.state !== "idle" && dictation.live && (
-          <div className="animate-fade-in border-b border-border px-5 py-2.5 text-ui text-muted" aria-live="polite">
+          <div className="animate-fade-in line-b px-5 py-2.5 text-ui text-muted" aria-live="polite">
             {dictation.live}
           </div>
         )}

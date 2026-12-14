@@ -148,7 +148,7 @@ export function ProjectCard({
 
       {agents.length > 0 && <AgentList agents={agents} />}
 
-      <div className="mt-auto flex items-center justify-between border-t border-border px-4 py-2 text-caption text-muted">
+      <div className="mt-auto flex items-center justify-between line-t px-4 py-2 text-caption text-muted">
         <span className="truncate">
           {p.lastSession ? t.projects.card.lastSession(relativeTime(p.lastSession.updatedAt), p.lastSession.title ?? null) : t.projects.card.noSession}
         </span>

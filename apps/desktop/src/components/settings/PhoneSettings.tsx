@@ -495,7 +495,7 @@ function FieldSkeleton({ className }: { className?: string }) {
 function CardSkeleton({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
-      <div className="flex h-12 items-center border-b border-border px-4">
+      <div className="flex h-12 items-center line-b px-4">
         <Skeleton className="h-3 rounded-sm" style={{ width: `${title.length * 0.45}rem` }} />
       </div>
       <div className="flex flex-col gap-4 p-4">{children}</div>

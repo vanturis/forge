@@ -63,7 +63,7 @@ export function CardSkeleton({ className, body = 1, footer = true }: { className
         </div>
       )}
       {footer && (
-        <div className="mt-auto flex items-center justify-between border-t border-border px-4 py-2">
+        <div className="mt-auto flex items-center justify-between line-t px-4 py-2">
           <Skeleton className="h-2.5 w-1/2" />
           <Skeleton className="h-5 w-5 rounded-full" />
         </div>
@@ -161,7 +161,7 @@ export function FormSkeleton({ groups = 1, rows = 3, className, label }: { group
     <SkeletonRegion label={label} className={cn("flex flex-col gap-6", className)}>
       {Array.from({ length: groups }, (_, g) => (
         <section key={g} className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
-          <header className="flex flex-col gap-1.5 border-b border-border px-4 py-3">
+          <header className="flex flex-col gap-1.5 line-b px-4 py-3">
             <Skeleton className="h-3.5 w-40" />
             <Skeleton className="h-2.5 w-2/3" />
           </header>

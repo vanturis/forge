@@ -136,7 +136,7 @@ function FolderRow({ f, hidden = false, onHide }: { f: UntrackedFolder; hidden?:
   ];
 
   return (
-    <li className="flex items-center gap-3 border-b border-border px-3 py-2 last:border-b-0" onContextMenu={contextItems(items)}>
+    <li className="flex items-center gap-3 line-b px-3 py-2 last:bg-none" onContextMenu={contextItems(items)}>
       <Folder className="h-4 w-4 shrink-0 text-subtle" />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">

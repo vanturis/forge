@@ -86,17 +86,17 @@ export function SplitWorkspace({ projectId, children }: { projectId: string; chi
         {cells.length > 1 && <SplitControlBar projectId={projectId} />}
         {hidden.length > 0 && <HiddenPanes panes={hidden} />}
         <div
-          className={cn("grid min-h-0 flex-1", cells.length > 1 && "gap-px")}
+          className={cn("grid min-h-0 flex-1", cells.length > 1 && "gap-2 px-2 pb-2")}
           style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows.length}, minmax(0, 1fr))` }}
         >
           {cells.map((c, i) => (
             // Keyed by area, so it keeps its state when the grid rearranges around it. A container, so headers fit their area.
-            // No background of its own: the main panel shows through (translucent with the transparency setting),
-            // and the outline draws the line in the gap between areas.
+            // No background of its own: the main panel shows through (translucent with the transparency setting).
+            // Side by side the areas are framed cards with room between them, not split by lines from edge to edge.
             <div
               key={c.key}
               data-split-area={c.key}
-              className={cn("@container relative min-h-0 min-w-0 overflow-hidden", cells.length > 1 && "outline outline-border")}
+              className={cn("@container relative min-h-0 min-w-0 overflow-hidden", cells.length > 1 && "rounded-xl border border-border")}
               style={{ gridColumn: `span ${spans[i] ?? cols}` }}
             >
               {c.node}

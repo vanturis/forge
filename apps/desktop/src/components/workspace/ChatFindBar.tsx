@@ -193,7 +193,7 @@ export function ChatFindBar({
           <X className="h-4 w-4" />
         </Button>
       </div>
-      <div className="flex items-center gap-1 border-t border-border px-1.5 py-1">
+      <div className="flex items-center gap-1 line-t px-1.5 py-1">
         <div role="group" aria-label={t.chat.find.scopeGroup} className="flex items-center gap-0.5 rounded-md bg-surface p-0.5">
           {SCOPES.filter((s) => !(detached && s.value === "all")).map((s) => (
             <button
@@ -230,7 +230,7 @@ export function ChatFindBar({
         </button>
       </div>
       {!inSession && words.length > 0 && query.trim().length >= 2 && (
-        <div className="max-h-[min(22rem,50vh)] overflow-y-auto border-t border-border bg-surface p-1">
+        <div className="max-h-[min(22rem,50vh)] overflow-y-auto line-t bg-surface p-1">
           {loading ? (
             <SearchHitsSkeleton rows={3} />
           ) : !hits.length ? (

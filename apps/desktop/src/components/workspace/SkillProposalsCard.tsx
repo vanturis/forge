@@ -50,7 +50,7 @@ export function SkillProposalsCard({ sessionId, itemKey, input }: { sessionId: s
         <Sparkles className="h-4 w-4 shrink-0 text-accent" />
         <span className="font-semibold">{m.title(proposals.length)}</span>
       </div>
-      <div className="divide-y divide-border border-t border-border">
+      <div className="divide-y divide-border line-t">
         {proposals.map((p, i) => (
           <Proposal key={i} sessionId={sessionId} itemKey={`${itemKey}:${i}`} proposal={p} />
         ))}

@@ -82,7 +82,7 @@ export function SideAnswerCard({ side, onClose, onTake }: { side: SideState; onC
           <p className="text-subtle">{m.noAnswer}</p>
         )}
       </div>
-      {side.status === "done" && <div className="border-t border-border px-4 py-1.5 pl-10 text-caption text-subtle">{m.hint}</div>}
+      {side.status === "done" && <div className="line-t px-4 py-1.5 pl-10 text-caption text-subtle">{m.hint}</div>}
     </div>
   );
 }

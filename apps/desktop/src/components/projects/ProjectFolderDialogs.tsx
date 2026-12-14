@@ -111,7 +111,7 @@ export function MoveList({ moves }: { moves: FolderMove[] }) {
   return (
     <ul className="max-h-64 overflow-y-auto rounded-lg border border-border">
       {moves.map((mv) => (
-        <li key={mv.projectId} className="border-b border-border px-3 py-2 last:border-b-0">
+        <li key={mv.projectId} className="line-b px-3 py-2 last:bg-none">
           <div className="flex items-center gap-2 text-body font-semibold text-fg">
             <span className="truncate">{mv.name}</span>
             {mv.blocker && <span className="shrink-0 text-caption text-warning">{m.blocked}</span>}

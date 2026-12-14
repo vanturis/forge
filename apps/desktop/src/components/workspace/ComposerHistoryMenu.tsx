@@ -24,7 +24,7 @@ export function ComposerHistoryMenu({ matches, index, onPick }: { matches: strin
         </button>
       ))}
       {!matches.length && <div className="px-3 py-1.5 text-small text-muted">{m.none}</div>}
-      <div className="border-t border-border px-3 py-1 text-caption text-subtle">{m.hint}</div>
+      <div className="line-t px-3 py-1 text-caption text-subtle">{m.hint}</div>
     </div>
   );
 }

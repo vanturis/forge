@@ -47,7 +47,7 @@ export function FindingsCard({ input }: { input: Record<string, unknown> }) {
         <CircleAlert className={findings.length ? "h-4 w-4 text-warning" : "h-4 w-4 text-success"} />
         <span className="font-semibold">{m.title(findings.length)}</span>
       </div>
-      <div className="divide-y divide-border border-t border-border">
+      <div className="divide-y divide-border line-t">
         {!findings.length && <div className="px-3 py-2 text-small text-muted">{m.none}</div>}
         {findings.map((f, i) => (
           <div key={i} className="space-y-1 px-3 py-2.5" onContextMenu={contextItems(() => [{ label: m.copy, icon: <Copy className="h-3.5 w-3.5" />, onSelect: () => void copyText(asText(f)) }])}>

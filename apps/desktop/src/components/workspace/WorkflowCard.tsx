@@ -97,7 +97,7 @@ export function WorkflowCard({ sessionId, toolUseId, input, result }: { sessionI
         {info.phases.length > 0 && <span className="ml-auto shrink-0 text-small text-subtle">{c.phases(info.phases.length)}</span>}
       </div>
       {(info.description || info.phases.length > 0 || info.saved || info.resumes) && (
-        <div className="space-y-1.5 border-t border-border px-3 py-2.5">
+        <div className="space-y-1.5 line-t px-3 py-2.5">
           {info.description && <div className="text-body text-muted">{info.description}</div>}
           {info.saved && !info.description && <div className="text-body text-muted">{c.named(info.saved)}</div>}
           {info.resumes && <div className="text-small text-subtle">{c.resumes(info.resumes)}</div>}
@@ -114,7 +114,7 @@ export function WorkflowCard({ sessionId, toolUseId, input, result }: { sessionI
         </div>
       )}
       {(info.runId || info.scriptPath) && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-3 py-2 text-small text-subtle">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 line-t px-3 py-2 text-small text-subtle">
           {info.runId && <span className="font-mono">{c.run(info.runId)}</span>}
           {info.scriptPath && (
             <span className="min-w-0 truncate">
@@ -126,7 +126,7 @@ export function WorkflowCard({ sessionId, toolUseId, input, result }: { sessionI
           )}
         </div>
       )}
-      {result?.isError && <div className="border-t border-border px-3 py-2 text-small text-danger">{result.text}</div>}
+      {result?.isError && <div className="line-t px-3 py-2 text-small text-danger">{result.text}</div>}
     </div>
   );
 }

@@ -110,7 +110,7 @@ export function QuestionCard({ item, sessionId }: { item: ToolItem; sessionId: s
       <CardHeader icon={<MessageCircleQuestion className="h-4 w-4" />} title={pending ? t.chat.cards.questionPending : t.chat.cards.question}>
         {resolved && <ResolvedBadge decision={resolved.decision} source={resolved.source} allowText={t.chat.cards.answered} denyText={t.chat.cards.skipped} />}
       </CardHeader>
-      <div className="space-y-3 border-t border-border px-3 py-2.5">
+      <div className="space-y-3 line-t px-3 py-2.5">
         {questions.map((q, qi) => {
           const given = resolved?.answers?.[q.question];
           const focused = q.options.find((o) => picked[qi]?.includes(o.label) && o.preview);
@@ -183,7 +183,7 @@ export function QuestionCard({ item, sessionId }: { item: ToolItem; sessionId: s
         {!req && item.result && <div className="text-small text-subtle">{item.result.content.text}</div>}
       </div>
       {pending && (
-        <div className="flex items-center gap-2 border-t border-border px-3 py-2">
+        <div className="flex items-center gap-2 line-t px-3 py-2">
           <span className="text-small text-subtle">{t.chat.cards.waitingForYou}</span>
           <div className="flex-1" />
           <Button size="sm" variant="ghost" onClick={() => respond.mutate({ decision: "deny" })} disabled={respond.locked}>
@@ -243,7 +243,7 @@ export function ElicitationCard({ req, resolved, sessionId }: { req: Extract<Cha
         {resolved && <ResolvedBadge decision={resolved.decision} source={resolved.source} allowText={m.sent} denyText={resolved.source === "abort" ? m.cancelled : m.declined} />}
       </CardHeader>
       {(message || pending) && (
-        <div className="space-y-3 border-t border-border px-3 py-2.5">
+        <div className="space-y-3 line-t px-3 py-2.5">
           {message && <Markdown text={message} />}
           {pending && url && <div className="break-all text-small text-muted">{m.urlHint(new URL(url).host)}</div>}
           {pending &&
@@ -262,7 +262,7 @@ export function ElicitationCard({ req, resolved, sessionId }: { req: Extract<Cha
         </div>
       )}
       {pending && (
-        <div className="flex items-center gap-2 border-t border-border px-3 py-2">
+        <div className="flex items-center gap-2 line-t px-3 py-2">
           <span className="text-small text-subtle">{t.chat.cards.waitingForYou}</span>
           <div className="flex-1" />
           <Button size="sm" variant="ghost" onClick={() => respond.mutate({ decision: "deny" })} disabled={respond.locked}>
@@ -319,15 +319,15 @@ export function PlanCard({ item, sessionId }: { item: ToolItem; sessionId: strin
         )}
       </CardHeader>
       {showPlan && (
-        <div className="max-h-[28rem] overflow-y-auto border-t border-border px-4 py-3">
+        <div className="max-h-[28rem] overflow-y-auto line-t px-4 py-3">
           {plan ? <Markdown text={plan} /> : <div className="text-small text-muted">{t.chat.cards.noPlanText}</div>}
         </div>
       )}
       {resolved?.decision === "deny" && resolved.source === "user" && resolved.message && (
-        <div className="border-t border-border px-3 py-2 text-small text-muted">{t.chat.cards.feedback(resolved.message)}</div>
+        <div className="line-t px-3 py-2 text-small text-muted">{t.chat.cards.feedback(resolved.message)}</div>
       )}
       {pending && (
-        <div className="border-t border-border px-3 py-2">
+        <div className="line-t px-3 py-2">
           {revising ? (
             <div className="space-y-2">
               <Textarea

@@ -404,6 +404,22 @@
     background: var(--color-border);
   }
 }
+/*
+ * The same hairline as a background instead of a pseudo element: for elements that scroll, table rows
+ * and anything rule-b/rule-t cannot sit on. A child that covers the edge with its own background hides it.
+ */
+@utility line-t {
+  background-image: linear-gradient(var(--color-border), var(--color-border));
+  background-repeat: no-repeat;
+  background-size: calc(100% - 2 * var(--rule-inset, 1rem)) 1px;
+  background-position: var(--rule-inset, 1rem) 0;
+}
+@utility line-b {
+  background-image: linear-gradient(var(--color-border), var(--color-border));
+  background-repeat: no-repeat;
+  background-size: calc(100% - 2 * var(--rule-inset, 1rem)) 1px;
+  background-position: var(--rule-inset, 1rem) 100%;
+}
 @utility rule-r {
   position: relative;
   &::after {
@@ -762,4 +778,17 @@ body {
 .file-link:hover {
   color: var(--color-accent);
   text-decoration-color: currentColor;
+}
+
+/*
+ * Lines between the rows of a list, a card or a table (tailwind's divide-y) stop short of the edges
+ * too, everywhere at once: the border goes, a hairline in the background of the row takes its place.
+ */
+.divide-y > :not(:last-child) {
+  border-top-width: 0;
+  border-bottom-width: 0;
+  background-image: linear-gradient(var(--color-border), var(--color-border));
+  background-repeat: no-repeat;
+  background-size: calc(100% - 2 * var(--rule-inset, 1rem)) 1px;
+  background-position: var(--rule-inset, 1rem) 100%;
 }

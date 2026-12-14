@@ -80,7 +80,7 @@ export function ProjectMentionMenu({ matches, loading, index, onPick }: { matche
   if (!matches.length && !loading) return null;
   return (
     <div className="absolute bottom-full left-6 right-6 z-20 mb-1 animate-rise-in overflow-hidden rounded-lg border border-border bg-surface-2 shadow-xl">
-      <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-1.5 text-caption text-subtle">
+      <div className="flex items-center justify-between gap-3 line-b px-3 py-1.5 text-caption text-subtle">
         <span className="flex min-w-0 items-center gap-1.5">
           <AtSign className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">{t.chat.mention.hint}</span>
