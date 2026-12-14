@@ -70,7 +70,7 @@ export function CommitView({
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <header className="flex shrink-0 flex-col gap-2.5" onContextMenu={contextItems(commitItems)}>
         <div className="flex items-start gap-3">
-          <h2 className="min-w-0 flex-1 text-title font-semibold leading-snug [overflow-wrap:anywhere]">{commit.subject}</h2>
+          <h2 className="min-w-0 flex-1 text-title font-semibold leading-snug tracking-tight [overflow-wrap:anywhere]">{commit.subject}</h2>
           <HashChip hash={commit.hash} short={commit.shortHash} />
           {canRestore && (
             <Button size="sm" variant="outline" onClick={onRestore} title={restoreHint}>
@@ -112,10 +112,10 @@ export function CommitView({
         <ErrorBanner title={t.git.commit.filesNotLoaded}>{errorMessage(details.error)}</ErrorBanner>
       ) : (
         <section className="flex max-h-[40%] min-h-24 shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-surface">
-          <div className="flex h-10 shrink-0 items-center gap-3 border-b border-border px-3">
+          <div className="flex h-10 shrink-0 items-center gap-3 rule-b px-3">
             {details.data ? (
               <>
-                <span className="min-w-0 flex-1 truncate text-body font-medium">
+                <span className="min-w-0 flex-1 truncate text-body font-semibold">
                   {t.git.commit.filesChanged(files.length, details.data.truncated)}
                 </span>
                 <span className="font-mono text-small text-success">+{additions}</span>
@@ -145,7 +145,7 @@ export function CommitView({
       ) : (
         details.isLoading && (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-bg">
-            <div className="h-9 shrink-0 border-b border-border bg-surface" />
+            <div className="h-9 shrink-0 rule-b bg-surface" />
             <CodeSkeleton lines={14} label={t.git.common.loadingDiff} />
           </div>
         )
@@ -196,9 +196,9 @@ function FileRow({ projectId, file, active, onSelect }: { projectId: string; fil
       title={file.origPath ? `${file.origPath} → ${file.path} (${k.label})` : `${file.path} (${k.label})`}
       className={cn("flex h-8 w-full items-center gap-2.5 px-3 text-left", active ? "bg-surface-3" : "hover:bg-surface-2")}
     >
-      <span className={`w-3 shrink-0 text-center font-mono text-caption font-bold ${k.tone}`}>{k.letter}</span>
+      <span className={`w-3 shrink-0 text-center font-mono text-caption font-semibold ${k.tone}`}>{k.letter}</span>
       <span className={cn("flex min-w-0 flex-1 items-baseline gap-1.5", file.kind === "deleted" && "line-through decoration-subtle")}>
-        <span className="shrink-0 truncate text-small-lg">{file.path.slice(slash + 1)}</span>
+        <span className="shrink-0 truncate text-small">{file.path.slice(slash + 1)}</span>
         {slash > 0 && <span className="min-w-0 truncate text-caption text-subtle">{file.path.slice(0, slash)}</span>}
       </span>
       {file.binary ? (
@@ -244,7 +244,7 @@ export function CommitViewSkeleton() {
         </div>
       </div>
       <div className="shrink-0 overflow-hidden rounded-lg border border-border bg-surface">
-        <div className="flex h-10 items-center border-b border-border px-3">
+        <div className="flex h-10 items-center rule-b px-3">
           <Skeleton className="h-3 w-32 rounded-sm" />
         </div>
         <div className="py-1">
@@ -252,7 +252,7 @@ export function CommitViewSkeleton() {
         </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-bg">
-        <div className="h-9 shrink-0 border-b border-border bg-surface" />
+        <div className="h-9 shrink-0 rule-b bg-surface" />
         <CodeSkeleton lines={12} />
       </div>
     </SkeletonRegion>

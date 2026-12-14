@@ -53,8 +53,9 @@ export function BottomPanel({ project }: { project: Project }) {
   return (
     // Hidden, not unmounted (terminals keep running); the animation plays again each time it is shown.
     <div className={cn("mx-2.5 mb-2.5 flex h-64 shrink-0 animate-panel-up flex-col overflow-hidden rounded-xl border border-border bg-bg shadow-sm", !open && "hidden")}>
-      <div className="flex shrink-0 items-center gap-1 border-b border-border px-2">
+      <div className="flex shrink-0 items-center gap-1 p-2 pb-0">
         <TabBar<string>
+          boxed
           value={activeTerminal || active === "dev" ? active : "output"}
           onChange={setActive}
           tabs={[

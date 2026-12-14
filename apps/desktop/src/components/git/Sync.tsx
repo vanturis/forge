@@ -172,7 +172,7 @@ export function PullRequestBar({ project }: { project: Project }) {
   // Until status and account are known the bar may still appear; its height is kept so the graph does not jump.
   if (status.isLoading || (onGitHub && account.isLoading))
     return (
-      <SkeletonRegion label={t.git.sync.loadingPr} className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3">
+      <SkeletonRegion label={t.git.sync.loadingPr} className="flex h-8 shrink-0 items-center gap-2 rule-b px-3">
         <Skeleton className="h-3.5 w-3.5 shrink-0 rounded-sm" />
         <PrStatusSkeleton />
       </SkeletonRegion>
@@ -181,7 +181,7 @@ export function PullRequestBar({ project }: { project: Project }) {
   const onMain = summary.branch === "main" || summary.branch === "master";
 
   return (
-    <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3 text-small-lg">
+    <div className="flex h-8 shrink-0 items-center gap-2 rule-b px-3 text-small">
       <GitPullRequest className="h-3.5 w-3.5 shrink-0 text-muted" />
       {pr.isLoading ? (
         <SkeletonRegion label={t.git.sync.loadingPr} className="flex min-w-0 flex-1 items-center gap-2">
@@ -386,19 +386,19 @@ export function CreatePrDialog({ open, onOpenChange, project, onDone }: { open: 
           </Button>
         </div>
         <Field label={t.git.sync.description}>
-          <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={12} className="font-mono text-xs" disabled={suggesting} />
+          <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={12} className="font-mono text-small" disabled={suggesting} />
         </Field>
         <div className="flex items-center gap-4">
           <div className="w-48">
             <Field label={t.git.sync.baseBranch}>
-              <Input value={base} onChange={(e) => setBase(e.target.value)} className="font-mono text-xs" />
+              <Input value={base} onChange={(e) => setBase(e.target.value)} className="font-mono text-small" />
             </Field>
           </div>
           <label className="mt-5 flex items-center gap-2 text-body">
             <Checkbox checked={draft} onChange={setDraft} label={t.git.sync.asDraft} /> {t.git.sync.asDraft}
           </label>
         </div>
-        <p className="text-xs text-subtle">{t.git.sync.pushedFirst}</p>
+        <p className="text-small text-subtle">{t.git.sync.pushedFirst}</p>
       </div>
     </Dialog>
   );

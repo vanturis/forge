@@ -166,7 +166,7 @@ export function ChatPanel({ project, detached = false, pane }: { project: Projec
 export function ChatPanelSkeleton({ detached = false }: { detached?: boolean }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4" aria-hidden>
+      <div className="flex h-11 shrink-0 items-center gap-2 rule-b px-4" aria-hidden>
         {detached ? (
           <>
             <Skeleton className="h-5 w-5" />
@@ -409,7 +409,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
   return (
     <>
       {view !== "all" && (
-        <div className="flex shrink-0 animate-fade-in items-center justify-center gap-3 border-b border-border bg-surface px-4 py-1.5 text-small" role="status">
+        <div className="flex shrink-0 animate-fade-in items-center justify-center gap-3 rule-b bg-surface px-4 py-1.5 text-small" role="status">
           <span className="text-muted">{view === "files" ? t.chat.view.bannerFiles : t.chat.view.banner(view === "prompts" ? t.chat.view.bannerPrompts : t.chat.view.bannerAnswers, items.length, allItems.length)}</span>
           <button type="button" className="font-medium text-accent hover:underline" onClick={() => setView("all")}>
             {t.chat.view.showAll}
@@ -478,7 +478,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
                       <Button
                         size="sm"
                         variant="secondary"
-                        className="absolute -top-1 right-0 h-6 px-2 text-caption-lg opacity-0 shadow-sm transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100"
+                        className="absolute -top-1 right-0 h-6 px-2 text-small opacity-0 shadow-sm transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100"
                         title={t.chat.view.showInHistoryTitle}
                         onClick={() => useUi.getState().setFocusEvent({ sessionId, seq })}
                       >

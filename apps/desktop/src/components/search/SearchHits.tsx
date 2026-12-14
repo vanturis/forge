@@ -41,7 +41,7 @@ export function SearchHitRow({ hit, active, onSelect }: { hit: SearchHit; active
       onClick={onSelect}
       className={cn("flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-left", active ? "bg-surface-3" : "hover:bg-surface-3")}
     >
-      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-surface-3 text-3xs font-semibold text-muted">
+      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-surface-3 text-2xs font-semibold text-muted">
         {hit.role === "user" ? t.search.you : hit.role === "tool" ? <Wrench className="h-3 w-3" aria-label={t.search.tool} /> : <ClaudeMark size={13} />}
       </span>
       <span className="min-w-0 flex-1">

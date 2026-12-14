@@ -11,7 +11,7 @@ export function CodeViewSkeleton({ label = t.ui.loadingPreview }: { label?: stri
   return (
     <div className="flex h-full min-h-0 flex-col">
       <CodeSkeleton label={label} lines={24} className="min-h-0 flex-1" />
-      <div className="flex h-6 shrink-0 items-center gap-4 border-t border-border px-3" aria-hidden>
+      <div className="flex h-6 shrink-0 items-center gap-4 rule-t px-3" aria-hidden>
         <Skeleton className="ml-auto h-2 w-12 rounded-sm" />
         <Skeleton className="h-2 w-16 rounded-sm" />
       </div>

@@ -52,8 +52,8 @@ export function TemplateSuggestions({
             }}
             className={cn("flex w-full items-baseline gap-3 px-3 py-1.5 text-left", i === index ? "bg-surface-3" : "hover:bg-surface-3")}
           >
-            <span className="shrink-0 text-small-lg font-medium text-accent">{tpl.name}</span>
-            <span className="min-w-0 truncate text-xs text-muted">{tpl.description || tpl.text}</span>
+            <span className="shrink-0 text-small font-semibold text-accent">{tpl.name}</span>
+            <span className="min-w-0 truncate text-small text-muted">{tpl.description || tpl.text}</span>
           </button>
         ))}
       </div>

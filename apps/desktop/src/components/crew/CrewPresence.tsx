@@ -41,10 +41,10 @@ export function CrewPresence({ projectId }: { projectId: string }) {
             <MemberAvatar key={x.id} name={x.name} color={x.color} avatar={x.avatar} size={22} className={cn("ring-2 ring-bg", !x.online && "opacity-45")} />
           ))}
         </span>
-        {crew.members.length > MAX && <span className="ml-1 text-xs text-muted">+{crew.members.length - MAX}</span>}
+        {crew.members.length > MAX && <span className="ml-1 text-small text-muted">+{crew.members.length - MAX}</span>}
         {working > 0 && <span className="ml-1.5 h-1.5 w-1.5 animate-pulse rounded-full bg-accent" aria-hidden />}
         {crew.requests.length > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-accent px-0.5 text-[9px] font-semibold text-accent-fg">
+          <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-accent px-0.5 text-2xs font-semibold text-accent-fg">
             {crew.requests.length}
           </span>
         )}
@@ -57,7 +57,7 @@ export function CrewPresence({ projectId }: { projectId: string }) {
 export function CrewTabBadge({ projectId }: { projectId: string }) {
   const { crew } = useCrew(projectId);
   if (!crew || crew.membership !== "member") return null;
-  if (crew.requests.length) return <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold text-accent-fg">{crew.requests.length}</span>;
+  if (crew.requests.length) return <span className="rounded-full bg-accent px-1.5 text-2xs font-semibold text-accent-fg">{crew.requests.length}</span>;
   const online = crew.members.filter((x) => !x.self && x.online).length;
   return online ? <span className="h-1.5 w-1.5 rounded-full bg-success" title={String(online)} aria-hidden /> : null;
 }

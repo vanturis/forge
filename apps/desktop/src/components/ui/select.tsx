@@ -48,7 +48,7 @@ export function Select<T extends string>({ value, onChange, options, placeholder
         aria-label={rest["aria-label"]}
         className={cn(
           "inline-flex items-center justify-between gap-2 whitespace-nowrap rounded-md border border-border bg-surface-2 px-3 text-body text-fg shadow-xs transition-[border-color] duration-120 hover:border-border-strong focus:outline-none focus-visible:border-accent disabled:opacity-50",
-          size === "sm" ? "h-7 text-xs" : "h-8",
+          size === "sm" ? "h-7 text-small" : "h-8",
           className,
         )}
       >
@@ -80,7 +80,7 @@ export function Select<T extends string>({ value, onChange, options, placeholder
                     o.label
                   )}
                 </S.ItemText>
-                {o.description && <span className="text-xs text-muted">{o.description}</span>}
+                {o.description && <span className="text-small text-muted">{o.description}</span>}
               </S.Item>
             ))}
           </S.Viewport>

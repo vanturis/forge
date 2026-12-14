@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { CalendarDays, CheckCircle2, Database, Download, ExternalLink, FolderOpen, GitPullRequestArrow, Phone, Play, RotateCcw, Server, ShieldQuestion, Sparkles, SquareTerminal } from "lucide-react";
+import { CalendarDays, CheckCircle2, Database, Download, ExternalLink, FolderOpen, FolderPlus, GitBranch, GitPullRequestArrow, MessageSquare, MessageSquareDashed, Phone, Play, RotateCcw, Server, ShieldQuestion, Sparkles, SquareTerminal } from "lucide-react";
 import type { ResultOf } from "@forge/protocol";
 import { call, keys, useAppUpdate, useClaudeSetup, useDiagnostics, useLiveSessions, usePhoneState, useProjects } from "@/lib/queries";
 import { useModelLabel } from "@/lib/models";
@@ -11,8 +11,9 @@ import { useActivity } from "@/stores/activity";
 import { useUi } from "@/stores/ui";
 import { Page } from "@/components/layout/Page";
 import { Button } from "@/components/ui/button";
-import { Badge, EmptyState, ErrorBanner, SectionTitle, Spinner } from "@/components/ui/misc";
-import { SessionStatusBadge } from "@/components/workspace/SessionStatusBadge";
+import { Badge, EmptyState, ErrorBanner, IconTile, SectionTitle, Spinner } from "@/components/ui/misc";
+import { SessionStatusBadge, SessionStatusText } from "@/components/workspace/SessionStatusBadge";
+import { openTempChat } from "@/lib/temp-chat";
 import { SummaryButton } from "@/components/workspace/SummaryButton";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
@@ -49,8 +50,9 @@ export function HomeView() {
       <ApiKeyWarning />
       {projects.isLoading && (
         <SkeletonRegion label={h.loadingHome} className="flex flex-col gap-8">
-          <StatusGroupSkeleton rows={2} />
-          <StatusGroupSkeleton title={h.recentlyEdited} rows={3} lead="badge" />
+          <QuickStartSkeleton />
+          <StatusGroupSkeleton rows={1} />
+          <StatusGroupSkeleton title={h.recentlyEdited} rows={3} lead="tile" />
         </SkeletonRegion>
       )}
       {projects.isError && <ErrorBanner>{t.views.common.projectsLoadFailed}</ErrorBanner>}
@@ -73,6 +75,7 @@ export function HomeView() {
       )}
       {projects.isSuccess && !none && (
         <div className="flex flex-col gap-8">
+          <QuickStart />
           <RunningNow />
           <ResumeSection />
         </div>
@@ -137,16 +140,24 @@ function RunningNow() {
   if (empty && loading)
     return (
       <SkeletonRegion label={h.loadingRunning}>
-        <StatusGroupSkeleton rows={2} />
+        <StatusGroupSkeleton rows={1} />
       </SkeletonRegion>
     );
+  // One line: the page should lead with what can be picked up, not with a large box saying nothing.
   if (empty)
     return (
-      <div className="rounded-xl border border-border bg-surface shadow-sm">
-        <EmptyState icon={<CheckCircle2 className="h-8 w-8 text-success" />} title={h.nothingRunning}>
-          {h.nothingRunningHint}
-        </EmptyState>
-      </div>
+      <section>
+        <SectionTitle>{h.runningNow}</SectionTitle>
+        <div className="flex items-center gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 shadow-sm">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-body">{h.nothingRunning}</div>
+            <div className="truncate text-caption text-subtle" title={h.nothingRunningHint}>
+              {h.nothingRunningHint}
+            </div>
+          </div>
+        </div>
+      </section>
     );
 
   return (
@@ -261,8 +272,8 @@ function StatusRow({ icon, tone, pulse, title, detail, badge, action }: { icon: 
   );
 }
 
-/** A StatusGroup in its loaded size; `lead` is the status icon of running things or the badge of resumable sessions. */
-function StatusGroupSkeleton({ title, rows, lead = "icon" }: { title?: string; rows: number; lead?: "icon" | "badge" }) {
+/** A StatusGroup in its loaded size; `lead` is the status icon of running things or the icon tile of resumable sessions. */
+function StatusGroupSkeleton({ title, rows, lead = "icon" }: { title?: string; rows: number; lead?: "icon" | "tile" }) {
   return (
     <section>
       {title ? (
@@ -275,7 +286,7 @@ function StatusGroupSkeleton({ title, rows, lead = "icon" }: { title?: string; r
       <div className="divide-y divide-border rounded-xl border border-border bg-surface shadow-sm">
         {Array.from({ length: rows }, (_, i) => (
           <div key={i} className="flex items-center gap-3 px-4 py-2.5">
-            {lead === "icon" ? <Skeleton className="h-4 w-4 shrink-0 rounded-sm" /> : <Skeleton className="h-5 w-16 shrink-0 rounded-full" />}
+            {lead === "icon" ? <Skeleton className="h-4 w-4 shrink-0 rounded-sm" /> : <Skeleton className="h-7 w-7 shrink-0 rounded-sm" />}
             <div className="min-w-0 flex-1">
               <div className="flex h-5 items-center">
                 <Skeleton className="h-3 rounded-sm" style={{ width: `${40 + ((i * 23) % 30)}%` }} />
@@ -284,8 +295,59 @@ function StatusGroupSkeleton({ title, rows, lead = "icon" }: { title?: string; r
                 <Skeleton className="h-2.5 rounded-sm" style={{ width: `${25 + ((i * 17) % 20)}%` }} />
               </div>
             </div>
-            {lead === "badge" && <Skeleton className="h-7 w-7 shrink-0" />}
+            {lead === "tile" && <Skeleton className="h-7 w-7 shrink-0" />}
             <Skeleton className="h-7 w-20 shrink-0" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** The ways to start something, so the page is useful even when nothing runs. */
+function QuickStart() {
+  const setNewProject = useUi((s) => s.setNewProject);
+  const actions = [
+    { icon: <MessageSquareDashed className="h-4 w-4" />, title: h.tempChat, hint: h.tempChatHint, run: () => void openTempChat() },
+    { icon: <FolderOpen className="h-4 w-4" />, title: h.importFolder, hint: h.importFolderHint, run: () => setNewProject("import") },
+    { icon: <FolderPlus className="h-4 w-4" />, title: h.newProject, hint: h.newProjectHint, run: () => setNewProject("create") },
+    { icon: <GitBranch className="h-4 w-4" />, title: h.cloneRepo, hint: h.cloneRepoHint, run: () => setNewProject("clone") },
+  ];
+  return (
+    <section>
+      <SectionTitle>{h.quickStart}</SectionTitle>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+        {actions.map((a) => (
+          <button
+            key={a.title}
+            type="button"
+            onClick={a.run}
+            className="group flex min-w-0 items-center gap-3 rounded-xl border border-border bg-surface p-3.5 text-left shadow-sm transition-colors duration-120 hover:border-border-strong hover:bg-surface-2"
+          >
+            <IconTile className="transition-colors duration-120 group-hover:text-accent">{a.icon}</IconTile>
+            <span className="min-w-0">
+              <span className="block truncate text-ui font-semibold leading-tight">{a.title}</span>
+              <span className="mt-0.5 block truncate text-small text-muted">{a.hint}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function QuickStartSkeleton() {
+  return (
+    <section>
+      <SectionTitle>{h.quickStart}</SectionTitle>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3.5 shadow-sm">
+            <Skeleton className="h-9 w-9 shrink-0 rounded-md" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <Skeleton className="h-3 w-24 rounded-sm" />
+              <Skeleton className="h-2.5 w-32 max-w-full rounded-sm" />
+            </div>
           </div>
         ))}
       </div>
@@ -298,11 +360,11 @@ function ResumeSection() {
   const label = useModelLabel();
   const openProject = useUi((s) => s.openProject);
   const sessions = useQuery({ queryKey: keys.allSessions("", "all"), queryFn: () => call("sessions.listAll", {}) });
-  const items = (sessions.data ?? []).filter((s) => !WORKING.has(s.status) && s.status !== "waiting_approval").slice(0, 5);
+  const items = (sessions.data ?? []).filter((s) => !WORKING.has(s.status) && s.status !== "waiting_approval").slice(0, 8);
   if (sessions.isLoading)
     return (
       <SkeletonRegion label={h.loadingResume}>
-        <StatusGroupSkeleton title={h.recentlyEdited} rows={3} lead="badge" />
+        <StatusGroupSkeleton title={h.recentlyEdited} rows={3} lead="tile" />
       </SkeletonRegion>
     );
   if (!items.length) return null;
@@ -312,12 +374,18 @@ function ResumeSection() {
       <div className="divide-y divide-border rounded-xl border border-border bg-surface shadow-sm">
         {items.map((s) => (
           <div key={s.id} className="flex items-center gap-3 px-4 py-2.5">
-            <SessionStatusBadge status={s.status} live={s.live} autoContinueAt={s.autoContinueAt} />
+            <IconTile size="sm">
+              <MessageSquare className="h-3.5 w-3.5" />
+            </IconTile>
             <div className="min-w-0 flex-1">
               <div className="truncate text-body">{s.title ?? t.views.common.untitled}</div>
-              <div className="text-caption text-subtle">
-                {s.projectName} · {relativeTime(s.updatedAt)}
-                {s.model ? ` · ${label(s.model)}` : ""}
+              <div className="flex min-w-0 items-center gap-1 truncate text-caption text-subtle">
+                <SessionStatusText status={s.status} live={s.live} autoContinueAt={s.autoContinueAt} />
+                <span className="truncate">
+                  {"· "}
+                  {s.projectName} · {relativeTime(s.updatedAt)}
+                  {s.model ? ` · ${label(s.model)}` : ""}
+                </span>
               </div>
             </div>
             <SummaryButton sessionId={s.id} title={s.title} size="icon-sm" />

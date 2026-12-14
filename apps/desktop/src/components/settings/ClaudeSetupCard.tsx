@@ -81,7 +81,7 @@ export function ClaudeLoginForm({ showError = true, onStart }: { showError?: boo
           <div className="flex items-center gap-2 text-body">
             <Spinner className="text-accent" /> {tc.waitingBrowser}
           </div>
-          <p className="text-xs text-muted">{tc.waitingBrowserHint}</p>
+          <p className="text-small text-muted">{tc.waitingBrowserHint}</p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="ghost" onClick={() => s.url && void openExternal(s.url)}>
               <ExternalLink className="h-3.5 w-3.5" /> {tc.reopenPage}
@@ -103,9 +103,9 @@ export function ClaudeLoginForm({ showError = true, onStart }: { showError?: boo
     }
     return (
       <div className="flex w-full flex-col items-start gap-2.5">
-        <p className="text-xs text-muted">{tc.codeHint}</p>
+        <p className="text-small text-muted">{tc.codeHint}</p>
         <div className="flex w-full gap-2">
-          <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder={tc.codePlaceholder} className="font-mono text-xs" autoFocus />
+          <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder={tc.codePlaceholder} className="font-mono text-small" autoFocus />
           <Button
             variant="primary"
             disabled={!code.trim()}
@@ -178,7 +178,7 @@ export function ClaudeSetupCard() {
     return (
       <div className="flex flex-col items-start gap-2.5">
         <div className="text-body">{running && s?.task === "install" ? tc.installing : tc.notInstalled}</div>
-        <p className="text-xs text-muted">{tc.installerHint}</p>
+        <p className="text-small text-muted">{tc.installerHint}</p>
         {s?.task === "install" && s.phase === "error" && <ErrorBanner title={tc.installFailed}>{s.message}</ErrorBanner>}
         <div className="flex gap-2">
           <Button variant="primary" onClick={() => void act("claude.install")} loading={running && s?.task === "install"}>

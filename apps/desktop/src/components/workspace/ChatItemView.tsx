@@ -176,7 +176,7 @@ function CheckCard({ body, ts }: { body: Extract<ChatItem, { kind: "check" }>["b
 function ResultLine({ body, onRetry }: { body: Extract<ChatItem, { kind: "result" }>["body"]; onRetry?: () => void }) {
   const interrupted = isInterrupted(body);
   return (
-    <ChatRow className="text-caption-lg">
+    <ChatRow className="text-small">
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-subtle">
         {body.isError ? (
           interrupted ? (

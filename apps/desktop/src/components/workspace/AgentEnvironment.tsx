@@ -59,7 +59,7 @@ export function AgentEnvironment({ projectId }: { projectId: string }) {
   const s = setup.data ?? null;
   const label = devLabel(dev.data);
   return (
-    <div className="flex h-5 items-center gap-2 text-xs">
+    <div className="flex h-5 items-center gap-2 text-small">
       {s && <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", s.status === "running" ? "animate-soft-pulse bg-warning" : s.status === "failed" ? "bg-danger" : "bg-success")} />}
       <span className={cn("min-w-0 flex-1 truncate", s?.status === "failed" ? "text-danger" : "text-muted")} title={s ? setupSummary(s) : undefined}>
         {s ? setupLine(s) : ""}

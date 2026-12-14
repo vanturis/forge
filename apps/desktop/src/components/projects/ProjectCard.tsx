@@ -107,7 +107,7 @@ export function ProjectCard({
         <ProjectIcon id={p.parentId ?? p.id} name={p.name} size={32} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="truncate text-sm font-semibold">{p.name}</span>
+            <span className="truncate text-ui font-semibold">{p.name}</span>
             {p.favorite && <Star className="h-3.5 w-3.5 shrink-0 fill-warning text-warning" aria-label={t.projects.card.favorite} />}
             <LocalOnlyBadge projectId={p.id} />
           </div>

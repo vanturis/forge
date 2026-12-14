@@ -162,7 +162,7 @@ export function MergeDialog({
           </Field>
           <div>
             <div className="mb-1.5 flex h-4 items-center justify-between">
-              <span className="text-xs font-medium text-muted">{t.knowledge.merge.goesInto}</span>
+              <span className="text-small text-muted">{t.knowledge.merge.goesInto}</span>
               <span className="text-caption text-subtle">{t.knowledge.merge.countOfMax(others.length, MAX_OTHERS)}</span>
             </div>
             <div className="relative mb-2">
@@ -188,15 +188,15 @@ export function MergeDialog({
                         {on && <Check className="h-3 w-3" />}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-body font-medium">{e.title}</span>
-                        {e.summary && <span className="block truncate text-xs text-muted">{e.summary}</span>}
+                        <span className="block truncate text-body font-semibold">{e.title}</span>
+                        {e.summary && <span className="block truncate text-small text-muted">{e.summary}</span>}
                       </span>
                       {score !== undefined && <Badge tone="warning">{t.knowledge.merge.overlaps(Math.round(score * 100))}</Badge>}
                     </button>
                   </li>
                 );
               })}
-              {!candidates.length && <li className="px-3 py-2 text-xs text-muted">{t.knowledge.common.nothingFound}</li>}
+              {!candidates.length && <li className="px-3 py-2 text-small text-muted">{t.knowledge.common.nothingFound}</li>}
             </ul>
           </div>
         </div>

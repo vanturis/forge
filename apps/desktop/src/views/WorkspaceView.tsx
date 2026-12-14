@@ -112,10 +112,11 @@ function Workspace({ projectId }: { projectId: string }) {
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
           <Collapse open={toolbarOpen && !temp}>
-            <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border px-4">
+            <div className="flex shrink-0 items-center px-3">
               <TabBar<WorkspaceTab>
                 size="lg"
                 fit
+                boxed
                 value={workspaceTab}
                 onChange={setWorkspaceTab}
                 tabs={(
@@ -168,7 +169,7 @@ function WorkspaceSkeleton() {
   );
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-5">
+      <div className="flex h-14 shrink-0 items-center gap-3 px-5">
         <Skeleton className="h-6.5 w-6.5 rounded-lg" />
         <Skeleton className="h-4 w-40" />
         <Skeleton className="h-7 w-7" />
@@ -192,12 +193,12 @@ function WorkspaceSkeleton() {
       </div>
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
-          {toolbarOpen && <div className="flex h-12 shrink-0 items-center gap-1 overflow-hidden border-b border-border px-4">{[32, 56, 24, 48, 56, 44, 40, 84].map(tab)}</div>}
+          {toolbarOpen && <div className="mx-3 flex h-[50px] shrink-0 items-center gap-1 overflow-hidden rounded-2xl border border-border bg-surface-2/50 px-1">{[32, 56, 24, 48, 56, 44, 40, 84].map(tab)}</div>}
           <div className="min-h-0 flex-1">{workspaceTab === "chat" ? <ChatPanelSkeleton /> : <ListSkeleton rows={8} className="p-5" />}</div>
         </div>
         {showRight && (
           <div className="my-2.5 mr-2.5 flex w-100 shrink-0 flex-col overflow-hidden rounded-xl border border-border bg-shell-side shadow-sm xl:w-110">
-            <div className="flex h-12 shrink-0 items-center border-b border-border px-3">{[52, 76, 60].map(tab)}</div>
+            <div className="mx-2 mt-2 flex h-[42px] shrink-0 items-center rounded-xl border border-border bg-surface-2/50 px-1">{[52, 76, 60].map(tab)}</div>
             <ListSkeleton rows={8} className="px-4" />
           </div>
         )}
@@ -214,10 +215,11 @@ function RightPanel({ projectId }: { projectId: string }) {
   const tab = chosen === "git" && !project.gitEnabled ? "files" : chosen;
   return (
     <aside className="my-2.5 mr-2.5 flex w-100 shrink-0 animate-panel-in flex-col overflow-hidden rounded-xl border border-border bg-shell-side shadow-sm xl:w-110">
-      <div className="flex h-12 shrink-0 items-center border-b border-border px-3">
+      <div className="flex shrink-0 items-center p-2 pb-0">
         <TabBar<RightTab>
-          size="lg"
+          size="md"
           fit
+          boxed
           value={tab}
           onChange={setTab}
           tabs={[

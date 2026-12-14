@@ -31,7 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { SectionTitle } from "@/components/ui/misc";
+import { IconTile, SectionTitle } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { ClaudeSetupCard } from "@/components/settings/ClaudeSetupCard";
 import { GitHubAccountCard, useAutoOpenGitHub } from "@/components/github/GitHubPanel";
@@ -154,7 +154,7 @@ function Wizard({ s }: { s: Settings }) {
       className="h-150 w-220"
     >
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-bg/50 px-5 pb-5 pt-6">
+        <aside className="flex w-60 shrink-0 flex-col rule-r bg-bg/50 px-5 pb-5 pt-6">
           <Logo height={21} />
           <ol aria-label={ts.stepsLabel} className="mt-9 flex flex-col">
             {STEPS.map((x, i) => (
@@ -166,14 +166,14 @@ function Wizard({ s }: { s: Settings }) {
 
         <section className="flex min-w-0 flex-1 flex-col">
           <header className="flex items-start gap-3.5 px-7 pb-5 pt-7">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+            <IconTile className="text-accent">
               <meta.Icon className="h-5 w-5" />
-            </span>
+            </IconTile>
             <div className="min-w-0">
               <p className="text-caption text-subtle">
                 {ts.stepOf(step + 1, STEPS.length)}
               </p>
-              <h2 className="text-title font-semibold">{meta.title}</h2>
+              <h2 className="text-title font-semibold tracking-tight">{meta.title}</h2>
               <p className="mt-1 text-body text-muted">{lead}</p>
             </div>
           </header>
@@ -201,7 +201,7 @@ function Wizard({ s }: { s: Settings }) {
             {step === 5 && <DoneStep s={s} claudeReady={diagnostics.data ? claudeReady : null} onProject={(m) => void finish(() => setNewProject(m))} />}
           </div>
 
-          <footer className="flex items-center gap-2 border-t border-border px-7 py-3.5">
+          <footer className="flex items-center gap-2 rule-t px-7 py-3.5">
             {!last && (
               <Button variant="ghost" className="mr-auto" onClick={() => void finish()}>
                 {ts.skip}
@@ -250,7 +250,7 @@ function StepItem({ label, hint, index, step, last, onClick }: { label: string; 
           {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : index + 1}
         </span>
         <span className="min-w-0 pt-0.5">
-          <span className={cn("block text-body font-medium", current ? "text-fg" : done ? "text-muted group-hover:text-fg" : "text-subtle")}>{label}</span>
+          <span className={cn("block text-body font-semibold", current ? "text-fg" : done ? "text-muted group-hover:text-fg" : "text-subtle")}>{label}</span>
           <span className="block text-caption text-subtle">{hint}</span>
         </span>
       </button>
@@ -275,11 +275,11 @@ function WelcomeStep() {
       <div className="grid grid-cols-2 gap-3">
         {FEATURES.map(({ Icon, title, text }) => (
           <div key={title} className="flex flex-col gap-2.5 rounded-lg border border-border bg-surface-2/40 p-4">
-            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-surface-3 text-accent">
+            <IconTile className="text-accent">
               <Icon className="h-4 w-4" />
-            </span>
+            </IconTile>
             <div>
-              <p className="text-body font-medium">{title}</p>
+              <p className="text-body font-semibold">{title}</p>
               <p className="mt-0.5 text-small text-muted">{text}</p>
             </div>
           </div>
@@ -323,7 +323,7 @@ function BasicsStep({
         <div className="col-span-3">
           <Field label={ts.basics.projectDir} hint={ts.basics.projectDirHint}>
             <div className="flex gap-2">
-              <Input value={s.defaultProjectDir ?? ""} readOnly placeholder={ts.basics.notSet} className="font-mono text-xs" />
+              <Input value={s.defaultProjectDir ?? ""} readOnly placeholder={ts.basics.notSet} className="font-mono text-small" />
               <Button
                 onClick={async () => {
                   try {
@@ -360,7 +360,7 @@ function BasicsStep({
 
       <BasicsGroup title={ts.basics.gitTitle}>
         {gitMissing ? (
-          <p className="col-span-2 text-xs text-warning">{ts.basics.gitMissing}</p>
+          <p className="col-span-2 text-small text-warning">{ts.basics.gitMissing}</p>
         ) : loadingIdentity || !identity ? (
           <SkeletonRegion label={ts.basics.loadingIdentity} className="col-span-2 grid grid-cols-2 gap-4">
             {[0, 1].map((i) => (
@@ -394,7 +394,7 @@ function DesignStep({ s, save }: { s: Settings; save: (patch: Partial<Settings>)
       <SchemePicker s={s} onPick={(id) => saveNow({ colorScheme: id })} compact />
       {transparent && (
         <div className="flex items-center gap-4">
-          <span className="shrink-0 text-body font-medium">{t.setup.designPrompt.transparencyTitle}</span>
+          <span className="shrink-0 text-body font-semibold">{t.setup.designPrompt.transparencyTitle}</span>
           <TransparencyChoice value={s.transparency} onSave={(v) => saveNow({ transparency: v })} />
         </div>
       )}
@@ -432,11 +432,11 @@ function DoneStep({ s, claudeReady, onProject }: { s: Settings; claudeReady: boo
               onClick={() => onProject(mode)}
               className="group flex flex-col items-start gap-2.5 rounded-lg border border-border bg-surface-2/40 p-3.5 text-left transition-colors duration-120 hover:border-accent/60 hover:bg-accent-soft"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-md bg-surface-3 text-muted transition-colors duration-120 group-hover:text-accent">
+              <IconTile className="transition-colors duration-120 group-hover:text-accent">
                 <Icon className="h-4 w-4" />
-              </span>
+              </IconTile>
               <span>
-                <span className="block text-body font-medium">{label}</span>
+                <span className="block text-body font-semibold">{label}</span>
                 <span className="mt-0.5 block text-small text-muted">{text}</span>
               </span>
             </button>

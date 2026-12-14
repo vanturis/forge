@@ -29,7 +29,7 @@ export function LatestFileView({ project, sessionId, working, loading }: { proje
   if (loading)
     return (
       <SkeletonRegion label={m.loading} className="flex min-h-0 flex-1 flex-col">
-        <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3">
+        <div className="flex h-8 shrink-0 items-center gap-2 rule-b px-3">
           <Skeleton className="h-3.5 w-3.5 shrink-0 rounded-sm" />
           <Skeleton className="h-2.5 w-48" />
         </div>
@@ -52,14 +52,14 @@ export function LatestFileView({ project, sessionId, working, loading }: { proje
   return (
     <div className="flex min-h-0 flex-1 animate-view-in flex-col">
       <div
-        className="flex h-8 shrink-0 items-center gap-2 border-b border-border pl-3 pr-1"
+        className="flex h-8 shrink-0 items-center gap-2 rule-b pl-3 pr-1"
         onContextMenu={contextItems(() => [
           { label: m.openInFiles, icon: <FileText className={MENU_ICON} />, onSelect: () => useUi.getState().openFile(project.id, file.path) },
           { label: t.workspace.files.reveal, icon: <FolderOpen className={MENU_ICON} />, onSelect: reveal },
         ])}
       >
         <Icon aria-hidden className={cn("h-3.5 w-3.5 shrink-0", tone)} />
-        <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted" title={file.path}>
+        <span className="min-w-0 flex-1 truncate font-mono text-small text-muted" title={file.path}>
           {file.path}
         </span>
         {editing && <span aria-hidden className="h-1.5 w-1.5 shrink-0 animate-soft-pulse rounded-full bg-accent" />}

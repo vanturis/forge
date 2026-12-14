@@ -54,7 +54,7 @@ export function DocsTab({ kind, projectId }: { kind: ConfigDocKind; projectId?: 
           </SkeletonRegion>
         )}
         {docs.isError && <ErrorBanner title={k.notLoaded}>{errorMessage(docs.error)}</ErrorBanner>}
-        {docs.data?.length === 0 && <p className="px-1 text-xs text-muted">{k.none}</p>}
+        {docs.data?.length === 0 && <p className="px-1 text-small text-muted">{k.none}</p>}
         <ul className="flex flex-col gap-0.5">
           {docs.data?.map((d) => (
             <li key={`${d.scope}:${d.name}`}>

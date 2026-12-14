@@ -94,7 +94,7 @@ export function ProjectMentionMenu({ matches, loading, index, onPick }: { matche
       {loading ? (
         <SkeletonRegion label={t.chat.mention.loading}>
           {Array.from({ length: SKELETON_ROWS }, (_, i) => (
-            <div key={i} className="box-content flex h-[1.5em] items-center gap-3 px-3 py-1.5 text-small-lg">
+            <div key={i} className="box-content flex h-[1.5em] items-center gap-3 px-3 py-1.5 text-small">
               <Skeleton className="h-3 w-24 shrink-0 rounded-sm bg-surface-3" />
               <Skeleton className="h-2.5 rounded-sm bg-surface-3" style={{ width: `${45 - i * 10}%` }} />
             </div>
@@ -113,9 +113,9 @@ export function ProjectMentionMenu({ matches, loading, index, onPick }: { matche
               }}
               className={cn("flex w-full items-baseline gap-3 px-3 py-1.5 text-left", i === index ? "bg-surface-3" : "hover:bg-surface-3")}
             >
-              <span className="shrink-0 text-small-lg font-medium text-accent">@{p.name}</span>
+              <span className="shrink-0 text-small font-semibold text-accent">@{p.name}</span>
               {p.group && <span className="shrink-0 text-caption text-subtle">{p.group}</span>}
-              <span className="min-w-0 truncate text-xs text-muted">{p.path}</span>
+              <span className="min-w-0 truncate text-small text-muted">{p.path}</span>
             </button>
           ))}
         </div>

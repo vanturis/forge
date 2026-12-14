@@ -57,7 +57,7 @@ export function AppUpdateCard() {
   if (dev && devBadge) return null;
   const toStable = !dev && s.latest.channelSwitch;
   const details = (
-    <div className="flex max-w-64 flex-col gap-1.5 text-xs">
+    <div className="flex max-w-64 flex-col gap-1.5 text-small">
       {dev && <span>{t.layout.update.devNoticeTitle}</span>}
       <span>{t.layout.update.installedLine(s.currentVersion, sizeLabel(s.latest))}</span>
       {s.installable ? <RestartNote /> : <span>{t.layout.update.devOnly}</span>}
@@ -126,7 +126,7 @@ export function AppUpdateDialog() {
       className="w-150"
       footer={
         <>
-          {!s.installable && <span className="mr-auto self-center text-xs text-subtle">{t.layout.update.installedOnly}</span>}
+          {!s.installable && <span className="mr-auto self-center text-small text-subtle">{t.layout.update.installedOnly}</span>}
           <Button variant="ghost" onClick={() => setDismissed(tag)}>
             {t.layout.update.later}
           </Button>
@@ -146,7 +146,7 @@ export function AppUpdateDialog() {
           <div className="flex items-start gap-2.5 rounded-lg border border-dev-border/70 bg-dev/50 px-3 py-2.5 text-dev-fg">
             <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" />
             <div className="min-w-0">
-              <div className="text-body font-medium">{t.layout.update.devNoticeTitle}</div>
+              <div className="text-body font-semibold">{t.layout.update.devNoticeTitle}</div>
               <div className="text-caption text-dev-fg/80">{t.layout.update.devNotice}</div>
             </div>
           </div>
@@ -155,14 +155,14 @@ export function AppUpdateDialog() {
           <div className="flex items-start gap-2.5 rounded-lg border border-border bg-surface-2 px-3 py-2.5">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
             <div className="min-w-0">
-              <div className="text-body font-medium">{t.layout.update.stableNoticeTitle}</div>
+              <div className="text-body font-semibold">{t.layout.update.stableNoticeTitle}</div>
               <div className="text-caption text-muted">{t.layout.update.stableNotice}</div>
             </div>
           </div>
         )}
         {!toStable && (
           <div className="min-w-0">
-            <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted">
+            <div className="mb-2 flex items-center gap-1.5 text-small text-muted">
               <Sparkles className="h-3.5 w-3.5 text-accent" /> {t.layout.update.changesSince(s.latest.since)}
             </div>
             {s.latest.since !== s.currentVersion && (
@@ -278,7 +278,7 @@ export function AppUpdateSettings() {
     <div className="flex items-center gap-3">
       <div className="min-w-0 flex-1">
         <div className="text-body">FORGE {s.currentVersion}</div>
-        <div className={s.phase === "error" ? "text-xs text-danger" : "text-xs text-muted"}>{status}</div>
+        <div className={s.phase === "error" ? "text-small text-danger" : "text-small text-muted"}>{status}</div>
       </div>
       {(s.phase === "available" || s.phase === "ready") && s.installable ? (
         <Button size="sm" variant="primary" loading={installing} onClick={() => void install()}>

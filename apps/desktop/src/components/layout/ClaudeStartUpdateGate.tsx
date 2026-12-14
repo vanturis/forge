@@ -59,7 +59,7 @@ function StartUpdateLock({ state, onRelease }: { state: ClaudeStartUpdate; onRel
     <div className="flex h-full flex-col items-center justify-center gap-5 p-6">
       <Logo height={53} />
       <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-2xl border border-border bg-surface p-6 text-center shadow-sm" role={failed ? "alert" : "status"}>
-        <div className="flex items-center gap-2 text-sm font-medium">
+        <div className="flex items-center gap-2 text-ui font-semibold">
           {failed ? <AlertTriangle className="h-4 w-4 shrink-0 text-warning" /> : <Spinner className="shrink-0 text-accent" />}
           {failed ? tu.failed : tu.updating}
         </div>
@@ -79,7 +79,7 @@ function StartUpdateLock({ state, onRelease }: { state: ClaudeStartUpdate; onRel
               </Button>
               {skip}
             </div>
-            <p className="text-xs text-subtle">{tu.settingHint}</p>
+            <p className="text-small text-subtle">{tu.settingHint}</p>
           </>
         ) : (
           <>
@@ -87,7 +87,7 @@ function StartUpdateLock({ state, onRelease }: { state: ClaudeStartUpdate; onRel
             <div className="h-4 w-full truncate font-mono text-caption text-muted" aria-live="polite">
               {lastLine ?? tu.preparing}
             </div>
-            <p className="text-xs text-subtle">{state.skippable ? tu.slow : tu.hint}</p>
+            <p className="text-small text-subtle">{state.skippable ? tu.slow : tu.hint}</p>
             {state.skippable && <div className="pt-1">{skip}</div>}
           </>
         )}

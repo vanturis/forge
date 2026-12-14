@@ -54,7 +54,7 @@ export function DeleteSessionDialog({ session, onClose }: { session: SessionRef 
           </span>
           <span>
             <span className="block">{t.workspace.deleteSession.alsoClaude}</span>
-            <span className="block text-xs text-muted">
+            <span className="block text-small text-muted">
               {t.workspace.deleteSession.alsoClaudeHint}
             </span>
           </span>

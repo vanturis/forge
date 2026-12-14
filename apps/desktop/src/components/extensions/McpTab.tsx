@@ -84,7 +84,7 @@ export function McpTab({ projectId }: { projectId?: string }) {
       >
         {m.title}
       </SectionTitle>
-      <p className="mb-3 text-xs text-muted">{m.intro}</p>
+      <p className="mb-3 text-small text-muted">{m.intro}</p>
       {list.isLoading && (
         <SkeletonRegion label={m.loading} className="divide-y divide-border rounded-lg border border-border">
           {[30, 45, 25].map((w, i) => (

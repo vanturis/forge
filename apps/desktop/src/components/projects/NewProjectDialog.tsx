@@ -148,6 +148,7 @@ export function NewProjectDialog() {
     >
       <div className="-mt-1 mb-4">
         <TabBar<NewProjectMode>
+          boxed
           value={mode ?? "import"}
           onChange={(m) => {
             setMode(m);
@@ -182,7 +183,7 @@ export function NewProjectDialog() {
             <Field label={t.projects.newProject.parentFolder}>
               <FolderInput value={parent} onChange={setParent} title={t.projects.newProject.pickParentFolder} />
             </Field>
-            <p className="-mt-1 text-xs text-subtle">{t.projects.newProject.createNote}</p>
+            <p className="-mt-1 text-small text-subtle">{t.projects.newProject.createNote}</p>
             <GitChoice value={withGit} onChange={setWithGit} />
             <Collapse open={withGit}>
               <GitHubRepoChoice {...gitHubChoice} repoName={name.trim() ? repoNameOf(name) : ""} />
@@ -210,7 +211,7 @@ export function NewProjectDialog() {
             ) : (
               github.data && (
                 <div>
-                  <span className="mb-1.5 block text-xs font-medium text-muted">{t.projects.newProject.yourRepos}</span>
+                  <span className="mb-1.5 block text-small text-muted">{t.projects.newProject.yourRepos}</span>
                   <GitHubRepoPicker value={url} onPick={setUrl} />
                 </div>
               )
@@ -223,7 +224,7 @@ export function NewProjectDialog() {
                 <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/organisation/repo.git" autoFocus={!github.data} />
               </Field>
               {!github.data && !github.isPending && (
-                <p className="mt-1 text-xs text-subtle">
+                <p className="mt-1 text-small text-subtle">
                   {t.projects.newProject.reposAfterLoginBefore}
                   <SettingsLink onClick={close} />
                   {t.projects.newProject.reposAfterLoginAfter}
@@ -303,8 +304,8 @@ function GitChoice({ value, onChange, importing = false, hasGit = false }: { val
           >
             <o.Icon className={cn("mt-0.5 h-4 w-4 shrink-0", active ? "text-accent" : "text-muted")} />
             <span className="flex-1">
-              <span className="block text-body font-medium">{o.label}</span>
-              <span className="block text-xs text-muted">{o.hint}</span>
+              <span className="block text-body font-semibold">{o.label}</span>
+              <span className="block text-small text-muted">{o.hint}</span>
             </span>
           </button>
         );
@@ -366,13 +367,13 @@ function GitHubRepoChoice({
                 ]}
               />
             </div>
-            <span className="truncate text-xs text-subtle">
+            <span className="truncate text-small text-subtle">
               {t.projects.newProject.as(`${owner || github.data.login}/${repoName || "…"}`)}
             </span>
           </div>
         )
       ) : (
-        <p className="mt-1.5 pl-6 text-xs text-subtle">
+        <p className="mt-1.5 pl-6 text-small text-subtle">
           {t.projects.newProject.signInBefore}
           <SettingsLink onClick={onSettings} />
           {t.projects.newProject.signInAfter}
@@ -400,7 +401,7 @@ function SettingsLink({ onClick }: { onClick: () => void }) {
 export function FolderInput({ value, onChange, title }: { value: string; onChange: (v: string) => void; title: string }) {
   return (
     <div className="flex gap-2">
-      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={t.projects.newProject.folderPlaceholder} className="font-mono text-xs" />
+      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={t.projects.newProject.folderPlaceholder} className="font-mono text-small" />
       <Button
         onClick={async () => {
           try {

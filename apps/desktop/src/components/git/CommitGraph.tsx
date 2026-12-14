@@ -107,7 +107,7 @@ export function CommitGraph({
                     <path key={k} d={`M${x(s.toLane)} 0V${HEADER_H}`} className={cn("fill-none", LANE_COLORS[s.color]!.stroke)} strokeWidth={1.5} />
                   ))}
                 </svg>
-                <span className="pl-1 text-caption font-semibold uppercase tracking-wide text-subtle">{dayLabel(c.date)}</span>
+                <span className="pl-1 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{dayLabel(c.date)}</span>
               </li>
             )}
             <li>
@@ -141,7 +141,7 @@ export function CommitGraph({
                 </svg>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5 pl-1">
                   <span className="flex min-w-0 items-center gap-2">
-                    <span className={cn("min-w-0 truncate text-body", head || isSelected ? "font-semibold" : "font-medium")}>{c.subject}</span>
+                    <span className={cn("min-w-0 truncate text-body", head || isSelected ? "font-semibold" : "font-semibold")}>{c.subject}</span>
                     <RefBadges refs={c.refs} localBranches={localBranches} />
                   </span>
                   <span className="flex min-w-0 items-center gap-1.5 text-caption text-subtle">
@@ -192,11 +192,10 @@ export function RefBadges({ refs, localBranches }: { refs: readonly string[]; lo
       {parsed.map((r) => (
         <span
           key={`${r.kind}:${r.name}`}
-          // text-2xs stays outside cn: tailwind-merge takes it for a colour and drops it next to text-muted.
-          className={`text-2xs ${cn(
-            "inline-flex h-4.5 max-w-40 items-center gap-1 rounded-full border px-1.5",
+          className={cn(
+            "inline-flex h-4.5 max-w-40 items-center gap-1 rounded-full border px-1.5 text-2xs",
             r.kind === "branch" && r.head ? "border-accent bg-accent text-accent-fg" : "border-border-strong text-muted",
-          )}`}
+          )}
           title={r.kind === "branch" ? (r.remote ? t.git.graph.branchAlsoRemote(r.name) : r.name) : r.kind === "tag" ? t.git.graph.tag(r.name) : t.git.graph.remoteBranch(r.name)}
         >
           {r.kind === "tag" ? <Tag className="h-2.5 w-2.5 shrink-0" /> : r.kind === "remote" ? <Cloud className="h-2.5 w-2.5 shrink-0" /> : <GitBranch className="h-2.5 w-2.5 shrink-0" />}

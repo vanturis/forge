@@ -140,7 +140,7 @@ function FolderRow({ f, hidden = false, onHide }: { f: UntrackedFolder; hidden?:
       <Folder className="h-4 w-4 shrink-0 text-subtle" />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-body font-medium text-fg">{f.name}</span>
+          <span className="truncate text-body font-semibold text-fg">{f.name}</span>
           {f.hasGit && (
             <span className="inline-flex shrink-0 items-center gap-1 text-caption text-subtle">
               <GitBranch className="h-3 w-3" /> {m.git}
@@ -204,7 +204,7 @@ export function MissingFoldersBanner({ roots, onShow }: { roots: ProjectWithStat
     <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-body">
       <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
       <div className="min-w-0 flex-1">
-        <span className="font-medium text-fg">{m.missingBanner(missing.length)}</span> <span className="text-muted">{unique.length ? m.missingBannerFound(unique.length) : m.missingBannerHint}</span>
+        <span className="font-semibold text-fg">{m.missingBanner(missing.length)}</span> <span className="text-muted">{unique.length ? m.missingBannerFound(unique.length) : m.missingBannerHint}</span>
       </div>
       <Button size="sm" variant="ghost" onClick={onShow}>
         {m.showMissing}

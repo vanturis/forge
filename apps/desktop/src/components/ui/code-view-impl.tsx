@@ -119,7 +119,7 @@ export function CodeView({ path, content, truncated, line, jumpKey }: CodeViewPr
         className="min-h-0 flex-1 overflow-hidden"
         basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true, highlightActiveLineGutter: true, autocompletion: false }}
       />
-      <div className="flex h-6 shrink-0 items-center gap-4 border-t border-border px-3 text-2xs text-muted">
+      <div className="flex h-6 shrink-0 items-center gap-4 rule-t px-3 text-2xs text-muted">
         {truncated && <span className="text-warning">{m.ui.codeView.truncated}</span>}
         <span className="ml-auto">{m.ui.codeView.lines(lines)}</span>
         <span>{desc?.name ?? m.ui.codeView.plainText}</span>

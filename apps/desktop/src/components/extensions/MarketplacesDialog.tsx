@@ -53,7 +53,7 @@ export function MarketplacesDialog({ open, onClose }: { open: boolean; onClose: 
             <Plus className="h-3.5 w-3.5" /> {m.add}
           </Button>
         </form>
-        <p className="text-xs text-subtle">{m.trust}</p>
+        <p className="text-small text-subtle">{m.trust}</p>
         {list.isLoading && (
           <SkeletonRegion label={m.loading} className="divide-y divide-border rounded-lg border border-border">
             {[30, 45].map((w) => (

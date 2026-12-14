@@ -26,7 +26,7 @@ export function ContextMeter({ usage, onCompact, disabled }: { usage: ContextUsa
       <Tooltip
         content={
           <div className="space-y-1 py-0.5">
-            <div className="font-medium">
+            <div className="font-semibold">
               {t.chat.contextMeter.summary(formatTokens(usage.totalTokens), formatTokens(usage.maxTokens), pct)}
             </div>
             {used.slice(0, 6).map((c) => (
@@ -40,7 +40,7 @@ export function ContextMeter({ usage, onCompact, disabled }: { usage: ContextUsa
         }
       >
         <div className="flex h-7 items-center gap-1.5 rounded-md px-1.5 text-caption text-muted" aria-label={t.chat.contextMeter.ariaLabel(pct)} role="meter" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-          <div className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-surface-3 @lg/composer:block">
+          <div className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-fg/[0.08] @lg/composer:block">
             <div
               className={cn("h-full rounded-full", tone === "danger" ? "bg-danger" : tone === "warn" ? "bg-warning" : "bg-accent")}
               style={{ width: `${Math.min(100, pct)}%` }}

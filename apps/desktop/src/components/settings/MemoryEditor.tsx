@@ -113,7 +113,7 @@ export function MemoryEditor({ projectId, scopes, height = "h-105" }: { projectI
               disabled={f.scope !== current.scope && dirty && (externalChange || saving)}
               title={f.scope !== current.scope && dirty && externalChange ? t.settings.memory.resolveFirst : undefined}
               className={cn(
-                "rounded-md border px-2.5 py-1 text-xs disabled:opacity-40",
+                "rounded-md border px-2.5 py-1 text-small disabled:opacity-40",
                 f.scope === current.scope ? "border-accent bg-accent-soft text-fg" : "border-border text-muted hover:text-fg",
               )}
               aria-pressed={f.scope === current.scope}

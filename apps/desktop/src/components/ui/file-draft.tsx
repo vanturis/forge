@@ -48,8 +48,8 @@ export function ExternalChangeBanner({ onReload, onKeep }: { onReload: () => voi
     <div role="alert" className="flex items-center gap-3 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-body">
       <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
       <div className="min-w-0 flex-1">
-        <div className="font-medium">{t.ui.fileDraft.changedOutside}</div>
-        <div className="text-xs text-muted">{t.ui.fileDraft.changedOutsideHint}</div>
+        <div className="font-semibold">{t.ui.fileDraft.changedOutside}</div>
+        <div className="text-small text-muted">{t.ui.fileDraft.changedOutsideHint}</div>
       </div>
       <Button size="sm" onClick={onReload}>
         <RotateCcw className="h-3.5 w-3.5" /> {t.ui.fileDraft.reload}

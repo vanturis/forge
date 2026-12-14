@@ -1,5 +1,5 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
 import { planName } from "@forge/protocol";
 import { language, locale, t } from "@/i18n";
 
@@ -12,6 +12,12 @@ export function planLabel(auth: { subscriptionType: string | null; rateLimitTier
   if (!auth.subscriptionType) return null;
   return t.lib.plan(planName(auth.subscriptionType, auth.rateLimitTier));
 }
+
+/**
+ * tailwind-merge only knows t-shirt font sizes; without this it reads text-caption, text-small …
+ * as colors and drops the size whenever a color like text-muted follows. Keep in sync with --text-* in styles.css.
+ */
+const twMerge = extendTailwindMerge({ extend: { theme: { text: ["caption", "small", "body", "ui", "title", "display"] } } });
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

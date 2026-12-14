@@ -95,8 +95,8 @@ export function KnowledgeTab({ project }: { project: Project }) {
 
   return (
     <div className="flex h-full min-h-0">
-      <aside className="flex w-80 shrink-0 flex-col border-r border-border xl:w-96">
-        <div className="flex items-center gap-2 border-b border-border p-3">
+      <aside className="flex w-80 shrink-0 flex-col rule-r xl:w-96">
+        <div className="flex items-center gap-2 rule-b p-3">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-subtle" />
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.knowledge.tab.search} className="pl-8" aria-label={t.knowledge.tab.search} />
@@ -145,9 +145,9 @@ export function KnowledgeTab({ project }: { project: Project }) {
               <ErrorBanner>{errorMessage(list.error)}</ErrorBanner>
             </div>
           ) : !list.data?.length ? (
-            <p className="px-2 py-3 text-xs text-muted">{t.knowledge.tab.noEntries}</p>
+            <p className="px-2 py-3 text-small text-muted">{t.knowledge.tab.noEntries}</p>
           ) : !entries.length ? (
-            <p className="px-2 py-3 text-xs text-muted">{onlyStale && !query.trim() ? t.knowledge.tab.noStale : t.knowledge.common.nothingFound}</p>
+            <p className="px-2 py-3 text-small text-muted">{onlyStale && !query.trim() ? t.knowledge.tab.noStale : t.knowledge.common.nothingFound}</p>
           ) : (
             <ul className="flex flex-col gap-0.5">
               {entries.map((e) => {
@@ -180,8 +180,8 @@ export function KnowledgeTab({ project }: { project: Project }) {
                       current === e.id ? "bg-surface-3" : "hover:bg-surface-2",
                     )}
                   >
-                    <div className="truncate text-body font-medium">{e.title}</div>
-                    {e.summary && <div className="line-clamp-2 text-xs text-muted">{e.summary}</div>}
+                    <div className="truncate text-body font-semibold">{e.title}</div>
+                    {e.summary && <div className="line-clamp-2 text-small text-muted">{e.summary}</div>}
                     <div className="mt-1 flex flex-wrap items-center gap-1">
                       {missing && (
                         <span title={refsMissingLabel(missing.length)}>
@@ -202,7 +202,7 @@ export function KnowledgeTab({ project }: { project: Project }) {
             </ul>
           )}
         </div>
-        <p className="border-t border-border px-3 py-2.5 text-caption text-subtle">
+        <p className="rule-t px-3 py-2.5 text-caption text-subtle">
           {t.knowledge.tab.storedIn}
           <span className="font-mono">.forge/knowledge</span>
           {t.knowledge.tab.storedInRest}
@@ -364,8 +364,8 @@ function MissingRefs({ refs, missing }: { refs: RefState; missing: KnowledgeMiss
         <div className="flex min-w-56 flex-1 items-center gap-3">
           <Link2Off className="h-4 w-4 shrink-0 text-warning" />
           <div className="min-w-0">
-            <div className="font-medium">{t.knowledge.tab.missingInProject(refsMissingLabel(missing.length))}</div>
-            <div className="text-xs text-muted">{t.knowledge.tab.probablyStale}</div>
+            <div className="font-semibold">{t.knowledge.tab.missingInProject(refsMissingLabel(missing.length))}</div>
+            <div className="text-small text-muted">{t.knowledge.tab.probablyStale}</div>
           </div>
         </div>
         <div className="ml-auto flex items-center gap-2">
@@ -392,7 +392,7 @@ function MissingRefs({ refs, missing }: { refs: RefState; missing: KnowledgeMiss
       ) : (
         <ul className="flex flex-col gap-1 pl-7">
           {missing.map((m) => (
-            <li key={`${m.kind}:${m.ref}`} className="flex min-h-5 flex-wrap items-center gap-x-2 text-xs">
+            <li key={`${m.kind}:${m.ref}`} className="flex min-h-5 flex-wrap items-center gap-x-2 text-small">
               <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-caption text-fg">{m.ref}</code>
               <span className="text-muted">
                 {m.kind === "path" ? t.knowledge.tab.fileOrFolder : t.knowledge.tab.identifier}
@@ -488,7 +488,7 @@ function EntryEditor({
   return (
     <div className="flex h-full flex-col gap-3 overflow-y-auto px-6 py-5">
       <div className="flex items-center gap-2">
-        <h2 className="min-w-0 flex-1 truncate text-title-sm font-semibold">{id ? shown.title || t.knowledge.tab.untitled : t.knowledge.tab.newEntry}</h2>
+        <h2 className="min-w-0 flex-1 truncate text-ui font-semibold">{id ? shown.title || t.knowledge.tab.untitled : t.knowledge.tab.newEntry}</h2>
         {id && !gone && refs && <RefStatus refs={refs} />}
         {id && entry.data && <span className="text-caption text-subtle">{t.knowledge.tab.changedAgo(relativeTime(entry.data.updatedAt))}</span>}
         <Button size="sm" variant="ghost" onClick={() => setPreview(!preview)} aria-pressed={preview}>
@@ -513,8 +513,8 @@ function EntryEditor({
         <div role="alert" className="flex items-center gap-3 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-body">
           <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
           <div className="min-w-0 flex-1">
-            <div className="font-medium">{t.knowledge.tab.changedMeanwhile}</div>
-            <div className="text-xs text-muted">{t.knowledge.tab.changedMeanwhileHint}</div>
+            <div className="font-semibold">{t.knowledge.tab.changedMeanwhile}</div>
+            <div className="text-small text-muted">{t.knowledge.tab.changedMeanwhileHint}</div>
           </div>
           <Button size="sm" onClick={() => setForm(null)}>
             {t.knowledge.tab.reload}
@@ -526,8 +526,8 @@ function EntryEditor({
         <div role="alert" className="flex items-center gap-3 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-body">
           <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
           <div className="min-w-0 flex-1">
-            <div className="font-medium">{t.knowledge.tab.deletedMeanwhile}</div>
-            <div className="text-xs text-muted">{t.knowledge.tab.deletedMeanwhileHint}</div>
+            <div className="font-semibold">{t.knowledge.tab.deletedMeanwhile}</div>
+            <div className="text-small text-muted">{t.knowledge.tab.deletedMeanwhileHint}</div>
           </div>
         </div>
       )}

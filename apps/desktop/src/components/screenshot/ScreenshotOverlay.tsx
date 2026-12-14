@@ -735,7 +735,7 @@ function Loupe({ image, at, scale, viewport }: { image: HTMLImageElement; at: Po
         <canvas ref={canvas} width={size} height={size} className="block" />
         <div className="absolute border border-white shadow-[0_0_0_1px_rgb(0_0_0/0.6)]" style={{ left: mid, top: mid, width: LOUPE_ZOOM, height: LOUPE_ZOOM }} />
       </div>
-      <div className="flex items-center justify-between gap-1.5 whitespace-nowrap px-2 py-1 font-mono text-3xs text-muted tabular-nums">
+      <div className="flex items-center justify-between gap-1.5 whitespace-nowrap px-2 py-1 font-mono text-2xs text-muted tabular-nums">
         <span>
           {at.x}, {at.y}
         </span>

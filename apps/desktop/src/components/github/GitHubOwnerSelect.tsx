@@ -37,7 +37,7 @@ export function GitHubOwnerSelect({ value, onChange, className }: { value: strin
         aria-label={t.github.owner.aria}
         className="w-full"
       />
-      {orgs.isError && <p className="mt-1 text-xs text-danger">{t.github.owner.loadFailed}</p>}
+      {orgs.isError && <p className="mt-1 text-small text-danger">{t.github.owner.loadFailed}</p>}
     </div>
   );
 }

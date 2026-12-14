@@ -186,7 +186,7 @@ export function CrewBubble() {
       >
         {open ? <X className="h-5 w-5" /> : <MessagesSquare className="h-5 w-5" />}
         {!open && unread > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold tabular-nums text-white ring-2 ring-bg">
+          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-caption font-semibold tabular-nums text-white ring-2 ring-bg">
             {unread > 99 ? "99+" : unread}
           </span>
         )}

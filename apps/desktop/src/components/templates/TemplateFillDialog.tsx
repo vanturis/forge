@@ -141,8 +141,8 @@ export function TemplateFillDialog({
                   onClick={() => setPicked(tpl)}
                   className="flex flex-col items-start gap-0.5 rounded-lg px-3 py-2 text-left hover:bg-surface-3 focus-visible:bg-surface-3 focus-visible:outline-none"
                 >
-                  <span className="text-body font-medium">{tpl.name}</span>
-                  <span className="line-clamp-1 text-xs text-muted">{tpl.description || tpl.text}</span>
+                  <span className="text-body font-semibold">{tpl.name}</span>
+                  <span className="line-clamp-1 text-small text-muted">{tpl.description || tpl.text}</span>
                 </button>
               ))}
             </div>
@@ -174,7 +174,7 @@ export function TemplateFillDialog({
             {/* Enter in a field submits; the form needs a submit button for that. */}
             <button type="submit" className="hidden" aria-hidden tabIndex={-1} />
             <div>
-              <span className="mb-1.5 block text-xs font-medium text-muted">{t.templates.fill.preview}</span>
+              <span className="mb-1.5 block text-small text-muted">{t.templates.fill.preview}</span>
               <pre className={cn("max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-border bg-surface-2 px-3 py-2 font-sans text-body", !holes.length && "max-h-72")}>{text}</pre>
             </div>
           </form>

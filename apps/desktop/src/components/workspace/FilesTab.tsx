@@ -22,7 +22,7 @@ export function FilesTab({ project }: { project: Project }) {
   if (!project.exists) return <EmptyState title={t.workspace.files.folderMissing} />;
   return (
     <div className="grid h-full min-h-0 grid-cols-[300px_minmax(0,1fr)]">
-      <div className="min-h-0 overflow-y-auto border-r border-border py-2">
+      <div className="min-h-0 overflow-y-auto rule-r py-2">
         <Dir projectId={project.id} dir="" depth={0} selected={file} onSelect={setFile} />
       </div>
       <div className="min-h-0">{file ? <FileViewer project={project} path={file} /> : <EmptyState title={t.workspace.files.selectFile}>{t.workspace.files.selectFileHint}</EmptyState>}</div>
@@ -45,13 +45,13 @@ function Dir({ projectId, dir, depth, selected, onSelect }: { projectId: string;
         ))}
       </SkeletonRegion>
     );
-  if (q.isError) return <div className="px-3 text-xs text-danger">{errorMessage(q.error)}</div>;
+  if (q.isError) return <div className="px-3 text-small text-danger">{errorMessage(q.error)}</div>;
   return (
     <ul>
       {q.data?.map((e) => (
         <li key={e.path}>
           <button
-            className={cn("flex w-full items-center gap-1.5 py-0.5 pr-2 text-left text-small-lg hover:bg-surface-2", selected === e.path && "bg-surface-3")}
+            className={cn("flex w-full items-center gap-1.5 py-0.5 pr-2 text-left text-small hover:bg-surface-2", selected === e.path && "bg-surface-3")}
             style={{ paddingLeft: 10 + depth * 14 }}
             onClick={() => {
               if (!e.isDir) return onSelect(e.path);
@@ -103,10 +103,10 @@ function FileViewer({ project, path }: { project: Project; path: string }) {
   const reveal = () => void revealInProject(project.path, path);
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border pl-3 pr-1">
-        <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted">{path}</span>
+      <div className="flex h-8 shrink-0 items-center gap-2 rule-b pl-3 pr-1">
+        <span className="min-w-0 flex-1 truncate font-mono text-small text-muted">{path}</span>
         {isSvg && (
-          <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setSvgCode(!svgCode)} aria-pressed={svgCode}>
+          <Button size="sm" variant="ghost" className="h-6 px-2 text-small" onClick={() => setSvgCode(!svgCode)} aria-pressed={svgCode}>
             {svgCode ? t.workspace.files.preview : t.workspace.files.code}
           </Button>
         )}

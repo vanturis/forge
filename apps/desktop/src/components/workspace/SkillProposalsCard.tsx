@@ -48,7 +48,7 @@ export function SkillProposalsCard({ sessionId, itemKey, input }: { sessionId: s
     <div className="rounded-md border border-border bg-surface" role="group" aria-label={m.title(proposals.length)}>
       <div className="flex items-center gap-2 px-3 py-2 text-body">
         <Sparkles className="h-4 w-4 shrink-0 text-accent" />
-        <span className="font-medium">{m.title(proposals.length)}</span>
+        <span className="font-semibold">{m.title(proposals.length)}</span>
       </div>
       <div className="divide-y divide-border border-t border-border">
         {proposals.map((p, i) => (
@@ -72,7 +72,7 @@ function Proposal({ sessionId, itemKey, proposal: p }: { sessionId: string; item
       </div>
       {p.description && <div className="text-body">{p.description}</div>}
       {p.evidence.length > 0 && (
-        <div className="text-xs text-muted">
+        <div className="text-small text-muted">
           {m.evidence}: <LinkedText text={p.evidence.join(", ")} />
         </div>
       )}

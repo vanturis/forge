@@ -55,7 +55,7 @@ export function LanguageChoice() {
             )}
           >
             <Flag language={l} className="h-5 w-7" />
-            <span className="text-body font-medium">{LANGUAGE_NAMES[l]}</span>
+            <span className="text-body font-semibold">{LANGUAGE_NAMES[l]}</span>
           </button>
         );
       })}

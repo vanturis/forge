@@ -58,15 +58,15 @@ function Prompt({ onLater }: { onLater: () => void }) {
       }
     >
       <div>
-        <div className="mb-1 font-medium">{tu.sentTitle}</div>
+        <div className="mb-1 font-semibold">{tu.sentTitle}</div>
         <p className="text-muted">{tu.sent}</p>
       </div>
       <div>
-        <div className="mb-1 font-medium">{tu.notSentTitle}</div>
+        <div className="mb-1 font-semibold">{tu.notSentTitle}</div>
         <p className="text-muted">{tu.notSent}</p>
       </div>
       <p>{tu.why}</p>
-      <p className="text-xs text-muted">
+      <p className="text-small text-muted">
         {tu.fineprint}{" "}
         <a
           href={STATS_PAGE_URL}

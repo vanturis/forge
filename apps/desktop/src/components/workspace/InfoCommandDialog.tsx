@@ -108,7 +108,7 @@ function UsageBody({ session }: InfoProps) {
       )}
       {session && (
         <div className="space-y-3 border-t border-border pt-4">
-          <div className="text-body font-medium">{t.usage.session.sectionTitle}</div>
+          <div className="text-body font-semibold">{t.usage.session.sectionTitle}</div>
           <SessionUsageDetails sessionId={session.id} />
         </div>
       )}
@@ -165,7 +165,7 @@ function ContextBody({ session, onClose }: InfoProps) {
       </table>
       {!!usage.mcpServers?.length && (
         <div className="space-y-1.5">
-          <div className="text-small font-medium">{t.chat.info.context.mcpTitle}</div>
+          <div className="text-small font-semibold">{t.chat.info.context.mcpTitle}</div>
           <table className="w-full text-body">
             <tbody className="divide-y divide-border">
               {usage.mcpServers.map((m) => (

@@ -62,20 +62,27 @@
   --font-sans: "Geist Variable", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", "Cascadia Code", "Consolas", ui-monospace, monospace;
 
-  /* Font sizes without their own line height: elements keep the inherited one, like before. */
-  --text-3xs: 9px;
+  /*
+   * One type scale for the whole app, taken from the Claude card in the sidebar. Two weights:
+   * regular for text and labels, semibold for titles, names and figures (medium only on controls:
+   * buttons, navigation, tabs, badges).
+   *   display 22  page titles and large figures (semibold, tracking-tight, tabular-nums)
+   *   title   17  dialog titles and headings inside a page (semibold)
+   *   ui      14  titles of cards and headers, navigation ("Claude Code")
+   *   body    13  running text, list rows and their titles
+   *   small   12  labels and secondary lines, muted ("Ultra Abo", "Woche Fable")
+   *   caption 11  meta lines and section headings, subtle ("Reset in 7 Tagen")
+   *   2xs     10  counters and keys only
+   * No sizes in between; tailwind's text-xs/sm/lg are not used. Without their own line height,
+   * elements keep the inherited one.
+   */
   --text-2xs: 10px;
   --text-caption: 11px;
-  --text-caption-lg: 11.5px;
   --text-small: 12px;
-  --text-small-lg: 12.5px;
   --text-body: 13px;
-  --text-body-lg: 13.5px;
   --text-ui: 14px;
-  --text-title-sm: 15px;
   --text-title: 17px;
-  --text-title-lg: 18px;
-  --text-display: 19px;
+  --text-display: 22px;
 
   /*
    * Round shapes: controls and rows 10px, fields and list rows 14px, cards and menus 18px, the
@@ -294,6 +301,48 @@
   }
 }
 
+/*
+ * Dividers between the bars and areas of a panel: a hairline that stops short of the edges (the
+ * owner found lines running from edge to edge old-fashioned). The element becomes the containing
+ * block of the line, so do not put these on absolute or sticky elements. --rule-inset moves the ends.
+ */
+@utility rule-b {
+  position: relative;
+  &::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset-inline: var(--rule-inset, 1rem);
+    bottom: 0;
+    height: 1px;
+    background: var(--color-border);
+  }
+}
+@utility rule-t {
+  position: relative;
+  &::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset-inline: var(--rule-inset, 1rem);
+    top: 0;
+    height: 1px;
+    background: var(--color-border);
+  }
+}
+@utility rule-r {
+  position: relative;
+  &::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset-block: var(--rule-inset, 1rem);
+    right: 0;
+    width: 1px;
+    background: var(--color-border);
+  }
+}
+
 html,
 body,
 #root {
@@ -479,7 +528,7 @@ body {
   /* Long lines wrap: a horizontal scrollbar in the chat hides the end of the line. */
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 12.5px;
+  font-size: var(--text-small);
   line-height: 1.6;
   margin: 0;
 }

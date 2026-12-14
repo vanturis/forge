@@ -26,11 +26,11 @@ export function Toaster() {
           {t.tone === "stopped" && <CircleStop className="mt-0.5 h-4 w-4 shrink-0 text-accent" />}
           {t.tone === "info" && <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" />}
           <div className="min-w-0 flex-1">
-            <div className="text-body font-medium">{t.title}</div>
-            {t.body && <div className="mt-0.5 line-clamp-4 whitespace-pre-wrap break-words text-xs text-muted">{t.body}</div>}
+            <div className="text-body font-semibold">{t.title}</div>
+            {t.body && <div className="mt-0.5 line-clamp-4 whitespace-pre-wrap break-words text-small text-muted">{t.body}</div>}
             {t.action && (
               <button
-                className="mt-1.5 rounded text-xs font-medium text-accent hover:underline"
+                className="mt-1.5 rounded text-small font-medium text-accent hover:underline"
                 onClick={() => {
                   t.action!.onClick();
                   dismiss(t.id);

@@ -148,7 +148,7 @@ function PassphraseGroup({ st }: { st: SyncStatus }) {
       description={existing ? ts.passphraseExisting(probe.data?.device ?? ts.anotherPc) : ts.passphraseNew}
     >
       <div className="flex flex-col gap-3 p-4">
-        {st.error && existing && <p className="text-xs text-warning">{st.error}</p>}
+        {st.error && existing && <p className="text-small text-warning">{st.error}</p>}
         {probe.isLoading ? <KeyValueSkeleton rows={1} label={ts.probing} /> : <SyncPassphraseFields existing={existing} onChange={setPassphrase} />}
         <div className="flex items-center gap-2">
           <Button variant="primary" disabled={!passphrase} loading={busy} onClick={() => void submit()}>
@@ -255,7 +255,7 @@ export function SyncAvailableList({ st, projectDir }: { st: SyncStatus; projectD
   return (
     <div className="flex flex-col gap-2">
       {!projectDir && (
-        <p className="text-xs text-warning">
+        <p className="text-small text-warning">
           {ts.needsFolder}{" "}
           <button className="underline" onClick={() => openSettings("general")}>
             {ts.setUnderGeneral}
@@ -267,7 +267,7 @@ export function SyncAvailableList({ st, projectDir }: { st: SyncStatus; projectD
           <li key={p.key} className="flex items-center gap-3 px-3 py-2">
             <div className="min-w-0 flex-1">
               <div className="truncate text-body">{p.name}</div>
-              <div className="truncate font-mono text-xs text-subtle">{p.cloneUrl ?? ts.noRemote}</div>
+              <div className="truncate font-mono text-small text-subtle">{p.cloneUrl ?? ts.noRemote}</div>
             </div>
             <Button size="sm" disabled={!p.cloneUrl || !projectDir || (busy !== null && busy !== p.key)} loading={busy === p.key} onClick={() => void fetch(p.key, p.name)}>
               <CloudDownload className="h-3.5 w-3.5" /> {ts.fetch}

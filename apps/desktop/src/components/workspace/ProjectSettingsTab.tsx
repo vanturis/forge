@@ -218,7 +218,7 @@ function RemoteRow({ project }: { project: Project }) {
             ...(url ? [{ label: t.git.remote.copy, icon: <Copy className="h-3.5 w-3.5" />, onSelect: () => copyText(url) }] : []),
           ])}
         >
-          <span className={cn("max-w-72 truncate", shown ? "font-mono text-xs" : "text-body text-muted")} title={shown ?? undefined}>
+          <span className={cn("max-w-72 truncate", shown ? "font-mono text-small" : "text-body text-muted")} title={shown ?? undefined}>
             {shown ?? t.git.remote.none}
           </span>
           {url && <Badge>{t.git.remote.kind[remoteKind(url)]}</Badge>}
@@ -237,7 +237,7 @@ function CommandInput({ value, placeholder, onSave }: { value: string | null; pl
       key={value ?? ""}
       defaultValue={value ?? ""}
       placeholder={placeholder}
-      className="font-mono text-xs"
+      className="font-mono text-small"
       onBlur={(e) => {
         const v = e.target.value.trim() || null;
         if (v !== value) onSave(v);
@@ -272,12 +272,12 @@ function PermissionsSection({ project, update }: SectionProps) {
             >
               <span className={cn("mt-1 h-3 w-3 shrink-0 rounded-full border-2", active ? "border-accent bg-accent" : "border-border-strong")} />
               <span className="flex-1">
-                <span className="flex items-center gap-2 text-body font-medium">
+                <span className="flex items-center gap-2 text-body font-semibold">
                   {PROFILE_INFO[p].label}
                   {p === "autonomous" && <ShieldAlert className="h-3.5 w-3.5 text-danger" />}
                   {locked && <Badge>{unoffered ? t.projects.profile.autoUnavailableShort : m.locked}</Badge>}
                 </span>
-                <span className="block text-xs text-muted">{PROFILE_INFO[p].description}</span>
+                <span className="block text-small text-muted">{PROFILE_INFO[p].description}</span>
               </span>
             </button>
           );
@@ -342,7 +342,7 @@ function AutomationSection({ project, update }: SectionProps) {
           {own.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {own.map((t) => (
-                <span key={t} className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-3 px-2 py-0.5 text-xs">
+                <span key={t} className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-3 px-2 py-0.5 text-small">
                   {t}
                   <button onClick={() => setTag(t, false)} aria-label={m.removeTag(t)} className="text-subtle hover:text-fg">
                     <X className="h-3 w-3" />
@@ -352,7 +352,7 @@ function AutomationSection({ project, update }: SectionProps) {
             </div>
           )}
           <div className="flex gap-2">
-            <Input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addOwn()} placeholder={m.newTagPlaceholder} className="text-xs" />
+            <Input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addOwn()} placeholder={m.newTagPlaceholder} className="text-small" />
             <Button onClick={addOwn} disabled={!draft.trim()}>
               {m.add}
             </Button>

@@ -65,7 +65,7 @@ export function RestoreDialog({
             </div>
           </div>
           {openChanges > 0 && (
-            <div className="flex items-start gap-2 text-xs text-muted">
+            <div className="flex items-start gap-2 text-small text-muted">
               <Archive className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
               <span>
                 {t.git.restore.stashNotice(openChanges)}

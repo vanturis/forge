@@ -106,7 +106,7 @@ export function TableSkeleton({ columns, rows = 6, className, label }: { columns
   return (
     <SkeletonRegion label={label} className={cn("overflow-hidden rounded-xl border border-border", className)}>
       <table className="w-full text-body">
-        <thead className="bg-surface-2 text-left text-xs text-muted">
+        <thead className="bg-surface-2 text-left text-small text-muted">
           <tr>
             {columns.map((c, i) => (
               <th key={i} className="px-4 py-2 font-medium">

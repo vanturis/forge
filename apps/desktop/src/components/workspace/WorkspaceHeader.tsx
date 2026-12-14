@@ -160,10 +160,10 @@ export function SplitControlBar({ projectId }: { projectId: string }) {
   const shown = useSplitLayout()?.shown ?? 1;
   const closeAll = useUi((s) => s.closeSplitPanes);
   return (
-    <div {...windowDrag} className="flex h-12 shrink-0 animate-fade-in select-none items-center gap-3 border-b border-border px-5">
+    <div {...windowDrag} className="flex h-14 shrink-0 animate-fade-in select-none items-center gap-3 px-5">
       <LayoutGrid className="h-4 w-4 shrink-0 text-muted" />
-      <span className="min-w-0 truncate text-body font-medium">{m.splitView}</span>
-      <span className="hidden shrink-0 text-caption-lg text-subtle md:inline">{m.areas(shown)}</span>
+      <span className="min-w-0 truncate text-body font-semibold">{m.splitView}</span>
+      <span className="hidden shrink-0 text-small text-subtle md:inline">{m.areas(shown)}</span>
       <Button size="sm" variant="ghost" className="shrink-0" onClick={() => closeAll()} title={m.unsplitTitle}>
         {m.unsplit}
       </Button>
@@ -198,6 +198,8 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
   const openProjectSettings = useUi((s) => s.openProjectSettings);
   const split = useSplitActive();
   const controls = !pane && !split;
+  // Without the tab tray below it (hidden, a split pane, a temporary chat) the header needs its own divider.
+  const toolbarShown = useUi((s) => s.toolbarOpen) && !pane && !isTmpChat(project);
 
   const sandboxOnly = project.tags.includes("sandbox-only");
   const autoOffered = useAutoModeOffered();
@@ -232,7 +234,7 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
   };
 
   const name = (
-    <h1 className="-mr-1.5 min-w-0 truncate text-title-sm font-semibold" title={`${project.name}\n${shortPath(project.path, 4)}`}>
+    <h1 className="-mr-1.5 min-w-0 truncate text-title font-semibold tracking-tight" title={`${project.name}\n${shortPath(project.path, 4)}`}>
       {project.name}
     </h1>
   );
@@ -240,11 +242,11 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
   // A temporary chat has nothing to set up: no favourite, tags, permission profile or panels.
   if (isTmpChat(project))
     return (
-      <header {...windowDrag} className="relative flex h-12 shrink-0 select-none items-center gap-3 border-b border-border px-5">
+      <header {...windowDrag} className={cn("relative flex h-14 shrink-0 select-none items-center gap-3 px-5", !toolbarShown && "rule-b")}>
         <AreaGrip area={pane ? pane.id : MAIN_AREA} />
-        <TempChatIcon size={26} className="rounded-lg" />
+        <TempChatIcon size={32} className="rounded-lg" />
         {pane ? <ProjectSwitch pane={pane} current={projectId}>{name}</ProjectSwitch> : name}
-        <span className="hidden min-w-0 truncate text-caption-lg text-subtle @2xl:inline">{t.workspace.tempChat.headerHint}</span>
+        <span className="hidden min-w-0 truncate text-small text-subtle @2xl:inline">{t.workspace.tempChat.headerHint}</span>
         <div className="flex-1" />
         {controls && (
           <InTitleBar>
@@ -264,9 +266,9 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
     );
 
   return (
-    <header {...windowDrag} className="relative flex h-12 shrink-0 select-none items-center gap-3 border-b border-border px-5">
+    <header {...windowDrag} className={cn("relative flex h-14 shrink-0 select-none items-center gap-3 px-5", !toolbarShown && "rule-b")}>
       <AreaGrip area={pane ? pane.id : MAIN_AREA} />
-      <ProjectIcon id={project.parentId ?? project.id} name={project.name} size={26} />
+      <ProjectIcon id={project.parentId ?? project.id} name={project.name} size={32} />
       {/* Only the name gives way in a narrow window; the star sits outside it, so it cannot slide over the tags. */}
       {pane ? <ProjectSwitch pane={pane} current={projectId}>{name}</ProjectSwitch> : name}
       <Button
@@ -289,7 +291,7 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
             openProjectSettings("automation");
           }}
           title={m.tagsTitle(project.tags.map((t) => `- ${tagLabel(t)}`).join("\n"))}
-          className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-caption-lg text-muted transition-colors duration-120 hover:bg-surface-3 hover:text-fg"
+          className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-small text-muted transition-colors duration-120 hover:bg-surface-3 hover:text-fg"
         >
           <Tag className="h-3.5 w-3.5" />
           <span className="hidden @2xl:inline">{m.tagCount(project.tags.length)}</span>

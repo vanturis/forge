@@ -8,7 +8,7 @@ import { useSessionArchiveDialog } from "@/stores/session-archive";
 import { useUi } from "@/stores/ui";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { EmptyState, ErrorBanner, Tooltip } from "@/components/ui/misc";
+import { EmptyState, ErrorBanner, IconTile, Tooltip } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { DeleteSessionDialog } from "./DeleteSessionDialog";
 import { unarchiveSession } from "./session-archive";
@@ -142,14 +142,14 @@ export function ArchivedBar({ session }: { session: Pick<Session, "id" | "projec
     setBusy(false);
   };
   return (
-    <div className="shrink-0 border-t border-border bg-surface px-4 py-3">
+    <div className="shrink-0 rule-t bg-surface px-4 py-3">
       <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-3 rounded-xl border border-border bg-surface-2/60 px-3 py-2.5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-muted">
+        <IconTile>
           <Archive className="h-4 w-4" />
-        </span>
+        </IconTile>
         <div className="min-w-0 flex-1">
-          <div className="text-small font-medium">{m.barTitle}</div>
-          <div className="text-caption-lg text-muted">{m.barBody}</div>
+          <div className="text-small font-semibold">{m.barTitle}</div>
+          <div className="text-small text-muted">{m.barBody}</div>
         </div>
         <Button size="sm" variant="primary" loading={busy} onClick={() => void restore()}>
           <ArchiveRestore className="h-3.5 w-3.5" /> {m.restore}

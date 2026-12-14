@@ -77,8 +77,9 @@ export const chat = {
       answerFirst: "Erst die Anfrage oben beantworten",
       working: "Claude arbeitet. Weitere Anweisung schreiben, sie wird beim nächsten Schritt übernommen. Esc stoppt.",
       resume: "Nachricht schreiben, um die Session fortzusetzen",
-      idle: "Nachricht an Claude, / für Befehle, # für Vorlagen, @ für andere Projekte, Dateien hineinziehen oder einfügen",
+      idle: "Nachricht an Claude",
     },
+    hints: { commands: "Befehle", templates: "Vorlagen", projects: "andere Projekte", files: "Dateien hineinziehen oder einfügen" },
     history: {
       label: "Frühere Nachrichten",
       none: "Keine passende Nachricht in diesem Projekt.",

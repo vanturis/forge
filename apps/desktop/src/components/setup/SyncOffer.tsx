@@ -63,11 +63,11 @@ export function SyncOffer({ checked, onChange, onPassphrase }: { checked: boolea
       <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-body font-medium">
+            <div className="flex items-center gap-1.5 text-body font-semibold">
               {to.enable}
               <InfoTip>{SYNC_EXCLUDED}</InfoTip>
             </div>
-            <p className="mt-0.5 text-xs text-muted">{account.data ? to.encrypted(account.data.login, SYNC_INCLUDED) : to.signInFirst}</p>
+            <p className="mt-0.5 text-small text-muted">{account.data ? to.encrypted(account.data.login, SYNC_INCLUDED) : to.signInFirst}</p>
           </div>
           <Switch checked={checked} onChange={onChange} disabled={!account.data} label={to.enable} />
         </div>

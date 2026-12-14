@@ -27,7 +27,7 @@ export function MenuEntry({ item }: { item: MenuItem }) {
     >
       {item.icon}
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
-      {item.hint && <span className="text-xs text-subtle">{item.hint}</span>}
+      {item.hint && <span className="text-small text-subtle">{item.hint}</span>}
     </M.Item>
   );
 }
@@ -38,7 +38,7 @@ export function DropdownMenu({ trigger, items, align = "end", header }: { trigge
       <M.Trigger asChild>{trigger}</M.Trigger>
       <M.Portal>
         <M.Content align={align} sideOffset={4} className={MENU_CONTENT_CLASS}>
-          {header && <div className="px-2.5 py-1.5 text-xs text-subtle">{header}</div>}
+          {header && <div className="px-2.5 py-1.5 text-small text-subtle">{header}</div>}
           {items.map((it, i) => (
             <MenuEntry key={i} item={it} />
           ))}

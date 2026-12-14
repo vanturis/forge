@@ -166,14 +166,14 @@ function GeneralSection({ s, save }: { s: Settings; save: Save }) {
         {s.defaultProfile === "autonomous" && (
           <div className="flex items-start gap-3 bg-danger-soft/40 px-4 py-3">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
-            <p className="text-xs text-muted">
+            <p className="text-small text-muted">
               {sv.autonomousWarning}
             </p>
           </div>
         )}
         <Row label={sv.projectDirLabel} description={sv.projectDirDescription} stacked>
           <div className="flex gap-2">
-            <Input value={s.defaultProjectDir ?? ""} readOnly placeholder={sv.notSet} className="font-mono text-xs" />
+            <Input value={s.defaultProjectDir ?? ""} readOnly placeholder={sv.notSet} className="font-mono text-small" />
             <Button
               onClick={async () => {
                 try {
@@ -390,7 +390,7 @@ function ClaudePathInput({ value, onSave }: { value: string | null; onSave: (v: 
       onBlur={commit}
       onKeyDown={(e) => e.key === "Enter" && commit()}
       placeholder={sv.claudePathPlaceholder}
-      className="font-mono text-xs"
+      className="font-mono text-small"
       aria-label={sv.claudePathLabel}
     />
   );
@@ -542,7 +542,7 @@ function DiagnosticsPanel() {
           <div className="flex flex-col gap-1.5 px-4 py-3.5 text-body">
             <InfoRow label="System" value={d.platform} />
             <InfoRow label="Node.js (Sidecar)" value={d.nodeVersion} />
-            <InfoRow label={sv.dataFolder} value={<span className="block truncate font-mono text-xs" title={d.dataDir}>{d.dataDir}</span>} />
+            <InfoRow label={sv.dataFolder} value={<span className="block truncate font-mono text-small" title={d.dataDir}>{d.dataDir}</span>} />
             <ToolRow label="Claude Code" check={d.claude} />
             <AuthRow d={d} />
             <InfoRow
@@ -562,7 +562,7 @@ function DiagnosticsPanel() {
             <ToolRow label="Python" check={d.python} />
           </div>
           <div className="px-4 py-3.5">
-            <div className="mb-2 text-xs font-medium text-muted">{sv.capabilities}</div>
+            <div className="mb-2 text-small text-muted">{sv.capabilities}</div>
             <div className="divide-y divide-border rounded-lg border border-border">
               {d.capabilities.map((c) => (
                 <div key={c.key} className="flex items-start gap-2 px-3 py-1.5 text-body">
@@ -574,7 +574,7 @@ function DiagnosticsPanel() {
                     <CircleSlash className="mt-0.5 h-3.5 w-3.5 shrink-0 text-subtle" />
                   )}
                   <span className="w-44 shrink-0">{c.label}</span>
-                  <span className={cn("min-w-0 flex-1 pt-px text-xs", c.state === "unavailable" ? "text-subtle" : "text-muted")}>{c.note}</span>
+                  <span className={cn("min-w-0 flex-1 pt-px text-small", c.state === "unavailable" ? "text-subtle" : "text-muted")}>{c.note}</span>
                 </div>
               ))}
             </div>

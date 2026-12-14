@@ -136,7 +136,7 @@ function Details({ r }: { r: AgentReview }) {
   return (
     <div className="flex flex-col gap-4">
       <section>
-        <h3 className="mb-1.5 text-caption font-medium uppercase tracking-wide text-subtle">{m.summary}</h3>
+        <h3 className="mb-1.5 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{m.summary}</h3>
         {r.summary.trim() ? (
           <div className="max-h-64 overflow-y-auto rounded-lg border border-border bg-surface-2 px-3 py-2">
             <Markdown text={r.summary} />
@@ -146,18 +146,18 @@ function Details({ r }: { r: AgentReview }) {
         )}
       </section>
       <section>
-        <h3 className="mb-1.5 text-caption font-medium uppercase tracking-wide text-subtle">{m.changes}</h3>
+        <h3 className="mb-1.5 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{m.changes}</h3>
         <p className="text-body text-muted">{facts.join(". ")}.</p>
         {r.commits.length > 0 && (
           <ul className="mt-2 flex flex-col gap-1">
             {r.commits.slice(0, SHOWN_COMMITS).map((c) => (
               <li key={c.hash} className="flex min-w-0 items-center gap-2 text-body">
                 <GitBranch className="h-3.5 w-3.5 shrink-0 text-subtle" />
-                <span className="shrink-0 font-mono text-xs text-subtle">{c.hash}</span>
+                <span className="shrink-0 font-mono text-small text-subtle">{c.hash}</span>
                 <span className="truncate">{c.subject}</span>
               </li>
             ))}
-            {r.ahead > SHOWN_COMMITS && <li className="text-xs text-subtle">{m.moreCommits(r.ahead - SHOWN_COMMITS)}</li>}
+            {r.ahead > SHOWN_COMMITS && <li className="text-small text-subtle">{m.moreCommits(r.ahead - SHOWN_COMMITS)}</li>}
           </ul>
         )}
       </section>

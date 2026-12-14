@@ -26,9 +26,9 @@ export function OutputPanel({ projectId, embedded = false }: { projectId: string
   const v = useVirtualizer({ count: events.length, getScrollElement: () => scrollRef.current, estimateSize: () => 18, overscan: 20 });
 
   return (
-    <div className={embedded ? "flex h-full flex-col" : "flex h-56 shrink-0 flex-col border-t border-border"}>
-      <div className={embedded ? "hidden" : "flex h-8 shrink-0 items-center gap-2 border-b border-border px-3 text-xs"}>
-        <span className="font-medium">{t.workspace.output.title}</span>
+    <div className={embedded ? "flex h-full flex-col" : "flex h-56 shrink-0 flex-col rule-t"}>
+      <div className={embedded ? "hidden" : "flex h-8 shrink-0 items-center gap-2 rule-b px-3 text-small"}>
+        <span className="font-semibold">{t.workspace.output.title}</span>
         <span className="text-subtle">{t.workspace.output.events(events.length)}</span>
         <div className="flex-1" />
         <button onClick={() => toggle(false)} className="rounded-full p-1 text-subtle hover:text-fg" aria-label={t.workspace.output.close}>
@@ -47,7 +47,7 @@ export function OutputPanel({ projectId, embedded = false }: { projectId: string
           ))}
         </SkeletonRegion>
       ) : !active ? (
-        <div className="p-3 text-xs text-subtle">{t.workspace.output.noSession}</div>
+        <div className="p-3 text-small text-subtle">{t.workspace.output.noSession}</div>
       ) : (
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto font-mono text-caption leading-4.5">
           <div className="relative" style={{ height: v.getTotalSize() }}>

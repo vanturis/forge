@@ -183,7 +183,7 @@ function AgentStatus({ sessionId, toolUseId, input, running, failed, steps, live
   const state = running ? t.chat.task.status.running : failed ? t.chat.task.status.failed : t.chat.task.status.done;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-border bg-surface-2 px-3 py-2 text-small">
-      <span className="flex items-center gap-1.5 font-medium text-fg">
+      <span className="flex items-center gap-1.5 font-semibold text-fg">
         <span aria-hidden className={cn("h-2 w-2 rounded-full", running ? "animate-soft-pulse bg-accent" : failed ? "bg-danger" : "bg-success")} />
         {state}
       </span>
@@ -404,7 +404,7 @@ function TaskComposer({ task }: { task: TaskView }) {
     }
   };
   return (
-    <div className="shrink-0 border-t border-border px-5 py-3">
+    <div className="shrink-0 rule-t px-5 py-3">
       <div
         className={cn(
           "relative rounded-xl border bg-surface transition-colors",
@@ -460,7 +460,7 @@ function TaskComposer({ task }: { task: TaskView }) {
 function Section({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section>
-      <h3 className="mb-1.5 text-caption-lg font-medium uppercase tracking-wide text-subtle">{label}</h3>
+      <h3 className="mb-1.5 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{label}</h3>
       {children}
     </section>
   );

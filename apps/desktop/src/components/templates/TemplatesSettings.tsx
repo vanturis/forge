@@ -91,7 +91,7 @@ export function TemplatesSettings() {
         <div key={tpl.id} className="group flex items-center gap-4 px-4 py-3" onContextMenu={contextItems(() => actions)}>
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-body font-medium">{tpl.name}</span>
+              <span className="truncate text-body font-semibold">{tpl.name}</span>
               {tpl.learned && (
                 <Badge tone="accent">
                   <Sparkles className="h-3 w-3" /> {t.templates.settings.learned}
@@ -101,7 +101,7 @@ export function TemplatesSettings() {
                 <Badge key={h}>{`{${h}}`}</Badge>
               ))}
             </div>
-            <p className="mt-0.5 line-clamp-1 text-xs text-muted">{tpl.description || tpl.text}</p>
+            <p className="mt-0.5 line-clamp-1 text-small text-muted">{tpl.description || tpl.text}</p>
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
             <Button size="icon-sm" variant="ghost" aria-label={t.templates.settings.moveUpAria(tpl.name)} title={t.templates.common.moveUp} disabled={i === 0} onClick={() => void move(items, tpl, -1)}>

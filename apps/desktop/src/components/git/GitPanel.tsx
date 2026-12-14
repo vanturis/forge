@@ -143,8 +143,8 @@ export function GitPanel({
       {!embedded && (
         <div className={cn("flex items-center gap-3 rounded-lg border px-3 py-2.5", files.length ? "border-accent/30 bg-accent-soft" : "border-border bg-surface")}>
           <div className="min-w-0 flex-1">
-            <div className="text-body font-medium">{files.length ? t.git.panel.changesFound : t.git.panel.noChanges}</div>
-            <div className="text-xs text-muted">
+            <div className="text-body font-semibold">{files.length ? t.git.panel.changesFound : t.git.panel.noChanges}</div>
+            <div className="text-small text-muted">
               <GitBranch className="mr-1 inline h-3 w-3" />
               {branch ?? t.git.common.noBranch}
               {st.summary.ahead > 0 && t.git.panel.ahead(st.summary.ahead)}
@@ -199,11 +199,11 @@ export function GitPanel({
         </div>
       )}
 
-      {files.length === 0 && embedded && <p className="px-1 py-1 text-xs text-subtle">{t.git.panel.allCommitted}</p>}
+      {files.length === 0 && embedded && <p className="px-1 py-1 text-small text-subtle">{t.git.panel.allCommitted}</p>}
 
       {files.length > 0 && (
         <div className={cn("flex min-h-0 flex-col", !embedded && (compact ? "max-h-56" : "max-h-[40%]"))}>
-          <div className="flex h-6 shrink-0 items-center gap-2 px-1 text-xs text-muted">
+          <div className="flex h-6 shrink-0 items-center gap-2 px-1 text-small text-muted">
             <Checkbox checked={allSelected} onChange={(v) => setSelected(v ? new Set(files.map((f) => f.path)) : new Set())} label={t.git.panel.selectAll} />
             <span className="flex-1">{t.git.panel.selectForCommit(selected.size, files.length)}</span>
           </div>
@@ -214,7 +214,7 @@ export function GitPanel({
               return (
                 <div
                   key={f.path}
-                  className={cn("flex h-6 items-center gap-2 rounded px-1 text-small-lg", focus?.path === f.path ? "bg-surface-3" : "hover:bg-surface-2")}
+                  className={cn("flex h-6 items-center gap-2 rounded px-1 text-small", focus?.path === f.path ? "bg-surface-3" : "hover:bg-surface-2")}
                 >
                   <Checkbox checked={selected.has(f.path)} onChange={(v) => toggle(f.path, v)} label={t.git.panel.selectFile(f.path)} />
                   <button
@@ -233,7 +233,7 @@ export function GitPanel({
                     )}
                   </button>
                   {f.staged && <span className="text-2xs text-subtle">{t.git.common.staged}</span>}
-                  <span className={cn("w-3 text-center font-mono text-caption font-bold", k.tone)} title={k.label}>
+                  <span className={cn("w-3 text-center font-mono text-caption font-semibold", k.tone)} title={k.label}>
                     {k.letter}
                   </span>
                 </div>
@@ -247,7 +247,7 @@ export function GitPanel({
         (focus ? (
           <DiffView projectId={project.id} path={focus.path} staged={focus.staged && !focus.unstaged} onClose={() => setFocusPath(null)} />
         ) : (
-          files.length > 0 && <div className="flex-1 rounded-lg border border-dashed border-border p-4 text-center text-xs text-subtle">{t.git.panel.clickForDiff}</div>
+          files.length > 0 && <div className="flex-1 rounded-lg border border-dashed border-border p-4 text-center text-small text-subtle">{t.git.panel.clickForDiff}</div>
         ))}
 
       <ConfirmDialog
@@ -258,8 +258,8 @@ export function GitPanel({
         confirmLabel={t.git.panel.commit}
         onConfirm={() => doCommit(false)}
       >
-        <div className="mb-3 rounded-md bg-surface-2 px-3 py-2 font-mono text-xs whitespace-pre-wrap">{message.trim()}</div>
-        <ul className="max-h-60 overflow-y-auto text-xs">
+        <div className="mb-3 rounded-md bg-surface-2 px-3 py-2 font-mono text-small whitespace-pre-wrap">{message.trim()}</div>
+        <ul className="max-h-60 overflow-y-auto text-small">
           {[...selected].map((p) => (
             <li key={p} className="truncate py-0.5 font-mono text-muted">
               {p}
@@ -277,7 +277,7 @@ export function GitPanel({
         danger
         onConfirm={() => doCommit(true)}
       >
-        <ul className="space-y-1 text-xs">
+        <ul className="space-y-1 text-small">
           {flagged?.map((f) => (
             <li key={f.path} className="flex items-center gap-2">
               <ShieldAlert className="h-3.5 w-3.5 text-danger" />

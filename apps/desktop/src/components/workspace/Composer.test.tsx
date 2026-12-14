@@ -641,7 +641,7 @@ describe("info commands", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Senden" })));
     expect(callMock).not.toHaveBeenCalledWith("sessions.send", expect.anything());
     expect(await screen.findByRole("dialog", { name: "Nutzung" })).toBeTruthy();
-    expect(await screen.findByText("12 % genutzt")).toBeTruthy();
+    expect(await screen.findByTitle("12 % genutzt")).toBeTruthy();
     // the open session's share, also as the badge next to the context meter
     expect(await screen.findByText("ca. 4,5 %")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Diese Session hat etwa 4,5 Prozent vom Fenster 5 Stunden verbraucht", hidden: true })).toBeTruthy();

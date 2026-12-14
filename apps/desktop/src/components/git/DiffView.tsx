@@ -40,7 +40,7 @@ export function DiffView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-bg">
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border bg-surface px-3 text-xs">
+      <div className="flex h-9 shrink-0 items-center gap-2 rule-b bg-surface px-3 text-small">
         <FileCode2 className="h-3.5 w-3.5 shrink-0 text-muted" />
         <span className="min-w-0 flex-1 truncate font-mono" title={origPath ? `${origPath} → ${path}` : path}>
           {path}
@@ -64,9 +64,9 @@ export function DiffView({
           <ErrorBanner>{errorMessage(diff.error)}</ErrorBanner>
         </div>
       )}
-      {diff.data?.binary && <div className="p-4 text-xs text-muted">{t.git.diff.binary}</div>}
-      {diff.data && !diff.data.binary && lines.length === 0 && <div className="p-4 text-xs text-muted">{t.git.diff.noTextChanges}</div>}
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto font-mono text-caption-lg leading-4.5">
+      {diff.data?.binary && <div className="p-4 text-small text-muted">{t.git.diff.binary}</div>}
+      {diff.data && !diff.data.binary && lines.length === 0 && <div className="p-4 text-small text-muted">{t.git.diff.noTextChanges}</div>}
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto font-mono text-small leading-4.5">
         <div className="relative min-w-max" style={{ height: v.getTotalSize() }}>
           {v.getVirtualItems().map((row) => {
             const l = lines[row.index]!;
@@ -93,7 +93,7 @@ export function DiffView({
           })}
         </div>
       </div>
-      {diff.data?.truncated && <div className="border-t border-border px-3 py-1 text-caption text-subtle">{t.git.diff.truncated}</div>}
+      {diff.data?.truncated && <div className="rule-t px-3 py-1 text-caption text-subtle">{t.git.diff.truncated}</div>}
     </div>
   );
 }

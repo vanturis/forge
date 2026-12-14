@@ -30,7 +30,7 @@ export function Page({ title, subtitle, actions, children }: { title: string; su
     <div className="flex h-full min-h-0 flex-col">
       <header {...windowDrag} className="flex min-h-18 select-none items-center justify-between gap-4 px-7 pb-3 pt-5">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em]">{title}</h1>
+          <h1 className="text-display font-semibold leading-tight tracking-tight">{title}</h1>
           {subtitle && <div className="mt-0.5 text-body text-muted">{subtitle}</div>}
         </div>
         {/* Not part of the drag area: a page's actions may hold controls Tauri does not recognize as such. */}

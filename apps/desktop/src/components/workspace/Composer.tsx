@@ -594,9 +594,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
           placeholder={placeholder}
           aria-label={t.chat.composer.messageLabel}
           rows={2}
-          // Not through cn: tailwind-merge takes text-ui for a color and drops it next to text-fg, the text would
-          // shrink to 13px and no longer line up with the copy behind it.
-          className={`relative block max-h-65 w-full resize-none bg-transparent px-5 pt-4 text-ui placeholder:text-subtle focus:outline-none focus-visible:outline-none ${decorated ? "text-transparent caret-fg" : "text-fg"}`}
+          className={cn("peer relative block max-h-65 w-full resize-none bg-transparent px-5 pt-4 text-ui placeholder:text-subtle focus:outline-none focus-visible:outline-none", decorated ? "text-transparent caret-fg" : "text-fg")}
           onKeyUp={(e) => {
             if (e.key !== " ") return;
             if (holding.current) e.preventDefault();
@@ -755,6 +753,21 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
             }
           }}
         />
+        {/* The shortcuts in the empty second line while the field has focus; absolute, so nothing moves. */}
+        {!text && placeholder === t.chat.composer.placeholder.idle && (
+          <div aria-hidden className="pointer-events-none absolute left-5 right-5 top-[39px] flex items-center gap-3 overflow-hidden whitespace-nowrap text-caption text-subtle opacity-0 transition-opacity duration-150 peer-focus:opacity-100">
+            <span>
+              <Kbd>/</Kbd> {t.chat.composer.hints.commands}
+            </span>
+            <span>
+              <Kbd>#</Kbd> {t.chat.composer.hints.templates}
+            </span>
+            <span>
+              <Kbd>@</Kbd> {t.chat.composer.hints.projects}
+            </span>
+            <span className="truncate">{t.chat.composer.hints.files}</span>
+          </div>
+        )}
         {suggestion && (
           <Tooltip content={t.chat.composer.suggestionTooltip}>
             <button

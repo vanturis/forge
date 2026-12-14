@@ -204,10 +204,10 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
           }
         }}
       >
-        <div className="text-xs text-muted">
+        <div className="text-small text-muted">
           {t.chat.user.lineStats(preview?.insertions ?? 0, preview?.deletions ?? 0)}
         </div>
-        <ul className="mt-2 max-h-48 overflow-y-auto font-mono text-xs">
+        <ul className="mt-2 max-h-48 overflow-y-auto font-mono text-small">
           {preview?.filesChanged.map((f) => (
             <li key={f} className="truncate py-0.5">
               {f}
@@ -277,7 +277,7 @@ function AgentReturnRow({ agent, time }: { agent: AgentReturnRef; time: string |
               {name}
             </button>
           ) : (
-            <span className="font-medium text-fg">{name}</span>
+            <span className="font-semibold text-fg">{name}</span>
           )}{" "}
           {t.chat.user.agentReturnDone}
         </span>
@@ -415,7 +415,7 @@ export function UserAvatar() {
     return <img src={avatarUrl} alt={t.chat.user.you} width={22} height={22} className="h-5.5 w-5.5 shrink-0 rounded-full border border-border" onError={() => setFailed(true)} />;
   }
   return (
-    <span aria-label={t.chat.user.you} role="img" className="flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-full border border-accent/25 bg-accent-soft text-3xs font-semibold text-accent">
+    <span aria-label={t.chat.user.you} role="img" className="flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-full border border-accent/25 bg-accent-soft text-2xs font-semibold text-accent">
       {t.chat.user.you}
     </span>
   );

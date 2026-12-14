@@ -84,7 +84,7 @@ export function SessionBar({
       : [],
   );
   return (
-    <div className="@container/sessionbar flex h-11 shrink-0 items-center gap-2 border-b border-border px-4" onContextMenu={detached ? windowItems : sessionItems}>
+    <div className="@container/sessionbar flex h-12 shrink-0 items-center gap-2 px-4 rule-b" onContextMenu={detached ? windowItems : sessionItems}>
       {detached ? (
         // Shrinks before the badges next to it; the title gives way first, then the project name.
         <div className="flex min-w-8 items-center gap-2 overflow-hidden text-body" title={`${project.name} · ${title}`}>
@@ -97,9 +97,9 @@ export function SessionBar({
           align="start"
           header={sessions.length || externals.length ? m.sessionsHeader : m.noSessions}
           trigger={
-            <button className="flex min-w-0 max-w-105 items-center gap-1.5 rounded-md px-2 py-1 text-body hover:bg-surface-3" aria-label={m.pickSession}>
+            <button className="flex h-8 min-w-0 max-w-105 items-center gap-2 rounded-full px-3 text-body hover:bg-surface-3" aria-label={m.pickSession}>
               <History className="h-3.5 w-3.5 shrink-0 text-muted" />
-              <span className="truncate">{title}</span>
+              <span className="truncate font-semibold">{title}</span>
               <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted" />
             </button>
           }
@@ -215,7 +215,7 @@ export function SessionBar({
               </Button>
             </Tooltip>
           )}
-          <Button size={compact ? "icon-sm" : "sm"} variant="ghost" aria-label={m.newSession} onClick={() => onSelect(null)} title={pane ? m.newInPane : m.newSessionTitle}>
+          <Button size={compact ? "icon-sm" : "sm"} variant="outline" aria-label={m.newSession} onClick={() => onSelect(null)} title={pane ? m.newInPane : m.newSessionTitle}>
             <MessageSquarePlus className="h-3.5 w-3.5" />
             {!compact && ` ${m.new}`}
           </Button>

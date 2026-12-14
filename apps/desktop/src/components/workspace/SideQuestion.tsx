@@ -58,7 +58,7 @@ export function SideAnswerCard({ side, onClose, onTake }: { side: SideState; onC
       <div className="flex items-start gap-2 px-4 pt-3">
         <MessageCircleQuestion className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
         <div className="min-w-0 flex-1">
-          <div className="text-small font-medium text-subtle">{m.title}</div>
+          <div className="text-small text-subtle">{m.title}</div>
           <div className="break-words text-body text-muted">{side.question}</div>
         </div>
         <Button size="icon-sm" variant="ghost" onClick={onClose} aria-label={m.close} title={m.close}>

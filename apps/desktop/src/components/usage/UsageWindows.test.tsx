@@ -68,7 +68,7 @@ describe("UsageSettings", () => {
     renderWith(<UsageSettings />);
     expect(screen.getByRole("status", { name: "Lädt Nutzung" })).toBeTruthy();
     await act(async () => resolve(usage([fiveHour, week, opus])));
-    expect(await screen.findByText("60 % genutzt")).toBeTruthy();
+    expect(await screen.findByTitle("60 % genutzt")).toBeTruthy();
     expect(screen.queryByRole("status", { name: "Lädt Nutzung" })).toBeNull();
     expect(screen.getByText(/^Bei diesem Tempo ist das Limit gegen .+ erreicht, vor dem Reset\.$/).className).toContain("text-warning");
     expect(screen.getByText("Bei diesem Tempo reicht es bis zum Reset.")).toBeTruthy();
@@ -76,7 +76,7 @@ describe("UsageSettings", () => {
 
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Aktualisieren" })));
     expect(callMock).toHaveBeenCalledWith("system.usage", { refresh: true });
-    expect(await screen.findByText("70 % genutzt")).toBeTruthy();
+    expect(await screen.findByTitle("70 % genutzt")).toBeTruthy();
   });
 
   it("says why there are no numbers", async () => {

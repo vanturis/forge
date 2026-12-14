@@ -89,11 +89,11 @@ function ProfileForm({ profile }: { profile: CrewProfile }) {
           onBlur={saveRelay}
           onKeyDown={(e) => e.key === "Enter" && saveRelay()}
           placeholder={CREW_RELAY_URL}
-          className={cn("font-mono text-xs", !relayValid && "border-danger")}
+          className={cn("font-mono text-small", !relayValid && "border-danger")}
           aria-label={m.profileRelay}
           aria-invalid={!relayValid}
         />
-        {!relayValid && <span className="text-xs text-danger">{m.profileRelayInvalid}</span>}
+        {!relayValid && <span className="text-small text-danger">{m.profileRelayInvalid}</span>}
       </Row>
     </Group>
   );

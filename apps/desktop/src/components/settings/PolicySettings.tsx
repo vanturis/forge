@@ -60,7 +60,7 @@ export function PolicySettings({ s, save }: { s: Settings; save: (patch: Partial
       {extraOff > 0 && (
         <div className="flex items-start gap-3 rounded-xl border border-danger/30 bg-danger-soft/40 px-4 py-3">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
-          <p className="min-w-0 flex-1 text-xs text-muted">
+          <p className="min-w-0 flex-1 text-small text-muted">
             {p.extraOff(extraOff)}
           </p>
           <Button size="sm" variant="ghost" onClick={() => void save({ disabledPolicyRules: [...DEFAULT_DISABLED_POLICY_RULES] })}>

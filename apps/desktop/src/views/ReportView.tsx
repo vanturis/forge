@@ -40,7 +40,7 @@ import { toast } from "@/stores/toast";
 import { Page } from "@/components/layout/Page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { Badge, EmptyState, ErrorBanner, SectionTitle, Tooltip } from "@/components/ui/misc";
+import { Badge, EmptyState, ErrorBanner, IconTile, SectionTitle, Tooltip } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import type { MenuItem } from "@/components/ui/dropdown";
 import { SessionStatusBadge } from "@/components/workspace/SessionStatusBadge";
@@ -185,7 +185,7 @@ export function ReportView() {
       {r && (
         <div className={`flex flex-col gap-6 transition-opacity ${report.isPlaceholderData ? "opacity-60" : ""}`} aria-busy={report.isPlaceholderData}>
           {hasUsage && <UsageHeadline u={r.usage} />}
-          <Stats r={r} />
+          {!empty && <Stats r={r} />}
           {r.gitErrors.map((e) => (
             <ErrorBanner key={e.projectName} title={rp.gitError(e.projectName)}>
               {e.message}
@@ -217,7 +217,7 @@ function SummaryCard({ m, onClose }: { m: UseMutationResult<ResultOf<"reports.da
     <section className="mb-6 rounded-xl border border-border bg-surface shadow-sm p-4" aria-label={rp.summary.label}>
       <div className="mb-2 flex items-center gap-2">
         <NotebookText className="h-4 w-4 text-accent" />
-        <h2 className="flex-1 text-ui font-medium">{rp.summary.label}</h2>
+        <h2 className="flex-1 text-ui font-semibold">{rp.summary.label}</h2>
         <Button size="icon-sm" variant="ghost" aria-label={rp.summary.close} onClick={onClose}>
           <X className={ICON} />
         </Button>
@@ -257,9 +257,9 @@ function Stats({ r }: { r: DailyReport }) {
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
       {tiles.map((tile) => (
-        <div key={tile.label} className="rounded-xl border border-border bg-surface shadow-sm px-4 py-3">
-          <div className="text-caption text-muted">{tile.label}</div>
-          <div className="text-display font-semibold tabular-nums">{tile.value}</div>
+        <div key={tile.label} className="rounded-xl border border-border bg-surface p-4 shadow-sm">
+          <div className="text-small text-muted">{tile.label}</div>
+          <div className="mt-0.5 text-title font-semibold leading-tight tracking-tight tabular-nums">{tile.value}</div>
           <div className="truncate text-caption text-subtle">{tile.sub}</div>
         </div>
       ))}
@@ -276,7 +276,7 @@ function Row({ icon, title, sub, right, onOpen, menu, label }: { icon: ReactNode
       aria-label={label}
       className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left hover:bg-surface-2 focus:outline-none focus-visible:bg-surface-2"
     >
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-2">{icon}</span>
+      <IconTile size="sm">{icon}</IconTile>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-body text-fg">{title}</span>
         {sub && <span className="block truncate text-caption text-muted">{sub}</span>}
@@ -481,7 +481,7 @@ function ReportSkeleton() {
       <UsageSkeleton />
       <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
         {[0, 1, 2, 3, 4].map((i) => (
-          <div key={i} className="flex flex-col gap-2 rounded-xl border border-border bg-surface shadow-sm px-4 py-3">
+          <div key={i} className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4 shadow-sm">
             <Skeleton className="h-2.5 w-14" />
             <Skeleton className="h-6 w-8" />
             <Skeleton className="h-2.5 w-20" />

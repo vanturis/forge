@@ -36,11 +36,11 @@ function UsageAdvice({ usage }: { usage: PlanUsage }) {
   const known = t.usage.advice.known as Record<string, string | undefined>;
   return (
     <div className="space-y-1.5">
-      <div className="text-small font-medium">{t.usage.advice.title}</div>
+      <div className="text-small font-semibold">{t.usage.advice.title}</div>
       <ul className="space-y-1">
         {advice.map((a) => (
           <li key={`${a.key}:${a.title}`} className="flex items-baseline gap-2 text-small text-muted">
-            <span className="w-9 shrink-0 text-right font-mono text-caption-lg text-subtle">{Math.round(a.pct)} %</span>
+            <span className="w-9 shrink-0 text-right font-mono text-small text-subtle">{Math.round(a.pct)} %</span>
             <span className="min-w-0">
               {known[a.key] ?? a.title}
               {!known[a.key] && a.detail ? <span className="text-subtle"> ({a.detail})</span> : null}
@@ -81,8 +81,8 @@ export function LoginExpiryWarning({ usage }: { usage: PlanUsage | undefined }) 
     <div role="alert" className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-body">
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
       <div className="min-w-0 flex-1">
-        <div className="font-medium">{t.usage.loginEnds.title(days)}</div>
-        <div className="text-xs text-muted">{t.usage.loginEnds.detail(date)}</div>
+        <div className="font-semibold">{t.usage.loginEnds.title(days)}</div>
+        <div className="text-small text-muted">{t.usage.loginEnds.detail(date)}</div>
       </div>
       <Button size="sm" variant="outline" className="shrink-0" onClick={() => useUi.getState().openClaudeLogin("switch")}>
         {t.usage.loginEnds.action}
@@ -117,8 +117,8 @@ export function LimitForecastWarning() {
     <div role="alert" className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-body">
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
       <div className="min-w-0 flex-1">
-        <div className="font-medium">{t.usage.forecastWarning.title}</div>
-        <div className="text-xs text-muted">
+        <div className="font-semibold">{t.usage.forecastWarning.title}</div>
+        <div className="text-small text-muted">
           {t.usage.forecastWarning.detail(full.map((w) => t.usage.forecastWarning.window(w.label, forecastLabel(w)!.text, w.resetsAt ? limitTime(w.resetsAt) : null)).join(". "))}
         </div>
       </div>

@@ -93,7 +93,7 @@ export function UiCompareCard({ item, sessionId }: { item: Extract<ChatItem, { k
         <ForgeHighlight tone={tone}>
           <div className="flex min-w-0 items-baseline gap-2">
             <div className="min-w-0 flex-1 break-words">
-              <span className="font-medium text-fg">{t.chat.compare.title}</span>
+              <span className="font-semibold text-fg">{t.chat.compare.title}</span>
               <span className="ml-2 font-mono text-small text-accent">{pagePath(b.url)}</span>
               <span className="ml-2 text-muted" title={b.files.join("\n")}>
                 {t.chat.compare.filesChanged(b.files.length)}

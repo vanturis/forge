@@ -47,7 +47,7 @@ function Progress({ s }: { s: AppInstallState }) {
   const pct = total ? Math.min(100, Math.round((got / total) * 100)) : null;
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2">
-      <div className="h-1.5 min-w-24 flex-1 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuenow={pct ?? undefined} aria-valuemin={0} aria-valuemax={100} aria-label={t.layout.install.downloadLabel}>
+      <div className="h-1.5 min-w-24 flex-1 overflow-hidden rounded-full bg-fg/[0.08]" role="progressbar" aria-valuenow={pct ?? undefined} aria-valuemin={0} aria-valuemax={100} aria-label={t.layout.install.downloadLabel}>
         <div className={cn("h-full rounded-full bg-accent transition-[width] duration-300", pct === null && "w-1/3 animate-pulse")} style={pct === null ? undefined : { width: `${pct}%` }} />
       </div>
       <span className="shrink-0 text-caption tabular-nums text-muted">{total ? t.layout.install.progressOf(mb(got), mb(total)) : `${mb(got)} MB`}</span>
@@ -90,7 +90,7 @@ export function InstallRepairBanner() {
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="text-body">
-          <span className="font-medium">{t.layout.install.incompleteBanner}</span> <span className="text-muted">{problemText(s)}</span>
+          <span className="font-semibold">{t.layout.install.incompleteBanner}</span> <span className="text-muted">{problemText(s)}</span>
         </div>
         <StatusLine s={s} />
       </div>
@@ -144,7 +144,7 @@ export function InstallRepairSettings() {
         <Skeleton className="h-7 w-28" />
       </SkeletonRegion>
     );
-  if (!s) return <div className="text-xs text-danger">{q.isError ? errorMessage(q.error) : t.layout.install.stateUnavailable}</div>;
+  if (!s) return <div className="text-small text-danger">{q.isError ? errorMessage(q.error) : t.layout.install.stateUnavailable}</div>;
   const recheck = (
     <Button size="sm" variant="outline" loading={checking || s.phase === "searching"} onClick={() => void check()}>
       <RefreshCw className="h-3.5 w-3.5" /> {t.layout.install.recheck}
@@ -163,7 +163,7 @@ export function InstallRepairSettings() {
             {s.complete && <CheckCircle2 className="h-3.5 w-3.5 text-success" />}
             {s.complete ? t.layout.install.complete : t.layout.install.installation}
           </div>
-          <div className="text-xs text-muted">{text}</div>
+          <div className="text-small text-muted">{text}</div>
         </div>
         {s.checkable && recheck}
       </div>
@@ -176,7 +176,7 @@ export function InstallRepairSettings() {
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="text-body">{t.layout.install.incomplete}</div>
-          <ul className="list-disc pl-4 text-xs text-muted">
+          <ul className="list-disc pl-4 text-small text-muted">
             {s.problems.map((p) => (
               <li key={`${p.part}:${p.label}`}>{p.label}</li>
             ))}

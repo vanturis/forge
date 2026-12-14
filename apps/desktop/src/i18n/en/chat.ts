@@ -77,8 +77,9 @@ export const chat: typeof De = {
       answerFirst: "Answer the request above first",
       working: "Claude is working. Write another instruction, it is picked up at the next step. Esc stops.",
       resume: "Write a message to continue the session",
-      idle: "Message Claude, / for commands, # for templates, @ for other projects, drag in or paste files",
+      idle: "Message Claude",
     },
+    hints: { commands: "commands", templates: "templates", projects: "other projects", files: "drag in or paste files" },
     history: {
       label: "Earlier messages",
       none: "No matching message in this project.",

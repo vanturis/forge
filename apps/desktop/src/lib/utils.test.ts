@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planLabel } from "./utils";
+import { cn, planLabel } from "./utils";
 
 describe("planLabel", () => {
   it("uses the current plan names for what Claude Code still reports as max", () => {
@@ -16,5 +16,17 @@ describe("planLabel", () => {
     expect(planLabel({ subscriptionType: "max", rateLimitTier: null })).toBe("Max Abo");
     expect(planLabel({ subscriptionType: "pro", rateLimitTier: "default_claude_ai" })).toBe("Pro Abo");
     expect(planLabel({ subscriptionType: null, rateLimitTier: null })).toBeNull();
+  });
+});
+
+describe("cn", () => {
+  it("keeps the app's font sizes next to a text color", () => {
+    expect(cn("text-caption", "text-muted")).toBe("text-caption text-muted");
+    expect(cn("text-display font-semibold", "text-fg")).toBe("text-display font-semibold text-fg");
+  });
+
+  it("still lets a later size or color win", () => {
+    expect(cn("text-small", "text-body")).toBe("text-body");
+    expect(cn("text-muted", "text-danger")).toBe("text-danger");
   });
 });

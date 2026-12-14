@@ -91,12 +91,12 @@ export function RemoveProjectDialog({ project, onClose }: { project: Pick<Projec
                   <Checkbox checked={deleteFolder} onChange={setDeleteFolder} disabled={!i.folderExists || !!i.folderBlocker} label={t.projects.remove.deleteFolder} />
                   {t.projects.remove.deleteFolder}
                 </label>
-                <div className="mt-1.5 break-all pl-6 font-mono text-xs text-muted">{i.path}</div>
-                {!i.folderExists && <p className="mt-1.5 pl-6 text-xs text-subtle">{t.projects.remove.folderGone}</p>}
-                {i.folderBlocker && <p className="mt-1.5 pl-6 text-xs text-warning">{i.folderBlocker}</p>}
-                {deleteFolder && i.isWorktree && <p className="mt-1.5 pl-6 text-xs text-subtle">{t.projects.remove.worktreeNote}</p>}
+                <div className="mt-1.5 break-all pl-6 font-mono text-small text-muted">{i.path}</div>
+                {!i.folderExists && <p className="mt-1.5 pl-6 text-small text-subtle">{t.projects.remove.folderGone}</p>}
+                {i.folderBlocker && <p className="mt-1.5 pl-6 text-small text-warning">{i.folderBlocker}</p>}
+                {deleteFolder && i.isWorktree && <p className="mt-1.5 pl-6 text-small text-subtle">{t.projects.remove.worktreeNote}</p>}
                 {deleteFolder && i.worktrees > 0 && (
-                  <p className="mt-1.5 pl-6 text-xs text-subtle">{t.projects.remove.worktreesDeleted(i.worktrees)}</p>
+                  <p className="mt-1.5 pl-6 text-small text-subtle">{t.projects.remove.worktreesDeleted(i.worktrees)}</p>
                 )}
               </div>
 
@@ -106,10 +106,10 @@ export function RemoveProjectDialog({ project, onClose }: { project: Pick<Projec
                     <Checkbox checked={deleteRepo} onChange={setDeleteRepo} disabled={!i.githubSignedIn} label={t.projects.remove.deleteRepo} />
                     {t.projects.remove.deleteRepo}
                   </label>
-                  <div className="mt-1.5 pl-6 font-mono text-xs text-muted">github.com/{i.githubRepo}</div>
-                  {!i.githubSignedIn && <p className="mt-1.5 pl-6 text-xs text-subtle">{t.projects.remove.signInNeeded}</p>}
+                  <div className="mt-1.5 pl-6 font-mono text-small text-muted">github.com/{i.githubRepo}</div>
+                  {!i.githubSignedIn && <p className="mt-1.5 pl-6 text-small text-subtle">{t.projects.remove.signInNeeded}</p>}
                   {needsScope && <GrantDeleteScope onGranted={() => void info.refetch()} />}
-                  {deleteRepo && !needsScope && <p className="mt-1.5 pl-6 text-xs text-subtle">{t.projects.remove.repoDeleteNote}</p>}
+                  {deleteRepo && !needsScope && <p className="mt-1.5 pl-6 text-small text-subtle">{t.projects.remove.repoDeleteNote}</p>}
                 </div>
               )}
             </>
@@ -153,8 +153,8 @@ function GrantDeleteScope({ onGranted }: { onGranted: () => void }) {
 
   return (
     <div className="mt-2.5 flex flex-col items-start gap-2 pl-6">
-      <p className="text-xs text-muted">{t.projects.remove.scopeHint}</p>
-      {login?.phase === "error" && started && <p className="text-xs text-danger">{login.message}</p>}
+      <p className="text-small text-muted">{t.projects.remove.scopeHint}</p>
+      {login?.phase === "error" && started && <p className="text-small text-danger">{login.message}</p>}
       <Button size="sm" onClick={() => void start()} loading={started && (login?.phase === "starting" || login?.phase === "waiting")}>
         <KeyRound className="h-3.5 w-3.5" /> {t.projects.remove.grantScope}
       </Button>

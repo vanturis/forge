@@ -80,16 +80,16 @@ export function SlashCommandMenu({ matches, index, onPick }: { matches: SlashMat
           }}
           className={cn("flex w-full items-baseline gap-3 px-3 py-1.5 text-left", i === index ? "bg-surface-3" : "hover:bg-surface-3")}
         >
-          <span className="shrink-0 font-mono text-small-lg text-accent">/{c.name}</span>
+          <span className="shrink-0 font-mono text-small text-accent">/{c.name}</span>
           {c.custom && <span className="shrink-0 text-caption text-subtle">{t.chat.slash.custom}</span>}
           {c.argumentHint && <span className="shrink-0 font-mono text-caption text-subtle">{c.argumentHint}</span>}
-          <span className="min-w-0 truncate text-xs text-muted">{c.description}</span>
+          <span className="min-w-0 truncate text-small text-muted">{c.description}</span>
         </button>
       ))}
       {pending > 0 && (
         <SkeletonRegion label={t.chat.slash.loading}>
           {Array.from({ length: pending }, (_, i) => (
-            <div key={i} className="box-content flex h-[1.5em] items-center gap-3 px-3 py-1.5 text-small-lg">
+            <div key={i} className="box-content flex h-[1.5em] items-center gap-3 px-3 py-1.5 text-small">
               <Skeleton className="h-3 w-20 shrink-0 rounded-sm bg-surface-3" />
               <Skeleton className="h-2.5 rounded-sm bg-surface-3" style={{ width: `${40 - i * 12}%` }} />
             </div>

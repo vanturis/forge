@@ -128,7 +128,7 @@ export function DevServerPanel({ project, controls = true }: { project: Project;
   if (query.isLoading)
     return (
       <div className="flex h-full flex-col">
-        <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3" aria-hidden>
+        <div className="flex h-8 shrink-0 items-center gap-2 rule-b px-3" aria-hidden>
           {controls && <Skeleton className="h-5 w-14 rounded-full" />}
           <Skeleton className="h-2.5 w-32" />
           <div className="flex-1" />
@@ -142,7 +142,7 @@ export function DevServerPanel({ project, controls = true }: { project: Project;
   const running = state.status === "running";
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3 text-xs">
+      <div className="flex h-8 shrink-0 items-center gap-2 rule-b px-3 text-small">
         {controls && statusBadge(state)}
         <span className="min-w-0 truncate font-mono text-subtle">{state.command ?? state.effectiveCommand ?? t.workspace.devServer.noCommand}</span>
         {running && state.url && (
@@ -179,7 +179,7 @@ export function DevServerPanel({ project, controls = true }: { project: Project;
             const el = e.currentTarget;
             pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
           }}
-          className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-all px-3 py-2 font-mono text-caption-lg leading-[1.45] text-muted"
+          className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-all px-3 py-2 font-mono text-small leading-[1.45] text-muted"
         >
           {text || (state.effectiveCommand ? t.workspace.devServer.noOutput(state.effectiveCommand) : t.workspace.devServer.noCommandDetected)}
         </pre>
@@ -193,7 +193,7 @@ function OutputSkeleton() {
   return (
     <SkeletonRegion label={t.workspace.devServer.loadingOutput} className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-2">
       {[55, 70, 40, 62, 30].map((w) => (
-        <div key={w} className="flex h-[1.45em] items-center text-caption-lg">
+        <div key={w} className="flex h-[1.45em] items-center text-small">
           <Skeleton className="h-2.5 rounded-sm" style={{ width: `${w}%` }} />
         </div>
       ))}

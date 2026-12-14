@@ -5,7 +5,7 @@ import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import type { PreparingFile } from "./useAttachments";
 import { t } from "@/i18n";
 
-const CHIP = "flex items-center gap-2 rounded-lg border border-border bg-surface-3 py-1 pl-1 pr-1.5 text-xs";
+const CHIP = "flex items-center gap-2 rounded-lg border border-border bg-surface-3 py-1 pl-1 pr-1.5 text-small";
 
 /** Attachments waiting in the composer, each with a preview and a remove button; pasted files still uploading as placeholders. */
 export function AttachmentList({ files, preparing = [], onRemove }: { files: PendingFile[]; preparing?: PreparingFile[]; onRemove: (f: PendingFile) => void }) {

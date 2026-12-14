@@ -321,7 +321,7 @@ export function PhoneSettings() {
         <div className="flex flex-col gap-4 p-4">
           <div className="grid grid-cols-[1fr_96px] gap-3">
             <Field label={tp.server}>
-              <Input value={draft.server} onChange={(e) => up({ server: e.target.value })} placeholder={tp.serverPlaceholder} className="font-mono text-xs" />
+              <Input value={draft.server} onChange={(e) => up({ server: e.target.value })} placeholder={tp.serverPlaceholder} className="font-mono text-small" />
             </Field>
             <Field label={tp.port}>
               <Input
@@ -330,13 +330,13 @@ export function PhoneSettings() {
                 onBlur={() => !draft.port && up({ port: DEFAULT_PORT })}
                 inputMode="numeric"
                 aria-invalid={parsePort(draft.port) === null || undefined}
-                className="font-mono text-xs"
+                className="font-mono text-small"
               />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label={tp.username} hint={tp.usernameHint}>
-              <Input value={draft.username} onChange={(e) => up({ username: e.target.value })} className="font-mono text-xs" />
+              <Input value={draft.username} onChange={(e) => up({ username: e.target.value })} className="font-mono text-small" />
             </Field>
             <Field label={tp.displayName}>
               <Input value={draft.displayName} onChange={(e) => up({ displayName: e.target.value })} />
@@ -347,10 +347,10 @@ export function PhoneSettings() {
           {advanced && (
             <div className="grid grid-cols-2 gap-3">
               <Field label={tp.authUsername}>
-                <Input value={draft.authUsername ?? ""} onChange={(e) => up({ authUsername: e.target.value })} className="font-mono text-xs" />
+                <Input value={draft.authUsername ?? ""} onChange={(e) => up({ authUsername: e.target.value })} className="font-mono text-small" />
               </Field>
               <Field label={tp.domain}>
-                <Input value={draft.domain ?? ""} onChange={(e) => up({ domain: e.target.value })} placeholder={draft.server} className="font-mono text-xs" />
+                <Input value={draft.domain ?? ""} onChange={(e) => up({ domain: e.target.value })} placeholder={draft.server} className="font-mono text-small" />
               </Field>
             </div>
           )}
@@ -405,20 +405,20 @@ export function PhoneSettings() {
           {models && (
             <div className="grid grid-cols-2 gap-3">
               <Field label={tp.liveModel}>
-                <Input value={draft.liveModel} onChange={(e) => up({ liveModel: e.target.value })} className="font-mono text-xs" />
+                <Input value={draft.liveModel} onChange={(e) => up({ liveModel: e.target.value })} className="font-mono text-small" />
               </Field>
               <div />
               <Field label={tp.geminiStt}>
-                <Input value={draft.geminiSttModel} onChange={(e) => up({ geminiSttModel: e.target.value })} className="font-mono text-xs" />
+                <Input value={draft.geminiSttModel} onChange={(e) => up({ geminiSttModel: e.target.value })} className="font-mono text-small" />
               </Field>
               <Field label={tp.geminiTts}>
-                <Input value={draft.geminiTtsModel} onChange={(e) => up({ geminiTtsModel: e.target.value })} className="font-mono text-xs" />
+                <Input value={draft.geminiTtsModel} onChange={(e) => up({ geminiTtsModel: e.target.value })} className="font-mono text-small" />
               </Field>
               <Field label={tp.openAiStt}>
-                <Input value={draft.sttModel} onChange={(e) => up({ sttModel: e.target.value })} className="font-mono text-xs" />
+                <Input value={draft.sttModel} onChange={(e) => up({ sttModel: e.target.value })} className="font-mono text-small" />
               </Field>
               <Field label={tp.openAiTts}>
-                <Input value={draft.ttsModel} onChange={(e) => up({ ttsModel: e.target.value })} className="font-mono text-xs" />
+                <Input value={draft.ttsModel} onChange={(e) => up({ ttsModel: e.target.value })} className="font-mono text-small" />
               </Field>
             </div>
           )}
@@ -476,7 +476,7 @@ export function PhoneSettings() {
 /** Shows and hides the rarely needed fields of a card. */
 function AdvancedToggle({ open, onToggle, label = tp.advanced }: { open: boolean; onToggle: () => void; label?: string }) {
   return (
-    <button className="flex items-center gap-1 self-start text-xs text-muted hover:text-fg" onClick={onToggle} aria-expanded={open}>
+    <button className="flex items-center gap-1 self-start text-small text-muted hover:text-fg" onClick={onToggle} aria-expanded={open}>
       <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-90")} /> {label}
     </button>
   );
@@ -608,14 +608,14 @@ function DeskSettings({
         <ToggleRow checked={d.enabled} onChange={(v) => up({ enabled: v })} label={tp.desk.enable}>
           {tp.desk.enableHint}
         </ToggleRow>
-        {desk?.message && <p className="text-xs text-danger">{desk.message}</p>}
+        {desk?.message && <p className="text-small text-danger">{desk.message}</p>}
       </div>
       {d.enabled && (
         <>
           <div className="flex flex-col gap-4 p-4">
             <div className="grid grid-cols-[1fr_96px] gap-3">
               <Field label={tp.desk.ip} hint={tp.desk.ipHint}>
-                <Input value={d.phoneIp} onChange={(e) => up({ phoneIp: e.target.value })} placeholder="192.168.0.50" className="font-mono text-xs" />
+                <Input value={d.phoneIp} onChange={(e) => up({ phoneIp: e.target.value })} placeholder="192.168.0.50" className="font-mono text-small" />
               </Field>
               <Field label={tp.desk.port}>
                 <Input
@@ -623,19 +623,19 @@ function DeskSettings({
                   onChange={(e) => up({ httpPort: e.target.value.replace(/\D/g, "").slice(0, 5) })}
                   inputMode="numeric"
                   aria-invalid={parsePort(d.httpPort, 1024) === null || undefined}
-                  className="font-mono text-xs"
+                  className="font-mono text-small"
                 />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label={tp.desk.webUser}>
-                <Input value={d.webUser} onChange={(e) => up({ webUser: e.target.value })} className="font-mono text-xs" />
+                <Input value={d.webUser} onChange={(e) => up({ webUser: e.target.value })} className="font-mono text-small" />
               </Field>
               {secret(tp.desk.webPassword, config.desk.hasWebPassword, d.password, (v) => up({ password: v }), "deskPassword")}
             </div>
             <Field label={tp.desk.provisioning} hint={tp.desk.provisioningHint}>
               <div className="flex gap-2">
-                <Input value={url ?? tp.desk.provisioningPending} readOnly className="font-mono text-xs" />
+                <Input value={url ?? tp.desk.provisioningPending} readOnly className="font-mono text-small" />
                 {url && (
                   <Button variant="ghost" size="icon" aria-label={tp.desk.copyAddress} onClick={() => void copy(url)}>
                     <Copy className="h-3.5 w-3.5" />
@@ -647,7 +647,7 @@ function DeskSettings({
           <div className="flex flex-col gap-4 p-4">
             <div className="grid grid-cols-2 gap-3">
               <Field label={tp.desk.sessionKeys} hint={tp.desk.sessionKeysHint}>
-                <Input value={d.sessionKeys} onChange={(e) => up({ sessionKeys: e.target.value })} aria-invalid={parseKeys(d.sessionKeys) === null || undefined} className="font-mono text-xs" />
+                <Input value={d.sessionKeys} onChange={(e) => up({ sessionKeys: e.target.value })} aria-invalid={parseKeys(d.sessionKeys) === null || undefined} className="font-mono text-small" />
               </Field>
               <Field label={tp.desk.clearKeys} hint={tp.desk.clearKeysHint}>
                 <Input
@@ -655,7 +655,7 @@ function DeskSettings({
                   onChange={(e) => up({ clearKeys: e.target.value })}
                   aria-invalid={parseKeys(d.clearKeys, 30) === null || undefined}
                   placeholder={tp.desk.none}
-                  className="font-mono text-xs"
+                  className="font-mono text-small"
                 />
               </Field>
             </div>
@@ -697,15 +697,15 @@ function CallLog() {
           <div key={c.id}>
             <button className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-body hover:bg-surface-2" onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>
               {c.direction === "in" ? <PhoneIncoming className="h-3.5 w-3.5 text-muted" /> : <PhoneOutgoing className="h-3.5 w-3.5 text-muted" />}
-              <span className="font-mono text-xs">{c.number || tp.log.unknown}</span>
-              <span className={cn("text-xs", c.result === "answered" ? "text-success" : c.result === "missed" ? "text-warning" : "text-danger")}>
+              <span className="font-mono text-small">{c.number || tp.log.unknown}</span>
+              <span className={cn("text-small", c.result === "answered" ? "text-success" : c.result === "missed" ? "text-warning" : "text-danger")}>
                 {c.result === "answered" ? tp.log.answered : c.result === "missed" ? tp.log.missed : c.result === "rejected" ? tp.log.rejected : tp.log.failed}
               </span>
-              <span className="min-w-0 flex-1 truncate text-xs text-muted">{c.reason ?? c.detail ?? ""}</span>
+              <span className="min-w-0 flex-1 truncate text-small text-muted">{c.reason ?? c.detail ?? ""}</span>
               <span className="text-caption text-subtle">{relativeTime(c.startedAt)}</span>
             </button>
             {open === c.id && (
-              <div className="space-y-1 bg-surface-2 px-4 py-2 text-xs">
+              <div className="space-y-1 bg-surface-2 px-4 py-2 text-small">
                 {c.detail && <div className="text-muted">{tp.log.end(c.detail)}</div>}
                 {c.transcript.length === 0 && <div className="text-subtle">{tp.log.noTranscript}</div>}
                 {c.transcript.map((line, i) => (

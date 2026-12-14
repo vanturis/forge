@@ -15,7 +15,7 @@ export function DeviceCode({ code, url, prompt, onCancel, compact = false }: { c
     );
   return (
     <div className={cn("flex flex-col items-start", compact ? "gap-2" : "gap-3")}>
-      <p className={cn("text-muted", compact ? "text-xs" : "text-body")}>{prompt}</p>
+      <p className={cn("text-muted", compact ? "text-small" : "text-body")}>{prompt}</p>
       <div className="flex items-center gap-2">
         <span
           className={cn(
@@ -39,7 +39,7 @@ export function DeviceCode({ code, url, prompt, onCancel, compact = false }: { c
             {t.github.deviceCode.cancel}
           </Button>
         )}
-        <span className="flex items-center gap-2 text-xs text-muted">
+        <span className="flex items-center gap-2 text-small text-muted">
           <Spinner className="h-3.5 w-3.5" /> {t.github.deviceCode.waiting}
         </span>
       </div>

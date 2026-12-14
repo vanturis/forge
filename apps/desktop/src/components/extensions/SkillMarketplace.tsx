@@ -95,7 +95,7 @@ export function SkillMarketplace() {
     <section className="rounded-xl border border-border bg-surface shadow-sm p-4">
       <div className="mb-3 flex items-center justify-between gap-4">
         <LabelWithInfo info={m.info}>
-          <span className="text-xs text-muted">{m.intro}</span>
+          <span className="text-small text-muted">{m.intro}</span>
         </LabelWithInfo>
         <div className="flex shrink-0 gap-1">
           <Button size="sm" variant="ghost" onClick={() => setSourcesOpen(true)}>
@@ -169,7 +169,7 @@ export function SkillMarketplace() {
           >
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5 text-body">
-                <span className="font-medium">{p.name}</span>
+                <span className="font-semibold">{p.name}</span>
                 <Badge>{MARKETPLACE_LABEL[p.marketplace] ?? p.marketplace}</Badge>
                 {p.installed && <Badge tone={p.enabled === false ? "warning" : "success"}>{p.enabled === false ? m.badgeDisabled : m.badgeInstalled}</Badge>}
                 {p.installCount !== null && <span className="text-caption tabular-nums text-subtle">{m.installs(p.installCount, p.installCount.toLocaleString(locale))}</span>}
@@ -200,7 +200,7 @@ export function SkillMarketplace() {
         ))}
       </ul>
       {matches.length > MAX_ROWS && (
-        <p className="mt-2 text-center text-xs text-subtle">
+        <p className="mt-2 text-center text-small text-subtle">
           {m.truncated(MAX_ROWS, matches.length.toLocaleString(locale))}
         </p>
       )}

@@ -138,7 +138,7 @@ function Row({ project: p, result: r, busy }: { project: UnpushedProject; result
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-body font-medium">{p.name}</span>
+          <span className="truncate text-body font-semibold">{p.name}</span>
           <Badge className="font-mono">{p.branch}</Badge>
         </div>
         <div className="mt-0.5 text-caption text-muted">{busy && !r?.pushed ? tp.running : parts}</div>

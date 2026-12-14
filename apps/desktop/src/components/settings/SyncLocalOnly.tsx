@@ -87,8 +87,8 @@ export function LocalOnlyBanner({ projectId }: { projectId: string }) {
       <div className="flex items-center gap-3 rounded-lg border border-warning/30 bg-warning-soft px-3.5 py-2.5">
         <CloudOff className="h-4 w-4 shrink-0 text-warning" />
         <div className="min-w-0 flex-1">
-          <div className="text-body font-medium">{tl.title}</div>
-          <div className="text-xs text-muted">{LOCAL_ONLY_HINT}</div>
+          <div className="text-body font-semibold">{tl.title}</div>
+          <div className="text-small text-muted">{LOCAL_ONLY_HINT}</div>
         </div>
         <LocalOnlyActions item={item} />
       </div>

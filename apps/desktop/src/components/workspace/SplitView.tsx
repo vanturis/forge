@@ -177,7 +177,7 @@ function HiddenPanes({ panes }: { panes: SplitPane[] }) {
   const close = useUi((s) => s.closeSplitPane);
   const text = panes.length === 1 ? t.workspace.split.hiddenOne : t.workspace.split.hiddenMany(panes.length);
   return (
-    <div role="status" className="flex h-9 shrink-0 animate-fade-in items-center gap-2 border-b border-border bg-surface px-4 text-caption-lg text-muted">
+    <div role="status" className="flex h-9 shrink-0 animate-fade-in items-center gap-2 rule-b bg-surface px-4 text-small text-muted">
       <EyeOff className="h-3.5 w-3.5 shrink-0" />
       <span className="min-w-0 flex-1 truncate" title={text}>
         {text}
@@ -234,7 +234,7 @@ function PaneProject({ pane, projectId }: { pane: SplitPane; projectId: string }
 function PaneSkeleton() {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-5" aria-hidden>
+      <div className="flex h-14 shrink-0 items-center gap-3 px-5" aria-hidden>
         <Skeleton className="h-6.5 w-6.5 rounded-lg" />
         <Skeleton className="h-4 w-36" />
         <div className="flex-1" />
@@ -253,10 +253,10 @@ function PaneSkeleton() {
 function PaneMessage({ pane, title = t.workspace.split.area, children }: { pane: SplitPane; title?: string; children: ReactNode }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header {...windowDrag} className="relative flex h-12 shrink-0 select-none items-center gap-3 border-b border-border px-5">
+      <header {...windowDrag} className="relative flex h-14 shrink-0 select-none items-center gap-3 px-5">
         <AreaGrip area={pane.id} />
         <LayoutGrid className="h-4 w-4 shrink-0 text-muted" />
-        <h1 className="min-w-0 flex-1 truncate text-title-sm font-semibold">{title}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-ui font-semibold">{title}</h1>
         <PaneActions pane={pane} />
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
@@ -317,7 +317,7 @@ function PanePicker({ pane }: { pane: SplitPane }) {
 function PickerSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-1">
-      <h3 className="px-2 pb-1 text-caption-lg font-medium text-subtle">{title}</h3>
+      <h3 className="px-2 pb-1 text-small text-subtle">{title}</h3>
       {children}
     </section>
   );

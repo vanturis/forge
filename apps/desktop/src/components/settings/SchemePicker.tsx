@@ -83,7 +83,7 @@ export function SchemePicker({
           >
             <SchemePreview scheme={scheme} className={compact ? "h-14" : undefined} />
             <span className="flex min-w-0 items-center gap-2 px-1 pb-0.5">
-              <span className="min-w-0 flex-1 truncate text-body font-medium" title={scheme.name}>
+              <span className="min-w-0 flex-1 truncate text-body font-semibold" title={scheme.name}>
                 {scheme.name}
               </span>
               {scheme.custom && <Badge>{td.ownBadge}</Badge>}

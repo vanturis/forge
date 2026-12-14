@@ -208,7 +208,7 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
   return (
     // No <label> around it: there are two controls for the one color.
     <div>
-      <span className="mb-1.5 flex h-4 text-xs font-medium text-muted">{label}</span>
+      <span className="mb-1.5 flex h-4 text-small text-muted">{label}</span>
       <div className="flex gap-2">
         <ColorPicker value={value} onChange={onChange} label={td.editor.pick(label)} />
         <Input
@@ -223,7 +223,7 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
           maxLength={7}
           spellCheck={false}
           aria-label={label}
-          className="font-mono text-xs"
+          className="font-mono text-small"
         />
       </div>
     </div>

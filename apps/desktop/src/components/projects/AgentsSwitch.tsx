@@ -50,11 +50,11 @@ export function AgentsOffDialog() {
       <div role="alert" className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2.5 text-body">
         <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden />
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="font-medium">{m.warningTitle}</span>
+          <span className="font-semibold">{m.warningTitle}</span>
           <span className="text-fg/90">{m.warningText}</span>
         </div>
       </div>
-      <p className="mt-3 text-xs text-muted">
+      <p className="mt-3 text-small text-muted">
         {running > 0 && `${m.existing(running)} `}
         {m.undo}
       </p>

@@ -119,7 +119,7 @@ export function GitCenter({ project }: { project: Project }) {
 
   return (
     <div className={cn("grid h-full min-h-0", notRepo ? "grid-cols-1" : "grid-cols-[minmax(380px,5fr)_minmax(0,7fr)]")}>
-      <div className={cn("flex min-h-0 flex-col", !notRepo && "border-r border-border")}>
+      <div className={cn("flex min-h-0 flex-col", !notRepo && "rule-r")}>
         <div className={cn("flex shrink-0 items-center gap-2 px-3 pt-3", notRepo && "hidden")}>
           <BranchMenu project={project} branches={branches.data ?? []} onNew={() => setNewBranch(true)} />
           <span className="flex-1" />
@@ -138,8 +138,9 @@ export function GitCenter({ project }: { project: Project }) {
           />
         </div>
 
-        <div className={cn("shrink-0 border-b border-border px-2 pt-1", notRepo && "hidden")}>
+        <div className={cn("shrink-0 px-2 pt-1", notRepo && "hidden")}>
           <TabBar
+            boxed
             value={tab}
             onChange={(next) => {
               setTab(next);
@@ -217,7 +218,7 @@ export function GitCenter({ project }: { project: Project }) {
         {tab === "branches" && !notRepo && (
           <div className="min-h-0 flex-1 overflow-y-auto">
             <div className="flex items-center gap-2 px-4 pb-1 pt-3">
-              <span className="flex-1 text-caption font-semibold uppercase tracking-wide text-subtle">{t.git.center.localBranches}</span>
+              <span className="flex-1 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{t.git.center.localBranches}</span>
               <Button size="sm" variant="ghost" className="h-7" onClick={() => setNewBranch(true)} disabled={!branches.data}>
                 <Plus className="h-3.5 w-3.5" /> {t.git.center.newBranch}
               </Button>
@@ -234,7 +235,7 @@ export function GitCenter({ project }: { project: Project }) {
               return (
                 <div key={String(remote)}>
                   {remote && (
-                    <div className="px-4 pb-1 pt-3 text-caption font-semibold uppercase tracking-wide text-subtle">{t.git.center.remoteBranches}</div>
+                    <div className="px-4 pb-1 pt-3 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{t.git.center.remoteBranches}</div>
                   )}
                   <ul className="px-2 pb-2">
                     {list.map((b) => {
@@ -308,7 +309,7 @@ export function GitCenter({ project }: { project: Project }) {
                     >
                       <Tag className="h-4 w-4 shrink-0 text-muted" />
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-body font-medium">{tag.name}</span>
+                        <span className="truncate text-body font-semibold">{tag.name}</span>
                         <span className="truncate text-caption text-subtle">
                           {tag.commit.subject} · {relativeTime(tag.commit.date)}
                         </span>
@@ -465,7 +466,7 @@ export function NewBranchDialog({ open, onOpenChange, projectId }: { open: boole
       }
     >
       <Field label={t.git.center.branchName}>
-        <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus className="font-mono text-xs" />
+        <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus className="font-mono text-small" />
       </Field>
     </Dialog>
   );

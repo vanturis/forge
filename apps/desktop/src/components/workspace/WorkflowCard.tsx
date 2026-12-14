@@ -90,7 +90,7 @@ export function WorkflowCard({ sessionId, toolUseId, input, result }: { sessionI
     <div className="rounded-md border border-border bg-surface" role="group" aria-label={c.title(info.name)} onContextMenu={menu}>
       <div className="flex items-center gap-2 px-3 py-2 text-body">
         <Workflow className="h-4 w-4 shrink-0 text-accent" />
-        <span className="min-w-0 truncate font-medium">{c.title(info.name)}</span>
+        <span className="min-w-0 truncate font-semibold">{c.title(info.name)}</span>
         <Badge tone={shownState.tone} className={shownState.label === c.running || shownState.label === c.waiting ? "animate-soft-pulse" : undefined}>
           {shownState.label}
         </Badge>

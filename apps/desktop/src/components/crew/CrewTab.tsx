@@ -131,11 +131,11 @@ function CrewWelcome({ project, rootId }: { project: Project; rootId: string }) 
         <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/15 text-accent">
           <Users className="h-6 w-6" />
         </span>
-        <h2 className="text-title-sm font-semibold">{m.welcomeTitle}</h2>
+        <h2 className="text-ui font-semibold">{m.welcomeTitle}</h2>
         <p className="max-w-2xl text-body text-muted">{m.welcomeText}</p>
         <ul className="mt-1 grid w-full max-w-3xl gap-2 text-left sm:grid-cols-2">
           {features.map((f) => (
-            <li key={f.text} className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs text-fg">
+            <li key={f.text} className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-small text-fg">
               <span className="text-accent">{f.icon}</span>
               {f.text}
             </li>
@@ -157,7 +157,7 @@ function Card({ icon, title, text, children }: { icon: ReactNode; title: string;
         <span className="text-accent">{icon}</span>
         <h3 className="text-body font-semibold">{title}</h3>
       </div>
-      <p className="text-xs text-muted">{text}</p>
+      <p className="text-small text-muted">{text}</p>
       {children}
     </section>
   );
@@ -223,7 +223,7 @@ function JoinCard({ project, rootId, inputRef }: { project: Project; rootId: str
   return (
     <Card icon={<LogIn className="h-4 w-4" />} title={m.joinTitle} text={m.joinText}>
       <Field label={m.joinCode}>
-        <Textarea ref={inputRef} value={code} onChange={(e) => setCode(e.target.value)} rows={3} placeholder={m.joinCodePlaceholder} className="font-mono text-[11px]" spellCheck={false} />
+        <Textarea ref={inputRef} value={code} onChange={(e) => setCode(e.target.value)} rows={3} placeholder={m.joinCodePlaceholder} className="font-mono text-caption" spellCheck={false} />
       </Field>
       {looksValid && info.isPending && (
         <SkeletonRegion label={m.loading} className="flex flex-col gap-1.5 rounded-lg border border-border p-3">
@@ -234,10 +234,10 @@ function JoinCard({ project, rootId, inputRef }: { project: Project; rootId: str
       )}
       {info.isError && <ErrorBanner title={m.notChecked}>{errorMessage(info.error)}</ErrorBanner>}
       {d && (
-        <div className="flex flex-col gap-2 rounded-lg border border-border bg-bg/40 p-3 text-xs">
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-bg/40 p-3 text-small">
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
             <dt className="text-subtle">{m.inviteCrew}</dt>
-            <dd className="truncate font-medium text-fg">{d.crewName}</dd>
+            <dd className="truncate font-semibold text-fg">{d.crewName}</dd>
             <dt className="text-subtle">{m.inviteFrom}</dt>
             <dd className="truncate text-fg">{d.from}</dd>
             <dt className="text-subtle">{m.inviteProject}</dt>
@@ -317,15 +317,15 @@ function CrewWaiting({ crew }: { crew: Crew }) {
       <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/15 text-accent">
         <Hourglass className="h-6 w-6 animate-soft-pulse" />
       </span>
-      <h2 className="text-title-sm font-semibold">{m.pendingTitle}</h2>
+      <h2 className="text-ui font-semibold">{m.pendingTitle}</h2>
       <p className="text-body text-muted">{m.pendingText(crew.name)}</p>
       <div className="flex flex-col items-center gap-1">
-        <span className="text-xs uppercase tracking-wide text-subtle">{m.pendingCode}</span>
+        <span className="text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{m.pendingCode}</span>
         <span className="font-mono text-3xl font-semibold tracking-widest text-fg" data-testid="crew-join-code">
           {crew.joinCode ?? "—"}
         </span>
       </div>
-      <p className="text-xs text-muted">{m.pendingHint}</p>
+      <p className="text-small text-muted">{m.pendingHint}</p>
       <ConnectionState crew={crew} />
       <Button size="sm" variant="ghost" loading={busy} onClick={() => void leave()}>
         <X className={ic} /> {m.cancelJoin}
@@ -336,7 +336,7 @@ function CrewWaiting({ crew }: { crew: Crew }) {
 
 function ConnectionState({ crew }: { crew: Crew }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-muted" title={crew.error ?? crew.relayUrl}>
+    <span className="inline-flex items-center gap-1.5 text-small text-muted" title={crew.error ?? crew.relayUrl}>
       <span
         className={cn(
           "h-2 w-2 rounded-full",
@@ -399,7 +399,7 @@ function CrewBoard({ crew }: { crew: Crew }) {
   ];
   return (
     <div className="@container flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5" onContextMenu={contextItems(() => menu)}>
+      <header className="flex shrink-0 items-center gap-3 rule-b px-4 py-2.5" onContextMenu={contextItems(() => menu)}>
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent">
           <Users className="h-4 w-4" />
         </span>
@@ -407,7 +407,7 @@ function CrewBoard({ crew }: { crew: Crew }) {
           <h2 className="truncate text-body font-semibold leading-tight">{crew.name}</h2>
           <div className="flex flex-wrap items-center gap-x-2.5">
             <ConnectionState crew={crew} />
-            <span className="text-caption-lg text-subtle">{m.memberCount(online, crew.members.length)}</span>
+            <span className="text-small text-subtle">{m.memberCount(online, crew.members.length)}</span>
           </div>
         </div>
         <div className="hidden -space-x-1 pl-1 @md:flex">
@@ -433,7 +433,7 @@ function CrewBoard({ crew }: { crew: Crew }) {
       </header>
 
       {(crew.requests.length > 0 || crew.shareRequests.length > 0 || crew.behind > 0) && (
-        <div className="flex shrink-0 flex-col gap-2 border-b border-border px-4 py-2.5">
+        <div className="flex shrink-0 flex-col gap-2 rule-b px-4 py-2.5">
           {crew.requests.map((r) => (
             <RequestBanner key={r.id} crew={crew} request={r} />
           ))}
@@ -452,7 +452,7 @@ function CrewBoard({ crew }: { crew: Crew }) {
         </div>
       )}
 
-      <div className="flex shrink-0 gap-1 border-b border-border px-3 py-1.5 @3xl:hidden" role="tablist">
+      <div className="flex shrink-0 gap-1 rule-b px-3 py-1.5 @3xl:hidden" role="tablist">
         {panes.map((p) => (
           <button
             key={p.id}
@@ -504,7 +504,7 @@ type Pane = "chat" | "people" | "tasks";
 function SideTitle({ children, className, action }: { children: ReactNode; className?: string; action?: ReactNode }) {
   return (
     <div className={cn("flex items-center justify-between px-1 pb-0.5", className)}>
-      <h3 className="text-caption-lg font-semibold uppercase tracking-wide text-subtle">{children}</h3>
+      <h3 className="text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{children}</h3>
       {action}
     </div>
   );
@@ -526,9 +526,9 @@ function RequestBanner({ crew, request }: { crew: Crew; request: CrewJoinRequest
     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-accent/50 bg-accent/10 px-3 py-2 animate-rise-in" onContextMenu={contextItems(menu)} role="alert">
       <KeyRound className="h-4 w-4 shrink-0 text-accent" />
       <div className="min-w-0 flex-1">
-        <div className="text-small font-medium">{m.requestTitle(request.name)}</div>
-        <div className="text-xs text-muted">
-          {m.requestText} <span className="font-mono text-sm font-semibold tracking-wider text-fg">{request.code}</span>
+        <div className="text-small font-semibold">{m.requestTitle(request.name)}</div>
+        <div className="text-small text-muted">
+          {m.requestText} <span className="font-mono text-ui font-semibold tracking-wider text-fg">{request.code}</span>
           <span className="text-subtle"> · {relativeTime(request.at)}</span>
         </div>
       </div>
@@ -566,11 +566,11 @@ function ShareRequestBanner({ crew, request }: { crew: Crew; request: CrewShareR
     >
       <MemberAvatar name={name} color={from?.color ?? "var(--color-subtle)"} avatar={from?.avatar} size={26} />
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 text-small font-medium">
+        <div className="flex items-center gap-1.5 text-small font-semibold">
           {takeover ? <Download className={cn(ic, "text-accent")} /> : <Eye className={cn(ic, "text-accent")} />}
           {m.shareRequestTitle(name, takeover)}
         </div>
-        <div className="text-xs text-muted">
+        <div className="text-small text-muted">
           <span className="font-medium text-fg">{request.agentTitle}</span> · {m.shareRequestText(takeover)}
         </div>
       </div>
@@ -617,7 +617,7 @@ function MemberRow({ crew, member, onMessage, onTask }: { crew: Crew; member: Cr
         <MemberAvatar name={member.name} color={member.color} avatar={member.avatar} online={member.online} size={26} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1">
-            <span className="truncate text-small font-medium">{member.name}</span>
+            <span className="truncate text-small font-semibold">{member.name}</span>
             {member.self && <span className="text-caption text-subtle">({m.you})</span>}
             {member.owner && <Crown className="h-3 w-3 shrink-0 text-warning" aria-label={m.owner} />}
             {member.web && (
@@ -667,7 +667,7 @@ function MemberRow({ crew, member, onMessage, onTask }: { crew: Crew; member: Cr
             <FileText className="h-3 w-3" /> {m.filesInWork(member.files.length)}
           </button>
           {showFiles && (
-            <ul className="mt-1 flex flex-col gap-0.5 font-mono text-[11px] text-subtle">
+            <ul className="mt-1 flex flex-col gap-0.5 font-mono text-caption text-subtle">
               {member.files.map((f) => (
                 <li key={f} className="truncate" title={f}>
                   {f}
@@ -699,10 +699,10 @@ function AgentRow({ crew, member, agent: a }: { crew: Crew; member: CrewMember; 
   ];
   return (
     <li className="group/agent rounded-md px-1.5 py-1 hover:bg-surface-3/50" onContextMenu={contextItems(items)}>
-      <div className="flex items-center gap-1.5 text-caption-lg">
+      <div className="flex items-center gap-1.5 text-small">
         <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", STATUS_DOT[a.status])} aria-hidden />
         <Bot className="h-3 w-3 shrink-0 text-muted" />
-        <span className="min-w-0 flex-1 truncate font-medium text-fg" title={a.title}>
+        <span className="min-w-0 flex-1 truncate font-semibold text-fg" title={a.title}>
           {a.title}
         </span>
         {canShare ? (
@@ -744,10 +744,10 @@ function ShareRow({ crew, share: s }: { crew: Crew; share: CrewShare }) {
   const pct = s.total ? Math.round((s.received / s.total) * 100) : 0;
   const tone = s.state === "failed" || s.state === "declined" ? "text-danger" : s.state === "live" ? "text-accent" : s.state === "done" ? "text-success" : "text-muted";
   return (
-    <div className="rounded-lg border border-border bg-surface px-2.5 py-2 text-caption-lg">
+    <div className="rounded-lg border border-border bg-surface px-2.5 py-2 text-small">
       <div className="flex items-center gap-1.5">
         {s.mode === "view" ? <Eye className="h-3.5 w-3.5 shrink-0 text-muted" /> : <Download className="h-3.5 w-3.5 shrink-0 text-muted" />}
-        <span className="min-w-0 flex-1 truncate font-medium text-fg" title={s.agentTitle}>
+        <span className="min-w-0 flex-1 truncate font-semibold text-fg" title={s.agentTitle}>
           {s.agentTitle}
         </span>
         <span className={cn("shrink-0 font-medium", tone)}>
@@ -761,7 +761,7 @@ function ShareRow({ crew, share: s }: { crew: Crew; share: CrewShare }) {
         {from?.name ?? "?"} · {relativeTime(s.at)}
       </div>
       {s.state === "transferring" && (
-        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-3">
+        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-fg/[0.08]">
           <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${pct}%` }} />
         </div>
       )}
@@ -769,12 +769,12 @@ function ShareRow({ crew, share: s }: { crew: Crew; share: CrewShare }) {
       {(s.sessionId || running) && (
         <div className="mt-1.5 flex gap-1.5">
           {s.sessionId && s.projectId && (
-            <Button size="sm" variant="secondary" className="h-6 px-2 text-[11px]" onClick={() => openShared(s.projectId!, s.sessionId!)}>
+            <Button size="sm" variant="secondary" className="h-6 px-2 text-caption" onClick={() => openShared(s.projectId!, s.sessionId!)}>
               {m.openCopy}
             </Button>
           )}
           {running && (
-            <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={() => void stopShare(qc, crew, s.id)}>
+            <Button size="sm" variant="ghost" className="h-6 px-2 text-caption" onClick={() => void stopShare(qc, crew, s.id)}>
               {m.stopShare}
             </Button>
           )}
@@ -789,11 +789,11 @@ function FileChips({ files, max }: { files: string[]; max: number }) {
   return (
     <div className="mt-1 flex flex-wrap gap-1" title={files.join("\n")}>
       {shown.map((f) => (
-        <span key={f} className="max-w-40 truncate rounded bg-surface-3 px-1.5 py-px font-mono text-[10px] text-muted">
+        <span key={f} className="max-w-40 truncate rounded bg-surface-3 px-1.5 py-px font-mono text-2xs text-muted">
           {f.split("/").pop()}
         </span>
       ))}
-      {files.length > max && <span className="text-[10px] text-subtle">+{files.length - max}</span>}
+      {files.length > max && <span className="text-2xs text-subtle">+{files.length - max}</span>}
     </div>
   );
 }
@@ -827,7 +827,7 @@ function TaskList({ crew, onEdit, onAdd }: { crew: Crew; onEdit: (task: CrewTask
       >
         {m.tasksTitle}
       </SideTitle>
-      {running.length + open.length === 0 && <p className="px-1 text-xs text-subtle">{m.noTasks}</p>}
+      {running.length + open.length === 0 && <p className="px-1 text-small text-subtle">{m.noTasks}</p>}
       {group("in_progress", running)}
       {group("open", open)}
       {done.length > 0 && (
@@ -880,7 +880,7 @@ function TaskCard({ crew, task, onEdit }: { crew: Crew; task: CrewTask; onEdit: 
   const owner = task.owner ? `${memberName(crew, task.owner.member)}${task.owner.agent ? ` · ${task.owner.agent}` : ""}` : null;
   return (
     <div
-      className={cn("group animate-rise-in rounded-lg border border-border bg-surface p-2.5 text-xs", task.status === "done" && "opacity-75")}
+      className={cn("group animate-rise-in rounded-lg border border-border bg-surface p-2.5 text-small", task.status === "done" && "opacity-75")}
       onContextMenu={contextItems(items)}
       data-testid="crew-task"
     >
@@ -916,7 +916,7 @@ function TaskCard({ crew, task, onEdit }: { crew: Crew; task: CrewTask; onEdit: 
       </div>
       {task.note && <p className="mt-1 line-clamp-3 text-muted">→ {task.note}</p>}
       {task.status === "open" && (
-        <Button size="sm" variant="outline" className="mt-2 h-6 w-full text-[11px]" loading={busy} onClick={() => void start()}>
+        <Button size="sm" variant="outline" className="mt-2 h-6 w-full text-caption" loading={busy} onClick={() => void start()}>
           <Play className="h-3 w-3" /> {m.start}
         </Button>
       )}
@@ -927,7 +927,7 @@ function TaskCard({ crew, task, onEdit }: { crew: Crew; task: CrewTask; onEdit: 
 function MemberChip({ crew, id, prefix = "" }: { crew: Crew; id: string; prefix?: string }) {
   const member = crew.members.find((x) => x.id === id);
   return (
-    <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-surface-2 px-1.5 py-px text-[11px] text-fg">
+    <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-surface-2 px-1.5 py-px text-caption text-fg">
       <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: member?.color ?? "var(--color-subtle)" }} aria-hidden />
       <span className="truncate">
         {prefix.trim() ? `${prefix.trim()} ` : ""}

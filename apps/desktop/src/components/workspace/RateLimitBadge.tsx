@@ -44,7 +44,7 @@ export function RateLimitBadge({ autoContinueAt }: { autoContinueAt: string | nu
         onOpenChange={setHovered}
         content={
           <div className="space-y-1 py-0.5">
-            <div className="font-medium">
+            <div className="font-semibold">
               {t.chat.rateLimit.title(limitLabel(state.limitType), reached, state.utilization)}
             </div>
             <div className="text-muted">

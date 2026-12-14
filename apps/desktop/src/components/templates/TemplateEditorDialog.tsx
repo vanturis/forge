@@ -115,10 +115,10 @@ export function TemplateEditorDialog({
           <Input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={TEMPLATE_DESCRIPTION_MAX} />
         </Field>
         <Field label={t.templates.editor.textLabel} hint={t.templates.editor.textHint}>
-          <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={TEMPLATE_TEXT_MAX} rows={9} className="font-mono text-xs" aria-label={t.templates.editor.textAria} />
+          <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={TEMPLATE_TEXT_MAX} rows={9} className="font-mono text-small" aria-label={t.templates.editor.textAria} />
         </Field>
         {holes.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+          <div className="flex flex-wrap items-center gap-1.5 text-small text-muted">
             {t.templates.editor.placeholders}
             {holes.map((h) => (
               <Badge key={h} tone={KNOWN_PLACEHOLDERS[h.toLowerCase()] ? "accent" : "neutral"}>

@@ -121,6 +121,6 @@ describe("GitCenter", () => {
     setup();
     await screen.findByRole("heading", { name: "Screenshots: Druck-Taste" });
     fireEvent.mouseDown(screen.getByRole("tab", { name: /Tags/ }), { button: 0 });
-    expect(await screen.findByText("v0.1.68", { selector: "span.font-medium" })).toBeTruthy();
+    expect(await screen.findByText("v0.1.68", { selector: "span.font-semibold" })).toBeTruthy();
   });
 });

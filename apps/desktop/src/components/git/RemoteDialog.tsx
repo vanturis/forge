@@ -99,7 +99,7 @@ function RemoteEditor({ project }: { project: { id: string; name: string } }) {
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && valid && url !== (current ?? "") && void save()}
               placeholder={r.placeholder}
-              className="font-mono text-xs"
+              className="font-mono text-small"
               spellCheck={false}
               autoFocus
             />
@@ -119,9 +119,9 @@ function RemoteEditor({ project }: { project: { id: string; name: string } }) {
             )}
           </div>
           {!valid ? (
-            <p className="text-xs text-danger">{r.invalid}</p>
+            <p className="text-small text-danger">{r.invalid}</p>
           ) : (
-            <p className="text-xs text-subtle">
+            <p className="text-small text-subtle">
               {kind === "ssh" && `${r.sshHint} `}
               {current !== null && r.emptyRemoves}
             </p>

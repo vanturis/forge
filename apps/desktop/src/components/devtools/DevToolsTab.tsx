@@ -113,7 +113,7 @@ function DevServerCard({ project }: { project: Project }) {
           key={project.devCommand ?? ""}
           defaultValue={project.devCommand ?? ""}
           placeholder={dev?.effectiveCommand && !project.devCommand ? m.server.detected(dev.effectiveCommand) : m.server.commandPlaceholder}
-          className="font-mono text-xs"
+          className="font-mono text-small"
           aria-label={m.server.commandAria}
           onBlur={(e) => {
             const v = e.target.value.trim() || null;
@@ -318,8 +318,8 @@ function TestDbCard({
 
         {state?.status === "installing" && (
           <div className="flex flex-col gap-1.5" role="status">
-            <div className="text-xs text-muted">{m.db.downloading(Math.round((state.progress ?? 0) * 100))}</div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-surface-3">
+            <div className="text-small text-muted">{m.db.downloading(Math.round((state.progress ?? 0) * 100))}</div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-fg/[0.08]">
               <div className="h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${Math.round((state.progress ?? 0) * 100)}%` }} />
             </div>
           </div>
@@ -337,7 +337,7 @@ function TestDbCard({
           min={1024}
           max={65535}
           defaultValue={db.port}
-          className="w-28 font-mono text-xs"
+          className="w-28 font-mono text-small"
           aria-label={m.db.portAria}
           onBlur={(e) => {
             const port = Number(e.target.value);
@@ -354,7 +354,7 @@ function TestDbCard({
         <Input
           key={db.name}
           defaultValue={db.name}
-          className="w-44 font-mono text-xs"
+          className="w-44 font-mono text-small"
           aria-label={m.db.nameAria}
           onBlur={(e) => {
             const name = e.target.value.trim();
@@ -372,7 +372,7 @@ function TestDbCard({
           key={db.envVar ?? ""}
           defaultValue={db.envVar ?? ""}
           placeholder="DATABASE_URL"
-          className="w-44 font-mono text-xs"
+          className="w-44 font-mono text-small"
           aria-label={m.db.envVarAria}
           onBlur={(e) => {
             const v = e.target.value.trim() || null;
@@ -393,7 +393,7 @@ function TestDbCard({
       />
 
       <div className="px-4 py-2.5">
-        <button onClick={() => setLogOpen(!logOpen)} className="flex items-center gap-1 text-xs text-muted hover:text-fg" aria-expanded={logOpen}>
+        <button onClick={() => setLogOpen(!logOpen)} className="flex items-center gap-1 text-small text-muted hover:text-fg" aria-expanded={logOpen}>
           {logOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />} {m.db.log}
         </button>
         {logOpen && <DbLog dbId={dbId} state={state} />}
@@ -448,7 +448,7 @@ function ConnectionUrl({ url }: { url: string }) {
   return (
     <div className="flex items-center gap-2">
       <Database className="h-4 w-4 shrink-0 text-subtle" />
-      <Input readOnly value={url} className="min-w-0 flex-1 font-mono text-xs" aria-label={m.db.url} onFocus={(e) => e.target.select()} />
+      <Input readOnly value={url} className="min-w-0 flex-1 font-mono text-small" aria-label={m.db.url} onFocus={(e) => e.target.select()} />
       <Button size="icon-sm" variant="ghost" onClick={() => void copy()} aria-label={m.db.copyUrl} title={m.db.copyUrl}>
         {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
       </Button>
@@ -525,7 +525,7 @@ function TestEnvCard({ owner, config, update }: { owner: string; config: DevTool
     >
       <div className="flex flex-col gap-2 px-4 py-3.5">
         <div className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-xs text-muted" title={names.join(", ")}>
+          <span className="min-w-0 flex-1 truncate text-small text-muted" title={names.join(", ")}>
             {!config.useEnv ? m.env.off : names.length ? m.env.variables(names.length, names.join(", ")) : m.env.none}
           </span>
           {(files.data?.length ?? 0) > 0 && (

@@ -99,11 +99,11 @@ export function PluginOptionsDialog({ plugin, onClose }: { plugin: MarketplacePl
       {options.data?.length === 0 && <p className="text-body text-muted">{m.none}</p>}
       {options.data?.map((o) => (
         <div key={o.key} className="flex flex-col gap-1">
-          <div className="flex items-center gap-2 text-body font-medium">
+          <div className="flex items-center gap-2 text-body font-semibold">
             {o.title}
             {o.required && !o.isSet && <Badge tone="warning">{m.required}</Badge>}
           </div>
-          {o.description && <p className="text-xs text-muted">{o.description}</p>}
+          {o.description && <p className="text-small text-muted">{o.description}</p>}
           <OptionInput option={o} value={values[o.key] ?? ""} onChange={(v) => setValues((cur) => ({ ...cur, [o.key]: v }))} />
         </div>
       ))}

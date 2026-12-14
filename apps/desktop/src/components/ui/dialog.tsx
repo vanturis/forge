@@ -37,6 +37,12 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
         <D.Content
           onEscapeKeyDown={keep}
           onInteractOutside={keep}
+          // Radix only asks when nothing inside took focus itself (autoFocus). Its default would focus the first
+          // button, the close X, and show the focus ring on a dialog nobody reached by keyboard.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).focus({ preventScroll: true });
+          }}
           // Centered with margins, not translate: WebKit (macOS) drops the `translate` property while the pop-in
           // transform animation runs, so the dialog and its buttons landed off-center.
           className={cn(
@@ -57,7 +63,7 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
             <>
               <div className={cn("flex items-start justify-between gap-4 px-6 pt-5", hasBody ? "pb-3" : "pb-5")}>
                 <div>
-                  <D.Title className="text-title font-semibold leading-snug tracking-[-0.015em]">{title}</D.Title>
+                  <D.Title className="text-title font-semibold leading-snug tracking-tight">{title}</D.Title>
                   {description ? (
                     <D.Description className="mt-1 text-body text-muted">{description}</D.Description>
                   ) : (

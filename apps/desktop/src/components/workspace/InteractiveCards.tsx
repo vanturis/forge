@@ -79,7 +79,7 @@ function CardHeader({ icon, title, children }: { icon: React.ReactNode; title: s
   return (
     <div className="flex items-center gap-2 px-3 py-2 text-body">
       <span className="text-accent">{icon}</span>
-      <span className="font-medium">{title}</span>
+      <span className="font-semibold">{title}</span>
       <div className="flex-1" />
       {children}
     </div>
@@ -118,7 +118,7 @@ export function QuestionCard({ item, sessionId }: { item: ToolItem; sessionId: s
             <div key={qi}>
               <div className="flex items-start gap-2">
                 {q.header && <Badge tone="accent">{q.header}</Badge>}
-                <div className="text-body-lg">{q.question}</div>
+                <div className="text-body">{q.question}</div>
               </div>
               {pending ? (
                 <>
@@ -145,14 +145,14 @@ export function QuestionCard({ item, sessionId }: { item: ToolItem; sessionId: s
                             {on && <Check className="h-2.5 w-2.5 text-accent-fg" strokeWidth={3} />}
                           </span>
                           <span className="min-w-0">
-                            <span className="block text-body font-medium">{o.label}</span>
-                            {o.description && <span className="block text-xs text-muted">{o.description}</span>}
+                            <span className="block text-body font-semibold">{o.label}</span>
+                            {o.description && <span className="block text-small text-muted">{o.description}</span>}
                           </span>
                         </button>
                       );
                     })}
                   </div>
-                  {focused?.preview && <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap rounded-md bg-bg p-2 font-mono text-caption-lg text-muted">{focused.preview}</pre>}
+                  {focused?.preview && <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap rounded-md bg-bg p-2 font-mono text-small text-muted">{focused.preview}</pre>}
                   <Input
                     value={other[qi] ?? ""}
                     onChange={(e) => {
@@ -161,7 +161,7 @@ export function QuestionCard({ item, sessionId }: { item: ToolItem; sessionId: s
                       if (!q.multiSelect && v) setPicked((cur) => cur.map((p, i) => (i === qi ? [] : p)));
                     }}
                     placeholder={q.multiSelect ? t.chat.cards.moreAnswer : t.chat.cards.ownAnswer}
-                    className="mt-2 h-7 text-xs"
+                    className="mt-2 h-7 text-small"
                     aria-label={t.chat.cards.ownAnswerTo(q.question)}
                   />
                 </>
@@ -179,12 +179,12 @@ export function QuestionCard({ item, sessionId }: { item: ToolItem; sessionId: s
             </div>
           );
         })}
-        {!questions.length && <div className="text-xs text-muted">{t.chat.cards.noQuestions}</div>}
-        {!req && item.result && <div className="text-xs text-subtle">{item.result.content.text}</div>}
+        {!questions.length && <div className="text-small text-muted">{t.chat.cards.noQuestions}</div>}
+        {!req && item.result && <div className="text-small text-subtle">{item.result.content.text}</div>}
       </div>
       {pending && (
         <div className="flex items-center gap-2 border-t border-border px-3 py-2">
-          <span className="text-xs text-subtle">{t.chat.cards.waitingForYou}</span>
+          <span className="text-small text-subtle">{t.chat.cards.waitingForYou}</span>
           <div className="flex-1" />
           <Button size="sm" variant="ghost" onClick={() => respond.mutate({ decision: "deny" })} disabled={respond.locked}>
             {t.chat.cards.skip}
@@ -245,25 +245,25 @@ export function ElicitationCard({ req, resolved, sessionId }: { req: Extract<Cha
       {(message || pending) && (
         <div className="space-y-3 border-t border-border px-3 py-2.5">
           {message && <Markdown text={message} />}
-          {pending && url && <div className="break-all text-xs text-muted">{m.urlHint(new URL(url).host)}</div>}
+          {pending && url && <div className="break-all text-small text-muted">{m.urlHint(new URL(url).host)}</div>}
           {pending &&
             !url &&
             fields.map((f) => (
               <div key={f.name} className="space-y-1">
-                <div className="flex items-baseline gap-2 text-body font-medium">
+                <div className="flex items-baseline gap-2 text-body font-semibold">
                   {f.label}
-                  {f.required && <span className="text-xs font-normal text-subtle">{m.required}</span>}
+                  {f.required && <span className="text-small font-normal text-subtle">{m.required}</span>}
                 </div>
-                {f.description && <div className="text-xs text-muted">{f.description}</div>}
+                {f.description && <div className="text-small text-muted">{f.description}</div>}
                 <ElicitationInput field={f} value={values[f.name] ?? ""} onChange={(v) => setValues((cur) => ({ ...cur, [f.name]: v }))} disabled={respond.locked} />
               </div>
             ))}
-          {pending && !url && !fields.length && <div className="text-xs text-muted">{m.noFields}</div>}
+          {pending && !url && !fields.length && <div className="text-small text-muted">{m.noFields}</div>}
         </div>
       )}
       {pending && (
         <div className="flex items-center gap-2 border-t border-border px-3 py-2">
-          <span className="text-xs text-subtle">{t.chat.cards.waitingForYou}</span>
+          <span className="text-small text-subtle">{t.chat.cards.waitingForYou}</span>
           <div className="flex-1" />
           <Button size="sm" variant="ghost" onClick={() => respond.mutate({ decision: "deny" })} disabled={respond.locked}>
             {m.decline}
@@ -320,11 +320,11 @@ export function PlanCard({ item, sessionId }: { item: ToolItem; sessionId: strin
       </CardHeader>
       {showPlan && (
         <div className="max-h-[28rem] overflow-y-auto border-t border-border px-4 py-3">
-          {plan ? <Markdown text={plan} /> : <div className="text-xs text-muted">{t.chat.cards.noPlanText}</div>}
+          {plan ? <Markdown text={plan} /> : <div className="text-small text-muted">{t.chat.cards.noPlanText}</div>}
         </div>
       )}
       {resolved?.decision === "deny" && resolved.source === "user" && resolved.message && (
-        <div className="border-t border-border px-3 py-2 text-xs text-muted">{t.chat.cards.feedback(resolved.message)}</div>
+        <div className="border-t border-border px-3 py-2 text-small text-muted">{t.chat.cards.feedback(resolved.message)}</div>
       )}
       {pending && (
         <div className="border-t border-border px-3 py-2">
@@ -350,7 +350,7 @@ export function PlanCard({ item, sessionId }: { item: ToolItem; sessionId: strin
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <span className="text-xs text-subtle">{t.chat.cards.afterAccept}</span>
+              <span className="text-small text-subtle">{t.chat.cards.afterAccept}</span>
               <div className="flex-1" />
               <Button
                 size="sm"

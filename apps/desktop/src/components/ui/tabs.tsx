@@ -22,6 +22,7 @@ export function TabBar<V extends string>({
   children,
   size = "md",
   fit = false,
+  boxed = false,
 }: {
   value: V;
   onChange: (v: V) => void;
@@ -35,6 +36,8 @@ export function TabBar<V extends string>({
    * icons and the label as tooltip. The caller puts no spacer next to it.
    */
   fit?: boolean;
+  /** The tabs sit in a rounded tray and the active one is tinted orange (the main tabs of the workspace). */
+  boxed?: boolean;
 }) {
   const list = useRef<HTMLDivElement>(null);
   const [bar, setBar] = useState<{ x: number; w: number } | null>(null);
@@ -81,7 +84,10 @@ export function TabBar<V extends string>({
 
   return (
     <T.Root value={value} onValueChange={(v) => onChange(v as V)} className="contents">
-      <T.List ref={list} className={cn("relative flex items-center gap-1", fit && "min-w-0 flex-1 overflow-hidden", className)}>
+      <T.List
+        ref={list}
+        className={cn("relative flex items-center gap-1", boxed && cn("border border-border bg-surface-2/50 p-1 shadow-xs", size === "lg" ? "rounded-2xl" : "rounded-xl"), fit && "min-w-0 flex-1 overflow-hidden", className)}
+      >
         {tabs.map((t) => (
           <Fragment key={t.value}>
             <T.Trigger
@@ -93,7 +99,13 @@ export function TabBar<V extends string>({
               aria-label={compact ? t.label : undefined}
               className={cn(
                 "group relative z-[1] inline-flex shrink-0 items-center whitespace-nowrap rounded-full text-muted transition-[color,transform] duration-120 hover:text-fg focus-visible:bg-surface-2 focus-visible:text-fg focus-visible:outline-none active:scale-[0.97] data-[state=active]:text-fg data-[state=active]:[&>svg]:text-accent",
-                size === "lg" ? "h-12 gap-2 px-3.5 text-ui" : "h-9 gap-1.5 px-3 text-body",
+                boxed
+                  ? size === "lg"
+                    ? "h-10 gap-2 rounded-xl px-3.5 text-ui"
+                    : "h-8 gap-1.5 rounded-lg px-3 text-body"
+                  : size === "lg"
+                    ? "h-12 gap-2 px-3.5 text-ui"
+                    : "h-9 gap-1.5 px-3 text-body",
                 t.onClose && "pr-1",
               )}
             >
@@ -131,7 +143,12 @@ export function TabBar<V extends string>({
             aria-hidden
             data-tab-indicator
             // A pill behind the active tab; it slides and resizes to the next one.
-            className={cn("pointer-events-none absolute left-0 rounded-full bg-surface-3 shadow-xs", size === "lg" ? "inset-y-1.5" : "inset-y-1", settled && "transition-[transform,width] duration-200 ease-snappy")}
+            className={cn(
+              "pointer-events-none absolute left-0",
+              boxed ? cn("inset-y-1 bg-accent-soft ring-1 ring-inset ring-accent/40", size === "lg" ? "rounded-xl" : "rounded-lg") : "rounded-full bg-surface-3 shadow-xs",
+              !boxed && (size === "lg" ? "inset-y-1.5" : "inset-y-1"),
+              settled && "transition-[transform,width] duration-200 ease-snappy",
+            )}
             style={{ width: bar.w, transform: `translateX(${bar.x}px)` }}
           />
         )}

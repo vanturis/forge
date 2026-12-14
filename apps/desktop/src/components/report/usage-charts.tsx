@@ -45,7 +45,7 @@ function ChartCard({ title, sub, actions, rows, children, className }: { title: 
     >
       <div className="mb-3 flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h3 className="text-body font-medium text-fg">{title}</h3>
+          <h3 className="text-body font-semibold text-fg">{title}</h3>
           {sub && <p className="text-caption text-muted">{sub}</p>}
         </div>
         {actions}
@@ -164,8 +164,8 @@ function Columns({ columns, kind, emphasize, onSelect }: { columns: Column[]; ki
 function Kpi({ label, value, sub }: { label: string; value: string; sub: ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="text-caption text-muted">{label}</div>
-      <div className="text-title-lg font-semibold text-fg">{value}</div>
+      <div className="text-small text-muted">{label}</div>
+      <div className="text-title font-semibold leading-tight tracking-tight tabular-nums text-fg">{value}</div>
       <div className="truncate text-caption text-subtle">{sub}</div>
     </div>
   );

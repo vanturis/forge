@@ -25,6 +25,13 @@ export function Badge({ tone = "neutral", children, className }: { tone?: Tone; 
   );
 }
 
+const tileSize = { sm: "h-7 w-7 rounded-sm", md: "h-9 w-9 rounded-md", lg: "h-12 w-12 rounded-lg" } as const;
+
+/** An icon on a rounded square one step above its surface, like the Claude mark in the sidebar card. */
+export function IconTile({ size = "md", className, children }: { size?: keyof typeof tileSize; className?: string; children: ReactNode }) {
+  return <span className={cn("grid shrink-0 place-items-center bg-surface-3 text-muted", tileSize[size], className)}>{children}</span>;
+}
+
 export function Spinner({ className }: { className?: string }) {
   return <Loader2 className={cn("h-4 w-4 animate-spin text-muted", className)} aria-label={t.ui.loading} />;
 }
@@ -32,7 +39,7 @@ export function Spinner({ className }: { className?: string }) {
 /** Loading placeholder for a section: centred spinner with a short text and room around it. */
 export function Loading({ label = t.ui.loadingEllipsis, className }: { label?: string; className?: string }) {
   return (
-    <div className={cn("flex items-center justify-center gap-2 py-6 text-xs text-muted", className)} role="status">
+    <div className={cn("flex items-center justify-center gap-2 py-6 text-small text-muted", className)} role="status">
       <Spinner className="h-3.5 w-3.5" /> {label}
     </div>
   );
@@ -103,7 +110,7 @@ export function Tooltip({
     <T.Root delayDuration={delay} open={open} onOpenChange={onOpenChange}>
       <T.Trigger asChild>{children}</T.Trigger>
       <T.Portal>
-        <T.Content sideOffset={6} side={side} collisionBoundary={boundary ?? undefined} collisionPadding={boundary ? 8 : undefined} className={cn("z-50 max-w-xs rounded-md border border-border bg-surface-3 px-2.5 py-1.5 text-xs text-fg shadow-lg", POPPER_MOTION)}>
+        <T.Content sideOffset={6} side={side} collisionBoundary={boundary ?? undefined} collisionPadding={boundary ? 8 : undefined} className={cn("z-50 max-w-xs rounded-md border border-border bg-surface-3 px-2.5 py-1.5 text-small text-fg shadow-lg", POPPER_MOTION)}>
           {typeof content === "string" ? <TipText text={content} /> : content}
         </T.Content>
       </T.Portal>
@@ -166,7 +173,7 @@ export function LabelWithDescription({ description, children, className }: { des
   return (
     <span className={cn("flex min-w-0 flex-col gap-0.5", className)}>
       {children}
-      <span className="text-xs text-muted">{description}</span>
+      <span className="text-small text-muted">{description}</span>
     </span>
   );
 }
@@ -174,9 +181,13 @@ export function LabelWithDescription({ description, children, className }: { des
 export function EmptyState({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
-      {icon && <div className="grid h-14 w-14 place-items-center rounded-full bg-surface-2 text-muted">{icon}</div>}
-      <div className="text-sm font-medium">{title}</div>
-      {children && <div className="max-w-md text-body text-muted">{children}</div>}
+      {icon && (
+        <IconTile size="lg" className="mb-1 [&>svg]:h-6 [&>svg]:w-6">
+          {icon}
+        </IconTile>
+      )}
+      <div className="text-ui font-semibold leading-tight">{title}</div>
+      {children && <div className="max-w-md text-small leading-relaxed text-muted">{children}</div>}
       {action}
     </div>
   );
@@ -187,7 +198,7 @@ export function ErrorBanner({ title = t.ui.error, children, action }: { title?: 
     <div role="alert" className="flex items-start gap-3 rounded-lg border border-danger/30 bg-danger-soft px-3.5 py-3 text-body">
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
       <div className="min-w-0 flex-1">
-        <div className="font-medium text-danger">{title}</div>
+        <div className="font-semibold text-danger">{title}</div>
         <div className="break-words text-fg/90">{children}</div>
       </div>
       {action}

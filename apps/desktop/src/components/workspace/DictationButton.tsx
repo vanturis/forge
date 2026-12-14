@@ -54,7 +54,7 @@ export function DictationToggleBar({ state, seconds, sending, onSend, onStop, on
   );
   return (
     <div role="status" aria-live="polite" className="mb-2 flex animate-fade-in flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-danger/40 bg-danger-soft px-3.5 py-2 text-small">
-      <span className="flex items-center gap-2 font-medium text-fg">
+      <span className="flex items-center gap-2 font-semibold text-fg">
         <span className="h-2 w-2 animate-soft-pulse rounded-full bg-danger" aria-hidden />
         {d.toggleOn}
         <span className="font-normal tabular-nums text-muted">{clock(seconds)}</span>

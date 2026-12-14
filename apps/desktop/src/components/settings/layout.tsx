@@ -78,7 +78,7 @@ function SectionButton<Id extends string>({ section: x, active, onSelect }: { se
       aria-current={active ? "page" : undefined}
       title={x.hint}
       className={cn(
-        "flex h-9 w-full items-center gap-3 rounded-full px-3.5 text-left text-body-lg font-medium transition-[color,background-color,box-shadow,transform] duration-120 active:scale-[0.98]",
+        "flex h-9 w-full items-center gap-3 rounded-full px-3.5 text-left text-body font-medium transition-[color,background-color,box-shadow,transform] duration-120 active:scale-[0.98]",
         active ? "bg-surface-3 text-fg shadow-xs" : "text-muted hover:bg-surface-2 hover:text-fg",
       )}
     >
@@ -110,7 +110,7 @@ export function Row({ label, description, children, stacked }: { label: ReactNod
       {/* A wide control moves below the label instead of squeezing the description into a narrow column.
           Stacked, the basis would be a height of 14rem: empty space above the control. */}
       <LabelWithDescription description={description} className={stacked ? undefined : "flex-[1_1_14rem]"}>
-        <span className="text-body font-medium">{label}</span>
+        <span className="text-body">{label}</span>
       </LabelWithDescription>
       {children}
     </div>

@@ -266,7 +266,7 @@ export function OpenSessions() {
                 {isTmpChat(projects.data?.find((p) => p.id === g.projectId)) ? <TempChatIcon /> : <ProjectIcon id={g.projectId} name={g.projectName} size={22} className="rounded-md" />}
                 <span className="truncate">{g.projectName}</span>
                 {crewOf(g.projectId) && (
-                  <span title={t.crew.inCrew(crewOf(g.projectId)!.name)} aria-label={t.crew.inCrew(crewOf(g.projectId)!.name)} className="flex shrink-0 items-center gap-0.5 rounded-full bg-accent/15 px-1.5 py-px text-[10px] font-semibold text-accent">
+                  <span title={t.crew.inCrew(crewOf(g.projectId)!.name)} aria-label={t.crew.inCrew(crewOf(g.projectId)!.name)} className="flex shrink-0 items-center gap-0.5 rounded-full bg-accent/15 px-1.5 py-px text-2xs font-semibold text-accent">
                     <Users className="h-2.5 w-2.5" />
                     {crewOf(g.projectId)!.members.filter((x) => x.online && !x.self).length || ""}
                   </span>
@@ -375,7 +375,7 @@ export function OpenSessions() {
                           ) : null}
                           {s.archived && <Archive aria-label={t.workspace.archive.badge} className="h-3.5 w-3.5 shrink-0 text-subtle" />}
                           <span className={cn("truncate", !s.live && !s.mirror?.live && "italic")}>{title}</span>
-                          {s.mirror?.live && <span className="shrink-0 rounded-full bg-accent/15 px-1.5 text-[10px] font-semibold uppercase text-accent">live</span>}
+                          {s.mirror?.live && <span className="shrink-0 rounded-full bg-accent/15 px-1.5 text-2xs font-semibold uppercase text-accent">live</span>}
                           {inWindow && <AppWindow aria-hidden className="h-3 w-3 shrink-0 text-subtle" />}
                           {inPane && <Columns2 aria-hidden className="h-3 w-3 shrink-0 text-accent" />}
                           {s.background.length > 0 && (

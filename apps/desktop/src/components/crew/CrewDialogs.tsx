@@ -99,7 +99,7 @@ export function InviteDialog({ crew, open, onOpenChange }: { crew: Crew; open: b
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           {invite ? (
             <>
-              <code className="max-h-28 select-all overflow-y-auto break-all rounded-md border border-border bg-bg/60 p-2 font-mono text-[11px] leading-snug text-fg" data-testid="crew-invite-code">
+              <code className="max-h-28 select-all overflow-y-auto break-all rounded-md border border-border bg-bg/60 p-2 font-mono text-caption leading-snug text-fg" data-testid="crew-invite-code">
                 {invite.code}
               </code>
               <div className="flex flex-wrap items-center gap-2">
@@ -109,7 +109,7 @@ export function InviteDialog({ crew, open, onOpenChange }: { crew: Crew; open: b
                 <Button size="sm" variant="outline" onClick={() => copy(true)} data-testid="crew-invite-link">
                   <Link2 className="h-3.5 w-3.5" /> {m.copyLink}
                 </Button>
-                <span className="text-xs text-subtle" title={new Date(invite.expiresAt).toLocaleString()}>
+                <span className="text-small text-subtle" title={new Date(invite.expiresAt).toLocaleString()}>
                   {m.expires(relativeTime(invite.expiresAt))}
                 </span>
               </div>
@@ -120,10 +120,10 @@ export function InviteDialog({ crew, open, onOpenChange }: { crew: Crew; open: b
               <Skeleton className="h-7 w-32" />
             </SkeletonRegion>
           )}
-          <p className="flex items-start gap-1.5 text-xs text-muted">
+          <p className="flex items-start gap-1.5 text-small text-muted">
             <Globe className="mt-px h-3.5 w-3.5 shrink-0" /> {m.webHint}
           </p>
-          <p className="flex items-start gap-1.5 text-xs text-muted">
+          <p className="flex items-start gap-1.5 text-small text-muted">
             <Lock className="mt-px h-3.5 w-3.5 shrink-0 text-success" /> {m.security}
           </p>
         </div>
@@ -277,7 +277,7 @@ export function CrewSettingsDialog({ crew, open, onOpenChange }: { crew: Crew; o
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <div className="text-body text-fg">{m.autoPull}</div>
-            <div className="text-xs text-muted">{m.autoPullDescription}</div>
+            <div className="text-small text-muted">{m.autoPullDescription}</div>
           </div>
           <Switch checked={crew.autoPull} onChange={(v) => void update({ autoPull: v })} label={m.autoPull} />
         </div>

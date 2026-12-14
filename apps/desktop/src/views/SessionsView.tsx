@@ -189,7 +189,7 @@ export function SessionsView() {
 
 function SessionsTableHead() {
   return (
-    <thead className="bg-surface-2 text-left text-xs text-muted">
+    <thead className="bg-surface-2 text-left text-small text-muted">
       <tr>
         <th className="px-4 py-2 font-medium">{sv.columnSession}</th>
         <th className="px-4 py-2 font-medium">{sv.columnProject}</th>

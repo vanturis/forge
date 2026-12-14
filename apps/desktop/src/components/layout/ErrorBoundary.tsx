@@ -37,8 +37,8 @@ export class ErrorBoundary extends Component<Props, State> {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6" role="alert">
         <AlertTriangle className="h-6 w-6 text-danger" />
-        <div className="text-sm font-medium">{t.layout.errorBoundary.crashed}</div>
-        <pre className="max-h-64 max-w-3xl overflow-auto whitespace-pre-wrap rounded-md bg-surface p-3 font-mono text-xs text-muted">
+        <div className="text-ui font-semibold">{t.layout.errorBoundary.crashed}</div>
+        <pre className="max-h-64 max-w-3xl overflow-auto whitespace-pre-wrap rounded-md bg-surface p-3 font-mono text-small text-muted">
           {this.state.error.message}
           {this.state.info ? `\n${this.state.info.trim().split("\n").slice(0, 8).join("\n")}` : ""}
         </pre>

@@ -98,7 +98,7 @@ export function AgentsTab({ project }: { project: ProjectWithStatus }) {
           >
             {t.workspace.agents.title}
           </SectionTitle>
-          <p className="mb-3 text-xs text-muted">
+          <p className="mb-3 text-small text-muted">
             {t.workspace.agents.intro(root?.name ?? null)}
             {project.parentId && root && (
               <>
@@ -110,7 +110,7 @@ export function AgentsTab({ project }: { project: ProjectWithStatus }) {
             )}
           </p>
           {blocker && (
-            <p className="mb-3 text-xs text-warning">
+            <p className="mb-3 text-small text-warning">
               {blocker}
               {root && !root.agentsEnabled && root.git && (
                 <>
@@ -161,7 +161,7 @@ export function AgentsTab({ project }: { project: ProjectWithStatus }) {
                       w.git && (w.git.changedCount > 0 ? <Badge tone="warning">{t.workspace.agents.changed(w.git.changedCount)}</Badge> : <Badge tone="success">{t.workspace.agents.clean}</Badge>)
                     )}
                   </div>
-                  <div className="flex items-center gap-2 text-xs">
+                  <div className="flex items-center gap-2 text-small">
                     {w.lastSession ? (
                       <>
                         <SessionStatusBadge status={w.lastSession.status as SessionStatus} />
@@ -214,7 +214,7 @@ export function AgentsTab({ project }: { project: ProjectWithStatus }) {
             onChange={setDeleteBranch}
             label={removing?.git?.branch ? t.workspace.agents.deleteBranchNamed(removing.git.branch) : t.workspace.agents.deleteBranch}
           />
-          <p className="text-xs text-muted">{t.workspace.agents.removeNote}</p>
+          <p className="text-small text-muted">{t.workspace.agents.removeNote}</p>
         </div>
       </ConfirmDialog>
     </div>
@@ -227,7 +227,7 @@ function Subagents({ projectId }: { projectId: string }) {
   return (
     <section>
       <SectionTitle>{t.workspace.agents.subagents}</SectionTitle>
-      <p className="mb-2 text-xs text-muted">
+      <p className="mb-2 text-small text-muted">
         {t.workspace.agents.subagentsIntro}{" "}
         <button className="text-accent underline" onClick={() => setView("mcp")}>
           {t.workspace.agents.subagentsLink}
@@ -236,7 +236,7 @@ function Subagents({ projectId }: { projectId: string }) {
       </p>
       {docs.isLoading && <SubagentGridSkeleton />}
       {docs.isError && <ErrorBanner title={t.workspace.agents.subagentsNotLoaded}>{errorMessage(docs.error)}</ErrorBanner>}
-      {docs.data?.length === 0 && <p className="text-xs text-subtle">{t.workspace.agents.noSubagents}</p>}
+      {docs.data?.length === 0 && <p className="text-small text-subtle">{t.workspace.agents.noSubagents}</p>}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2">
         {docs.data?.map((a) => (
           <div key={`${a.scope}:${a.name}`} className="rounded-lg border border-border bg-surface p-3">
@@ -245,7 +245,7 @@ function Subagents({ projectId }: { projectId: string }) {
               <span className="min-w-0 flex-1 truncate">{a.name}</span>
               <Badge>{a.scope === "user" ? t.workspace.agents.scopeGlobal : t.workspace.agents.scopeProject}</Badge>
             </div>
-            {a.description && <p className="mt-1 line-clamp-3 text-xs text-muted">{a.description}</p>}
+            {a.description && <p className="mt-1 line-clamp-3 text-small text-muted">{a.description}</p>}
           </div>
         ))}
       </div>
@@ -389,7 +389,7 @@ export function NewAgentDialog({ open, onOpenChange, root }: { open: boolean; on
     >
       <div className="flex flex-col gap-3">
         <Field label={t.workspace.agents.branch}>
-          <Input value={branch} onChange={(e) => setBranch(e.target.value)} className="font-mono text-xs" autoFocus />
+          <Input value={branch} onChange={(e) => setBranch(e.target.value)} className="font-mono text-small" autoFocus />
         </Field>
         <Field label={t.workspace.agents.firstTask}>
           <Textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={4} placeholder={t.workspace.agents.firstTaskPlaceholder} />

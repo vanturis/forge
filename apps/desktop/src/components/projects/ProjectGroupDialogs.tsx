@@ -157,7 +157,7 @@ function AssignDialog({ target, onClose }: { target: { projectId: string; name: 
       </form>
       {existing.length > 0 && (
         <div className="mt-4">
-          <div className="mb-1.5 text-xs font-medium text-muted">{m.existing}</div>
+          <div className="mb-1.5 text-small text-muted">{m.existing}</div>
           <div className="flex flex-wrap gap-1.5">
             {existing.map((g) => {
               const current = groupKey(g) === groupKey(name || null);
@@ -279,11 +279,11 @@ function CreateDialog({ group, onClose }: { group: string | null; onClose: () =>
           <Field label={m.nameLabel}>
             <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder={m.namePlaceholder} maxLength={MAX_LENGTH} autoFocus />
           </Field>
-          {exists && chosen.length === 0 && <p className="mt-1 text-xs text-subtle">{m.alreadyExists}</p>}
+          {exists && chosen.length === 0 && <p className="mt-1 text-small text-subtle">{m.alreadyExists}</p>}
         </form>
       )}
       <div className={cn("flex min-h-0 flex-col", group === null && "mt-4")}>
-        <div className="mb-1.5 text-xs font-medium text-muted">{m.projectsLabel}</div>
+        <div className="mb-1.5 text-small text-muted">{m.projectsLabel}</div>
         {projects.isLoading ? (
           <ListSkeleton rows={4} className="rounded-lg border border-border" />
         ) : candidates.length === 0 ? (

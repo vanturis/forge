@@ -19,10 +19,10 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   return (
     <label className="block">
       <LabelWithInfo info={hint && !isShortInfo(hint) ? hint : undefined} className="mb-1.5 flex h-4">
-        <span className="text-xs font-medium text-muted">{label}</span>
+        <span className="text-small text-muted">{label}</span>
       </LabelWithInfo>
       {children}
-      {hint && isShortInfo(hint) && <span className="mt-1 block text-xs text-subtle">{hint}</span>}
+      {hint && isShortInfo(hint) && <span className="mt-1 block text-small text-subtle">{hint}</span>}
     </label>
   );
 }

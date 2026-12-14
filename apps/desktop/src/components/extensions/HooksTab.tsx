@@ -78,7 +78,7 @@ export function HooksTab({ projectId }: { projectId?: string }) {
           <CodeEditor value={draft ?? q.data?.hooks ?? "{}"} onChange={setDraft} language="json" onSave={() => void save()} ariaLabel={m.editorAria} />
         </div>
       )}
-      <details className="mt-3 text-xs text-muted">
+      <details className="mt-3 text-small text-muted">
         <summary className="cursor-pointer">{m.example}</summary>
         <pre className="mt-2 rounded-md bg-bg p-2 font-mono">{`{
   "PostToolUse": [

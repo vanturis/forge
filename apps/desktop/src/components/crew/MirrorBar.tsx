@@ -40,12 +40,12 @@ export function MirrorBar({ session }: { session: Session & { mirror: NonNullabl
     }
   };
   return (
-    <div className="shrink-0 border-t border-border bg-surface px-4 py-3">
+    <div className="shrink-0 rule-t bg-surface px-4 py-3">
       <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-3 rounded-xl border border-border bg-surface-2/60 px-3 py-2.5">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent">{mi.live ? <Radio className="h-4 w-4 animate-soft-pulse" /> : <Eye className="h-4 w-4" />}</span>
         <div className="min-w-0 flex-1">
-          <div className="text-small font-medium">{mi.live ? m.mirrorLive(mi.memberName) : m.mirrorEnded(mi.memberName, relativeTime(session.updatedAt))}</div>
-          <div className="text-caption-lg text-muted">
+          <div className="text-small font-semibold">{mi.live ? m.mirrorLive(mi.memberName) : m.mirrorEnded(mi.memberName, relativeTime(session.updatedAt))}</div>
+          <div className="text-small text-muted">
             {m.mirrorReadOnly} · {m.takeoverSessionHint}
           </div>
         </div>

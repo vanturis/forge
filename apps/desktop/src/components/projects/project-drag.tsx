@@ -149,7 +149,7 @@ export function ProjectDragGhost() {
       className="pointer-events-none fixed z-50 flex max-w-72 items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-body shadow-lg"
     >
       <ProjectIcon id={d.project.iconId} name={d.project.name} size={18} />
-      <span className="min-w-0 truncate font-medium text-fg">{d.project.name}</span>
+      <span className="min-w-0 truncate font-semibold text-fg">{d.project.name}</span>
       {into && (
         <span className="flex shrink-0 items-center gap-1 text-caption text-accent">
           {d.over?.name ? <Folders className="h-3 w-3" /> : <FolderMinus className="h-3 w-3" />}

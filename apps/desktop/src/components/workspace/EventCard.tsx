@@ -77,7 +77,7 @@ export function EventCard({
   const expandable = !!children;
   const text = (
     <span className="min-w-0">
-      <span className="font-medium text-fg">{title}</span>
+      <span className="font-semibold text-fg">{title}</span>
       {refText && <span className="ml-2 font-mono text-small text-accent">{refText}</span>}
       {detail && <span className="ml-2 text-muted">{detail}</span>}
     </span>

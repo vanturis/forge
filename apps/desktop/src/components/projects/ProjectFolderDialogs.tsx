@@ -112,7 +112,7 @@ export function MoveList({ moves }: { moves: FolderMove[] }) {
     <ul className="max-h-64 overflow-y-auto rounded-lg border border-border">
       {moves.map((mv) => (
         <li key={mv.projectId} className="border-b border-border px-3 py-2 last:border-b-0">
-          <div className="flex items-center gap-2 text-body font-medium text-fg">
+          <div className="flex items-center gap-2 text-body font-semibold text-fg">
             <span className="truncate">{mv.name}</span>
             {mv.blocker && <span className="shrink-0 text-caption text-warning">{m.blocked}</span>}
           </div>
@@ -173,13 +173,13 @@ function RelocateDialog({ project }: { project: { id: string; name: string; path
     >
       <div className="flex flex-col gap-4">
         <Field label={m.oldPath}>
-          <div className="truncate rounded-md border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-xs text-muted" title={project.path}>
+          <div className="truncate rounded-md border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-small text-muted" title={project.path}>
             {project.path}
           </div>
         </Field>
         {found.length > 0 && (
           <div>
-            <div className="mb-1.5 text-xs font-medium text-muted">{m.suggestions}</div>
+            <div className="mb-1.5 text-small text-muted">{m.suggestions}</div>
             <div className="flex flex-col gap-1">
               {found.map((f) => (
                 <button
@@ -188,7 +188,7 @@ function RelocateDialog({ project }: { project: { id: string; name: string; path
                   onClick={() => setValue(f.path)}
                   aria-pressed={path === f.path}
                   className={cn(
-                    "flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-left font-mono text-xs transition-colors duration-120",
+                    "flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-left font-mono text-small transition-colors duration-120",
                     path === f.path ? "border-accent bg-accent-soft text-fg" : "border-border bg-surface-2 text-muted hover:border-border-strong hover:text-fg",
                   )}
                 >

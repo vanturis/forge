@@ -90,8 +90,8 @@ export function DevChannelSettings({ s, save }: { s: Settings; save: (patch: Par
           )}
           <div className="flex items-center justify-between gap-4">
             <div className="flex flex-col">
-              <span className="text-body font-medium">{dv.releaseLabel}</span>
-              <span className="text-caption text-muted">{dv.releaseDescription}</span>
+              <span className="text-body">{dv.releaseLabel}</span>
+              <span className="text-small text-muted">{dv.releaseDescription}</span>
             </div>
             <Switch checked={release} onChange={setRelease} label={dv.releaseLabel} />
           </div>

@@ -16,7 +16,7 @@ export function AuthorAvatar({ name, url, className }: { name: string; url: stri
   return (
     <span
       aria-hidden
-      className={cn("flex shrink-0 select-none items-center justify-center rounded-full border border-accent/25 bg-accent-soft text-3xs font-semibold leading-none text-accent", className)}
+      className={cn("flex shrink-0 select-none items-center justify-center rounded-full border border-accent/25 bg-accent-soft text-2xs font-semibold leading-none text-accent", className)}
     >
       {initials(name)}
     </span>

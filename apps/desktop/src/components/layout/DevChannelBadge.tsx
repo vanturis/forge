@@ -30,7 +30,7 @@ export function DevChannelBadge() {
       .then((next) => qc.setQueryData(keys.settings, next))
       .catch((e: unknown) => toast.error(t.layout.actions.channelFailed, errorMessage(e)));
   const details = offer && s && (
-    <div className="flex max-w-64 flex-col gap-1.5 text-xs">
+    <div className="flex max-w-64 flex-col gap-1.5 text-small">
       <span>{t.layout.update.devNoticeTitle}</span>
       <span>{t.layout.update.installedLine(s.currentVersion, sizeLabel(offer))}</span>
       {s.installable ? <RestartNote /> : <span>{t.layout.update.devOnly}</span>}

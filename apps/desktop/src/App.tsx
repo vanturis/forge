@@ -100,7 +100,7 @@ function Screen({ boot, chatWindow }: { boot: Boot; chatWindow: ChatWindowTarget
     return (
       <Centered>
         <AlertTriangle className="h-6 w-6 text-warning" />
-        <div className="text-sm font-medium">{t.app.desktopOnly}</div>
+        <div className="text-ui font-semibold">{t.app.desktopOnly}</div>
         <div className="max-w-md text-center text-body text-muted">
           {t.app.needsSidecar} {t.app.startWith} <code className="font-mono">pnpm dev</code> {t.app.inProjectFolder}
         </div>
@@ -112,8 +112,8 @@ function Screen({ boot, chatWindow }: { boot: Boot; chatWindow: ChatWindowTarget
     return (
       <Centered>
         <AlertTriangle className="h-6 w-6 text-danger" />
-        <div className="text-sm font-medium">{t.app.sidecarDown}</div>
-        {boot.detail && <pre className="max-h-48 max-w-2xl overflow-auto rounded-md bg-surface p-3 font-mono text-xs text-muted">{boot.detail}</pre>}
+        <div className="text-ui font-semibold">{t.app.sidecarDown}</div>
+        {boot.detail && <pre className="max-h-48 max-w-2xl overflow-auto rounded-md bg-surface p-3 font-mono text-small text-muted">{boot.detail}</pre>}
         {isChat ? (
           <div className="max-w-md text-center text-body text-muted">{t.app.restartInMain}</div>
         ) : (

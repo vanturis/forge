@@ -66,7 +66,7 @@ const EMPTY: ReadonlySet<string> = new Set();
 export function ChatViewToggle({ sessionId, compact }: { sessionId: string; compact: boolean }) {
   const [view, setView] = useChatView(sessionId);
   return (
-    <div role="radiogroup" aria-label={t.chat.view.group} className="flex shrink-0 items-center rounded-md border border-border p-0.5">
+    <div role="radiogroup" aria-label={t.chat.view.group} className="flex shrink-0 items-center rounded-full border border-border bg-surface-2/50 p-0.5">
       {CHAT_VIEWS.map((v) => (
         <Tooltip key={v.id} content={v.title}>
           <button
@@ -76,7 +76,7 @@ export function ChatViewToggle({ sessionId, compact }: { sessionId: string; comp
             aria-label={v.label}
             onClick={() => setView(v.id)}
             className={cn(
-              "flex h-6 items-center gap-1 rounded-full px-2 text-caption-lg transition-colors",
+              "flex h-7 items-center gap-1.5 rounded-full px-2.5 text-small transition-colors",
               view === v.id ? "bg-surface-3 text-fg" : "text-muted hover:text-fg",
             )}
           >

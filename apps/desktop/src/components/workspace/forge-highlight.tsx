@@ -28,5 +28,5 @@ export function ForgeHighlight({ tone, children }: { tone: ForgeTone; children: 
 export const FORGE_MARKER_OFFSET = "mt-2.25";
 
 export function ForgeLabel() {
-  return <span className="shrink-0 text-caption font-medium uppercase tracking-wide text-subtle">FORGE</span>;
+  return <span className="shrink-0 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">FORGE</span>;
 }

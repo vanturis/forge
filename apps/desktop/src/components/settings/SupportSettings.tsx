@@ -73,7 +73,7 @@ export function SupportDialog() {
           <LinkRow key={l.href} {...l} />
         ))}
       </div>
-      <p className="pt-3 text-xs text-muted">
+      <p className="pt-3 text-small text-muted">
         {ts.diagnosticsBefore}{" "}
         <button
           className="underline hover:text-fg"
@@ -104,10 +104,10 @@ function Donated({ enabled }: { enabled: boolean }) {
     <div className="mb-1 flex items-center justify-between gap-4 rounded-lg border border-border bg-surface-2 px-3 py-2.5" aria-busy={!d}>
       <div className="min-w-0">
         <div className="text-small text-muted">{ts.donated}</div>
-        <div className="text-xs text-subtle">{d ? ts.donations(d.count) : <Skeleton className="mt-1 h-3 w-32" />}</div>
+        <div className="text-small text-subtle">{d ? ts.donations(d.count) : <Skeleton className="mt-1 h-3 w-32" />}</div>
       </div>
       {d ? (
-        <div className="shrink-0 text-lg font-semibold tabular-nums text-accent">{(d.cents % 100 === 0 ? euro : euroCents).format(d.cents / 100)}</div>
+        <div className="shrink-0 text-title font-semibold tracking-tight tabular-nums text-accent">{(d.cents % 100 === 0 ? euro : euroCents).format(d.cents / 100)}</div>
       ) : (
         <Skeleton className="h-6 w-20" />
       )}
@@ -122,9 +122,9 @@ function LinkRow({ Icon, label, description, href, action }: { Icon: LucideIcon;
       <div className="flex min-w-0 flex-[1_1_14rem] items-start gap-3">
         <Icon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
         <div className="min-w-0">
-          <div className="text-body font-medium">{label}</div>
-          <div className="text-xs text-muted">{description}</div>
-          <div className="truncate font-mono text-xs text-subtle">{href.replace(/^https:\/\//, "")}</div>
+          <div className="text-body font-semibold">{label}</div>
+          <div className="text-small text-muted">{description}</div>
+          <div className="truncate font-mono text-small text-subtle">{href.replace(/^https:\/\//, "")}</div>
         </div>
       </div>
       <a

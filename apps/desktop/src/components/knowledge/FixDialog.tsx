@@ -111,7 +111,7 @@ export function FixDialog({
     >
       <div className="flex flex-col gap-3">
         {missing.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+          <div className="flex flex-wrap items-center gap-1.5 text-small text-muted">
             <span>{refsMissingLabel(missing.length)}:</span>
             {missing.map((m) => (
               <code key={`${m.kind}:${m.ref}`} className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-caption text-fg">
@@ -130,6 +130,7 @@ export function FixDialog({
         ) : (
           <>
             <TabBar<View>
+              boxed
               value={view}
               onChange={setView}
               tabs={[

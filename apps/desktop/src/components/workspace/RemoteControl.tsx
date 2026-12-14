@@ -121,9 +121,9 @@ function RemoteDialog({
                 info={t.workspace.remote.info}
                 className="flex h-5"
               >
-                <span className="text-body font-medium">{enabled ? t.workspace.remote.on : t.workspace.remote.off}</span>
+                <span className="text-body">{enabled ? t.workspace.remote.on : t.workspace.remote.off}</span>
               </LabelWithInfo>
-              <div className="text-xs text-muted">
+              <div className="text-small text-muted">
                 {!enabled
                   ? t.workspace.remote.appliesToAll
                   : sessions.length
@@ -162,7 +162,7 @@ function RemoteDialog({
                   <span className="text-muted">{s.projectName}: </span>
                   {s.title || t.workspace.remote.sessionFallback}
                 </span>
-                <span className={cn("shrink-0 text-xs", s.state === "error" ? "text-danger" : s.state === "connected" ? "text-success" : "text-muted")}>{STATE_LABEL[s.state]}</span>
+                <span className={cn("shrink-0 text-small", s.state === "error" ? "text-danger" : s.state === "connected" ? "text-success" : "text-muted")}>{STATE_LABEL[s.state]}</span>
               </button>
             ))}
           </div>
@@ -194,7 +194,7 @@ function SessionLink({ session }: { session: RemoteSession }) {
   if (session.state === "error") return <ErrorBanner title={t.workspace.remote.connectionFailed}>{session.message ?? t.workspace.remote.couldNotStart}</ErrorBanner>;
   if (!session.url || session.state === "connecting") {
     return (
-      <div className="flex items-center gap-2 text-xs text-muted">
+      <div className="flex items-center gap-2 text-small text-muted">
         <Spinner className="h-3.5 w-3.5" /> {t.workspace.remote.connecting}
       </div>
     );
@@ -219,7 +219,7 @@ function SessionLink({ session }: { session: RemoteSession }) {
         )}
       </div>
       <div className="flex min-w-0 flex-col gap-2 text-body">
-        <div className="truncate font-medium" title={session.name}>
+        <div className="truncate font-semibold" title={session.name}>
           {session.name}
         </div>
         <p className="text-muted">{t.workspace.remote.nameHint}</p>

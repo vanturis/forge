@@ -94,7 +94,7 @@ export function BackupSettings() {
 
       <div>
         <LabelWithInfo info={tb.listInfo} className="mb-2 flex">
-          <h3 className="text-body font-medium">{tb.listTitle}</h3>
+          <h3 className="text-body font-semibold">{tb.listTitle}</h3>
         </LabelWithInfo>
         {backups.isLoading && (
           <SkeletonRegion label={tb.loading} className="divide-y divide-border overflow-hidden rounded-lg border border-border">
@@ -135,7 +135,7 @@ export function BackupSettings() {
                     <Badge tone={b.reason === "before-restore" ? "warning" : b.reason === "manual" ? "accent" : "neutral"}>{REASON[b.reason]}</Badge>
                     {i === 0 && <Badge tone="success">{tb.newest}</Badge>}
                   </div>
-                  <div className="truncate text-xs text-muted">{b.parts.map((p) => p.label).join(" · ")}</div>
+                  <div className="truncate text-small text-muted">{b.parts.map((p) => p.label).join(" · ")}</div>
                 </div>
                 <Button size="icon-sm" variant="ghost" aria-label={tb.download} title={tb.download} onClick={() => void download(b)}>
                   <Download className="h-3.5 w-3.5" />
@@ -176,8 +176,8 @@ function GitHubBackupStatus() {
           : tb.github.nothingYet;
   const Icon = !on ? CloudOff : st.phase === "error" ? CloudAlert : ok ? CloudCheck : CloudUpload;
   return (
-    <div className={cn("flex items-center gap-3 rounded-lg border px-3.5 py-2.5", ok ? "border-graph-blue/30 bg-graph-blue/10" : st.phase === "error" && on ? "border-danger/30 bg-danger-soft" : "border-border bg-surface-2")}>
-      <Icon className={cn("h-4 w-4 shrink-0", ok || (on && st.phase !== "error") ? "text-graph-blue" : on ? "text-danger" : "text-subtle")} />
+    <div className={cn("flex items-center gap-3 rounded-lg border px-3.5 py-2.5", ok ? "border-success/30 bg-success-soft" : st.phase === "error" && on ? "border-danger/30 bg-danger-soft" : "border-border bg-surface-2")}>
+      <Icon className={cn("h-4 w-4 shrink-0", ok ? "text-success" : on && st.phase !== "error" ? "text-muted" : on ? "text-danger" : "text-subtle")} />
       <p className="min-w-0 flex-1 text-body">{text}</p>
       <Button size="sm" variant="ghost" onClick={() => openSettings("github")}>
         {on ? tb.github.versions : tb.github.setUp}
@@ -196,7 +196,7 @@ export function GitHubVersions() {
   // GitHub lists every sync; the last 20 are enough to go back to.
   const list = (versions.data ?? []).slice(0, 20);
   const more = useShown(list.length, tb.showOlder);
-  if (!on) return <p className="text-xs text-muted">{tb.versions.hidden}</p>;
+  if (!on) return <p className="text-small text-muted">{tb.versions.hidden}</p>;
   return (
     <div>
       {versions.isLoading && (
@@ -214,7 +214,7 @@ export function GitHubVersions() {
         </SkeletonRegion>
       )}
       {versions.isError && <ErrorBanner>{errorMessage(versions.error)}</ErrorBanner>}
-      {versions.data && !list.length && <p className="text-xs text-muted">{tb.versions.empty}</p>}
+      {versions.data && !list.length && <p className="text-small text-muted">{tb.versions.empty}</p>}
       {list.length > 0 && (
         <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
           {list.slice(0, more.shown).map((v, i) => (
@@ -263,7 +263,7 @@ function VersionRestoreDialog({ version, onClose }: { version: SyncVersion; onCl
       }}
     >
       <div className="flex flex-col gap-3">
-        <div className="text-xs font-medium text-muted">{tb.versions.question}</div>
+        <div className="text-small text-muted">{tb.versions.question}</div>
         {all.map((p) => (
           <ToggleRow key={p} checked={parts.includes(p)} onChange={(v) => toggle(p, v)} label={PART_LABEL[p]}>
             {p === "projects" ? tb.versions.projectsHint : PART_HINT[p]}
@@ -303,7 +303,7 @@ function RestoreDialog({ target, onClose }: { target: { info: BackupInfo; path: 
       }}
     >
       <div className="flex flex-col gap-3">
-        <div className="text-xs font-medium text-muted">{tb.restore.question}</div>
+        <div className="text-small text-muted">{tb.restore.question}</div>
         {available.map((p) => (
           <ToggleRow key={p} checked={parts.includes(p)} onChange={(v) => toggle(p, v)} label={PART_LABEL[p]}>
             {p === "settings" || p === "projects" || p === "claude" ? `${labels.get(p)?.replace(/^Claude Code: /, "")}. ` : ""}

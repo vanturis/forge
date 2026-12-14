@@ -198,16 +198,16 @@ export function McpServerDialog({
                   options={mainProjects.map((p) => ({ value: p.id, label: p.name, description: p.path }))}
                 />
               ) : (
-                <p className="text-xs text-muted">{m.noProjects}</p>
+                <p className="text-small text-muted">{m.noProjects}</p>
               )}
             </Field>
           )}
           <Field label={remote ? m.url : m.command}>
-            <Input value={target} onChange={(e) => setTarget(e.target.value)} placeholder={remote ? "https://…" : "npx"} className="font-mono text-xs" />
+            <Input value={target} onChange={(e) => setTarget(e.target.value)} placeholder={remote ? "https://…" : "npx"} className="font-mono text-small" />
           </Field>
           {!remote && (
             <Field label={m.args} hint={m.argsHint}>
-              <Input value={args} onChange={(e) => setArgs(e.target.value)} placeholder="-y @upstash/context7-mcp" className="font-mono text-xs" />
+              <Input value={args} onChange={(e) => setArgs(e.target.value)} placeholder="-y @upstash/context7-mcp" className="font-mono text-small" />
             </Field>
           )}
           {remote && (
@@ -223,7 +223,7 @@ export function McpServerDialog({
               {auth.kind === "apiKey" && (
                 <div className="grid grid-cols-[2fr_3fr] gap-3">
                   <Field label={m.headerName}>
-                    <Input value={auth.keyHeader} onChange={(e) => setAuthField("keyHeader", e.target.value.replace(/\s/g, ""))} className="font-mono text-xs" />
+                    <Input value={auth.keyHeader} onChange={(e) => setAuthField("keyHeader", e.target.value.replace(/\s/g, ""))} className="font-mono text-small" />
                   </Field>
                   <Field label={m.headerValue}>
                     <SecretInput value={auth.keyValue} onChange={(v) => setAuthField("keyValue", v)} />
@@ -233,7 +233,7 @@ export function McpServerDialog({
               {auth.kind === "oauth" && (
                 <>
                   <Field label={m.clientId} hint={m.oauthHint}>
-                    <Input value={auth.clientId} onChange={(e) => setAuthField("clientId", e.target.value)} className="font-mono text-xs" />
+                    <Input value={auth.clientId} onChange={(e) => setAuthField("clientId", e.target.value)} className="font-mono text-small" />
                   </Field>
                   <div className="grid grid-cols-[3fr_2fr] gap-3">
                     <Field label={m.clientSecret} hint={editName ? m.clientSecretEdit : m.clientSecretHint}>
@@ -245,13 +245,13 @@ export function McpServerDialog({
                         onChange={(e) => setAuthField("callbackPort", e.target.value.replace(/\D/g, ""))}
                         inputMode="numeric"
                         placeholder="8080"
-                        className="font-mono text-xs"
+                        className="font-mono text-small"
                         aria-invalid={!!problem.error}
                       />
                     </Field>
                   </div>
                   {problem.error && (
-                    <p className="-mt-1 text-xs text-danger" role="alert">
+                    <p className="-mt-1 text-small text-danger" role="alert">
                       {problem.error}
                     </p>
                   )}
@@ -264,12 +264,12 @@ export function McpServerDialog({
                     onChange={(e) => setAuthField("headers", e.target.value)}
                     rows={2}
                     placeholder="X-Team: forge"
-                    className="font-mono text-xs"
+                    className="font-mono text-small"
                     aria-invalid={!!parsedHeaders.error}
                   />
                 </Field>
                 {parsedHeaders.error && (
-                  <p className="mt-1 text-xs text-danger" role="alert">
+                  <p className="mt-1 text-small text-danger" role="alert">
                     {parsedHeaders.error}
                   </p>
                 )}
@@ -278,16 +278,16 @@ export function McpServerDialog({
           )}
           <div>
             <Field label={m.env} hint={m.envHint}>
-              <Textarea value={env} onChange={(e) => setEnv(e.target.value)} rows={remote ? 2 : 3} className="font-mono text-xs" aria-invalid={!!parsedEnv.error} />
+              <Textarea value={env} onChange={(e) => setEnv(e.target.value)} rows={remote ? 2 : 3} className="font-mono text-small" aria-invalid={!!parsedEnv.error} />
             </Field>
             {parsedEnv.error && (
-              <p className="mt-1 text-xs text-danger" role="alert">
+              <p className="mt-1 text-small text-danger" role="alert">
                 {parsedEnv.error}
               </p>
             )}
           </div>
           {scope === "project" && (hasSecrets || !!env.trim()) && (
-            <p className="flex gap-2 rounded-lg border border-warning/30 bg-warning-soft px-2.5 py-2 text-xs text-fg" role="note">
+            <p className="flex gap-2 rounded-lg border border-warning/30 bg-warning-soft px-2.5 py-2 text-small text-fg" role="note">
               <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0 text-warning" />
               {m.projectSecret}
             </p>
@@ -309,7 +309,7 @@ function SecretInput({ value, onChange, placeholder }: { value: string; onChange
         placeholder={placeholder}
         autoComplete="new-password"
         spellCheck={false}
-        className="pr-8 font-mono text-xs"
+        className="pr-8 font-mono text-small"
       />
       <Button
         type="button"

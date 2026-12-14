@@ -131,7 +131,7 @@ export function TitleTooltips() {
       ref={ref}
       role="tooltip"
       style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? "visible" : "hidden" }}
-      className={cn("pointer-events-none fixed z-[100] max-w-xs break-words rounded-md border border-border bg-surface-3 px-2.5 py-1.5 text-xs text-fg shadow-lg", pos && !tip.warm && "animate-fade-in")}
+      className={cn("pointer-events-none fixed z-[100] max-w-xs break-words rounded-md border border-border bg-surface-3 px-2.5 py-1.5 text-small text-fg shadow-lg", pos && !tip.warm && "animate-fade-in")}
     >
       <TipText text={tip.text} />
     </div>,

@@ -45,10 +45,10 @@ export function FindingsCard({ input }: { input: Record<string, unknown> }) {
     <div className="rounded-md border border-border bg-surface" role="group" aria-label={m.title(findings.length)}>
       <div className="flex items-center gap-2 px-3 py-2 text-body">
         <CircleAlert className={findings.length ? "h-4 w-4 text-warning" : "h-4 w-4 text-success"} />
-        <span className="font-medium">{m.title(findings.length)}</span>
+        <span className="font-semibold">{m.title(findings.length)}</span>
       </div>
       <div className="divide-y divide-border border-t border-border">
-        {!findings.length && <div className="px-3 py-2 text-xs text-muted">{m.none}</div>}
+        {!findings.length && <div className="px-3 py-2 text-small text-muted">{m.none}</div>}
         {findings.map((f, i) => (
           <div key={i} className="space-y-1 px-3 py-2.5" onContextMenu={contextItems(() => [{ label: m.copy, icon: <Copy className="h-3.5 w-3.5" />, onSelect: () => void copyText(asText(f)) }])}>
             <div className="flex flex-wrap items-center gap-2">
@@ -61,7 +61,7 @@ export function FindingsCard({ input }: { input: Record<string, unknown> }) {
             </div>
             <div className="text-body">{f.summary}</div>
             {f.scenario && (
-              <div className="text-xs text-muted">
+              <div className="text-small text-muted">
                 {m.scenario}: {f.scenario}
               </div>
             )}

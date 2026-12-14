@@ -105,13 +105,13 @@ export function CrewChat({ crew, to, onTo, inputId, autoFocus = false, className
           {list.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
               <MessageSquare className="h-7 w-7 text-subtle" />
-              <p className="max-w-sm text-xs text-muted">{m.chatEmpty}</p>
+              <p className="max-w-sm text-small text-muted">{m.chatEmpty}</p>
             </div>
           ) : (
             <ol className="flex flex-col">
               {list.map((r) =>
                 r.kind === "day" ? (
-                  <li key={r.key} className="my-2 flex items-center gap-3 text-caption-lg text-subtle">
+                  <li key={r.key} className="my-2 flex items-center gap-3 text-small text-subtle">
                     <span className="h-px flex-1 bg-border" />
                     {r.label}
                     <span className="h-px flex-1 bg-border" />
@@ -126,7 +126,7 @@ export function CrewChat({ crew, to, onTo, inputId, autoFocus = false, className
           )}
         </div>
         {behind && (
-          <button type="button" onClick={toEnd} className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border bg-surface-2 px-2.5 py-1 text-caption-lg text-fg shadow-md hover:bg-surface-3">
+          <button type="button" onClick={toEnd} className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border bg-surface-2 px-2.5 py-1 text-small text-fg shadow-md hover:bg-surface-3">
             <ArrowDown className="h-3 w-3" /> {m.jumpToNew}
           </button>
         )}
@@ -151,7 +151,7 @@ function MessageRow({ crew, item, head, own, onReply }: { crew: Crew; item: Crew
       <div className="w-7 shrink-0">{head && !own && <MemberAvatar name={from?.name ?? "?"} color={color} avatar={from?.avatar} size={28} />}</div>
       <div className={cn("flex min-w-0 max-w-[80%] flex-col", own ? "items-end" : "items-start")}>
         {head && (
-          <div className={cn("mb-0.5 flex items-baseline gap-1.5 px-1 text-caption-lg", own && "flex-row-reverse")}>
+          <div className={cn("mb-0.5 flex items-baseline gap-1.5 px-1 text-small", own && "flex-row-reverse")}>
             {!own && (
               <span className="font-semibold" style={{ color }}>
                 {from?.name ?? "?"}
@@ -204,7 +204,7 @@ function EventRow({ crew, item }: { crew: Crew; item: CrewFeedItem }) {
         ...(item.files.length ? [{ label: m.copyFiles, icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => copyText(item.files.join("\n")) }] : []),
       ])}
     >
-      <div className="flex max-w-[92%] flex-col items-center rounded-lg px-2.5 py-1 text-center text-caption-lg text-muted">
+      <div className="flex max-w-[92%] flex-col items-center rounded-lg px-2.5 py-1 text-center text-small text-muted">
         <div className="flex items-center gap-1.5">
           <Icon className={cn("h-3.5 w-3.5 shrink-0", item.kind === "turn" ? "text-success" : item.kind === "push" ? "text-warning" : "text-subtle")} />
           <span className="font-medium text-fg/80">{head}</span>
@@ -214,7 +214,7 @@ function EventRow({ crew, item }: { crew: Crew; item: CrewFeedItem }) {
           <div className="line-clamp-2 max-w-full">
             {detail}
             {item.files.length > 0 && (
-              <span className="ml-1.5 font-mono text-[10px] text-subtle" title={item.files.join("\n")}>
+              <span className="ml-1.5 font-mono text-2xs text-subtle" title={item.files.join("\n")}>
                 {item.files
                   .slice(0, 3)
                   .map((f) => f.split("/").pop())
@@ -259,7 +259,7 @@ function ChatComposer({ crew, to, onTo, inputId, autoFocus }: { crew: Crew; to: 
     }
   };
   return (
-    <div className="shrink-0 border-t border-border bg-surface px-3 pb-2.5 pt-2">
+    <div className="shrink-0 rule-t bg-surface px-3 pb-2.5 pt-2">
       <div className="mb-1.5 flex items-center gap-2">
         <Select size="sm" className="w-auto min-w-32 max-w-56" value={target} onChange={(v) => onTo(v === EVERYONE ? null : v)} options={options} aria-label={m.recipient} />
         <span className="min-w-0 flex-1 truncate text-caption text-subtle" title={m.enterHint}>

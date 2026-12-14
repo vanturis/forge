@@ -173,7 +173,7 @@ function ImagePreview({ url, size, path }: { url: string; size: number; path: st
 }
 
 function StatusBar({ children }: { children: ReactNode }) {
-  return <div className="flex h-6 shrink-0 items-center gap-4 border-t border-border px-3 text-2xs text-muted">{children}</div>;
+  return <div className="flex h-6 shrink-0 items-center gap-4 rule-t px-3 text-2xs text-muted">{children}</div>;
 }
 
 /** Binary files the WebView cannot show: say so and offer the Explorer. */

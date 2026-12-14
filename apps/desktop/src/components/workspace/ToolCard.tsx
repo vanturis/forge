@@ -243,7 +243,7 @@ export function ToolCard({ item, sessionId, sessionLive, projectDir }: { item: T
           )}
           {use.name === "Read" && result && !result.isError && !images && <span className="shrink-0 text-small text-subtle">({lineCount(countLines(result.content.text))})</span>}
           {stats && (stats.add > 0 || stats.del > 0) && (
-            <span className="shrink-0 font-mono text-caption-lg">
+            <span className="shrink-0 font-mono text-small">
               {stats.add > 0 && <span className="text-success">+{stats.add}</span>}
               {stats.add > 0 && stats.del > 0 && " "}
               {stats.del > 0 && <span className="text-danger">-{stats.del}</span>}
@@ -333,7 +333,7 @@ function lineCount(n: number): string {
 
 function MoreToggle({ expanded, hidden, onToggle }: { expanded: boolean; hidden: number; onToggle: () => void }) {
   return (
-    <button type="button" onClick={onToggle} aria-expanded={expanded} className="mt-0.5 text-caption-lg text-subtle hover:text-fg">
+    <button type="button" onClick={onToggle} aria-expanded={expanded} className="mt-0.5 text-small text-subtle hover:text-fg">
       {expanded ? t.chat.tool.showLess : hidden > 0 ? `+${t.chat.tool.lines(hidden)}` : t.chat.tool.showAll}
     </button>
   );
@@ -387,8 +387,8 @@ function DiffPreview({ lines, expanded, onToggle, truncated }: { lines: DiffLine
 function Pre({ label, text, truncated, error }: { label: string; text: string; truncated?: boolean; error?: boolean }) {
   return (
     <div>
-      <div className="mb-1 text-caption font-medium uppercase tracking-wide text-subtle">{label}</div>
-      <pre className={cn("max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-md bg-surface p-2 font-mono text-caption-lg", error ? "text-danger" : "text-muted")}>
+      <div className="mb-1 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{label}</div>
+      <pre className={cn("max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-md bg-surface p-2 font-mono text-small", error ? "text-danger" : "text-muted")}>
         <LinkedText text={text} />
       </pre>
       {truncated && <div className="mt-1 text-caption text-subtle">{t.chat.tool.truncatedTo}</div>}
@@ -446,16 +446,16 @@ export function ApprovalBlock({ req, resolved, sessionId, projectDir }: { req: A
       <div className="flex items-start gap-2 text-body">
         <ShieldQuestion className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
         <div className="min-w-0 flex-1">
-          <div className="font-medium">{req.title ?? approvalTitle(req.toolName)}</div>
-          {req.description && <div className="text-xs text-muted">{req.description}</div>}
-          {req.outsideProject && <div className="mt-1 text-xs font-medium text-danger">{t.chat.tool.outsideProject}</div>}
-          <pre className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded bg-bg/60 p-2 font-mono text-caption-lg text-fg/90">
+          <div className="font-semibold">{req.title ?? approvalTitle(req.toolName)}</div>
+          {req.description && <div className="text-small text-muted">{req.description}</div>}
+          {req.outsideProject && <div className="mt-1 text-small font-semibold text-danger">{t.chat.tool.outsideProject}</div>}
+          <pre className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded bg-bg/60 p-2 font-mono text-small text-fg/90">
             <LinkedText text={toolSummary(req.toolName, req.input, projectDir) || JSON.stringify(req.input, null, 2)} />
           </pre>
         </div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2 pl-6">
-        <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t.chat.tool.reasonPlaceholder} className="h-7 max-w-64 text-xs" disabled={locked} />
+        <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t.chat.tool.reasonPlaceholder} className="h-7 max-w-64 text-small" disabled={locked} />
         <div className="flex-1" />
         <Button size="sm" variant="outline" onClick={() => respond.mutate({ decision: "deny", scope: "once" })} disabled={locked}>
           {t.chat.tool.deny}

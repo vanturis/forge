@@ -10,6 +10,8 @@ import { errorMessage } from "@/lib/rpc";
 import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
+import { Figure, SegmentedBar, ThinBar, toneFill, toneText, usageTone } from "@/components/ui/meter";
+import { IconTile } from "@/components/ui/misc";
 import { DropdownMenu } from "@/components/ui/dropdown";
 import { claudeAccountItems } from "@/components/settings/ClaudeLoginDialog";
 import { contextItems } from "@/lib/context-menu";
@@ -113,7 +115,7 @@ export function Sidebar() {
             <Button
               variant="outline"
               onClick={() => setNewProject("import")}
-              className="h-10 w-full justify-start gap-3 border-dashed px-3.5 text-body-lg font-normal text-muted shadow-none hover:border-border-strong hover:bg-transparent hover:text-fg"
+              className="h-10 w-full justify-start gap-3 border-dashed px-3.5 text-body font-normal text-muted shadow-none hover:border-border-strong hover:bg-transparent hover:text-fg"
             >
               <Plus className="h-4 w-4" /> {t.layout.sidebar.addProject}
             </Button>
@@ -121,7 +123,7 @@ export function Sidebar() {
               variant="outline"
               onClick={() => void openTempChat()}
               title={t.layout.sidebar.tempChatTitle}
-              className="mt-1.5 h-10 w-full justify-start gap-3 border-dashed px-3.5 text-body-lg font-normal text-muted shadow-none hover:border-border-strong hover:bg-transparent hover:text-fg"
+              className="mt-1.5 h-10 w-full justify-start gap-3 border-dashed px-3.5 text-body font-normal text-muted shadow-none hover:border-border-strong hover:bg-transparent hover:text-fg"
             >
               <MessageSquareDashed className="h-4 w-4" /> {t.layout.sidebar.tempChat}
             </Button>
@@ -171,15 +173,15 @@ function ClaudeStatusCard() {
     });
   }, [loginDays]);
   const items = () => [...(d?.auth.loggedIn ? usageItems(qc, () => openSettings("claude")) : []), ...claudeAccountItems(d, () => openSettings("claude"))];
-  const top = tightest(windows);
+  const top = primaryWindow(windows);
   const others = windows.filter((w) => w !== top);
   const summary = (
     // The menu hands focus back to the button when it closes; the global focus outline would frame the card.
     <button className="flex flex-col gap-4 text-left focus-visible:outline-none" title={t.layout.sidebar.cardTitle}>
       <div className="flex w-full items-center gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-surface-3">
+        <IconTile>
           <ClaudeMark size={28} />
-        </span>
+        </IconTile>
         <div className="min-w-0 flex-1">
           <div className="text-ui font-semibold leading-tight">Claude Code</div>
           {diag.isPending ? (
@@ -196,9 +198,9 @@ function ClaudeStatusCard() {
       </div>
       {usage.isPending ? (
         <SkeletonRegion label={t.layout.sidebar.loadingUsage} className="flex w-full flex-col gap-2">
-          <div className="flex h-6 items-end justify-between">
+          <div className="flex h-4.5 items-end justify-between">
             <Skeleton className="h-3 w-14" />
-            <Skeleton className="h-5 w-12" />
+            <Skeleton className="h-4 w-11" />
           </div>
           <Skeleton className="h-2 w-full rounded-[3px]" />
           <Skeleton className="mt-1 h-2.5 w-24" />
@@ -282,55 +284,34 @@ export function resetText(resetsAt: string, now = Date.now()): string {
   return left < 45_000 ? t.layout.sidebar.resetSoon(at) : t.layout.sidebar.willReset(when, at);
 }
 
-type Tone = "danger" | "warning" | "normal";
-
-function usageTone(value: number): Tone {
-  return value >= 95 ? "danger" : value >= 80 ? "warning" : "normal";
-}
-
 function usageTitle(w: UsageWindow): string {
   return [w.resetsAt ? resetText(w.resetsAt) : null, forecastSentence(w)].filter(Boolean).join("\n");
 }
 
-function toneText(tone: Tone): string {
-  return tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : "text-fg";
+/**
+ * The week across all models is always the large one, so the card does not reorder when a model's window
+ * overtakes it (owner's wish); the others keep the sidecar's order below. Without it, the first window.
+ */
+export function primaryWindow(windows: UsageWindow[]): UsageWindow | undefined {
+  return windows.find((w) => w.key === "seven_day") ?? windows[0];
 }
-
-function toneBg(tone: Tone): string {
-  return tone === "danger" ? "bg-danger" : tone === "warning" ? "bg-warning" : "bg-accent";
-}
-
-/** The window closest to its limit; on a tie the first (the shorter one). */
-function tightest(windows: UsageWindow[]): UsageWindow | undefined {
-  return windows.reduce<UsageWindow | undefined>((top, w) => (!top || w.utilization > top.utilization ? w : top), undefined);
-}
-
-const SEGMENTS = 24;
 
 /**
- * The window closest to its limit, large: name and share, a segmented meter, and below it when it
+ * The main window, large: name and share, a segmented meter, and below it when it
  * resets (or, near the limit, the forecast) with the live output beside it.
  */
 function UsageHero({ w }: { w: UsageWindow }) {
   const value = Math.min(100, Math.max(0, w.utilization));
   const tone = usageTone(w.utilization);
-  const filled = value > 0 ? Math.max(1, Math.round((value / 100) * SEGMENTS)) : 0;
   const warn = useSettings().data?.limitWarnings ?? true;
   const forecast = warn ? forecastLabel(w) : null;
   return (
     <div title={usageTitle(w)} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={w.label}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="min-w-0 truncate text-small text-muted">{w.label}</span>
-        <span className={cn("shrink-0 text-[22px] font-semibold leading-none tracking-tight tabular-nums", toneText(tone))}>
-          {formatPercent(w.utilization)}
-          <span className="ml-0.5 text-small font-medium text-muted">%</span>
-        </span>
+        <Figure value={formatPercent(w.utilization)} tone={tone} />
       </div>
-      <div className="mt-2.5 flex h-2 gap-[3px]" aria-hidden>
-        {Array.from({ length: SEGMENTS }, (_, i) => (
-          <span key={i} className={cn("flex-1 rounded-[2px] transition-colors duration-300", i < filled ? toneBg(tone) : "bg-fg/[0.08]")} />
-        ))}
-      </div>
+      <SegmentedBar value={value} tone={tone} className="mt-2.5" />
       <div className="mt-2 flex h-5 items-center justify-between gap-2">
         {forecast?.limit ? (
           <span className="min-w-0 truncate text-caption tabular-nums text-warning">{forecast.text}</span>
@@ -353,10 +334,8 @@ function UsageRow({ w }: { w: UsageWindow }) {
     <div title={usageTitle(w)} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={w.label}>
       <div className="flex items-center gap-3 whitespace-nowrap">
         <span className="w-[76px] shrink-0 truncate text-small text-muted">{w.label}</span>
-        <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-fg/[0.08]">
-          <div className={cn("h-full rounded-full", tone === "normal" ? "bg-fg/45" : toneBg(tone))} style={{ width: `${value}%` }} />
-        </div>
-        <span className={cn("w-11 shrink-0 text-right text-small tabular-nums", tone === "normal" ? "text-fg/80" : toneText(tone))}>{formatPercent(w.utilization)} %</span>
+        <ThinBar value={value} className="flex-1" fill={tone === "ok" ? undefined : toneFill(tone)} />
+        <span className={cn("w-11 shrink-0 text-right text-small tabular-nums", tone === "ok" ? "text-fg/80" : toneText(tone))}>{formatPercent(w.utilization)} %</span>
       </div>
       {forecast?.limit && <div className="mt-0.5 truncate text-caption tabular-nums text-warning">{forecast.text}</div>}
     </div>

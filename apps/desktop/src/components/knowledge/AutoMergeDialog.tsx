@@ -205,10 +205,10 @@ export function AutoMergeDialog({
               <li key={i} className="flex items-start gap-3 rounded-lg border border-border bg-surface p-3">
                 <StatusIcon status={g.status} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-body font-medium">{g.title ?? titleOf(g.ids[0]!)}</div>
-                  {g.reason && <p className="text-xs text-muted">{g.reason}</p>}
-                  <p className="mt-1 text-xs text-subtle">{t.knowledge.autoMerge.from(g.ids.map((id) => t.knowledge.merge.quoted(titleOf(id))).join(", "))}</p>
-                  {g.error && <p className="mt-1 text-xs text-danger">{g.error}</p>}
+                  <div className="truncate text-body font-semibold">{g.title ?? titleOf(g.ids[0]!)}</div>
+                  {g.reason && <p className="text-small text-muted">{g.reason}</p>}
+                  <p className="mt-1 text-small text-subtle">{t.knowledge.autoMerge.from(g.ids.map((id) => t.knowledge.merge.quoted(titleOf(id))).join(", "))}</p>
+                  {g.error && <p className="mt-1 text-small text-danger">{g.error}</p>}
                 </div>
                 <Badge tone={STATUS[g.status].tone} className={cn(g.status === "running" && "animate-pulse")}>
                   {STATUS[g.status].label}

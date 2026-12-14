@@ -34,7 +34,7 @@ export function SessionUsageMeter({ sessionId, title }: { sessionId: string; tit
     <Tooltip
       content={
         <div className="space-y-1 py-0.5">
-          <div className="font-medium">{m.tooltipHead(formatTokens(u.totalTokens))}</div>
+          <div className="font-semibold">{m.tooltipHead(formatTokens(u.totalTokens))}</div>
           {u.windows.map((w) => (
             <div key={w.key} className="text-muted">
               {m.tooltipWindow(w.label, percent(w.share))}
@@ -83,7 +83,7 @@ function UsageBreakdown({ u }: { u: SessionUsage }) {
       <div>
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-body">{m.total}</span>
-          <span className="text-title tabular-nums">{formatTokens(u.totalTokens)}</span>
+          <span className="text-title font-semibold tracking-tight tabular-nums">{formatTokens(u.totalTokens)}</span>
         </div>
         <div className="text-caption text-subtle">{m.turns(u.turns)}</div>
         <div className="mt-2 divide-y divide-border">
@@ -98,7 +98,7 @@ function UsageBreakdown({ u }: { u: SessionUsage }) {
       </div>
       {u.windows.length > 0 ? (
         <div className="space-y-3">
-          <div className="text-caption font-medium uppercase tracking-wide text-subtle">{m.windowsTitle}</div>
+          <div className="text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{m.windowsTitle}</div>
           {u.windows.map((w) => (
             <WindowShare key={w.key} w={w} />
           ))}
@@ -118,11 +118,11 @@ function WindowShare({ w }: { w: SessionUsageWindow }) {
   const reset = resetText(w.resetsAt);
   return (
     <div>
-      <div className="mb-1 flex items-baseline justify-between gap-3 text-body">
-        <span>{w.label}</span>
-        <span className="tabular-nums text-muted">{m.windowShare(percent(w.share))}</span>
+      <div className="mb-1.5 flex items-baseline justify-between gap-3 text-small">
+        <span className="text-muted">{w.label}</span>
+        <span className="tabular-nums text-fg/80">{m.windowShare(percent(w.share))}</span>
       </div>
-      <div className="relative h-2 overflow-hidden rounded-full bg-surface-3" role="meter" aria-valuenow={w.share} aria-valuemin={0} aria-valuemax={100} aria-label={m.meterAria(percent(w.share), w.label)}>
+      <div className="relative h-2 overflow-hidden rounded-full bg-fg/[0.08]" role="meter" aria-valuenow={w.share} aria-valuemin={0} aria-valuemax={100} aria-label={m.meterAria(percent(w.share), w.label)}>
         <div className={cn("absolute inset-y-0 left-0 rounded-full", tone === "danger" ? "bg-danger/25" : tone === "warn" ? "bg-warning/25" : "bg-accent/25")} style={{ width: `${Math.min(100, w.utilization)}%` }} />
         <div className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: `${Math.min(100, w.share)}%` }} />
       </div>

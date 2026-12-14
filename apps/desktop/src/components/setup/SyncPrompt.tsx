@@ -83,7 +83,7 @@ function Prompt({ s, onLater }: { s: Settings; onLater: () => void }) {
         </div>
       )}
       <SyncOffer checked={on && !!account.data} onChange={setOn} onPassphrase={setPassphrase} />
-      {s.syncEnabled && <p className="text-xs text-muted">{tp.alreadyOn}</p>}
+      {s.syncEnabled && <p className="text-small text-muted">{tp.alreadyOn}</p>}
     </Dialog>
   );
 }

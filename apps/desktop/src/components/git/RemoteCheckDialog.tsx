@@ -107,7 +107,7 @@ function Ask({ projectId, incoming }: { projectId: string; incoming: GitIncoming
       }
     >
       <section className="flex flex-col gap-1.5">
-        <h3 className="text-xs font-medium text-muted">{m.incoming}</h3>
+        <h3 className="text-small text-muted">{m.incoming}</h3>
         <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
           {incoming.commits.slice(0, SHOWN_COMMITS).map((c) => (
             <li key={c.hash} className="flex items-center gap-2.5 px-3 py-2 text-body">
@@ -115,17 +115,17 @@ function Ask({ projectId, incoming }: { projectId: string; incoming: GitIncoming
               <span className="min-w-0 flex-1 truncate" title={c.subject}>
                 {c.subject}
               </span>
-              <span className="shrink-0 text-xs text-subtle" title={`${c.author}, ${c.shortHash}`}>
+              <span className="shrink-0 text-small text-subtle" title={`${c.author}, ${c.shortHash}`}>
                 {relativeTime(c.date)}
               </span>
             </li>
           ))}
-          {more > 0 && <li className="px-3 py-1.5 text-xs text-muted">{m.more(more)}</li>}
+          {more > 0 && <li className="px-3 py-1.5 text-small text-muted">{m.more(more)}</li>}
         </ul>
       </section>
 
       <section className="flex flex-col gap-1.5">
-        <h3 className="text-xs font-medium text-muted">{m.local}</h3>
+        <h3 className="text-small text-muted">{m.local}</h3>
         <p className="text-body">{local.length ? local.join(", ") : m.nothingLocal}</p>
       </section>
 
@@ -149,8 +149,8 @@ function Ask({ projectId, incoming }: { projectId: string; incoming: GitIncoming
               >
                 <o.Icon className={cn("mt-0.5 h-4 w-4 shrink-0", active ? "text-accent" : "text-muted")} />
                 <span className="flex-1">
-                  <span className="block text-body font-medium">{o.label}</span>
-                  <span className="block text-xs text-muted">{o.hint}</span>
+                  <span className="block text-body font-semibold">{o.label}</span>
+                  <span className="block text-small text-muted">{o.hint}</span>
                 </span>
               </button>
             );
@@ -158,7 +158,7 @@ function Ask({ projectId, incoming }: { projectId: string; incoming: GitIncoming
         </div>
       )}
       {/* Keeps its space when hidden: otherwise the centered dialog moves under the pointer on every choice. */}
-      {hasLocal && <p className={cn("text-xs text-subtle", choice === "reset" && "invisible")}>{m.conflictNote}</p>}
+      {hasLocal && <p className={cn("text-small text-subtle", choice === "reset" && "invisible")}>{m.conflictNote}</p>}
     </Dialog>
   );
 }
