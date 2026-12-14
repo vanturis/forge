@@ -4,7 +4,7 @@ import type { ClaudeSetupState, ClaudeStartUpdate, ClaudeUpdateInfo } from "@for
 export const CHECK_LIMIT_MS = 4_000;
 /** An update running this long offers going on without it. */
 export const SKIP_OFFER_MS = 60_000;
-/** After this long nothing waits for the update any more, also when nobody answers (phone, crew, sessions coming back). */
+/** After this long nothing waits for the update any more, also when nobody answers (phone, sessions coming back). */
 export const GIVE_UP_MS = 5 * 60_000;
 
 export interface StartUpdateDeps {

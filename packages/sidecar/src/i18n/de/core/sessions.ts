@@ -2,7 +2,6 @@
 export const sessions = {
   // shared errors
   notFound: "Session nicht gefunden.",
-  mirrorReadOnly: "Das ist die Ansicht einer Session eines Crew-Mitglieds und nimmt keine Nachrichten an. Übernimm sie, um selbst weiterzumachen.",
   sideQuestionNotLive: "Nebenfragen gehen nur, solange die Session läuft. Stell die Frage als normale Nachricht.",
   notActive: "Session ist nicht aktiv.",
   claudeNotFound: "Claude Code CLI wurde nicht gefunden.",

@@ -57,7 +57,7 @@ export class AgentReturn {
   wakes(agentId: string): boolean {
     const parent = this.d.parentOf(agentId);
     const rec = parent ? this.d.db.getSession(parent) : null;
-    return !!rec && !rec.mirror;
+    return !!rec;
   }
 
   /**
@@ -143,7 +143,7 @@ export class AgentReturn {
     const list = this.pending.get(parent);
     if (!list?.length) return;
     const rec = this.d.db.getSession(parent);
-    if (!rec || rec.mirror) {
+    if (!rec) {
       this.pending.delete(parent);
       return;
     }

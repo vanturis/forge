@@ -19,7 +19,6 @@ import type { WorktreeService } from "../automation/worktrees.js";
 import type { WorktreeSetup } from "../automation/worktree-setup.js";
 import type { AgentFinisher } from "../automation/agent-finish.js";
 import type { DailyReportService } from "../reports/daily-report.js";
-import type { CrewService } from "../crew/crew-service.js";
 import type { DevServerService } from "../devserver/dev-server.js";
 import type { DevToolsService } from "../devtools/dev-tools.js";
 import type { TestDbService } from "../devtools/test-db.js";
@@ -63,7 +62,6 @@ export interface Services {
   agentFinish: AgentFinisher;
   reports: DailyReportService;
   /** live collaboration of several FORGE installations on one project */
-  crew: CrewService;
   devServers: DevServerService;
   devTools: DevToolsService;
   testDb: TestDbService;
@@ -235,26 +233,6 @@ export function createHandlers(s: Services): Handlers {
     "worktrees.prepare": ({ projectId }) => s.worktreeSetup.rerun(projectId),
     "agents.review": ({ projectId }) => s.agentFinish.review(projectId),
     "agents.finish": ({ projectId, action }) => s.agentFinish.finish(projectId, action),
-    "crew.list": ({ projectId }) => s.crew.list(projectId),
-    "crew.profile": () => s.crew.profile(),
-    "crew.setProfile": (patch) => s.crew.setProfile(patch),
-    "crew.create": ({ projectId, name }) => s.crew.create(projectId, name),
-    "crew.invite": ({ crewId }) => s.crew.invite(crewId),
-    "crew.inspect": ({ code }) => s.crew.inspect(code),
-    "crew.join": ({ projectId, code }) => s.crew.join(projectId, code),
-    "crew.respond": ({ crewId, requestId, accept }) => s.crew.respond(crewId, requestId, accept),
-    "crew.leave": ({ crewId }) => s.crew.leave(crewId),
-    "crew.removeMember": ({ crewId, memberId }) => s.crew.removeMember(crewId, memberId),
-    "crew.update": ({ crewId, ...patch }) => s.crew.update(crewId, patch),
-    "crew.shareAsk": ({ crewId, memberId, agentId, mode }) => s.crew.shareAsk(crewId, memberId, agentId, mode),
-    "crew.shareRespond": ({ crewId, requestId, accept, always }) => s.crew.shareRespond(crewId, requestId, accept, always),
-    "crew.shareStop": ({ crewId, requestId }) => s.crew.shareStop(crewId, requestId),
-    "crew.message": ({ crewId, text, to }) => s.crew.message(crewId, text, to ?? null),
-    "crew.taskAdd": ({ crewId, title, detail, assignee }) => s.crew.addTask(crewId, { title, detail, assignee: assignee ?? null }),
-    "crew.taskUpdate": ({ crewId, taskId, ...patch }) => s.crew.updateTask(crewId, taskId, patch),
-    "crew.taskRemove": ({ crewId, taskId }) => s.crew.removeTask(crewId, taskId),
-    "crew.taskStart": ({ crewId, taskId }) => s.crew.startTask(crewId, taskId),
-    "crew.pull": ({ crewId }) => s.crew.pull(crewId),
     "sessions.summarize": ({ sessionId }) => s.sessions.summarize(sessionId),
     "sessions.handoff": ({ sessionId }) => s.sessions.handoff(sessionId),
     "reports.daily": (p) => s.reports.build(p),

@@ -39,9 +39,6 @@ Die Tabellen legt der Dienst beim ersten Zugriff selbst an (`CREATE TABLE IF NOT
 | `GET /api/health` | Healthcheck mit DB-Abfrage | 200 `ok`; 503 |
 | `GET /` | Öffentliche Seite | 200, bei DB-Ausfall mit Hinweis statt Zahlen |
 | `GET /changelog` | „Was ist neu“: jede veröffentlichte Version mit den Zeilen ihrer Release-Notizen, aus den Releases auf GitHub (`src/lib/releases.ts`, eine Liste für diese Seite, die Download-Seite und die Projektfakten, höchstens 15 Minuten alt) | 200, mit Hinweis, solange GitHub nicht erreichbar ist |
-| `POST /crew/v1/rooms/<raum>` | Crew-Relay: versiegelte Nachricht `{ from, kid, iv, tag, data }` in den Raum legen | 200 `{ seq }`; 400; 404 ungültiger Raum; 413 über 256 KB; 429 zu häufig; 503 voll |
-| `GET /crew/v1/rooms/<raum>/stream?after=<seq>` | Crew-Relay: Server-Sent Events (gespeicherte Nachrichten nach `seq`, dann `event: ready`, dann live; `event: gap` bei Lücken, `: ping` alle 20 s) | 200 `text/event-stream` |
-| `GET /crew/health` | Crew-Relay: `{ ok, rooms, streams }`, ohne Datenbank | 200 |
 
 Body der Meldung:
 
@@ -130,38 +127,6 @@ GitHubs Zahlen der übrigen Release-Dateien werden nicht verwendet. Installierte
 Ein neuer Build von FORGE Setup ersetzt die Datei, und GitHub beginnt ihren Zähler bei 0. `download_assets` behält deshalb den höchsten Stand jeder Datei unter ihrer GitHub-ID; die Summe ist die Gesamtzahl. Eine Datei, die beim ersten Blick älter als ein Tag war, bringt ihren Stand nur in die Summe ein; eine neuere und jeder spätere Zuwachs werden auch auf den Tag gebucht (`download_days`), daraus entsteht der Verlauf. Auch die Meldungen der App lösen den Blick zu GitHub aus, die Zahl bleibt also aktuell, wenn niemand die Seite öffnet.
 
 Die gezählten Links antworten Crawlern und Link-Vorschauen ohne zu zählen (User-Agent), `robots.txt` schließt `/dl/` aus, und eine Adresse zählt höchstens 6-mal am Tag (gesalzener Hash im Speicher, wie die Sperre für neue Installationen). Downloads direkt von der Release-Seite auf GitHub werden für macOS und Linux nicht gezählt.
-
-## Crew-Relay (/crew)
-
-Treffpunkt für FORGE-Crews: Mehrere FORGE-Installationen arbeiten live am selben Projekt und tauschen
-darüber Präsenz, Aufgaben und Nachrichten aus. FORGE verschlüsselt alles Ende zu Ende mit dem Schlüssel der
-Crew; der Relay sieht nur Raum, Absender-Kennung, Schlüssel-Kennung und verschlüsselte Bytes. Er läuft im
-selben Prozess wie die Website und braucht keine Datenbank und keine eigene Konfiguration.
-
-- Kern ohne Next: `src/lib/crew-relay.ts` (`RelayCore`). Next bündelt jede Route einzeln, deshalb hält
-  `crewRelay()` die eine Instanz auf `globalThis`. `src/lib/crew-relay-node.ts` stellt denselben Kern auf
-  `node:http` bereit (gleiche Pfade); FORGEs Sidecar-Tests nutzen das.
-- Grenzen: pro Raum die neuesten 500 Nachrichten, höchstens 3 Tage alt; 24 Leser gleichzeitig; 240
-  Nachrichten pro Minute und Adresse (gesalzener Hash, nur im Speicher); 5000 Räume.
-- Alles nur im Speicher: Ein neues Ausrollen vergisst die Räume, die Mitglieder tauschen ihren Stand danach
-  wieder aus. Die Website muss deshalb als eine Instanz laufen.
-- Der Stream sendet `Cache-Control: no-transform` und `X-Accel-Buffering: no`, damit Traefik (und ein
-  Proxy davor) ihn weder komprimiert noch puffert.
-- Hintergrund: [ADR 0015](../../docs/adr/0015-crew-live-zusammenarbeit.de.md).
-
-### Crew im Browser (/crew)
-
-Die Seite `/crew` ist ein Crew-Mitglied ohne FORGE, für das Handy oder einen Rechner ohne FORGE. Der
-Einladungslink aus FORGE (`https://forge.vanturis.de/crew#forge-crew1.…`, auch der QR-Code) öffnet sie; der
-Code hinter `#` erreicht den Server nie. Der Browser tritt bei wie eine Installation (eigener X25519-Schlüssel,
-ein Mitglied lässt ihn nach dem Prüfcode herein), hält Schlüssel und Stand in `localStorage` und spricht
-direkt mit dem Relay.
-
-- `src/lib/crew-web/`: WebCrypto (`crypto.ts`, dieselben Boxen wie `packages/sidecar/src/crew/crypto.ts`),
-  Nachrichtenformen (`wire.ts`, eine Kopie der Sidecar-Formen, ohne zod, damit die Sidecar-Tests sie
-  importieren können), Relay-Verbindung und `CrewWebClient`. FORGEs `test/crew.test.ts` lässt ihn gegen eine
-  echte Installation laufen.
-- Oberfläche in `src/components/crew-web/`, Texte in `src/lib/crew-web/messages.ts`. `noindex`.
 
 ## Umgebungsvariablen
 

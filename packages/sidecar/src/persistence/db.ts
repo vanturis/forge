@@ -1,7 +1,7 @@
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import type { SessionTotals, UsageCall } from "../claude/session-usage.js";
 import type { UsageSample } from "../claude/usage-forecast.js";
-import { CrewMirror, DEFAULT_DISABLED_POLICY_RULES, DEFAULT_SCHEME_ID,SEARCH_MARK_END, SEARCH_MARK_START, type ContextUsage, type EffortLevel, type ModelTokens, type ForgeUsagePurpose, type PermissionMode, type ProfileId, type Project, type PhoneCallRecord, type PromptTemplate, type SearchFilter, type SearchHit, type Session, type SessionEvent, type SessionEventBody, type SessionStatus, type Settings } from "@forge/protocol";
+import { DEFAULT_DISABLED_POLICY_RULES, DEFAULT_SCHEME_ID,SEARCH_MARK_END, SEARCH_MARK_START, type ContextUsage, type EffortLevel, type ModelTokens, type ForgeUsagePurpose, type PermissionMode, type ProfileId, type Project, type PhoneCallRecord, type PromptTemplate, type SearchFilter, type SearchHit, type Session, type SessionEvent, type SessionEventBody, type SessionStatus, type Settings } from "@forge/protocol";
 
 // Append only: an install stores how many it ran (user_version), so inserting one shifts the rest.
 export const MIGRATIONS: string[] = [
@@ -372,7 +372,7 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE sessions ADD COLUMN team_models TEXT;
   `,
-  // A crew member's session shown here read-only (JSON CrewMirror); NULL for own sessions.
+  // Read-only views of crew members' sessions; Crew is gone, the migration at the end drops it again.
   `
   ALTER TABLE sessions ADD COLUMN crew_mirror TEXT;
   `,
@@ -393,6 +393,11 @@ export const MIGRATIONS: string[] = [
   // Fast Mode asked for a session (settings.fastMode of its CLI process).
   `
   ALTER TABLE sessions ADD COLUMN fast_mode INTEGER NOT NULL DEFAULT 0;
+  `,
+  // Crew was removed: the read-only views of crew members' sessions go with it.
+  `
+  DELETE FROM sessions WHERE crew_mirror IS NOT NULL;
+  ALTER TABLE sessions DROP COLUMN crew_mirror;
   `,
 ];
 
@@ -562,7 +567,6 @@ interface SessionRow {
   created_at: string;
   updated_at: string;
   last_error: string | null;
-  crew_mirror: string | null;
   archived: number;
 }
 
@@ -746,15 +750,6 @@ function toProject(r: ProjectRow): ProjectRecord {
   };
 }
 
-function parseMirror(raw: string): { mirror?: CrewMirror } {
-  try {
-    const r = CrewMirror.safeParse(JSON.parse(raw));
-    return r.success ? { mirror: r.data } : {};
-  } catch {
-    return {};
-  }
-}
-
 function toSession(r: SessionRow): SessionRecord {
   return {
     id: r.id,
@@ -773,7 +768,6 @@ function toSession(r: SessionRow): SessionRecord {
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     lastError: r.last_error,
-    ...(r.crew_mirror ? parseMirror(r.crew_mirror) : {}),
   };
 }
 
@@ -1147,8 +1141,8 @@ export class Db {
   insertSession(s: Omit<SessionRecord, "archived"> & { archived?: boolean }) {
     this.sql
       .prepare(
-        `INSERT INTO sessions(id, project_id, claude_session_id, cwd, title, model, effort, profile, permission_mode, status, api_key_source, created_at, updated_at, last_error, crew_mirror, archived)
-         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO sessions(id, project_id, claude_session_id, cwd, title, model, effort, profile, permission_mode, status, api_key_source, created_at, updated_at, last_error, archived)
+         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         s.id,
@@ -1165,7 +1159,6 @@ export class Db {
         s.createdAt,
         s.updatedAt,
         s.lastError,
-        s.mirror ? JSON.stringify(s.mirror) : null,
         s.archived ? 1 : 0,
       );
   }
@@ -1194,10 +1187,6 @@ export class Db {
     if (patch.fastMode !== undefined) {
       sets.push("fast_mode = ?");
       vals.push(patch.fastMode ? 1 : 0);
-    }
-    if (patch.mirror !== undefined) {
-      sets.push("crew_mirror = ?");
-      vals.push(patch.mirror ? JSON.stringify(patch.mirror) : null);
     }
     if (patch.archived !== undefined) {
       sets.push("archived = ?");
@@ -1400,23 +1389,6 @@ export class Db {
   getEvent(sessionId: string, seq: number): SessionEvent | null {
     const r = this.stmt("SELECT seq, ts, body FROM events WHERE session_id = ? AND seq = ?").get(sessionId, seq) as { seq: number; ts: string; body: string } | undefined;
     return r ? { seq: r.seq, sessionId, ts: r.ts, body: JSON.parse(r.body) as SessionEventBody } : null;
-  }
-
-  /**
-   * Events of a copied session (a crew member's), in one transaction and without the bookkeeping of
-   * appendEvent: their turns used the member's plan, not ours, so they must not count as our usage.
-   */
-  importEvents(sessionId: string, bodies: readonly SessionEventBody[]) {
-    const insert = this.stmt("INSERT INTO events(session_id, seq, ts, type, body) VALUES(?, ?, ?, ?, ?)");
-    this.sql.exec("BEGIN");
-    try {
-      for (const body of bodies) insert.run(sessionId, this.nextSeq(sessionId), now(), body.type, JSON.stringify(body));
-      this.sql.exec("COMMIT");
-    } catch (e) {
-      this.sql.exec("ROLLBACK");
-      this.seqCache.delete(sessionId);
-      throw e;
-    }
   }
 
   appendEvent(sessionId: string, body: SessionEventBody): SessionEvent {

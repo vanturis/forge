@@ -3,7 +3,7 @@ import { TMP_CHAT_TAG } from "@forge/protocol";
 import { workspaceTabsFor } from "./ui";
 
 describe("workspaceTabsFor", () => {
-  it("leaves out Agenten, Git and Crew without git", () => {
+  it("leaves out Agenten and Git without git", () => {
     expect(workspaceTabsFor({ gitEnabled: false, tags: [] })).not.toContain("git");
   });
 

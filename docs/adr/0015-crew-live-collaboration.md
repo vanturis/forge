@@ -2,7 +2,9 @@
 
 # ADR 0015: Crew – several FORGE installations work live on one project
 
-Date: 2026-10-22 · Status: accepted
+Date: 2026-10-22 · Status: removed (2026-12-14)
+
+> Crew was removed from FORGE and the website on 2026-12-14: hardly used and not worth its upkeep. This record stays as history.
 
 ## Goal
 

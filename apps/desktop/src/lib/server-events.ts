@@ -15,7 +15,6 @@ import { announceLearnedTemplates } from "./template-learning";
 import { handleChatWindowRequest, isChatWindow } from "./chat-windows";
 import { agentAutoMerged, agentTurnEnded } from "./agent-review";
 import { installFull, installUpdate } from "./app-install";
-import { crewNotice } from "./crew";
 import { t } from "@/i18n";
 
 const GIT_REFRESH_DELAY_MS = 400;
@@ -273,12 +272,6 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
     case "uiCompare.updated":
       qc.setQueryData(keys.uiCompare(e.payload.sessionId, e.payload.id), e.payload);
       void qc.invalidateQueries({ queryKey: ["uiCompareLatest"] });
-      break;
-    case "crew.updated":
-      void qc.invalidateQueries({ queryKey: ["crews"] });
-      break;
-    case "crew.notice":
-      if (!isChatWindow()) crewNotice(qc, e.payload);
       break;
     case "agent.autoMerge":
       if (!isChatWindow()) agentAutoMerged(e.payload);

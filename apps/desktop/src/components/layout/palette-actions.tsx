@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, Camera, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, Eye, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, Languages, Lightbulb, Link, Link2Off, ListChecks, ListPlus, LogIn, LogOut, MessageSquare, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, QrCode, RefreshCcw, RefreshCw, RotateCcw, Search, Server, Settings2, Shield, ShieldBan, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, UserPlus, Users, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
+import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, Camera, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, Search, Server, Settings2, Shield, ShieldBan, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
 import { isTmpChat, mentionable } from "@forge/protocol";
 import { openTempChat } from "@/lib/temp-chat";
 import { insertMentionSoon } from "@/lib/project-mention";
 import type {
-  Crew,
   AppInstallState,
   AppUpdateState,
   ClaudeUpdateInfo,
@@ -31,7 +30,6 @@ import { openExternal } from "@/lib/native";
 import { checkInstall, installFromFile, installFull, installUpdate, supportsFullInstall } from "@/lib/app-install";
 import { call, keys, refreshUsage } from "@/lib/queries";
 import { openDevServer, prepareWorktree } from "@/lib/dev-server-actions";
-import { askShare, openCrew, pullCrew } from "@/lib/crew";
 import { EFFORT_LEVELS, findModel, modelLabel } from "@/lib/models";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
 import { openChatWindow, pinChatWindow, recallChatWindow, type ChatWindowList } from "@/lib/chat-windows";
@@ -124,8 +122,6 @@ export interface ActionContext {
   templates: PromptTemplate[];
   /** sessions in their own chat windows, and those of them kept on top */
   chatWindows?: ChatWindowList;
-  /** the crew of the open project's main project; null without one */
-  crew?: Crew | null;
   openDialog: (dialog: PaletteDialog) => void;
 }
 
@@ -146,7 +142,7 @@ const SETTING_TOGGLES: Record<Exclude<BooleanSetting, keyof typeof UNLISTED_SETT
   desktopNotifications: { label: t.layout.actions.toggles.desktopNotifications, section: "general", keywords: "windows desktop benachrichtigung meldung notification" },
   alwaysOnTop: { label: t.layout.actions.toggles.alwaysOnTop, section: "general", keywords: "vordergrund hauptfenster fenster immer oben anheften anpinnen always on top main window pin" },
   screenshotKey: { label: t.layout.actions.toggles.screenshotKey, section: "general", keywords: "screenshot bildschirmfoto snipping druck print taste key screen capture" },
-  sounds: { label: t.layout.actions.toggles.sounds, section: "general", keywords: "töne ton sound sounds signal klang audio klingel crew anfrage beitritt doorbell request" },
+  sounds: { label: t.layout.actions.toggles.sounds, section: "general", keywords: "töne ton sound sounds signal klang audio" },
   autoContinueAfterLimit: { label: t.layout.actions.toggles.autoContinueAfterLimit, section: "claude", keywords: "auto weitermachen nutzungslimit limit reset continue usage" },
   idleCompaction: { label: t.layout.actions.toggles.idleCompaction, section: "claude", keywords: "komprimieren zusammenfassen leerlauf lange session cache tokens compact idle compaction summarize" },
   fullContextWindow: { label: t.layout.actions.toggles.fullContextWindow, section: "claude", keywords: "kontext kontextfenster 1m million 400k komprimieren autocompact voll fenster opus sonnet context window full compact" },
@@ -166,7 +162,6 @@ const SETTING_TOGGLES: Record<Exclude<BooleanSetting, keyof typeof UNLISTED_SETT
 /** Single options of the settings that are no switch; the entry opens their section. */
 const SETTING_OPTIONS: ReadonlyArray<{ id: string; label: string; section: SettingsSection; keywords?: string }> = [
   { id: "language", label: t.layout.paletteLanguageOption, section: "general", keywords: "sprache language english englisch deutsch german flagge" },
-  { id: "crew-profile", label: t.crew.palette.profile, section: "general", keywords: "crew anzeigename name farbe relay server zusammenarbeit profil display name color collaboration profile" },
   { id: "update-channel", label: t.layout.actions.options.updateChannel, section: "about", keywords: "update kanal channel dev branch stabil stable main vorabversion pre-release" },
   { id: "default-model", label: t.layout.actions.options.defaultModel, section: "general", keywords: "standardmodell modell model default opus sonnet haiku" },
   { id: "default-effort", label: t.layout.actions.options.defaultEffort, section: "general", keywords: "denkaufwand aufwand effort thinking nachdenken default" },
@@ -202,7 +197,6 @@ const TAB_ENTRIES: Record<WorkspaceTab, { label: string; Icon: LucideIcon; keywo
   files: { label: t.layout.actions.tabs.files, Icon: FileText, keywords: "dateien explorer files" },
   devtools: { label: t.layout.actions.tabs.devtools, Icon: FlaskConical, keywords: "dev-tools testdatenbank umgebung env dev tools test database environment" },
   knowledge: { label: t.layout.actions.tabs.knowledge, Icon: BookOpen, keywords: "wissen notizen wissensbasis knowledge notes project knowledge" },
-  crew: { label: t.crew.tab, Icon: Users, keywords: "crew team zusammenarbeit gemeinsam live kollegen mitglieder online collaboration together members" },
   settings: { label: t.layout.actions.tabs.settings, Icon: Settings2, keywords: "projekt-einstellungen claude.md tags testbefehl project settings test command" },
 };
 
@@ -324,39 +318,6 @@ async function createBackup(qc: QueryClient) {
 }
 
 const SESSION_BUSY: ReadonlySet<Session["status"]> = new Set(["starting", "running", "waiting_approval"]);
-
-const CREW_KEYWORDS = "crew team zusammenarbeit gemeinsam live kollegen online collaboration together";
-
-/** Crew entries of the open project: start or join one, or what to do in it. */
-function addCrewActions(ctx: ActionContext, act: (id: string, label: string, ic: ReactNode, run: () => void, extra?: Partial<PaletteEntry>) => void, rootId: string) {
-  const crew = ctx.crew ?? null;
-  const p = t.crew.palette;
-  if (!crew) {
-    act("crew-create", p.create, icon(UserPlus), () => openCrew(rootId, "create"), { keywords: `${CREW_KEYWORDS} starten gründen einladen qr-code start create invite` });
-    act("crew-join", p.join, icon(LogIn), () => openCrew(rootId, "join"), { keywords: `${CREW_KEYWORDS} beitreten einladungscode code join invite code` });
-    return;
-  }
-  act("crew-open", p.open, icon(Users), () => openCrew(crew.projectId), { keywords: `${CREW_KEYWORDS} mitglieder agenten aufgaben verlauf members agents tasks activity`, hint: crew.name });
-  if (crew.membership !== "member") return;
-  if (crew.requests.length) act("crew-requests", p.requests(crew.requests.length), icon(UserPlus), () => openCrew(crew.projectId), { keywords: `${CREW_KEYWORDS} anfrage beitritt hereinlassen request join let in` });
-  if (crew.shareRequests.length) act("crew-share-requests", p.shareRequests(crew.shareRequests.length), icon(Eye), () => openCrew(crew.projectId), { keywords: `${CREW_KEYWORDS} session anfrage ansehen übernehmen erlauben share request allow` });
-  // Every session of another member online: watch it live or take it over, found by its title.
-  for (const x of crew.members.filter((y) => !y.self && y.online)) {
-    for (const a of x.agents) {
-      act(`crew-view-${x.id}-${a.id}`, p.viewAgent(x.name, a.title), icon(Eye), () => void askShare(ctx.qc, crew, x.id, a.id, "view"), {
-        keywords: `${CREW_KEYWORDS} session ansehen live zuschauen mitlesen ${x.name} ${a.title} watch view`,
-      });
-      act(`crew-takeover-${x.id}-${a.id}`, p.takeoverAgent(x.name, a.title), icon(Download), () => void askShare(ctx.qc, crew, x.id, a.id, "takeover"), {
-        keywords: `${CREW_KEYWORDS} session übernehmen weitermachen dateien kopie worktree ${x.name} ${a.title} take over copy`,
-      });
-    }
-  }
-  act("crew-invite", p.invite, icon(QrCode), () => openCrew(crew.projectId, "invite"), { keywords: `${CREW_KEYWORDS} einladen einladung code qr-code teilen link browser handy website web ohne forge invite share phone without forge` });
-  act("crew-message", p.message, icon(MessageSquare), () => openCrew(crew.projectId, "message"), { keywords: `${CREW_KEYWORDS} nachricht schreiben absprache chat message write` });
-  act("crew-task", p.task, icon(ListPlus), () => openCrew(crew.projectId, "task"), { keywords: `${CREW_KEYWORDS} aufgabe hinzufügen verteilen zuweisen task add assign` });
-  if (crew.behind > 0) act("crew-pull", p.pull, icon(ArrowDown), () => void pullCrew(ctx.qc, crew), { keywords: `${CREW_KEYWORDS} pull holen übernehmen commits gepusht take over pushed`, hint: String(crew.behind) });
-  act("crew-leave", p.leave, icon(LogOut), () => openCrew(crew.projectId, "leave"), { keywords: `${CREW_KEYWORDS} verlassen austreten leave quit` });
-}
 
 /**
  * Every action and setting the palette offers, for the current state. Pure, so a test can check that
@@ -604,7 +565,6 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
       const file = ui.selectedFile[project.id];
       if (file) act("explorer-file", t.layout.actions.explorerFile, icon(FolderOpen), () => void revealInProject(project.path, file), { keywords: "datei explorer ordner windows file folder show", hint: file });
     }
-    if ((root ?? project).gitEnabled) addCrewActions(ctx, act, (root ?? project).id);
     if (!temp) {
       act("terminal", t.layout.actions.terminal, icon(SquareTerminal), () => ui.openTerminal(project.id, "shell"), { keywords: "terminal shell konsole console" });
       act("bottom", t.layout.actions.bottom, icon(PanelBottom), () => ui.toggleBottomPanel(), { hint: t.layout.actions.ctrl("J"), keywords: "unteres panel einblenden ausblenden bottom panel toggle show hide" });

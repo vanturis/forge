@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ProjectWithStatus, PromptTemplate } from "@forge/protocol";
-import { call, keys, useCrew, useDevChannel, useGitHubAccount, usePhoneState, useProjects, useRuntimeInfo, useSession, useSettings, useTemplates } from "@/lib/queries";
+import { call, keys, useDevChannel, useGitHubAccount, usePhoneState, useProjects, useRuntimeInfo, useSession, useSettings, useTemplates } from "@/lib/queries";
 import { useChatWindows } from "@/lib/chat-windows";
 import { splitActive, useUi } from "@/stores/ui";
 import type { ActionContext, PaletteDialog } from "./palette-actions";
@@ -31,13 +31,12 @@ export function useActionContext(openDialog: (d: PaletteDialog) => void): Action
   const testDb = useQuery({ queryKey: keys.testDb(projectId ?? ""), queryFn: () => call("testdb.state", { projectId: projectId! }), enabled: !!projectId, staleTime: Infinity }).data;
   const session = useSession(projectId ? splitActive(activeSessions[projectId]).sessionId : null).data ?? null;
   const templates = useTemplates(projectId).data ?? NO_TEMPLATES;
-  const crew = useCrew(root?.gitEnabled ? root.id : null).crew;
   const chatSessions = useChatWindows((s) => s.sessions);
   const chatPinned = useChatWindows((s) => s.pinned);
   const chatWindows = useMemo(() => ({ sessions: chatSessions, pinned: chatPinned }), [chatSessions, chatPinned]);
 
   return useMemo(
-    () => ({ projectId, qc, project, root, agents, session, settings, models: models ?? [], devServer, testDb, phone, remote, githubConnected, devChannel, templates, chatWindows, crew, openDialog }),
-    [projectId, qc, project, root, agents, session, settings, models, devServer, testDb, phone, remote, githubConnected, devChannel, templates, chatWindows, crew, openDialog],
+    () => ({ projectId, qc, project, root, agents, session, settings, models: models ?? [], devServer, testDb, phone, remote, githubConnected, devChannel, templates, chatWindows, openDialog }),
+    [projectId, qc, project, root, agents, session, settings, models, devServer, testDb, phone, remote, githubConnected, devChannel, templates, chatWindows, openDialog],
   );
 }

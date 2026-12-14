@@ -9,7 +9,6 @@ interface FakeSession {
   parent: string | null;
   busy?: boolean;
   background?: boolean;
-  mirror?: boolean;
   answer?: string;
 }
 
@@ -22,7 +21,7 @@ function setup(initial: Record<string, FakeSession>, opts: { sendFails?: boolean
   const db = {
     getSession: (id: string) => {
       const s = sessions.get(id);
-      return s ? { id, title: s.title, ...(s.mirror ? { mirror: { memberId: "m" } } : {}) } : null;
+      return s ? { id, title: s.title } : null;
     },
     listEvents: (id: string) => {
       const a = sessions.get(id)?.answer;
@@ -114,17 +113,14 @@ describe("AgentReturn", () => {
     expect(ret.takeNote("p")).toContain("jetzt zusammengeführt");
   });
 
-  it("does not report agents with background tasks, of deleted or read-only sessions", () => {
+  it("does not report agents with background tasks or of deleted sessions", () => {
     const { ret, sent, finish } = setup({
       p: { title: null, parent: null },
-      m: { title: null, parent: null, mirror: true },
       a: { title: "A", parent: "p", background: true },
       b: { title: "B", parent: "gone" },
-      c: { title: "C", parent: "m" },
     });
     expect(finish("a")).toBeNull();
     expect(finish("b")).toBeNull();
-    expect(finish("c")).toBeNull();
     expect(ret.wakes("b")).toBe(false);
     expect(sent).toEqual([]);
   });

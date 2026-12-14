@@ -75,9 +75,6 @@ export const keys = {
   inspectFolder: (path: string) => ["inspectFolder", path] as const,
   remote: ["remote"] as const,
   agentReview: (id: string) => ["agentReview", id] as const,
-  /** crews of a project (its main project's; worktrees share it) */
-  crews: (projectId: string) => ["crews", projectId] as const,
-  crewProfile: ["crewProfile"] as const,
   search: (q: string) => ["search", q] as const,
   uiCompare: (sessionId: string, compareId: string) => ["uiCompare", sessionId, compareId] as const,
   /** taken at: an image taken again gets a new key */
@@ -375,15 +372,3 @@ export function useRpcMutation<M extends MethodName>(method: M, opts: { onSucces
   });
 }
 
-/** Crews of a project; crew.updated invalidates, so no polling. Online states age, a minute keeps them fresh. */
-export const useCrews = (projectId: string | null) =>
-  useQuery({ queryKey: keys.crews(projectId ?? ""), queryFn: () => call("crew.list", { projectId: projectId! }), enabled: !!projectId, staleTime: 30_000, refetchInterval: 60_000 });
-
-/** The crew of a project (one per project), null without one. */
-export function useCrew(projectId: string | null) {
-  const q = useCrews(projectId);
-  return { ...q, crew: q.data?.[0] ?? null };
-}
-
-/** Name, color and relay of this installation in every crew. */
-export const useCrewProfile = () => useQuery({ queryKey: keys.crewProfile, queryFn: () => call("crew.profile", {}), staleTime: Infinity });

@@ -30,7 +30,6 @@ import { FileLinkContext, type FileLinkTarget } from "./file-links";
 import { ItemView } from "./ChatItemView";
 import { BackgroundIndicator, WorkingIndicator } from "./WorkingIndicator";
 import { TaskThreadDialog } from "./TaskThread";
-import { MirrorBar } from "@/components/crew/MirrorBar";
 import { turnStartedAt } from "./working";
 import { anchoredScrollTop, captureAnchor, type ScrollAnchor } from "./scroll-anchor";
 import { FollowState, SCROLL_KEYS } from "./follow";
@@ -501,11 +500,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
       </div>
       {/* Outside the scroll area: the line stays right above the composer, however short the chat is. */}
       {startedAt && <WorkingIndicator startedAt={startedAt} subagents={session?.subagents} sessionId={sessionId} retry={session?.retry} thinkingTokens={session?.thinkingTokens} thinking={session?.thinking} />}
-      {session?.mirror ? (
-        <MirrorBar session={{ ...session, mirror: session.mirror }} />
-      ) : (
-        <Composer project={project} session={session} prefill={retryText} onPrefillConsumed={clearRetry} />
-      )}
+      <Composer project={project} session={session} prefill={retryText} onPrefillConsumed={clearRetry} />
       <TaskThreadDialog sessionId={sessionId} projectDir={session?.cwd ?? project.path} />
     </>
   );

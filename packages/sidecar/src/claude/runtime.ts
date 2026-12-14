@@ -140,11 +140,6 @@ export interface SessionSink {
   onInterrupt?(info: InterruptInfo): void;
   /** hard policy check; runs as PreToolUse hook, so it applies in every permission mode */
   preToolUse(toolName: string, input: Record<string, unknown>, toolUseId: string | null): Promise<{ rule: string; message: string } | null>;
-  /**
-   * Context Claude gets with a tool call it may make: before it (pre, e.g. another crew member works
-   * on the file) or with its result (post, e.g. news from the crew). null adds nothing.
-   */
-  toolContext?(phase: "pre" | "post", toolName: string, input: Record<string, unknown>): string | null;
   onEnd(error: Error | null): void;
 }
 
@@ -451,10 +446,7 @@ export class AgentSdkRuntime implements ClaudeRuntime {
         // Fail closed: a check that could not run must not let the call through.
         v = { rule: "guard-error", message: tr().core.claude.policyCheckFailed };
       }
-      if (!v) {
-        const extra = contextFor("pre", hookInput.tool_name, ti);
-        return extra ? { hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: extra } } : {};
-      }
+      if (!v) return {};
       return {
         hookSpecificOutput: {
           hookEventName: "PreToolUse",
@@ -462,14 +454,6 @@ export class AgentSdkRuntime implements ClaudeRuntime {
           permissionDecisionReason: tr().core.claude.policyDenied(v.rule, v.message),
         },
       };
-    };
-    /** Extra context must never break a tool call. */
-    const contextFor = (phase: "pre" | "post", toolName: string, input: Record<string, unknown>): string | null => {
-      try {
-        return sink.toolContext?.(phase, toolName, input) ?? null;
-      } catch {
-        return null;
-      }
     };
     const interrupted: HookCallback = async (hookInput) => {
       if (hookInput.hook_event_name !== "Interrupt") return {};
@@ -479,12 +463,6 @@ export class AgentSdkRuntime implements ClaudeRuntime {
         /* only shown in the timeline; the CLI ignores the hook's output */
       }
       return {};
-    };
-    const after: HookCallback = async (hookInput) => {
-      if (hookInput.hook_event_name !== "PostToolUse") return {};
-      const ti = (hookInput.tool_input && typeof hookInput.tool_input === "object" ? hookInput.tool_input : {}) as Record<string, unknown>;
-      const extra = contextFor("post", hookInput.tool_name, ti);
-      return extra ? { hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: extra } } : {};
     };
 
     // Spawned here instead of by the SDK so a close that hangs can end the whole process tree. The SDK
@@ -568,7 +546,6 @@ export class AgentSdkRuntime implements ClaudeRuntime {
         // The SDK refuses a CLI that does not know the option (before 2.1.317), reported as "please update".
         hooks: {
           PreToolUse: [{ onFailure: "block", hooks: [guard] }],
-          ...(sink.toolContext ? { PostToolUse: [{ hooks: [after] }] } : {}),
           // A CLI before 2.1.335 does not know the event and never calls it.
           ...(sink.onInterrupt ? { Interrupt: [{ hooks: [interrupted] }] } : {}),
         },

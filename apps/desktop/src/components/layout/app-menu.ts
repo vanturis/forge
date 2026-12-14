@@ -105,7 +105,6 @@ export const APP_MENU: ReadonlyArray<{ submenu: string; items: readonly MenuNode
           a("tab-files", t.layout.actions.tabs.files),
           a("tab-devtools", t.layout.actions.tabs.devtools),
           a("tab-knowledge", t.layout.actions.tabs.knowledge),
-          a("tab-crew", t.crew.tab),
           a("tab-settings", t.layout.actions.tabs.settings),
         ],
       },

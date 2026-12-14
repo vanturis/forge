@@ -1,3 +1,4 @@
+import { rm } from "node:fs/promises";
 import path from "node:path";
 import { ForgeUsagePurpose, type ServerEvent } from "@forge/protocol";
 import { AgentSdkRuntime, type ClaudeRuntime } from "./claude/runtime.js";
@@ -26,7 +27,6 @@ import { KnowledgeStore } from "./knowledge/knowledge.js";
 import { RefChecker } from "./knowledge/staleness.js";
 import { PhoneService } from "./phone/phone-service.js";
 import { JobWatcher } from "./sessions/job-done.js";
-import { CREW_SECRET_PREFIX, CrewService } from "./crew/crew-service.js";
 import { tokenMeter } from "./claude/token-meter.js";
 import { DictationService } from "./dictation/dictation.js";
 import { Presence } from "./util/presence.js";
@@ -49,6 +49,12 @@ import { TemplateLearner } from "./templates/learner.js";
 
 /** The key from the sync password, in the secret store (DPAPI) next to the phone's secrets. */
 const SYNC_KEY_SECRET = "sync-key";
+
+/** Crew (live collaboration) was removed; its records and keys would otherwise stay forever. */
+async function removeCrewLeftovers(dataDir: string, secrets: SecretStore) {
+  await rm(path.join(dataDir, "crew"), { recursive: true, force: true }).catch(() => undefined);
+  for (const name of Object.keys(secrets.encrypted())) if (name.startsWith("crew-")) await secrets.set(name, null).catch(() => undefined);
+}
 import { Db } from "./persistence/db.js";
 import { ProjectManager } from "./projects/project-manager.js";
 import { ProjectFolders } from "./projects/project-folders.js";
@@ -81,7 +87,6 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
   let phone: PhoneService | null = null;
   let jobs: JobWatcher | null = null;
   let sync: SyncService | null = null;
-  let crew: CrewService | null = null;
   const emit = (e: ServerEvent) => {
     // Every path that changes the settings (RPC, phone, sync, backup) announces it here.
     if (e.event === "settings.updated") setLanguage(e.payload.language);
@@ -89,7 +94,6 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     phone?.onServerEvent(e);
     jobs?.onServerEvent(e);
     sync?.onServerEvent(e);
-    crew?.onServerEvent(e);
   };
   const uploads = new UploadStore(path.join(opts.dataDir, "uploads"));
   const runtime = opts.runtime ?? new AgentSdkRuntime({ readDirs: [uploads.dir] });
@@ -217,37 +221,8 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
   const chatWindows = new ChatWindowState(emit);
   const secrets = new SecretStore(path.join(opts.dataDir, "secrets"));
   /** Keys that belong to this installation alone: never in a backup or the GitHub sync. */
-  const localSecret = (name: string) => name === SYNC_KEY_SECRET || name.startsWith(CREW_SECRET_PREFIX);
-  crew = new CrewService({
-    dir: path.join(opts.dataDir, "crew"),
-    secrets,
-    projects: () => projects.all(),
-    git,
-    sessions: {
-      get: (id) => (db.getSession(id) ? sessions.get(id) : null),
-      start: (projectId, prompt) => sessions.start({ projectId, prompt }),
-      busy: (projectId) => sessions.projectBusy(projectId),
-    },
-    avatar: async () => (await github.account())?.avatarUrl ?? null,
-    share: {
-      sessions: {
-        get: (id) => (db.getSession(id) ? sessions.get(id) : null),
-        recentEvents: (id, limit) => sessions.recentEvents(id, limit),
-        importCopy: (o) => sessions.importCopy(o),
-        appendMirror: (id, bodies) => sessions.appendMirror(id, bodies),
-        setMirrorLive: (id, live) => sessions.setMirrorLive(id, live),
-        endMirrors: () => sessions.endMirrors(),
-      },
-      snapshot: (dir, head) => worktrees.snapshot(dir, head),
-      worktree: (parent, branch, startAt) => worktrees.create(parent, branch, { startAt }),
-      git,
-      claudeDir: claudeHome(),
-      projects: () => projects.all(),
-    },
-    emit,
-    log: (m) => opts.log?.(m),
-  });
-  sessions.useCrew(crew);
+  const localSecret = (name: string) => name === SYNC_KEY_SECRET;
+  void removeCrewLeftovers(opts.dataDir, secrets);
   const folders = new ProjectFolders({
     db,
     git,
@@ -258,7 +233,6 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     claudeDir: claudeHome(),
     claudeJson: claudeJsonPath,
   });
-  void crew.start().catch((e: unknown) => opts.log?.(`Crew: ${e instanceof Error ? e.message : String(e)}`));
   let handlers: Handlers | null = null;
   phone = new PhoneService({
     rpc: (method, params) => {
@@ -356,7 +330,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     db,
     appVersion: process.env.FORGE_APP_VERSION ?? "dev",
     git,
-    // The sync key belongs to the sync password and crew keys to this installation, not to a backup.
+    // The sync key belongs to the sync password, not to a backup.
     secrets: {
       encrypted: () => Object.fromEntries(Object.entries(secrets.encrypted()).filter(([n]) => !localSecret(n))),
       restoreEncrypted: (files) => secrets.restoreEncrypted(files, Object.keys(secrets.encrypted()).filter(localSecret)),
@@ -500,7 +474,6 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     worktreeSetup,
     agentFinish,
     reports,
-    crew,
     devServers,
     devTools,
     testDb,
@@ -534,7 +507,6 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
       clearTimeout(timer);
       sessions.shutdown();
       tmpChatCleanup.stop();
-      crew?.stop();
       tokenMeter.stop();
       updates.stop();
       installs.stop();

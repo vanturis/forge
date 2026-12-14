@@ -2,7 +2,7 @@
 title: "Website und Statistik-Dienst services/stats (forge.vanturis.de: Landingpage auf /, Live Stats auf /stats, Coolify)"
 summary: "Next.js-Website in services/stats: Formensprache im Cento-Stil, neutrale Grautöne, sparsames Orange, Hero mit geneigtem App-Fenster (Vorgabe des Besitzers), Live Stats, Spenden-Dialog, Englisch/Deutsch, mobile Ansicht, Coolify, Stolperfallen."
 tags: ["stats","coolify","release","stolperfalle","i18n","ui"]
-updated: "2026-11-14T19:47:06.023Z"
+updated: "2026-12-14T14:23:12.867Z"
 ---
 
 # Website und Statistik-Dienst services/stats
@@ -10,12 +10,12 @@ updated: "2026-11-14T19:47:06.023Z"
 ## Was es ist
 `services/stats` ist ein eigenständiges Next.js-Projekt (App Router, pg, zod) für https://forge.vanturis.de. Es nimmt die Meldungen von `packages/sidecar/src/stats/usage-stats.ts` an (`USAGE_STATS_URL` in `packages/protocol/src/`) und zeigt die Summen. API, Payload und Coolify stehen in `services/stats/README.md`. Der Release-Workflow der App ignoriert `services/`.
 
-Seit 2026-10-22 läuft im selben Prozess auch der **Crew-Relay** unter `/crew` (Routen `src/app/crew/...`, Kern `src/lib/crew-relay.ts`, ohne Datenbank, nur im Speicher). Details im Eintrag zur Crew-Live-Zusammenarbeit.
+Der frühere Crew-Relay und die Seite `/crew` wurden am 2026-12-14 mit dem ganzen Crew-Feature entfernt (Wunsch des Besitzers, siehe ADR 0015).
 
 ## Deploy (Coolify)
 - Anwendung `forge` im Projekt `int/vanturis` (UUID `6rjkhd4z2psnitxmcc7h1yyl`), Build aus `vanturis/forge`, Branch **`dev`**, Basisordner `/services/stats`, Docker Compose. Kein automatisches Deploy beim Push.
 - Ablauf: `dev` pushen (Auto-Commit von FORGE pusht nicht immer: `git status -sb` prüfen), dann `mcp__coolify__deploy` mit der UUID, Dauer etwa eine Minute. Prüfen: `get_deployment` und `curl https://forge.vanturis.de/api/health`.
-- Nur auf ausdrücklichen Wunsch ausrollen. Ein Neustart trennt laufende Crews (Relay im Speicher).
+- Nur auf ausdrücklichen Wunsch ausrollen.
 
 ## Gestaltung
 Drei Schritte am 2026-11-14, alle auf Wunsch des Besitzers:
@@ -24,13 +24,13 @@ Drei Schritte am 2026-11-14, alle auf Wunsch des Besitzers:
 3. **Hero zurück in die alte Anordnung.** Der Zwischenstand (Titel links, Text und Buttons rechts daneben, darunter ein großes flaches App-Fenster auf einer „Bühne“) wurde klar abgelehnt: „Der Text über dem Download-Button sieht extrem fehlplatziert aus, mach die Platzierung wieder so ähnlich wie vorher, aber belass oben die Leiste. Das Bild ist viel zu groß, das soll auch wieder so ähnlich wie vorher und Parallaxe.“ Die schwebende Kopfzeile bleibt.
 
 ### Farben: neutrale Grautöne (dieselben Werte wie in der App)
-Tokens in `src/app/globals.css`: `--color-bg #111112`, `--color-backdrop #0b0b0c` (nur `/crew`), `--color-surface #19191a`, `-surface-2 #202022`, `-surface-3 #29292b`, `--color-border #2c2c2f`, `-border-strong #3f3f43`, `--color-fg #ececee`, `-fg-soft #adadb2`, `--color-muted #a3a3a8`, `--color-subtle #73737a`. Orange, Rot und Grün unverändert. Das frühere blaustichige Anthrazit (`#111418`, `#1a1e25`, `#e5e7eb` usw.) darf nirgends mehr auftauchen; `themeColor` in `layout.tsx`, `manifest.ts` und `scripts/og-images.mjs` tragen die Werte als Literal.
+Tokens in `src/app/globals.css`: `--color-bg #111112`, `--color-surface #19191a`, `-surface-2 #202022`, `-surface-3 #29292b`, `--color-border #2c2c2f`, `-border-strong #3f3f43`, `--color-fg #ececee`, `-fg-soft #adadb2`, `--color-muted #a3a3a8`, `--color-subtle #73737a`. Orange, Rot und Grün unverändert. Das frühere blaustichige Anthrazit (`#111418`, `#1a1e25`, `#e5e7eb` usw.) darf nirgends mehr auftauchen; `themeColor` in `layout.tsx`, `manifest.ts` und `scripts/og-images.mjs` tragen die Werte als Literal.
 
 ### Orange sparsam
 Orange nur für: die Primäraktion (Download, `.btn-primary`), das eine Akzentwort im Titel, kleine Icons und Daten (Sparklines, Diagramme, Balken). Keine orangefarbenen Flächen, Verläufe oder Glows als Dekoration.
 - `.icon-tile`: neutraler Kreis (`--color-surface-2` mit feinem Rahmen), Icon orange.
-- Aktiver Punkt der Kopfzeile, Tabs der Download-Seite und Tabs in `/crew`: neutrale Pill (`--color-surface-3`), nur das Icon orange. Die Crew-Liste in der Seitenleiste von `/crew` ist eine gefüllte orange Pill (wie die Hauptnavigation der App).
-- Badge „neueste“, Beitrittsanfrage und Zuständigen-Auswahl in `/crew`, Betrag im Spenden-Dialog: neutral. `.fc-forge-accent` (FORGE-Karten im Chat-Nachbau) neutral wie in der App.
+- Aktiver Punkt der Kopfzeile und Tabs der Download-Seite: neutrale Pill (`--color-surface-3`), nur das Icon orange.
+- Badge „neueste“ und Betrag im Spenden-Dialog: neutral.
 - `.btn-primary:disabled` ist eine neutrale Fläche. Badges unter dem Hero: feiner Rahmen, keine Füllung.
 
 ### Hintergrundbild
@@ -47,7 +47,7 @@ Orange nur für: die Primäraktion (Download, `.btn-primary`), das eine Akzentwo
 
 ## Landingpage (`landing.tsx`, `pages.css`)
 - **Hero zweispaltig** (`.hero-inner`, 0.88fr/1.12fr, vertikal mittig): links `.hero-text` mit Titel, Lead (max. 29rem), zwei Buttons und drei Fakten-Badges; rechts `.hero-shot` mit dem App-Fenster. Die Spalten sind an „Entwicklungszentrale“ gemessen (ein Wort, bricht nicht um): bei Textänderung bei 1100 und 1440 px prüfen. Bei 1440x900 sollen die Funktionskarten im ersten Bildschirm anfangen.
-- **App-Fenster:** nur der Screenshot im feinen Rahmen (er zeigt die eigene Titelleiste der App, deshalb keine nachgebaute Fensterleiste), geneigt mit `perspective(2000px) rotateY(-10deg) rotateX(2deg)` und folgt dem Mauszeiger um ±5°/±4° (`components/tilt.tsx` setzt `--tilt-x/-y`, nur `pointer: fine`, nicht bei reduced motion). Dahinter ein kaum sichtbares neutrales Licht (`.hero-shot::before`). Keine Bühne, kein Bild dahinter.
+- **App-Fenster:** nur der Screenshot im feinen Rahmen (er zeigt die eigene Titelleiste der App, deshalb keine nachgebaute Fensterleiste), geneigt mit `perspective(2000px) rotateY(-10deg) rotateX(2deg)` und folgt dem Mauszeiger (nur `pointer: fine`, nicht bei reduced motion). Dahinter ein kaum sichtbares neutrales Licht (`.hero-shot::before`). Keine Bühne, kein Bild dahinter.
 - Unter 1080px einspaltig, Fenster unter dem Text und flach (`transform: none`); bis 560px Titel `clamp(28px, 9vw, 42px)`.
 - Screenshot in vier Breiten (`app-{de,en}-{800,1200,1600,2400}.webp`), `sizes="(max-width: 1080px) 92vw, 660px"`. Neue Screenshots: alle vier Breiten und danach die OG-Bilder neu erzeugen (siehe Eintrag zum Branding).
 - Danach vier Funktionskarten (`Feature`), FAQ einspaltig (`.faq-item`, details/summary) und der Schlussblock mit Download und Live Stats (nutzt `download.title`, `download.lead`).
@@ -67,10 +67,6 @@ Herz im Icon-Kreis + Titel, ein Satz, Fläche „Bisher gespendet“, Buttons �
 - Skeletons: `StatsPage` mit `state: loading` nutzt dieselben Bausteine, dadurch gleiche Höhen. Platzhalter-Balken brauchen `.col-bar.skeleton-bar`/`.share-fill.skeleton-bar`, sonst gewinnt das Orange der Balken.
 - Daten: `history` (30 Tage); `versions`, `plans`, `platforms`, `languages` über aktive Installationen der letzten 30 Tage.
 
-## Crew im Browser (/crew), Gestaltung
-App-Ansicht statt Website: `crew.css` blendet per `body:has(.crew-page)` Kopf- und Fußzeile aus und setzt `--color-backdrop`. `components/crew-web/app.tsx` rendert `Shell`: Seitenleiste und Hauptfläche als zwei runde Flächen mit 10px Abstand. Unter 900px liegt die Seitenleiste oben. Leute, Chat und Aufgaben stehen ab 1280px nebeneinander, darunter Tabs. Die `.fc-*`-Regeln sind ein Nachbau des FORGE-Chats: nach einem Umbau des App-Chats dort nachziehen.
-- Zum Ansehen ohne zweite FORGE-Installation: eine temporäre Client-Seite, die einen `WebCrewRecord` in `localStorage` schreibt (`forge.crew.web` = Liste der IDs, `forge.crew.web.<id>` = Datensatz mit `membership: "member"`, Mitgliedern mit `presence`, `feed`, `tasks`, `requests`; `lastSeen` in der Zukunft hält Mitglieder online; Schlüssel dürfen Platzhalter sein) und nach `/crew` weiterleitet. Danach löschen.
-
 ## Erfasste Felder
 Meldung: Installations-ID, `appVersion`, `os`, Zähler (`COUNTER_KEYS` in `src/lib/report.ts`), `models`, `plan`, `language` (`^[a-z]{2}$`). Der Besitzer will alles Sinnvolle sehen, aber nichts, was Nutzer ausspäht (keine Inhalte, Namen, Pfade). Neues Feld: Checkliste im Eintrag zur anonymen Nutzungsstatistik. Ein alter Dienst ignoriert unbekannte Felder (zod strippt).
 
@@ -80,13 +76,13 @@ Meldung: Installations-ID, `appVersion`, `os`, Zähler (`COUNTER_KEYS` in `src/l
 - Jede angenommene Meldung schreibt `installs` und den UTC-Tag in `install_days` (FK mit CASCADE). Zuwachs pro Tag rechnet SQL (`historySql()`, LAG); der erste Stand einer Installation zählt nicht als Zuwachs. Test: `STATS_TEST_DATABASE_URL=... pnpm test`.
 
 ## Sprachen der Seite
-Sprach-URLs `/de` und `/en` (siehe Eintrag zur SEO der Website); `/download` und `/crew` haben keine Sprach-URL (`/de/download` ist 404). `LanguageSwitch` in der Fußzeile und in der Seitenleiste von `/crew`. Texte in `src/lib/messages.ts` (`de` ist Quelle des Typs: Funktionen mit Literal-Rückgabe brauchen `: string`, sonst passt `en` nicht).
+Sprach-URLs `/de` und `/en` (siehe Eintrag zur SEO der Website); `/download` hat keine Sprach-URL (`/de/download` ist 404). `LanguageSwitch` in der Fußzeile. Texte in `src/lib/messages.ts` (`de` ist Quelle des Typs: Funktionen mit Literal-Rückgabe brauchen `: string`, sonst passt `en` nicht).
 
 ## Stolperfallen
-- **Nicht im pnpm-Workspace**: `pnpm install --ignore-workspace --frozen-lockfile`, eigenes Lockfile (in einem frischen Agenten-Worktree fehlt `node_modules` der Website). ESLint ignoriert `services/`; Typprüfung mit `pnpm exec tsc --noEmit -p .` im Ordner. Vor dem ersten `next dev` oder `next build` meldet tsc fehlende Typen für Bild-Importe und `RouteContext`.
+- **Nicht im pnpm-Workspace**: `pnpm install --ignore-workspace --frozen-lockfile`, eigenes Lockfile (in einem frischen Agenten-Worktree fehlt `node_modules` der Website). Pakete mit `pnpm add/remove --ignore-workspace`. ESLint ignoriert `services/`; Typprüfung mit `pnpm typecheck` im Ordner. Meldet tsc `Cannot find name 'RouteContext'` (z. B. nach dem Löschen von Routen), erst `pnpm exec next typegen` ausführen.
 - **Kein `public/`-Ordner**: Bilder statisch importieren oder per relativer `url()` in globalem CSS.
 - Dev-Server: `DATABASE_URL=<Test-DB aus dev_environment> pnpm exec next dev -p 4100` im Hintergrund (die Test-DB vorher mit dev_control starten). Summen sind 5 Minuten im Prozess gecacht. Das Beenden der Shell beendet den Next-Prozess nicht; er hält Port 4100 weiter (Prozess mit `Get-NetTCPConnection -LocalPort 4100` finden und beenden, auch vor `pnpm build`).
-- **Vorschau-Browser: `http://localhost:4100`, nicht `127.0.0.1`.** Mit `127.0.0.1` hydriert die Seite im Dev-Modus nicht und `/crew` bleibt im Skeleton hängen.
+- **Vorschau-Browser: `http://localhost:4100`, nicht `127.0.0.1`.** Mit `127.0.0.1` hydriert die Seite im Dev-Modus nicht.
 - `/download` leitet Windows-Besucher direkt zur Setup-Datei auf GitHub um; die Vorschau lehnt das ab. Zum Ansehen `/download?os=windows` (oder `macos`, `linux`).
 - Lokale Demodaten: per Node-Skript mit `pg` **im Ordner services/stats** (Skript danach löschen) in `installs` (mit `models`, `plan`, `language`; `os` als `windows…`, `darwin…`, `linux…`) + `install_days` (Zähler aus `COUNTER_KEYS`, steigend über 30 Tage, ein Tag pro Zeile), IDs `00000000-0000-4000-8000-0000000000cN`; löschen mit `DELETE FROM installs WHERE install_id::text LIKE '00000000-0000-4000-8000-0000000000c%'`. Die Tabellen entstehen erst beim ersten Aufruf von `/stats`.
 - Bash-Heredocs verlieren Backslashes; Edit-Skripte, die Text mit `\n` suchen, scheitern an CRLF-Arbeitskopien: vorher normalisieren oder das Edit-Werkzeug nehmen.

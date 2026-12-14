@@ -50,54 +50,6 @@ export const GIT_ACTIONS = [
 ] as const;
 export type GitAction = (typeof GIT_ACTIONS)[number];
 export type TaskAction = "output" | "steps" | "stop" | "to_background" | "message";
-export const CREW_ACTIONS = [
-  "status",
-  "create",
-  "invite",
-  "message",
-  "task_add",
-  "task_take",
-  "task_done",
-  "task_release",
-  "task_update",
-  "task_remove",
-  "task_start",
-  "session_view",
-  "session_takeover",
-  "session_answer",
-  "respond",
-  "pull",
-  "settings",
-  "profile",
-  "leave",
-  "remove_member",
-] as const;
-export type CrewAction = (typeof CREW_ACTIONS)[number];
-export const CREW_ACCEPT_TASKS = ["auto", "ask", "off"] as const;
-export interface CrewOptions {
-  project?: string;
-  text?: string;
-  /** member name: recipient of a message, member to remove */
-  to?: string;
-  task?: string;
-  title?: string;
-  detail?: string;
-  note?: string;
-  assignee?: string;
-  /** name of whoever asks to join */
-  request?: string;
-  accept?: boolean;
-  /** crew name (create, settings) or own display name (profile) */
-  name?: string;
-  acceptTasks?: (typeof CREW_ACCEPT_TASKS)[number];
-  autoPull?: boolean;
-  /** session_view, session_takeover: title (or part of it) of the member's session */
-  session?: string;
-  /** session_answer: allow every later request of this crew without asking */
-  always?: boolean;
-  /** settings: what happens when others want one of our sessions */
-  shareSessions?: "ask" | "auto" | "off";
-}
 
 export interface GitOptions extends TargetOptions {
   message?: string;
@@ -443,8 +395,6 @@ export interface PhoneToolset {
   removeAgent(project: string, o?: TargetOptions & { deleteBranch?: boolean; force?: boolean }): Promise<string>;
   /** merges an agent's branch into the branch it started from, or discards it (worktree and branch go either way); review tells what it did */
   finishAgent(project: string, action: "merge" | "discard" | "review", o?: TargetOptions): Promise<string>;
-  /** crews: live collaboration with other FORGE installations on one project */
-  crew(action: CrewAction, o: CrewOptions): Promise<string>;
   projects(): Promise<string>;
   /** creates, imports, clones, removes or configures a project */
   project(project: string, action: ProjectAction, o?: ProjectOptions): Promise<string>;
@@ -831,47 +781,6 @@ const TOOL_DEFS: readonly ToolDef[] = [
       action: { type: "string", enum: ["review", "merge", "discard"] },
     },
     run: (t, a) => t.finishAgent(str(a.project), a.action === "discard" ? "discard" : a.action === "review" ? "review" : "merge", { session: opt(a.session) }),
-  },
-  {
-    name: "crew",
-    params: {
-      action: { type: "string", enum: CREW_ACTIONS },
-      project: { type: "string", optional: true },
-      text: { type: "string", optional: true },
-      to: { type: "string", optional: true },
-      task: { type: "string", optional: true },
-      title: { type: "string", optional: true },
-      detail: { type: "string", optional: true },
-      note: { type: "string", optional: true },
-      assignee: { type: "string", optional: true },
-      request: { type: "string", optional: true },
-      accept: { type: "boolean", optional: true },
-      name: { type: "string", optional: true },
-      accept_tasks: { type: "string", optional: true, enum: CREW_ACCEPT_TASKS },
-      auto_pull: { type: "boolean", optional: true },
-      session: { type: "string", optional: true },
-      always: { type: "boolean", optional: true },
-      share_sessions: { type: "string", optional: true, enum: ["ask", "auto", "off"] },
-    },
-    run: (t, a) =>
-      t.crew(pick(a.action, CREW_ACTIONS, "status"), {
-        session: opt(a.session),
-        always: optBool(a.always),
-        shareSessions: (["ask", "auto", "off"] as const).find((x) => x === a.share_sessions),
-        project: opt(a.project),
-        text: opt(a.text),
-        to: opt(a.to),
-        task: opt(a.task),
-        title: opt(a.title),
-        detail: opt(a.detail),
-        note: opt(a.note),
-        assignee: opt(a.assignee),
-        request: opt(a.request),
-        accept: optBool(a.accept),
-        name: opt(a.name),
-        acceptTasks: CREW_ACCEPT_TASKS.find((x) => x === a.accept_tasks),
-        autoPull: optBool(a.auto_pull),
-      }),
   },
   {
     name: "projects",

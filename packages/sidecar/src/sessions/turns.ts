@@ -15,7 +15,7 @@ export interface TurnHost {
   userMessage(sessionId: string, text: string, source?: MessageSource): void;
   /** stores what is too large for a message (long texts, big attachments) for Claude to read */
   spill: Spill;
-  /** a further note for Claude with the next message (news from the crew); null: none */
+  /** a further note for Claude with the next message (returned agents); null: none */
   note?: (sessionId: string) => string | null;
   /** where the other projects lie that the text mentions with "@Name"; null: it mentions none */
   mentions?: (sessionId: string, text: string) => string | null;
@@ -108,7 +108,7 @@ export class TurnDispatch {
   }
 
   /**
-   * Adds what auto-commit and auto-push did since Claude's last message (and news from the crew), as blocks before the text.
+   * Adds what auto-commit and auto-push did since Claude's last message, as blocks before the text.
    * Taken at delivery, after the post-turn work is done; the timeline keeps showing only the user's text.
    */
   withNote(sessionId: string, msg: OutgoingMessage): OutgoingMessage {

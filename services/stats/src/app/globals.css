@@ -6,8 +6,6 @@
  */
 :root {
   --color-bg: #111112;
-  /* window background of the crew app view (/crew), one step below --color-bg, as in the app */
-  --color-backdrop: #0b0b0c;
   --color-surface: #19191a;
   --color-surface-2: #202022;
   --color-surface-3: #29292b;

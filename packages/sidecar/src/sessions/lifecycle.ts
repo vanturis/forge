@@ -37,8 +37,6 @@ export interface LifecycleParts {
   catalog: RuntimeCatalog;
   /** FORGE tools and start context for a session's CLI */
   sessionTools?: (rec: SessionRecord) => { tools: SessionTool[]; context: string } | null;
-  /** context for Claude around its tool calls (see SessionSink.toolContext) */
-  toolContext?: (sessionId: string, phase: "pre" | "post", toolName: string, input: Record<string, unknown>) => string | null;
   /** something keeps CLI processes from starting right now (Claude Code is being updated): resolves when it is over; null when nothing does */
   startHold?: () => Promise<void> | null;
 }
@@ -59,7 +57,6 @@ export class SessionLifecycle {
   private readonly stream: SessionStream;
   private readonly catalog: RuntimeCatalog;
   private readonly sessionTools: LifecycleParts["sessionTools"];
-  private readonly toolContext: LifecycleParts["toolContext"];
   private readonly startHold: LifecycleParts["startHold"];
 
   constructor(
@@ -75,7 +72,6 @@ export class SessionLifecycle {
     this.stream = parts.stream;
     this.catalog = parts.catalog;
     this.sessionTools = parts.sessionTools;
-    this.toolContext = parts.toolContext;
     this.startHold = parts.startHold;
   }
 
@@ -324,7 +320,6 @@ export class SessionLifecycle {
       onApproval: (req, signal) => this.approvals.request(id, live, req, signal),
       onElicitation: (req, signal) => this.approvals.elicit(id, live, req, signal),
       preToolUse: (toolName, input, toolUseId) => this.approvals.guard(id, live, toolName, input, toolUseId),
-      ...(this.toolContext ? { toolContext: (phase: "pre" | "post", toolName: string, input: Record<string, unknown>) => this.toolContext!(id, phase, toolName, input) } : {}),
       onInterrupt: (info) => this.stream.interrupted(id, live, info),
       onEnd: (error) => this.onEnd(id, live, error),
     };
