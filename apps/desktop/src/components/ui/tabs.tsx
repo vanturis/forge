@@ -25,8 +25,7 @@ export function TabBar<V extends string>({
   children,
   size = "md",
   fit = false,
-  trailing,
-  reserve = 0,
+  labels = true,
 }: {
   value: V;
   onChange: (v: V) => void;
@@ -37,17 +36,13 @@ export function TabBar<V extends string>({
   size?: "md" | "lg";
   /**
    * The bar takes the free width of its row; when the labels do not fit, the tabs show only their
-   * icons and the label as tooltip. The caller puts no spacer next to it. "hug": the tray stays as wide
-   * as its tabs and only the room around it is the free width (the tools in the bar of a project).
+   * icons and the label as tooltip. The caller puts no spacer next to it.
    */
-  fit?: boolean | "hug";
-  /** With "hug": what follows the tray in the room it leaves (the session of the chat), and the width kept free for it. */
-  trailing?: ReactNode;
-  reserve?: number;
+  fit?: boolean;
+  /** false: every tab shows only its icon, the label is its tooltip (the tools in the bar of a project) */
+  labels?: boolean;
 }) {
   const list = useRef<HTMLDivElement>(null);
-  const room = useRef<HTMLDivElement>(null);
-  const hug = fit === "hug";
   const [bar, setBar] = useState<{ x: number; w: number } | null>(null);
   /** the first position is set without sliding in from the left */
   const [settled, setSettled] = useState(false);
@@ -62,8 +57,7 @@ export function TabBar<V extends string>({
     const measure = () => {
       if (fit) {
         if (!compactRef.current) fullWidth.current = contentWidth(el);
-        // Hugging, the tray is as wide as its tabs; the room is its wrapper, less the tray's padding and border.
-        const next = hug ? fullWidth.current + TRAY_CHROME + reserve > (room.current?.clientWidth ?? 0) : fullWidth.current > el.clientWidth;
+        const next = fullWidth.current > el.clientWidth;
         if (next !== compactRef.current) {
           compactRef.current = next;
           setCompact(next);
@@ -79,12 +73,11 @@ export function TabBar<V extends string>({
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    if (room.current) ro.observe(room.current);
     // With fit the bar keeps the width of its row, so a tab that grows later (the web font loads, a badge
     // appears) does not resize it, and the indicator would stay under the old position.
     for (const tab of Array.from(el.querySelectorAll('[role="tab"]'))) ro.observe(tab);
     return () => ro.disconnect();
-  }, [value, tabs, fit, hug, compact, reserve]);
+  }, [value, tabs, fit, compact]);
 
   useLayoutEffect(() => {
     if (!bar || settled) return;
@@ -92,12 +85,13 @@ export function TabBar<V extends string>({
     return () => cancelAnimationFrame(id);
   }, [bar, settled]);
 
-  const tray = (
+  return (
+    <T.Root value={value} onValueChange={(v) => onChange(v as V)} className="contents">
       <T.List
         ref={list}
         // One look for every tab row: a rounded tray, the active tab tinted orange.
         // 36px high with its border (34px with size md), the height of the controls next to it.
-        className={cn("relative flex items-center gap-0.5 rounded-md border border-border bg-surface-2/50 p-0.5 shadow-xs", fit && "overflow-hidden", fit && (hug ? "shrink-0" : "min-w-0 flex-1"), className)}
+        className={cn("relative flex items-center gap-0.5 rounded-md border border-border bg-surface-2/50 p-0.5 shadow-xs", fit && "min-w-0 flex-1 overflow-hidden", className)}
       >
         {tabs.map((t) => (
           <Fragment key={t.value}>
@@ -106,17 +100,18 @@ export function TabBar<V extends string>({
               // A clicked tab would keep the focus, and the next shortcut or a dialog closed with Escape
               // turns that into a visible focus ring. detail is 0 for clicks from the keyboard.
               onClick={(e) => e.detail > 0 && e.currentTarget.blur()}
-              title={compact || t.iconOnly ? t.label : undefined}
-              aria-label={compact || t.iconOnly ? t.label : undefined}
+              title={compact || !labels || t.iconOnly ? t.label : undefined}
+              aria-label={compact || !labels || t.iconOnly ? t.label : undefined}
               className={cn(
                 "group relative z-[1] inline-flex shrink-0 items-center whitespace-nowrap rounded-full text-muted transition-[color,transform] duration-120 hover:text-fg focus-visible:bg-surface-2 focus-visible:text-fg focus-visible:outline-none active:scale-[0.97] data-[state=active]:text-fg data-[state=active]:[&>svg]:text-accent",
                 "rounded-sm text-body",
                 size === "lg" ? "h-[30px] gap-2 px-3" : "h-7 gap-1.5 px-2.5",
+                !labels && "px-2.5",
                 t.onClose && "pr-1",
               )}
             >
               {t.icon}
-              {(compact || t.iconOnly) && t.icon ? null : size === "lg" ? (
+              {(compact || !labels || t.iconOnly) && t.icon ? null : size === "lg" ? (
                 // The active tab is bold; an invisible bold copy keeps the width, so the neighbours do not move.
                 <span className="inline-grid">
                   <span className="col-start-1 row-start-1 group-data-[state=active]:font-medium">{t.label}</span>
@@ -154,24 +149,9 @@ export function TabBar<V extends string>({
           />
         )}
       </T.List>
-  );
-  return (
-    <T.Root value={value} onValueChange={(v) => onChange(v as V)} className="contents">
-      {hug ? (
-        // Never narrower than its tabs as icons: what sits next to it gives way first.
-        <div ref={room} data-tab-room className="flex flex-1 items-center gap-1.5" style={{ minWidth: tabs.length * 42 + 6 + Math.round(reserve / 2) }}>
-          {tray}
-          {trailing}
-        </div>
-      ) : (
-        tray
-      )}
     </T.Root>
   );
 }
-
-/** padding and border of the tray on the right of its last tab */
-const TRAY_CHROME = 6;
 
 /** Right edge of the last entry: what the tabs need, also while they overflow the bar. */
 function contentWidth(list: HTMLElement): number {

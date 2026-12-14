@@ -43,7 +43,7 @@ export function SessionStatusText({ status, live, autoContinueAt }: { status: Se
   return (
     <span className="inline-flex items-center gap-1.5">
       <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", DOT[statusTone(status, live, autoContinueAt)], working && "animate-soft-pulse")} />
-      {sessionStatusLabel(status, live, autoContinueAt)}
+      <span data-status-label>{sessionStatusLabel(status, live, autoContinueAt)}</span>
     </span>
   );
 }

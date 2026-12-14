@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Archive, ChevronDown, ChevronRight, Hourglass, MessageSquarePlus, MoreHorizontal, NotebookText, Pin, PinOff, Plus, Power, ShieldAlert, SquareArrowOutDownLeft, SquareArrowOutUpRight, Terminal, Trash2 } from "lucide-react";
+import { Archive, ChevronDown, ChevronRight, FolderOpen, Hourglass, KeyRound, ListTodo, MessageSquarePlus, MoreHorizontal, NotebookText, Pin, PinOff, Plus, Power, ShieldAlert, SquareArrowOutDownLeft, SquareArrowOutUpRight, Terminal, Trash2 } from "lucide-react";
 import { isTmpChat, type ExternalSession, type Project, type Session } from "@forge/protocol";
 import { TempChatBadge } from "./TempChat";
 import { openChatWindow, reattachChatWindow } from "@/lib/chat-windows";
@@ -14,12 +14,12 @@ import { EXTERNAL_PREFIX, type SplitPane } from "@/stores/ui";
 import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, type MenuItem } from "@/components/ui/dropdown";
-import { Bar, BAR_CHIP } from "@/components/ui/bar";
+import { Bar, BAR_CHIP, BarNote } from "@/components/ui/bar";
 import { InBarSlot, useHasBarSlots } from "./bar-slots";
-import { Badge, Tooltip } from "@/components/ui/misc";
+import { Tooltip } from "@/components/ui/misc";
 import { ProjectIcon } from "@/components/projects/ProjectIcon";
 import { ChatWindowPinButton } from "@/components/layout/AlwaysOnTopButton";
-import { SessionStatusText } from "./SessionStatusBadge";
+import { sessionStatusLabel, SessionStatusText } from "./SessionStatusBadge";
 import { SummaryButton, SummaryDialog } from "./SummaryButton";
 import { CHAT_VIEWS, chatView, ChatViewToggle, setChatView } from "./chat-view";
 import { DeleteSessionDialog } from "./DeleteSessionDialog";
@@ -123,7 +123,7 @@ export function SessionBar({
           header={sessions.length || externals.length ? m.sessionsHeader : m.noSessions}
           trigger={
             <button
-              className={cn(BAR_CHIP, "min-w-16 max-w-72 shrink pr-2")}
+              className={cn(BAR_CHIP, "min-w-16 max-w-60 shrink pr-2")}
               aria-label={m.pickSession}
               title={title}
             >
@@ -154,44 +154,46 @@ export function SessionBar({
           ]}
         />
       )}
-      {/* State and marks give way before the title does: they are cut off at the end of the group. */}
-      <div className="flex min-w-0 shrink-[8] items-center gap-2 overflow-hidden">
+      {/* State and remarks are never cut off: a narrow bar keeps their dot and icons, the words go into the tooltips. */}
+      <div className="flex shrink-0 items-center gap-2.5">
         {session && (
-          <span className="shrink-0 whitespace-nowrap text-body text-muted">
+          <span
+            title={sessionStatusLabel(session.status, session.live, session.autoContinueAt)}
+            className="shrink-0 whitespace-nowrap text-body text-muted [&_[data-status-label]]:hidden @3xl:[&_[data-status-label]]:inline"
+          >
             <SessionStatusText status={session.status} live={session.live} autoContinueAt={session.autoContinueAt} />
           </span>
         )}
-        {session?.archived && (
-          <Badge>
-            <Archive className="h-3 w-3" /> {am.badge}
-          </Badge>
-        )}
+        {/* Remarks in the look of the state before them (BarNote), not as badges. */}
+        {session?.archived && <BarNote icon={<Archive />}>{am.badge}</BarNote>}
         {!!session?.background.length && (
           <Tooltip content={session.background.map((t) => t.description).join(", ")}>
             <span className="flex shrink-0">
-              <Badge tone="accent">
-                <Hourglass className="h-3 w-3" /> {m.background(session.background.length)}
-              </Badge>
+              <BarNote tone="accent" icon={<Hourglass className="animate-soft-pulse" />}>
+                {m.background(session.background.length)}
+              </BarNote>
             </span>
           </Tooltip>
         )}
-        {session?.permissionMode === "plan" && <Badge tone="accent">{m.planOnly}</Badge>}
+        {session?.permissionMode === "plan" && (
+          <BarNote tone="accent" icon={<ListTodo />}>
+            {m.planOnly}
+          </BarNote>
+        )}
         {session?.permissionMode === "bypassPermissions" && (
-          <Badge tone="danger">
-            <ShieldAlert className="h-3 w-3" /> Bypass
-          </Badge>
+          <BarNote tone="danger" icon={<ShieldAlert />}>
+            Bypass
+          </BarNote>
         )}
         {session?.apiKeySource && session.apiKeySource !== "none" && (
-          <Badge tone="warning" className="max-w-56 shrink truncate">
+          <BarNote tone="warning" icon={<KeyRound />} className="max-w-56" title={`Auth: ${session.apiKeySource}`}>
             Auth: {session.apiKeySource}
-          </Badge>
+          </BarNote>
         )}
         {session && session.cwd !== project.path && (
-          <span className="flex min-w-0 shrink" title={session.cwd}>
-            <Badge tone="warning" className="max-w-64 shrink truncate">
-              cwd: {session.cwd}
-            </Badge>
-          </span>
+          <BarNote tone="warning" icon={<FolderOpen />} className="max-w-64" title={`cwd: ${session.cwd}`}>
+            {session.cwd}
+          </BarNote>
         )}
       </div>
     </div>
@@ -235,9 +237,10 @@ export function SessionBar({
               items={moreItems}
             />
           )}
-          <Button size={compact ? "icon" : "md"} variant="primary" className={cn("ml-1 h-9", compact ? "w-9" : "gap-1.5 px-3.5")} aria-label={m.newSession} onClick={() => onSelect(null)} title={pane ? m.newInPane : m.newSessionTitle}>
+          <Button size={compact ? "icon" : "md"} variant="primary" className={cn("ml-1 h-9", compact ? "w-9" : "gap-1.5 px-2.5 @3xl:px-3.5")} aria-label={m.newSession} onClick={() => onSelect(null)} title={pane ? m.newInPane : m.newSessionTitle}>
             <Plus className="h-4 w-4" />
-            {!compact && m.new}
+            {/* Its word goes first when the bar gets narrow; the button itself always stays. */}
+            {!compact && <span className="hidden @3xl:inline">{m.new}</span>}
           </Button>
           <DeleteSessionDialog session={deleting} onClose={() => setDeleting(null)} />
           {session && <SummaryDialog key={session.id} sessionId={session.id} title={session.title} open={summary} onOpenChange={setSummary} />}
@@ -255,7 +258,7 @@ export function SessionBar({
       </>
     );
   return (
-    <Bar className="@container/sessionbar">
+    <Bar rule className="@container/sessionbar">
       {lead}
       <div className="flex-1" />
       {actions}

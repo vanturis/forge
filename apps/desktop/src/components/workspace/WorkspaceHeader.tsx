@@ -278,6 +278,18 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
   );
   const icon = temp ? <TempChatIcon size={26} className="rounded-md" /> : <ProjectIcon id={project.parentId ?? project.id} name={project.name} size={26} className="rounded-md" />;
 
+  const tools = (
+    [
+      { value: "chat", label: "Chat", icon: <MessageSquare className="h-4 w-4" /> },
+      { value: "agents", label: wv.tabAgents, icon: <Bot className="h-4 w-4" /> },
+      { value: "git", label: "Git", icon: <GitBranch className="h-4 w-4" />, badge: project.git?.changedCount ? <Badge tone="warning">{project.git.changedCount}</Badge> : undefined },
+      { value: "files", label: wv.tabFiles, icon: <FileText className="h-4 w-4" /> },
+      { value: "devtools", label: wv.tabDevTools, icon: <FlaskConical className="h-4 w-4" />, badge: <DevToolsBadge project={project} /> },
+      { value: "knowledge", label: wv.tabKnowledge, icon: <BookOpen className="h-4 w-4" /> },
+      { value: "settings", label: wv.tabSettings, icon: <Settings2 className="h-4 w-4" /> },
+    ] satisfies TabDef<WorkspaceTab>[]
+  ).filter((def) => visibleTabs.includes(def.value));
+
   // Only with a session behind it: another tool than the chat leaves the slot empty.
   const session = (
     <>
@@ -287,7 +299,7 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
   );
 
   return (
-    <Bar className="@container">
+    <Bar rule className="@container">
       <AreaGrip area={pane ? pane.id : MAIN_AREA} />
       {/* Project, then its tools, then the session of the chat: the tools keep their place whatever tool is open. */}
       <div className="flex min-w-0 shrink-0 items-center">
@@ -323,29 +335,29 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
         )}
       </div>
 
-      {toolsShown ? (
-        <TabBar<WorkspaceTab>
-          size="lg"
-          fit="hug"
-          trailing={session}
-          reserve={workspaceTab === "chat" ? 260 : 0}
-          value={workspaceTab}
-          onChange={setWorkspaceTab}
-          tabs={(
-            [
-              { value: "chat", label: "Chat", icon: <MessageSquare className="h-4 w-4" /> },
-              { value: "agents", label: wv.tabAgents, icon: <Bot className="h-4 w-4" /> },
-              { value: "git", label: "Git", icon: <GitBranch className="h-4 w-4" />, badge: project.git?.changedCount ? <Badge tone="warning">{project.git.changedCount}</Badge> : undefined },
-              { value: "files", label: wv.tabFiles, icon: <FileText className="h-4 w-4" /> },
-              { value: "devtools", label: wv.tabDevTools, icon: <FlaskConical className="h-4 w-4" />, badge: <DevToolsBadge project={project} /> },
-              { value: "knowledge", label: wv.tabKnowledge, icon: <BookOpen className="h-4 w-4" /> },
-              { value: "settings", label: wv.tabSettings, icon: <Settings2 className="h-4 w-4" />, iconOnly: true },
-            ] satisfies TabDef<WorkspaceTab>[]
-          ).filter((def) => visibleTabs.includes(def.value))}
-        />
-      ) : (
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">{session}</div>
+      {toolsShown && (
+        <>
+          {/* Icons only, the names are their tooltips: with labels the bar was too full next to a session (owner's wish). */}
+          <div className="hidden shrink-0 @3xl:flex">
+            <TabBar<WorkspaceTab> size="lg" labels={false} value={workspaceTab} onChange={setWorkspaceTab} tabs={tools} />
+          </div>
+          {/* A narrow bar (split view) has no room for the tray: the open tool as a chip with the others in its menu. */}
+          <div className="shrink-0 @3xl:hidden">
+            <DropdownMenu
+              align="start"
+              header={m.toolbar}
+              items={tools.map((tool) => ({ label: tool.label, icon: tool.icon, hint: tool.value === workspaceTab ? m.open : undefined, onSelect: () => setWorkspaceTab(tool.value) }))}
+              trigger={
+                <button className={cn(BAR_CHIP, "gap-1.5 px-2.5 [&>svg:first-child]:text-accent")} aria-label={m.toolbar} title={tools.find((tool) => tool.value === workspaceTab)?.label}>
+                  {tools.find((tool) => tool.value === workspaceTab)?.icon}
+                  <ChevronDown className="h-3.5 w-3.5 text-muted" />
+                </button>
+              }
+            />
+          </div>
+        </>
       )}
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">{session}</div>
 
       {!pane && split && (
         <Tooltip content={m.mainAreaTooltip}>

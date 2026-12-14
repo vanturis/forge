@@ -6,9 +6,9 @@ import { cn } from "@/lib/utils";
  * The head row of an area (open project, split pane, chat window, "Geteilte Ansicht"): one height and
  * one inset for all of them, so nothing jumps between views. Dragging it moves the window.
  */
-export function Bar({ className, children, ...rest }: HTMLAttributes<HTMLElement> & { children: ReactNode }) {
+export function Bar({ className, children, rule = false, ...rest }: HTMLAttributes<HTMLElement> & { children: ReactNode; /** a hairline below it that stops short of the edges (a line across the whole width looked dated): the bar of an area, with content right under it */ rule?: boolean }) {
   return (
-    <header {...windowDrag} {...rest} className={cn("relative flex h-13 shrink-0 select-none items-center gap-2 px-3.5", className)}>
+    <header {...windowDrag} {...rest} className={cn("relative flex h-13 shrink-0 select-none items-center gap-2 px-3.5", rule && "rule-b", className)}>
       {children}
     </header>
   );
@@ -30,6 +30,22 @@ export function SubBar({ className, children, ...rest }: HTMLAttributes<HTMLDivE
  */
 export const BAR_CHIP =
   "flex h-9 items-center gap-2 whitespace-nowrap rounded-md border border-border bg-surface-2/50 px-3 text-body font-medium shadow-xs transition-colors duration-120 hover:border-border-strong hover:bg-surface-3";
+
+const NOTE_TONE = { neutral: "text-muted", accent: "text-accent", warning: "text-warning", danger: "text-danger" } as const;
+
+/**
+ * A remark next to the state of what a Bar shows ("1 im Hintergrund", "Nur planen"): plain text with a
+ * coloured icon, like the state itself. No badge: a pill next to the 36px controls looked out of place.
+ * In a narrow bar only the icon stays and the text is its tooltip: nothing in a bar is ever cut off.
+ */
+export function BarNote({ tone = "neutral", icon, children, className, title }: { tone?: keyof typeof NOTE_TONE; icon: ReactNode; children: ReactNode; className?: string; title?: string }) {
+  return (
+    <span title={title ?? (typeof children === "string" ? children : undefined)} className={cn("inline-flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap text-body text-muted", className)}>
+      <span className={cn("flex shrink-0 [&>svg]:h-3.5 [&>svg]:w-3.5", NOTE_TONE[tone])}>{icon}</span>
+      <span className={cn("hidden min-w-0 truncate @5xl:inline", tone !== "neutral" && tone !== "accent" && NOTE_TONE[tone])}>{children}</span>
+    </span>
+  );
+}
 
 /** Thin vertical line between groups of controls in a Bar. */
 export function BarDivider() {
