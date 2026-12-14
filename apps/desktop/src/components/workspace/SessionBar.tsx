@@ -180,7 +180,8 @@ export function SessionBar({
             {m.planOnly}
           </BarNote>
         )}
-        {session?.permissionMode === "bypassPermissions" && (
+        {/* The profile chip next to it says "Autonom" already; only a session that bypasses against the project's profile is worth a remark. */}
+        {session?.permissionMode === "bypassPermissions" && project.profile !== "autonomous" && (
           <BarNote tone="danger" icon={<ShieldAlert />}>
             Bypass
           </BarNote>

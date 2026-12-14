@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useShallow } from "zustand/react/shallow";
 import { BookOpen, Bot, CalendarDays, ChevronDown, ChevronRight, Columns2, FileText, FlaskConical, FolderTree, GitBranch, GitMerge, LayoutGrid, Maximize2, MessageSquare, Settings2, SquareTerminal, Star, Tag, Wrench, X } from "lucide-react";
@@ -286,9 +286,13 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
       { value: "files", label: wv.tabFiles, icon: <FileText className="h-4 w-4" /> },
       { value: "devtools", label: wv.tabDevTools, icon: <FlaskConical className="h-4 w-4" />, badge: <DevToolsBadge project={project} /> },
       { value: "knowledge", label: wv.tabKnowledge, icon: <BookOpen className="h-4 w-4" /> },
-      { value: "settings", label: wv.tabSettings, icon: <Settings2 className="h-4 w-4" /> },
+      { value: "settings", label: wv.tabSettings, icon: <Settings2 className="h-4 w-4" />, iconOnly: true },
     ] satisfies TabDef<WorkspaceTab>[]
   ).filter((def) => visibleTabs.includes(def.value));
+
+  const room = useRef<HTMLDivElement>(null);
+  // What the names would add to the tray, rather too much than too little: 8px a letter plus the gap to the icon.
+  const labels = useToolLabels(room, tools.reduce((w, tool) => w + (tool.iconOnly ? 0 : tool.label.length * 8 + 10), 0));
 
   // Only with a session behind it: another tool than the chat leaves the slot empty.
   const session = (
@@ -337,9 +341,9 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
 
       {toolsShown && (
         <>
-          {/* Icons only, the names are their tooltips: with labels the bar was too full next to a session (owner's wish). */}
+          {/* Names next to the icons only while the bar keeps plenty of room after them (useToolLabels); else the names are tooltips. */}
           <div className="hidden shrink-0 @3xl:flex">
-            <TabBar<WorkspaceTab> size="lg" labels={false} value={workspaceTab} onChange={setWorkspaceTab} tabs={tools} />
+            <TabBar<WorkspaceTab> size="lg" labels={labels} value={workspaceTab} onChange={setWorkspaceTab} tabs={tools} />
           </div>
           {/* A narrow bar (split view) has no room for the tray: the open tool as a chip with the others in its menu. */}
           <div className="shrink-0 @3xl:hidden">
@@ -357,7 +361,9 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
           </div>
         </>
       )}
-      <div className="flex min-w-0 flex-1 items-center gap-1.5">{session}</div>
+      <div ref={room} className="flex min-w-0 flex-1 items-center gap-1.5">
+        {session}
+      </div>
 
       {!pane && split && (
         <Tooltip content={m.mainAreaTooltip}>
@@ -409,6 +415,45 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
       )}
     </Bar>
   );
+}
+
+/** Free width the bar must keep after the names of the tools came in, and below which they go again. */
+const LABELS_SHOW_ROOM = 260;
+const LABELS_KEEP_ROOM = 120;
+
+/**
+ * Whether the tools in the bar show their names: only while the room next to the session (`room`, the
+ * stretch between the session and the controls on the right) stays generous with them. The owner wants
+ * the names, but not at the price of a crowded bar. Decided with a session in the bar; another tool
+ * than the chat has none and keeps the last answer, so the tray does not change when the tool does.
+ */
+function useToolLabels(room: RefObject<HTMLDivElement | null>, labelWidth: number): boolean {
+  const [labels, setLabels] = useState(false);
+  useLayoutEffect(() => {
+    const el = room.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const lead = el.querySelector<HTMLElement>('[data-bar-slot="lead"] > *');
+      if (!lead) return;
+      const free = el.clientWidth - lead.offsetWidth;
+      setLabels((shown) => (shown ? free >= LABELS_KEEP_ROOM : free >= labelWidth + LABELS_SHOW_ROOM));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    // The session arrives through a portal and changes with its title and remarks.
+    const mo = new MutationObserver(() => {
+      const lead = el.querySelector<HTMLElement>('[data-bar-slot="lead"] > *');
+      if (lead) ro.observe(lead);
+      measure();
+    });
+    mo.observe(el, { childList: true, subtree: true });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [room, labelWidth]);
+  return labels;
 }
 
 /** Projects to pick for a split pane: favourites first, then the most recently opened. Agents come with their main project. */
