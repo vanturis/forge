@@ -48,4 +48,15 @@ describe("WorkingIndicator", () => {
     fireEvent.click(screen.getByText(t.chat.working.moreTasks(3)));
     expect(screen.getAllByText(/^Agent \d$/)).toHaveLength(6);
   });
+
+  it("never scrolls as a whole: a scroll bar flickered next to the turning mark", () => {
+    const { container } = render(
+      <TooltipProvider>
+        <WorkingIndicator startedAt={now} subagents={range(2).map(agent)} sessionId="s1" />
+      </TooltipProvider>,
+    );
+    const root = container.querySelector("[data-working-indicator]")!;
+    expect(root.className).not.toMatch(/overflow-(y-)?(auto|scroll)/);
+    expect(root.querySelector('[class*="overflow-y-auto"]')).toBeNull();
+  });
 });

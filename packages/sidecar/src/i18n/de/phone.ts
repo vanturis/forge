@@ -953,6 +953,7 @@ Sicherheit:
     projectDir: (dir: string) => `neue Projekte kommen nach ${dir}`,
     noProjectDir: "kein Ordner für neue Projekte",
     sounds: (v: boolean) => `Töne ${on(v)}`,
+    uiSounds: (v: boolean) => `Töne der Oberfläche ${on(v)}`,
     desktopNotifications: (v: boolean) => `Desktop-Benachrichtigungen ${on(v)}`,
     enterSends: "Enter sendet",
     enterNewLine: "Enter macht eine neue Zeile",

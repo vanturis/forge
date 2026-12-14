@@ -1,15 +1,19 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useShallow } from "zustand/react/shallow";
-import { Activity, Bot, FolderInput, FolderTree, GitCompare, BookOpen, FileText, FlaskConical, GitBranch, MessageSquare, Settings2 } from "lucide-react";
+import { Activity, FolderInput, FolderTree, GitCompare } from "lucide-react";
 import { isTmpChat } from "@forge/protocol";
 import { call, keys, useProject } from "@/lib/queries";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
-import { useUi, workspaceTabsFor, type WorkspaceTab } from "@/stores/ui";
+import { useUi } from "@/stores/ui";
 import { useProjectFolderDialogs } from "@/stores/project-folders";
 import { Badge, EmptyState, ErrorBanner } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
-import { TabBar, type TabDef } from "@/components/ui/tabs";
+import { TabBar } from "@/components/ui/tabs";
+import { BarSlotsProvider } from "@/components/workspace/bar-slots";
+import { hasTitleBar } from "@/lib/title-bar";
+import { useExitPresence } from "@/lib/timing-hooks";
+import { cn } from "@/lib/utils";
 import { ChatPanel, ChatPanelSkeleton } from "@/components/workspace/ChatPanel";
 import { SplitWorkspace } from "@/components/workspace/SplitView";
 import { useNarrow, useSplitActive, useWorkspaceTab, WorkspaceHeader } from "@/components/workspace/WorkspaceHeader";
@@ -23,10 +27,7 @@ import { FileTree } from "@/components/workspace/FileTree";
 import { BottomPanel } from "@/components/workspace/BottomPanel";
 import { DevToolsTab } from "@/components/devtools/DevToolsTab";
 import { KnowledgeTab } from "@/components/knowledge/KnowledgeTab";
-import { HeaderDivider } from "@/components/layout/Page";
 import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
-import { Collapse } from "@/components/ui/collapse";
-import { DevToolsBadge } from "@/components/devtools/DevToolsBadge";
 import { LocalOnlyBanner } from "@/components/settings/SyncLocalOnly";
 import { t } from "@/i18n";
 
@@ -71,117 +72,86 @@ function MainArea({ projectId }: { projectId: string }) {
 
 function Workspace({ projectId }: { projectId: string }) {
   const project = useProject(projectId).data!;
-  const { setWorkspaceTab, toolbarOpen, rightPanelOpen } = useUi(
-    useShallow((s) => ({
-      toolbarOpen: s.toolbarOpen,
-      setWorkspaceTab: s.setWorkspaceTab,
-      rightPanelOpen: s.rightPanelOpen,
-    })),
-  );
-  const visibleTabs = workspaceTabsFor(project);
+  const rightPanelOpen = useUi((s) => s.rightPanelOpen);
   const workspaceTab = useWorkspaceTab(project);
   const narrow = useNarrow();
   // A temporary chat is only the chat: no tab row, side or bottom panel.
   const temp = isTmpChat(project);
   const showRight = rightPanelOpen && !narrow && workspaceTab === "chat" && !temp;
+  const right = useExitPresence(showRight, 140);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <WorkspaceHeader projectId={projectId} />
+    <BarSlotsProvider>
+      <div className="flex h-full min-h-0 flex-col">
+        <WorkspaceHeader projectId={projectId} />
 
-      {!project.exists && (
-        <div className="px-4 pt-3">
-          <ErrorBanner
-            title={wv.folderMissingTitle}
-            action={
-              !project.parentId && (
-                <Button size="sm" onClick={() => useProjectFolderDialogs.getState().openRelocate(project)}>
-                  <FolderInput className="h-3.5 w-3.5" /> {t.projects.folders.relocate}
-                </Button>
-              )
-            }
-          >
-            {wv.folderMissingBody(project.path)}
-          </ErrorBanner>
-        </div>
-      )}
-      <LocalOnlyBanner projectId={projectId} />
-
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <Collapse open={toolbarOpen && !temp}>
-            <div className="flex shrink-0 items-center px-3">
-              <TabBar<WorkspaceTab>
-                size="lg"
-                fit
-                boxed
-                value={workspaceTab}
-                onChange={setWorkspaceTab}
-                tabs={(
-                  [
-                    { value: "chat", label: "Chat", icon: <MessageSquare className="h-4 w-4" /> },
-                    { value: "agents", label: wv.tabAgents, icon: <Bot className="h-4 w-4" /> },
-                    { value: "git", label: "Git", icon: <GitBranch className="h-4 w-4" />, badge: project.git?.changedCount ? <Badge tone="warning">{project.git.changedCount}</Badge> : undefined },
-                    { value: "files", label: wv.tabFiles, icon: <FileText className="h-4 w-4" /> },
-                    { value: "devtools", label: wv.tabDevTools, icon: <FlaskConical className="h-4 w-4" />, badge: <DevToolsBadge project={project} /> },
-                    { value: "knowledge", label: wv.tabKnowledge, icon: <BookOpen className="h-4 w-4" /> },
-                    { value: "settings", label: wv.tabSettings, icon: <Settings2 className="h-4 w-4" /> },
-                  ] satisfies TabDef<WorkspaceTab>[]
-                ).filter((def) => visibleTabs.includes(def.value))}
-              />
-            </div>
-          </Collapse>
-          <div key={workspaceTab} className="min-h-0 flex-1 animate-view-in">
-            {workspaceTab === "chat" &&
-              (project.exists ? <ChatPanel project={project} /> : <EmptyState title={wv.chatUnavailable}>{t.views.common.folderMissing}</EmptyState>)}
-            {workspaceTab === "agents" && <AgentsTab project={project} />}
-            {workspaceTab === "git" && <GitCenter project={project} />}
-            {workspaceTab === "files" && <FilesTab project={project} />}
-            {workspaceTab === "devtools" &&
-              (project.exists ? <DevToolsTab project={project} /> : <EmptyState title={wv.devToolsUnavailable}>{t.views.common.folderMissing}</EmptyState>)}
-            {workspaceTab === "knowledge" &&
-              (project.exists ? <KnowledgeTab project={project} /> : <EmptyState title={wv.knowledgeUnavailable}>{t.views.common.folderMissing}</EmptyState>)}
-            {workspaceTab === "settings" && <ProjectSettingsTab project={project} />}
+        {!project.exists && (
+          <div className="px-4 pt-1">
+            <ErrorBanner
+              title={wv.folderMissingTitle}
+              action={
+                !project.parentId && (
+                  <Button size="sm" onClick={() => useProjectFolderDialogs.getState().openRelocate(project)}>
+                    <FolderInput className="h-3.5 w-3.5" /> {t.projects.folders.relocate}
+                  </Button>
+                )
+              }
+            >
+              {wv.folderMissingBody(project.path)}
+            </ErrorBanner>
           </div>
-          {!temp && <BottomPanel project={project} />}
+        )}
+        <LocalOnlyBanner projectId={projectId} />
+
+        <div className="flex min-h-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div key={workspaceTab} className="min-h-0 flex-1 animate-view-in">
+              {workspaceTab === "chat" &&
+                (project.exists ? <ChatPanel project={project} /> : <EmptyState title={wv.chatUnavailable}>{t.views.common.folderMissing}</EmptyState>)}
+              {workspaceTab === "agents" && <AgentsTab project={project} />}
+              {workspaceTab === "git" && <GitCenter project={project} />}
+              {workspaceTab === "files" && <FilesTab project={project} />}
+              {workspaceTab === "devtools" &&
+                (project.exists ? <DevToolsTab project={project} /> : <EmptyState title={wv.devToolsUnavailable}>{t.views.common.folderMissing}</EmptyState>)}
+              {workspaceTab === "knowledge" &&
+                (project.exists ? <KnowledgeTab project={project} /> : <EmptyState title={wv.knowledgeUnavailable}>{t.views.common.folderMissing}</EmptyState>)}
+              {workspaceTab === "settings" && <ProjectSettingsTab project={project} />}
+            </div>
+            {!temp && <BottomPanel project={project} />}
+          </div>
+          {right.mounted && <RightPanel projectId={projectId} leaving={right.leaving} />}
         </div>
-        {showRight && <RightPanel projectId={projectId} />}
       </div>
-    </div>
+    </BarSlotsProvider>
   );
 }
 
-/** Header, tab row, content and side panel at the heights of Workspace, so nothing moves when the project arrives. */
+/** Bar, content and side panel at the heights of Workspace, so nothing moves when the project arrives. */
 function WorkspaceSkeleton() {
   const { workspaceTab, toolbarOpen, rightPanelOpen } = useUi(useShallow((s) => ({ workspaceTab: s.workspaceTab, toolbarOpen: s.toolbarOpen, rightPanelOpen: s.rightPanelOpen })));
   const narrow = useNarrow();
   const split = useSplitActive();
   const showRight = rightPanelOpen && !narrow && workspaceTab === "chat";
   const tab = (w: number, i: number) => (
-    <div key={i} className="flex h-12 items-center gap-2 px-3.5">
+    <div key={i} className="flex h-9 items-center gap-2 px-3">
       <Skeleton className="h-4 w-4 rounded-sm" />
-      <Skeleton className="h-3" style={{ width: w }} />
+      <Skeleton className="hidden h-3 2xl:block" style={{ width: w }} />
     </div>
   );
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-14 shrink-0 items-center gap-3 px-5">
-        <Skeleton className="h-6.5 w-6.5 rounded-lg" />
-        <Skeleton className="h-4 w-40" />
-        <Skeleton className="h-7 w-7" />
+      <div className="flex h-13 shrink-0 items-center gap-2 px-3.5">
+        <Skeleton className="ml-1 h-6.5 w-6.5 rounded-md" />
+        <Skeleton className="h-3.5 w-28" />
+        <Skeleton className="ml-3 h-8 w-44 rounded-lg" />
+        <Skeleton className="h-3 w-14" />
+        {toolbarOpen && <div className="ml-1 flex h-[46px] shrink-0 items-center gap-0.5 overflow-hidden rounded-xl border border-border bg-surface-2/50 px-1">{[32, 56, 24, 48, 56, 44].map(tab)}</div>}
         <div className="flex-1" />
-        {!split && (
-          <div className="flex items-center gap-0.5">
-            <Skeleton className="h-7 w-7" />
-            <Skeleton className="h-7 w-7" />
-            <Skeleton className="h-7 w-7" />
-          </div>
-        )}
-        {!split && <Skeleton className="h-7 w-7" />}
-        <Skeleton className="h-6 w-24" />
-        {!split && (
+        <Skeleton className="h-5 w-20" />
+        <Skeleton className="h-7 w-7" />
+        <Skeleton className="h-8 w-16" />
+        {!split && !hasTitleBar && (
           <>
-            <HeaderDivider />
             <Skeleton className="h-7 w-7" />
             <Skeleton className="h-7 w-7" />
           </>
@@ -189,7 +159,6 @@ function WorkspaceSkeleton() {
       </div>
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
-          {toolbarOpen && <div className="mx-3 flex h-[50px] shrink-0 items-center gap-1 overflow-hidden rounded-2xl border border-border bg-surface-2/50 px-1">{[32, 56, 24, 48, 56, 44, 40, 84].map(tab)}</div>}
           <div className="min-h-0 flex-1">{workspaceTab === "chat" ? <ChatPanelSkeleton /> : <ListSkeleton rows={8} className="p-5" />}</div>
         </div>
         {showRight && (
@@ -205,17 +174,16 @@ function WorkspaceSkeleton() {
 
 type RightTab = "files" | "git" | "activity";
 
-function RightPanel({ projectId }: { projectId: string }) {
+function RightPanel({ projectId, leaving = false }: { projectId: string; leaving?: boolean }) {
   const project = useProject(projectId).data!;
   const [chosen, setTab] = useState<RightTab>("files");
   const tab = chosen === "git" && !project.gitEnabled ? "files" : chosen;
   return (
-    <aside className="my-2.5 mr-2.5 flex w-100 shrink-0 animate-panel-in flex-col overflow-hidden rounded-xl border border-border bg-shell-side shadow-sm xl:w-110">
+    <aside className={cn("mb-2.5 mr-2.5 flex w-100 shrink-0 flex-col overflow-hidden rounded-xl border border-border bg-shell-side shadow-sm xl:w-110", leaving ? "pointer-events-none animate-panel-out" : "animate-panel-in")}>
       <div className="flex shrink-0 items-center p-2 pb-0">
         <TabBar<RightTab>
           size="md"
           fit
-          boxed
           value={tab}
           onChange={setTab}
           tabs={[

@@ -20,13 +20,14 @@ import { useSessionUsageDialog } from "@/stores/session-usage";
 import { isTmpChat, mentionable, mentionText } from "@forge/protocol";
 import { insertMentionSoon } from "@/lib/project-mention";
 import { ProjectIcon } from "@/components/projects/ProjectIcon";
+import { ACTIVE_TINT } from "@/components/ui/bar";
 import { TempChatIcon } from "@/components/workspace/TempChat";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { sessionStatusLabel } from "@/components/workspace/SessionStatusBadge";
 import { focusComposer, openChat } from "@/components/workspace/chat-slot";
 import { t } from "@/i18n";
 
-function dotClass(s: TabSession): string {
+export function sessionDotClass(s: TabSession): string {
   if (s.status === "waiting_approval") return "animate-soft-pulse bg-warning";
   if (s.status === "error") return "bg-danger";
   if (isWorking(s.status) || s.background.length > 0) return "animate-soft-pulse bg-accent";
@@ -104,7 +105,7 @@ export function SplitViewEntry() {
   return (
     <div
       className={cn(
-        "group/split mb-2 flex items-center rounded-lg border border-accent/30 transition-colors duration-120",
+        "group/split mb-2 flex items-center rounded-md border border-accent/30 transition-colors duration-120",
         onScreen ? "bg-surface-3 text-fg" : "text-muted hover:bg-surface-2 hover:text-fg",
       )}
     >
@@ -229,7 +230,7 @@ export function OpenSessions() {
         return (
           <div key={g.projectId} data-project-group={g.projectId} className="flex flex-col">
             <div
-              className={cn("group/project flex items-center rounded-lg", projectActive && !activeId && !showNew ? "bg-surface-3" : "hover:bg-surface-2")}
+              className={cn("group/project flex items-center rounded-md", projectActive && !activeId && !showNew ? "bg-surface-3" : "hover:bg-surface-2")}
               onContextMenu={contextItems(() => [
                 {
                   label: t.layout.openSessions.newSession,
@@ -264,7 +265,7 @@ export function OpenSessions() {
                 <span className="truncate">{g.projectName}</span>
                 {collapsed && g.tabs.length > 0 && (
                   <span className="flex shrink-0 items-center gap-1.5 text-caption tabular-nums text-subtle" aria-label={t.layout.openSessions.hiddenCount(g.tabs.length)}>
-                    {lead && <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", dotClass(lead))} />}
+                    {lead && <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", sessionDotClass(lead))} />}
                     {g.tabs.length}
                   </span>
                 )}
@@ -339,9 +340,9 @@ export function OpenSessions() {
                             : []),
                         ])}
                         className={cn(
-                          "group flex h-8 min-w-0 animate-fade-in items-center rounded-lg text-body transition-[color,background-color,opacity] duration-120",
+                          "group flex h-8 min-w-0 animate-fade-in items-center rounded-md text-body transition-[color,background-color,opacity] duration-120",
                           drag?.id === s.id && "opacity-50",
-                          active ? "bg-surface-3 text-fg" : attention ? "bg-warning-soft text-fg hover:bg-surface-2" : inPane ? "bg-surface-2 text-fg hover:bg-surface-3" : "text-muted hover:bg-surface-2 hover:text-fg",
+                          active ? ACTIVE_TINT : attention ? "bg-warning-soft text-fg hover:bg-surface-2" : inPane ? "bg-surface-2 text-fg hover:bg-surface-3" : "text-muted hover:bg-surface-2 hover:text-fg",
                         )}
                       >
                         <button
@@ -357,9 +358,9 @@ export function OpenSessions() {
                           onKeyDown={(e) => onTabKey(e, i)}
                           {...dragHandlers(s.id, title)}
                           title={t.layout.openSessions.tabTitle({ title, agentBranch: agent ? (agent.git?.branch ?? agentLabel(agent)) : null, status: statusText(s), live: s.live, inWindow, inPane, canSplit })}
-                          className="flex h-full min-w-0 flex-1 cursor-default items-center gap-2 rounded-lg pl-2 pr-1 text-left focus-visible:outline-offset-[-2px]"
+                          className="flex h-full min-w-0 flex-1 cursor-default items-center gap-2 rounded-md pl-2 pr-1 text-left focus-visible:outline-offset-[-2px]"
                         >
-                          <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", dotClass(s))} />
+                          <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", sessionDotClass(s))} />
                           {agent && <Bot aria-hidden className="h-3.5 w-3.5 shrink-0 text-accent" />}
                           {s.archived && <Archive aria-label={t.workspace.archive.badge} className="h-3.5 w-3.5 shrink-0 text-subtle" />}
                           <span className={cn("truncate", !s.live && "italic")}>{title}</span>
@@ -423,14 +424,14 @@ export function OpenSessions() {
                           data-pane-new-session
                           onClick={() => focusComposer({ pane })}
                           title={t.layout.openSessions.inSplit(label)}
-                          className="flex h-8 w-full min-w-0 animate-fade-in items-center gap-2 rounded-lg pl-2 pr-1 text-left text-body text-muted transition-colors duration-120 hover:bg-surface-2 hover:text-fg"
+                          className="flex h-8 w-full min-w-0 animate-fade-in items-center gap-2 rounded-md pl-2 pr-1 text-left text-body text-muted transition-colors duration-120 hover:bg-surface-2 hover:text-fg"
                         >
                           {icons}
                           <span className="truncate italic">{label}</span>
                           <Columns2 aria-hidden className="h-3 w-3 shrink-0 text-accent" />
                         </button>
                       ) : (
-                        <div data-new-session className="flex h-8 min-w-0 animate-fade-in items-center rounded-lg bg-surface-3 text-body text-fg">
+                        <div data-new-session className={cn("flex h-8 min-w-0 animate-fade-in items-center rounded-md text-body", ACTIVE_TINT)}>
                           <span aria-current="page" className="flex h-full min-w-0 flex-1 items-center gap-2 pl-2 pr-1" title={t.layout.openSessions.newSessionHint}>
                             {icons}
                             <span className="truncate italic">{label}</span>
@@ -450,7 +451,7 @@ export function OpenSessions() {
           <div
             aria-hidden
             style={{ left: drag.x + 12, top: drag.y + 8 }}
-            className="pointer-events-none fixed z-50 flex max-w-72 items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-body text-muted shadow-lg"
+            className="pointer-events-none fixed z-50 flex max-w-72 items-center gap-2 rounded-md border border-border bg-surface-2 px-3 py-1.5 text-body text-muted shadow-lg"
           >
             <SquareArrowOutUpRight className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{drag.label}</span>

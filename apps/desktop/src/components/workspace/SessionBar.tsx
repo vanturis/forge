@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Archive, ArchiveRestore, ChevronDown, History, Hourglass, MessageSquarePlus, Pin, PinOff, Power, ShieldAlert, SquareArrowOutDownLeft, SquareArrowOutUpRight, Terminal, Trash2 } from "lucide-react";
+import { Archive, ChevronDown, ChevronRight, Hourglass, MessageSquarePlus, MoreHorizontal, NotebookText, Pin, PinOff, Plus, Power, ShieldAlert, SquareArrowOutDownLeft, SquareArrowOutUpRight, Terminal, Trash2 } from "lucide-react";
 import { isTmpChat, type ExternalSession, type Project, type Session } from "@forge/protocol";
 import { TempChatBadge } from "./TempChat";
 import { openChatWindow, reattachChatWindow } from "@/lib/chat-windows";
@@ -7,24 +7,29 @@ import { contextItems } from "@/lib/context-menu";
 import { setChatWindowPin, useChatWindowPin } from "@/lib/window-options";
 import { call, useSessions } from "@/lib/queries";
 import { useSessionArchiveDialog } from "@/stores/session-archive";
-import { archiveMenuItems, archiveSession, canArchive, unarchiveSession } from "./session-archive";
+import { archiveMenuItems } from "./session-archive";
 import { errorMessage } from "@/lib/rpc";
 import { cn, relativeTime } from "@/lib/utils";
 import { EXTERNAL_PREFIX, type SplitPane } from "@/stores/ui";
 import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu } from "@/components/ui/dropdown";
+import { DropdownMenu, type MenuItem } from "@/components/ui/dropdown";
+import { Bar, BAR_CHIP } from "@/components/ui/bar";
+import { InBarSlot, useHasBarSlots } from "./bar-slots";
 import { Badge, Tooltip } from "@/components/ui/misc";
 import { ProjectIcon } from "@/components/projects/ProjectIcon";
 import { ChatWindowPinButton } from "@/components/layout/AlwaysOnTopButton";
-import { SessionStatusBadge } from "./SessionStatusBadge";
-import { SummaryButton } from "./SummaryButton";
-import { ChatViewToggle } from "./chat-view";
+import { SessionStatusText } from "./SessionStatusBadge";
+import { SummaryButton, SummaryDialog } from "./SummaryButton";
+import { CHAT_VIEWS, chatView, ChatViewToggle, setChatView } from "./chat-view";
 import { DeleteSessionDialog } from "./DeleteSessionDialog";
 import { useSplitLayout } from "./chat-slot";
 import { t } from "@/i18n";
 
-/** Header of the chat: session picker, status, and actions for the shown session. */
+/**
+ * The session of a chat in the bar above it: picker and state next to the project, the actions on the
+ * right. In a chat window, which has no such bar, it is a bar of its own.
+ */
 export function SessionBar({
   project,
   session,
@@ -59,7 +64,9 @@ export function SessionBar({
   const title = session?.title ?? (external ? external.summary : m.newSession);
   // Captured when the dialog opens: the shown session may change behind it (Strg+Tab, a notification).
   const [deleting, setDeleting] = useState<Session | null>(null);
+  const [summary, setSummary] = useState(false);
   const split = useSplitLayout();
+  const slotted = useHasBarSlots() && !detached;
   // Several chats side by side: buttons without labels, so the title keeps some room.
   const compact = !!pane || (split?.shown ?? 1) > 1;
   const taken = (id: string) => shownElsewhere?.has(id) ?? false;
@@ -83,23 +90,44 @@ export function SessionBar({
       ? [...archiveMenuItems(session), { label: m.deleteSession, icon: <Trash2 className="h-3.5 w-3.5" />, danger: true, onSelect: () => setDeleting(session) }]
       : [],
   );
-  return (
-    <div className="@container/sessionbar flex h-12 shrink-0 items-center gap-2 px-4 rule-b" onContextMenu={detached ? windowItems : sessionItems}>
+  const canStop = !!session?.live && (session.status === "idle" || session.status === "error");
+  const stopProcess = () => session && call("sessions.close", { sessionId: session.id }).catch((e: unknown) => toast.error(m.stopFailed, errorMessage(e)));
+  // What the row has no button for: the same entries as the right click, plus window and stop.
+  const viewMenu = { all: t.chat.view.menuAll, prompts: t.chat.view.menuPrompts, answers: t.chat.view.menuAnswers, files: t.chat.view.menuFiles };
+  const moreItems: MenuItem[] = session
+    ? [
+        // The views of the chat, for when the bar has no room for their switch.
+        ...CHAT_VIEWS.filter((v) => v.id !== chatView(session.id)).map((v) => ({ label: viewMenu[v.id], icon: <v.Icon className="h-3.5 w-3.5" />, onSelect: () => setChatView(session.id, v.id) })),
+        ...(!inChatWindow ? [{ label: m.openWindow, icon: <SquareArrowOutUpRight className="h-3.5 w-3.5" />, onSelect: () => void openChatWindow(project.id, session.id, session.title) }] : []),
+        ...(canStop ? [{ label: m.stopProcess, icon: <Power className="h-3.5 w-3.5" />, hint: session.background.length ? m.stopHintBackground : m.stopHint, onSelect: () => void stopProcess() }] : []),
+        { label: t.chat.summary.label, icon: <NotebookText className="h-3.5 w-3.5" />, onSelect: () => setSummary(true) },
+        ...archiveMenuItems(session),
+        { label: m.deleteSession, icon: <Trash2 className="h-3.5 w-3.5" />, danger: true, onSelect: () => setDeleting(session) },
+      ]
+    : [];
+
+  // Next to the project: which session this is and how it is doing.
+  const lead = (
+    <div className="flex min-w-0 animate-fade-in items-center gap-2.5" onContextMenu={detached ? windowItems : sessionItems}>
       {detached ? (
         // Shrinks before the badges next to it; the title gives way first, then the project name.
         <div className="flex min-w-8 items-center gap-2 overflow-hidden text-body" title={`${project.name} · ${title}`}>
-          <ProjectIcon id={project.parentId ?? project.id} name={project.name} size={20} className="shrink-0 rounded-md" />
+          <ProjectIcon id={project.parentId ?? project.id} name={project.name} size={22} className="shrink-0 rounded-md" />
           <span className="min-w-0 max-w-40 truncate text-muted">{project.name}</span>
-          <span className="min-w-0 shrink-[4] truncate">{title}</span>
+          <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0 text-subtle" />
+          <span className="min-w-0 shrink-[4] truncate font-medium">{title}</span>
         </div>
       ) : (
         <DropdownMenu
           align="start"
           header={sessions.length || externals.length ? m.sessionsHeader : m.noSessions}
           trigger={
-            <button className="flex h-8 min-w-0 max-w-105 items-center gap-2 rounded-full px-3 text-body hover:bg-surface-3" aria-label={m.pickSession}>
-              <History className="h-3.5 w-3.5 shrink-0 text-muted" />
-              <span className="truncate font-semibold">{title}</span>
+            <button
+              className={cn(BAR_CHIP, "min-w-16 max-w-72 shrink pr-2")}
+              aria-label={m.pickSession}
+              title={title}
+            >
+              <span className="truncate">{title}</span>
               <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted" />
             </button>
           }
@@ -126,59 +154,68 @@ export function SessionBar({
           ]}
         />
       )}
-      {session && <SessionStatusBadge status={session.status} live={session.live} autoContinueAt={session.autoContinueAt} />}
-      {session?.archived && (
-        <Badge>
-          <Archive className="h-3 w-3" /> {am.badge}
-        </Badge>
-      )}
-      {!!session?.background.length && (
-        <Tooltip content={session.background.map((t) => t.description).join(", ")}>
-          <span>
-            <Badge tone="accent">
-              <Hourglass className="h-3 w-3" /> {m.background(session.background.length)}
+      {/* State and marks give way before the title does: they are cut off at the end of the group. */}
+      <div className="flex min-w-0 shrink-[8] items-center gap-2 overflow-hidden">
+        {session && (
+          <span className="shrink-0 whitespace-nowrap text-body text-muted">
+            <SessionStatusText status={session.status} live={session.live} autoContinueAt={session.autoContinueAt} />
+          </span>
+        )}
+        {session?.archived && (
+          <Badge>
+            <Archive className="h-3 w-3" /> {am.badge}
+          </Badge>
+        )}
+        {!!session?.background.length && (
+          <Tooltip content={session.background.map((t) => t.description).join(", ")}>
+            <span className="flex shrink-0">
+              <Badge tone="accent">
+                <Hourglass className="h-3 w-3" /> {m.background(session.background.length)}
+              </Badge>
+            </span>
+          </Tooltip>
+        )}
+        {session?.permissionMode === "plan" && <Badge tone="accent">{m.planOnly}</Badge>}
+        {session?.permissionMode === "bypassPermissions" && (
+          <Badge tone="danger">
+            <ShieldAlert className="h-3 w-3" /> Bypass
+          </Badge>
+        )}
+        {session?.apiKeySource && session.apiKeySource !== "none" && (
+          <Badge tone="warning" className="max-w-56 shrink truncate">
+            Auth: {session.apiKeySource}
+          </Badge>
+        )}
+        {session && session.cwd !== project.path && (
+          <span className="flex min-w-0 shrink" title={session.cwd}>
+            <Badge tone="warning" className="max-w-64 shrink truncate">
+              cwd: {session.cwd}
             </Badge>
           </span>
-        </Tooltip>
-      )}
-      {session?.permissionMode === "plan" && <Badge tone="accent">{m.planOnly}</Badge>}
-      {session?.permissionMode === "bypassPermissions" && (
-        <Badge tone="danger">
-          <ShieldAlert className="h-3 w-3" /> Bypass
-        </Badge>
-      )}
-      <div className="flex-1" />
+        )}
+      </div>
+    </div>
+  );
+
+  // On the right: what can be done with the session, and the way to a new one.
+  const actions = (
+    <div className="flex shrink-0 animate-fade-in items-center gap-1">
       {isTmpChat(project) && <TempChatBadge compact={compact} />}
-      {session?.apiKeySource && session.apiKeySource !== "none" && (
-        <Badge tone="warning" className="max-w-56 truncate">
-          Auth: {session.apiKeySource}
-        </Badge>
+      {session && (
+        // In the bar of an area the switch shows only with room to spare; the menu next to it has the views too.
+        <div className={slotted ? "hidden @[96rem]:flex" : "flex"}>
+          <ChatViewToggle sessionId={session.id} compact={compact || slotted} />
+        </div>
       )}
-      {session && session.cwd !== project.path && (
-        <Badge tone="warning" className="max-w-64 truncate">
-          cwd: {session.cwd}
-        </Badge>
-      )}
-      {session && <ChatViewToggle sessionId={session.id} compact={compact} />}
-      {session && <SummaryButton sessionId={session.id} title={session.title} size="icon-sm" />}
-      {session?.live && (session.status === "idle" || session.status === "error") && (
-        <Button
-          size={compact ? "icon-sm" : "sm"}
-          variant="ghost"
-          aria-label={m.stop}
-          title={
-            session.background.length
-              ? m.stopTitleBackground
-              : m.stopTitle
-          }
-          onClick={() => call("sessions.close", { sessionId: session.id }).catch((e: unknown) => toast.error(m.stopFailed, errorMessage(e)))}
-        >
-          <Power className="h-3.5 w-3.5" />
-          {!compact && ` ${m.stop}`}
-        </Button>
-      )}
+      {/* Only a chat window shows the summary as a button; in the bar of an area it sits in the menu (owner's wish). */}
+      {session && detached && <SummaryButton sessionId={session.id} title={session.title} size="icon" />}
       {detached ? (
         <>
+          {canStop && (
+            <Button size="icon-sm" variant="ghost" aria-label={m.stop} title={session?.background.length ? m.stopTitleBackground : m.stopTitle} onClick={() => void stopProcess()}>
+              <Power className="h-3.5 w-3.5" />
+            </Button>
+          )}
           <ChatWindowPinButton />
           <Button size="sm" variant="ghost" onClick={() => void reattachChatWindow()} title={m.recallTitle} aria-label={m.recall}>
             <SquareArrowOutDownLeft className="h-3.5 w-3.5" />
@@ -187,42 +224,41 @@ export function SessionBar({
         </>
       ) : (
         <>
-          {session && !inChatWindow && (
-            <Tooltip content={m.openWindow}>
-              <Button size="icon-sm" variant="ghost" aria-label={m.openWindow} onClick={() => void openChatWindow(project.id, session.id, session.title)}>
-                <SquareArrowOutUpRight className="h-3.5 w-3.5" />
-              </Button>
-            </Tooltip>
-          )}
-          {session?.archived && (
-            <Tooltip content={am.restore}>
-              <Button size="icon-sm" variant="ghost" aria-label={am.restore} onClick={() => void unarchiveSession(session)}>
-                <ArchiveRestore className="h-3.5 w-3.5" />
-              </Button>
-            </Tooltip>
-          )}
-          {session && canArchive(session) && (
-            <Tooltip content={am.archiveHint}>
-              <Button size="icon-sm" variant="ghost" aria-label={am.archiveSession} onClick={() => void archiveSession(session)}>
-                <Archive className="h-3.5 w-3.5" />
-              </Button>
-            </Tooltip>
-          )}
           {session && (
-            <Tooltip content={m.deleteSession}>
-              <Button size="icon-sm" variant="ghost" aria-label={m.deleteSession} className="hover:text-danger" onClick={() => setDeleting(session)}>
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-            </Tooltip>
+            <DropdownMenu
+              header={title}
+              trigger={
+                <Button size="icon" variant="ghost" aria-label={m.more} title={m.more}>
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              }
+              items={moreItems}
+            />
           )}
-          <Button size={compact ? "icon-sm" : "sm"} variant="outline" aria-label={m.newSession} onClick={() => onSelect(null)} title={pane ? m.newInPane : m.newSessionTitle}>
-            <MessageSquarePlus className="h-3.5 w-3.5" />
-            {!compact && ` ${m.new}`}
+          <Button size={compact ? "icon" : "md"} variant="primary" className={cn("ml-1 h-9", compact ? "w-9" : "gap-1.5 px-3.5")} aria-label={m.newSession} onClick={() => onSelect(null)} title={pane ? m.newInPane : m.newSessionTitle}>
+            <Plus className="h-4 w-4" />
+            {!compact && m.new}
           </Button>
           <DeleteSessionDialog session={deleting} onClose={() => setDeleting(null)} />
+          {session && <SummaryDialog key={session.id} sessionId={session.id} title={session.title} open={summary} onOpenChange={setSummary} />}
         </>
       )}
     </div>
   );
-}
 
+  // Under the bar of a project or a split pane the parts go up into it; a chat window has no such bar.
+  if (slotted)
+    return (
+      <>
+        <InBarSlot name="lead">{lead}</InBarSlot>
+        <InBarSlot name="actions">{actions}</InBarSlot>
+      </>
+    );
+  return (
+    <Bar className="@container/sessionbar">
+      {lead}
+      <div className="flex-1" />
+      {actions}
+    </Bar>
+  );
+}

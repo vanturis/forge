@@ -4,6 +4,7 @@ import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { cardKey, useCardState, useCardStore } from "@/stores/card-state";
 import { Tooltip } from "@/components/ui/misc";
+import { ACTIVE_TINT } from "@/components/ui/bar";
 import type { ChatItem } from "./chat-items";
 
 /** What the chat shows: everything, only the user's prompts, only Claude's answers (text, no tools), or the file edited last. */
@@ -66,7 +67,8 @@ const EMPTY: ReadonlySet<string> = new Set();
 export function ChatViewToggle({ sessionId, compact }: { sessionId: string; compact: boolean }) {
   const [view, setView] = useChatView(sessionId);
   return (
-    <div role="radiogroup" aria-label={t.chat.view.group} className="flex shrink-0 items-center rounded-full border border-border bg-surface-2/50 p-0.5">
+    // The tray of the tab rows (TabBar), as a radio group: the choice filters the chat, it does not switch a panel.
+    <div role="radiogroup" aria-label={t.chat.view.group} className="flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-surface-2/50 p-0.5 shadow-xs">
       {CHAT_VIEWS.map((v) => (
         <Tooltip key={v.id} content={v.title}>
           <button
@@ -76,8 +78,8 @@ export function ChatViewToggle({ sessionId, compact }: { sessionId: string; comp
             aria-label={v.label}
             onClick={() => setView(v.id)}
             className={cn(
-              "flex h-7 items-center gap-1.5 rounded-full px-2.5 text-small transition-colors",
-              view === v.id ? "bg-surface-3 text-fg" : "text-muted hover:text-fg",
+              "flex h-[30px] min-w-[30px] items-center justify-center gap-1.5 rounded-sm px-2 text-body transition-colors duration-120",
+              view === v.id ? cn(ACTIVE_TINT, "[&>svg]:text-accent") : "text-muted hover:text-fg",
             )}
           >
             <v.Icon className="h-3.5 w-3.5" />

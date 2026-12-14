@@ -180,7 +180,7 @@ export function LabelWithDescription({ description, children, className }: { des
 
 export function EmptyState({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+    <div className="stagger flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
       {icon && (
         <IconTile size="lg" className="mb-1 [&>svg]:h-6 [&>svg]:w-6">
           {icon}

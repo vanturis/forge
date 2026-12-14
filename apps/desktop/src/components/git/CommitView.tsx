@@ -145,7 +145,7 @@ export function CommitView({
       ) : (
         details.isLoading && (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-bg">
-            <div className="h-9 shrink-0 rule-b bg-surface" />
+            <div className="h-10 shrink-0 rule-b bg-surface" />
             <CodeSkeleton lines={14} label={t.git.common.loadingDiff} />
           </div>
         )
@@ -252,7 +252,7 @@ export function CommitViewSkeleton() {
         </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-bg">
-        <div className="h-9 shrink-0 rule-b bg-surface" />
+        <div className="h-10 shrink-0 rule-b bg-surface" />
         <CodeSkeleton lines={12} />
       </div>
     </SkeletonRegion>

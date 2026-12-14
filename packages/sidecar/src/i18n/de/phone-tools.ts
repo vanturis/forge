@@ -268,6 +268,7 @@ export const phoneTools = {
       default_profile: "Profil neuer Projekte",
       default_project_dir: "Ordner, in dem neue Projekte angelegt werden",
       sounds: "Töne",
+      ui_sounds: "Töne der Oberfläche: leise Klicks beim Wechseln, Ein- und Ausklappen und Senden",
       desktop_notifications: "Benachrichtigungen von Windows",
       enter_to_send: "Enter sendet die Nachricht",
       inline_images: "Bilder aus Tool-Ergebnissen (z. B. gelesene PNGs, Screenshots) direkt im Chat zeigen",

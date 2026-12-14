@@ -103,7 +103,7 @@ function FileViewer({ project, path }: { project: Project; path: string }) {
   const reveal = () => void revealInProject(project.path, path);
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-8 shrink-0 items-center gap-2 rule-b pl-3 pr-1">
+      <div className="flex h-10 shrink-0 items-center gap-2 rule-b pl-3 pr-1">
         <span className="min-w-0 flex-1 truncate font-mono text-small text-muted">{path}</span>
         {isSvg && (
           <Button size="sm" variant="ghost" className="h-6 px-2 text-small" onClick={() => setSvgCode(!svgCode)} aria-pressed={svgCode}>

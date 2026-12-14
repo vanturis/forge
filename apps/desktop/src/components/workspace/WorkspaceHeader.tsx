@@ -1,31 +1,36 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useShallow } from "zustand/react/shallow";
-import { Bot, ChevronDown, Columns2, FolderTree, GitMerge, GripHorizontal, LayoutGrid, Maximize2, SquareTerminal, Star, Tag, Wrench, X } from "lucide-react";
+import { BookOpen, Bot, CalendarDays, ChevronDown, ChevronRight, Columns2, FileText, FlaskConical, FolderTree, GitBranch, GitMerge, LayoutGrid, Maximize2, MessageSquare, Settings2, SquareTerminal, Star, Tag, Wrench, X } from "lucide-react";
 import { isTmpChat, type ProfileId } from "@forge/protocol";
 import { TempChatIcon } from "./TempChat";
 import { call, keys, useProject, useProjects } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { agentLabel } from "@/lib/project-tree";
 import { cn, shortPath } from "@/lib/utils";
-import { MAIN_AREA, useUi, workspaceTabsFor, type SplitPane, type WorkspaceTab } from "@/stores/ui";
+import { MAIN_AREA, SIDEBAR_RAIL_WIDTH, SIDEBAR_WIDTH, useUi, workspaceTabsFor, type SplitPane, type WorkspaceTab } from "@/stores/ui";
 import { useAgentReview } from "@/stores/agent-review";
 import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu } from "@/components/ui/dropdown";
+import { DropdownMenu, type MenuItem } from "@/components/ui/dropdown";
+import { Bar, BAR_CHIP, BarDivider } from "@/components/ui/bar";
+import { TabBar, type TabDef } from "@/components/ui/tabs";
+import { contextItems } from "@/lib/context-menu";
+import { DevToolsBadge } from "@/components/devtools/DevToolsBadge";
+import { BarSlot } from "./bar-slots";
 import { Badge, Tooltip } from "@/components/ui/misc";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProjectIcon } from "@/components/projects/ProjectIcon";
-import { PROFILE_IDS, PROFILE_INFO, ProfileBadge, ProfileIcon, useAutoModeOffered } from "@/components/projects/ProfileBadge";
-import { tagLabel } from "@/components/workspace/ProjectSettingsTab";
+import { PROFILE_IDS, PROFILE_INFO, ProfileIcon, useAutoModeOffered } from "@/components/projects/ProfileBadge";
 import { RemoteControlButton } from "@/components/workspace/RemoteControl";
 import { InTitleBar } from "@/components/layout/TitleBar";
-import { hasTitleBar, windowDrag } from "@/lib/title-bar";
-import { AppButtons, HeaderDivider } from "@/components/layout/Page";
+import { hasTitleBar } from "@/lib/title-bar";
+import { AppButtons } from "@/components/layout/Page";
 import { useSplitLayout } from "./chat-slot";
 import { t } from "@/i18n";
 
 const m = t.workspace.header;
+const wv = t.views.workspace;
 
 /** The tab is stored for the whole app, not per project: a project without git shows the chat instead of Agenten or Git. */
 export function useWorkspaceTab(project: { gitEnabled: boolean }): WorkspaceTab {
@@ -39,13 +44,15 @@ const NARROW_WIDTH = 1024;
 /** Whether the main area is too narrow for the right sidebar; measured by the split view, the window as a fallback. */
 export function useNarrow() {
   const mainWidth = useSplitLayout()?.mainWidth ?? null;
-  // The sidebar of the app takes 256px of the window.
-  const [windowNarrow, setWindowNarrow] = useState(() => window.innerWidth - 256 < NARROW_WIDTH);
+  // The sidebar of the app takes its width of the window, less when it is folded to the rail.
+  const sidebar = useUi((s) => (s.sidebarCollapsed ? SIDEBAR_RAIL_WIDTH : SIDEBAR_WIDTH));
+  const [windowNarrow, setWindowNarrow] = useState(() => window.innerWidth - sidebar < NARROW_WIDTH);
   useEffect(() => {
-    const onResize = () => setWindowNarrow(window.innerWidth - 256 < NARROW_WIDTH);
+    const onResize = () => setWindowNarrow(window.innerWidth - sidebar < NARROW_WIDTH);
+    onResize();
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, []);
+  }, [sidebar]);
   return mainWidth !== null ? mainWidth < NARROW_WIDTH : windowNarrow;
 }
 
@@ -138,9 +145,10 @@ export function AreaGrip({ area }: { area: string }) {
       aria-label={m.moveArea}
       title={m.moveAreaTitle}
       onPointerDown={(e) => split.startAreaDrag(area, e)}
-      className="absolute left-1/2 top-0 z-10 flex h-3.5 w-12 -translate-x-1/2 cursor-grab items-center justify-center rounded-b-md text-subtle transition-colors duration-120 hover:bg-surface-3 hover:text-fg active:cursor-grabbing"
+      // A slim handle in the gap above the controls of the bar, so it never lies over them.
+      className="group/grip absolute left-1/2 top-0 z-10 flex h-2 w-14 -translate-x-1/2 cursor-grab items-center justify-center active:cursor-grabbing"
     >
-      <GripHorizontal className="h-3.5 w-3.5" />
+      <span className="h-1 w-8 rounded-full bg-border-strong transition-[background-color,width] duration-120 group-hover/grip:w-12 group-hover/grip:bg-muted" />
     </button>
   );
 }
@@ -159,7 +167,7 @@ export function SplitControlBar({ projectId }: { projectId: string }) {
   const shown = useSplitLayout()?.shown ?? 1;
   const closeAll = useUi((s) => s.closeSplitPanes);
   return (
-    <div {...windowDrag} className="flex h-14 shrink-0 animate-fade-in select-none items-center gap-3 px-5">
+    <Bar className="animate-fade-in gap-3 pl-5">
       <LayoutGrid className="h-4 w-4 shrink-0 text-muted" />
       <span className="min-w-0 truncate text-body font-semibold">{m.splitView}</span>
       <span className="hidden shrink-0 text-small text-subtle md:inline">{m.areas(shown)}</span>
@@ -182,23 +190,29 @@ export function SplitControlBar({ projectId }: { projectId: string }) {
         </div>
       )}
       <AppButtons divider />
-    </div>
+    </Bar>
   );
 }
 
 /**
- * Head of a project area: icon, name, favourite, tags, permission profile. The main area also carries
- * the layout switches and the app-wide buttons (in the split view the SplitControlBar does); a split
- * pane instead a project switch, "Zum Hauptbereich" and close.
+ * The one bar of a project area: project, then the session with its state (filled in by the chat below,
+ * see bar-slots), the project's tools as tabs, the session's actions and the permission profile. The main
+ * area also carries the layout switches and the app-wide buttons (in the title bar where FORGE draws
+ * one); a split pane instead a project switch, "Zum Hauptbereich" and close.
  */
 export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?: SplitPane }) {
   const project = useProject(projectId).data!;
   const qc = useQueryClient();
   const openProjectSettings = useUi((s) => s.openProjectSettings);
+  const openReport = useUi((s) => s.openReport);
+  const setWorkspaceTab = useUi((s) => s.setWorkspaceTab);
   const split = useSplitActive();
   const controls = !pane && !split;
-  // Without the tab tray below it (hidden, a split pane, a temporary chat) the header needs its own divider.
-  const toolbarShown = useUi((s) => s.toolbarOpen) && !pane && !isTmpChat(project);
+  const temp = isTmpChat(project);
+  // The tools belong to the main area; a temporary chat is only the chat.
+  const toolsShown = useUi((s) => s.toolbarOpen) && !pane && !temp;
+  const workspaceTab = useWorkspaceTab(project);
+  const visibleTabs = workspaceTabsFor(project);
 
   const sandboxOnly = project.tags.includes("sandbox-only");
   const autoOffered = useAutoModeOffered();
@@ -232,123 +246,156 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
     }
   };
 
+  // The project settings are a tab of the main area.
+  const toMain = () => pane && useUi.getState().promoteSplitPane(pane.id);
+  const projectItems = (): MenuItem[] => [
+    { label: project.favorite ? m.unfavorite : m.favoriteTitle, icon: <Star className={cn("h-3.5 w-3.5", project.favorite && "fill-warning text-warning")} />, onSelect: () => void toggleFavorite() },
+    {
+      label: m.tagsMenu,
+      hint: project.tags.length ? m.tagCount(project.tags.length) : undefined,
+      icon: <Tag className="h-3.5 w-3.5" />,
+      onSelect: () => {
+        toMain();
+        openProjectSettings("automation");
+      },
+    },
+    {
+      label: m.projectSettings,
+      icon: <Settings2 className="h-3.5 w-3.5" />,
+      onSelect: () => {
+        toMain();
+        setWorkspaceTab("settings");
+      },
+    },
+    { label: t.layout.openSessions.dailyReport, icon: <CalendarDays className="h-3.5 w-3.5" />, onSelect: () => openReport(project.parentId ?? project.id) },
+  ];
+
   const name = (
-    <h1 className="-mr-1.5 min-w-0 truncate text-title font-semibold tracking-tight" title={`${project.name}\n${shortPath(project.path, 4)}`}>
+    // Next to the tools a narrow bar (split view) keeps only the project's icon.
+    <span role="heading" aria-level={1} className={cn("min-w-0 max-w-52 truncate text-ui font-semibold tracking-tight", toolsShown && "hidden @3xl:inline")} title={`${project.name}\n${shortPath(project.path, 4)}`}>
       {project.name}
-    </h1>
+    </span>
+  );
+  const icon = temp ? <TempChatIcon size={26} className="rounded-md" /> : <ProjectIcon id={project.parentId ?? project.id} name={project.name} size={26} className="rounded-md" />;
+
+  // Only with a session behind it: another tool than the chat leaves the slot empty.
+  const session = (
+    <>
+      <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0 text-subtle [&:has(+[data-bar-slot]:empty)]:hidden" />
+      <BarSlot name="lead" />
+    </>
   );
 
-  // A temporary chat has nothing to set up: no favourite, tags, permission profile or panels.
-  if (isTmpChat(project))
-    return (
-      <header {...windowDrag} className={cn("relative flex h-14 shrink-0 select-none items-center gap-3 px-5", !toolbarShown && "rule-b")}>
-        <AreaGrip area={pane ? pane.id : MAIN_AREA} />
-        <TempChatIcon size={32} className="rounded-lg" />
-        {pane ? <ProjectSwitch pane={pane} current={projectId}>{name}</ProjectSwitch> : name}
-        <span className="hidden min-w-0 truncate text-small text-subtle @2xl:inline">{t.workspace.tempChat.headerHint}</span>
-        <div className="flex-1" />
-        {controls && (
-          <InTitleBar>
-            <SplitButton />
-            <RemoteControlButton project={project} compact={hasTitleBar} />
-          </InTitleBar>
-        )}
-        {pane ? (
-          <>
-            <HeaderDivider />
-            <PaneActions pane={pane} />
-          </>
-        ) : (
-          controls && <AppButtons divider />
-        )}
-      </header>
-    );
-
   return (
-    <header {...windowDrag} className={cn("relative flex h-14 shrink-0 select-none items-center gap-3 px-5", !toolbarShown && "rule-b")}>
+    <Bar className="@container">
       <AreaGrip area={pane ? pane.id : MAIN_AREA} />
-      <ProjectIcon id={project.parentId ?? project.id} name={project.name} size={32} />
-      {/* Only the name gives way in a narrow window; the star sits outside it, so it cannot slide over the tags. */}
-      {pane ? <ProjectSwitch pane={pane} current={projectId}>{name}</ProjectSwitch> : name}
-      <Button
-        size="icon-sm"
-        variant="ghost"
-        onClick={() => void toggleFavorite()}
-        className="hover:text-warning"
-        aria-label={project.favorite ? m.unfavorite : m.favoriteAria}
-        title={project.favorite ? m.unfavorite : m.favoriteTitle}
-      >
-        <Star className={cn("h-4 w-4", project.favorite && "fill-warning text-warning")} />
-      </Button>
+      {/* Project, then its tools, then the session of the chat: the tools keep their place whatever tool is open. */}
+      <div className="flex min-w-0 shrink-0 items-center">
+        {temp ? (
+          <span className="flex min-w-0 items-center gap-2 pl-1 pr-1">
+            {icon}
+            {name}
+          </span>
+        ) : pane ? (
+          <span className="flex min-w-0 items-center gap-2 pl-1" onContextMenu={contextItems(projectItems)}>
+            {icon}
+            <ProjectSwitch pane={pane} current={projectId}>
+              {name}
+            </ProjectSwitch>
+          </span>
+        ) : (
+          <DropdownMenu
+            align="start"
+            header={shortPath(project.path, 4)}
+            items={projectItems()}
+            trigger={
+              <button
+                className="flex h-9 min-w-0 shrink-0 items-center gap-2 rounded-md pl-1.5 pr-2.5 transition-colors duration-120 hover:bg-surface-3"
+                aria-label={m.projectMenu(project.name)}
+                onContextMenu={contextItems(projectItems)}
+              >
+                {icon}
+                {name}
+                {project.favorite && <Star aria-label={m.favorite} className="h-3.5 w-3.5 shrink-0 fill-warning text-warning" />}
+              </button>
+            }
+          />
+        )}
+      </div>
 
-      {project.tags.length > 0 && (
-        <button
-          type="button"
-          onClick={() => {
-            // The project settings are a tab of the main area.
-            if (pane) useUi.getState().promoteSplitPane(pane.id);
-            openProjectSettings("automation");
-          }}
-          title={m.tagsTitle(project.tags.map((t) => `- ${tagLabel(t)}`).join("\n"))}
-          className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-small text-muted transition-colors duration-120 hover:bg-surface-3 hover:text-fg"
-        >
-          <Tag className="h-3.5 w-3.5" />
-          <span className="hidden @2xl:inline">{m.tagCount(project.tags.length)}</span>
-        </button>
+      {toolsShown ? (
+        <TabBar<WorkspaceTab>
+          size="lg"
+          fit="hug"
+          trailing={session}
+          reserve={workspaceTab === "chat" ? 260 : 0}
+          value={workspaceTab}
+          onChange={setWorkspaceTab}
+          tabs={(
+            [
+              { value: "chat", label: "Chat", icon: <MessageSquare className="h-4 w-4" /> },
+              { value: "agents", label: wv.tabAgents, icon: <Bot className="h-4 w-4" /> },
+              { value: "git", label: "Git", icon: <GitBranch className="h-4 w-4" />, badge: project.git?.changedCount ? <Badge tone="warning">{project.git.changedCount}</Badge> : undefined },
+              { value: "files", label: wv.tabFiles, icon: <FileText className="h-4 w-4" /> },
+              { value: "devtools", label: wv.tabDevTools, icon: <FlaskConical className="h-4 w-4" />, badge: <DevToolsBadge project={project} /> },
+              { value: "knowledge", label: wv.tabKnowledge, icon: <BookOpen className="h-4 w-4" /> },
+              { value: "settings", label: wv.tabSettings, icon: <Settings2 className="h-4 w-4" />, iconOnly: true },
+            ] satisfies TabDef<WorkspaceTab>[]
+          ).filter((def) => visibleTabs.includes(def.value))}
+        />
+      ) : (
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">{session}</div>
       )}
 
       {!pane && split && (
         <Tooltip content={m.mainAreaTooltip}>
-          <span className="hidden shrink-0 @2xl:inline-flex">
+          <span className="hidden shrink-0 @5xl:inline-flex">
             <Badge tone="accent">{m.mainArea}</Badge>
           </span>
         </Tooltip>
       )}
-
-      <div className="flex-1" />
-
       {project.parentId && (
-        <Button size="sm" variant="outline" className="shrink-0 gap-1.5" onClick={() => useAgentReview.getState().request(projectId)} title={m.finishAgentTitle}>
+        <Button size="md" variant="outline" className="h-9 shrink-0 gap-1.5" onClick={() => useAgentReview.getState().request(projectId)} title={m.finishAgentTitle} aria-label={m.finishAgent}>
           <GitMerge className="h-4 w-4" />
-          <span className="hidden @5xl:inline">{m.finishAgent}</span>
+          <span className="hidden @6xl:inline">{m.finishAgent}</span>
         </Button>
       )}
       {controls && (
         <InTitleBar>
-          <LayoutToggles project={project} />
+          {temp ? <SplitButton /> : <LayoutToggles project={project} />}
           <RemoteControlButton project={project} compact={hasTitleBar} />
         </InTitleBar>
       )}
 
-      <DropdownMenu
-        header={m.profileHeader}
-        trigger={
-          <button
-            className="flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-2 hover:bg-surface-3"
-            aria-label={m.profileAria(PROFILE_INFO[project.profile].label)}
-            title={m.profileChange}
-          >
-            <ProfileBadge profile={project.profile} />
-          </button>
-        }
-        items={PROFILE_IDS.map((p) => ({
-          label: `${PROFILE_INFO[p].label}${p === project.profile ? m.active : ""}`,
-          disabled: (p === "autonomous" && sandboxOnly) || (p === "auto" && !autoOffered && project.profile !== p),
-          hint: p === "autonomous" && sandboxOnly ? "sandbox-only" : p === "auto" && !autoOffered && project.profile !== p ? t.projects.profile.autoUnavailableShort : undefined,
-          icon: <ProfileIcon profile={p} />,
-          onSelect: () => void setProfile(p),
-        }))}
-      />
+      {!temp && (
+        <DropdownMenu
+          header={m.profileHeader}
+          trigger={
+            <button className={cn(BAR_CHIP, "shrink-0 px-2.5")} aria-label={m.profileAria(PROFILE_INFO[project.profile].label)} title={m.profileChange}>
+              <ProfileIcon profile={project.profile} />
+              <span className="hidden @4xl:inline">{PROFILE_INFO[project.profile].label}</span>
+            </button>
+          }
+          items={PROFILE_IDS.map((p) => ({
+            label: `${PROFILE_INFO[p].label}${p === project.profile ? m.active : ""}`,
+            disabled: (p === "autonomous" && sandboxOnly) || (p === "auto" && !autoOffered && project.profile !== p),
+            hint: p === "autonomous" && sandboxOnly ? "sandbox-only" : p === "auto" && !autoOffered && project.profile !== p ? t.projects.profile.autoUnavailableShort : undefined,
+            icon: <ProfileIcon profile={p} />,
+            onSelect: () => void setProfile(p),
+          }))}
+        />
+      )}
+      <BarSlot name="actions" />
       {pane ? (
         <>
-          <HeaderDivider />
+          <BarDivider />
           <PaneActions pane={pane} />
         </>
       ) : (
         // App-wide switches, apart from the project's own controls.
         controls && <AppButtons divider />
       )}
-    </header>
+    </Bar>
   );
 }
 

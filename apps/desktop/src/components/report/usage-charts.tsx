@@ -301,7 +301,7 @@ export function UsageCharts({ u, date, today, showProjects, onPickDay }: { u: Da
           }))}
         />
       </ChartCard>
-      <div className={cn("grid gap-3", cards > 1 && "lg:grid-cols-2")}>
+      <div className={cn("stagger grid gap-3", cards > 1 && "lg:grid-cols-2")}>
         <ChartCard
           title={c.trend.title}
           sub={avgMs ? c.trend.subAverage(trendKind === "time" ? formatDuration(avgMs) : c.newTokens(formatTokens(avgTokens))) : c.trend.sub}

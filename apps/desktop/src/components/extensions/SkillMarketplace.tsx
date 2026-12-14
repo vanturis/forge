@@ -152,7 +152,7 @@ export function SkillMarketplace() {
       {list && matches.length === 0 && (
         <EmptyState icon={<PackageSearch className="h-8 w-8" />} title={show === "installed" && !query ? m.noneInstalled : m.noMatches} />
       )}
-      <ul className={cn("divide-y divide-border rounded-lg border border-border", !matches.length && "hidden")} aria-label={m.listAria}>
+      <ul className={cn("stagger divide-y divide-border rounded-lg border border-border", !matches.length && "hidden")} aria-label={m.listAria}>
         {matches.slice(0, MAX_ROWS).map((p) => (
           <li
             key={p.id}

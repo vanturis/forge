@@ -113,7 +113,7 @@ export function SessionsView() {
         <div className="overflow-hidden rounded-xl border border-border">
           <table className="w-full text-body">
             <SessionsTableHead />
-            <tbody className="divide-y divide-border">
+            <tbody className="stagger divide-y divide-border">
               {sessions.data.map((s) => (
                 <tr
                   key={s.id}
@@ -212,7 +212,7 @@ function SessionsTableSkeleton({ rows = 8 }: { rows?: number }) {
     <SkeletonRegion label={sv.loadingSessions} className="overflow-hidden rounded-xl border border-border">
       <table className="w-full text-body">
         <SessionsTableHead />
-        <tbody className="divide-y divide-border">
+        <tbody className="stagger divide-y divide-border">
           {Array.from({ length: rows }, (_, r) => (
             <tr key={r} className="bg-surface">
               <td className="px-4 py-2">

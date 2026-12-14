@@ -696,6 +696,8 @@ export const Settings = z.object({
   /** images in tool results (Read of a PNG, screenshots) show right in the chat and the subagent view */
   inlineImages: z.boolean(),
   sounds: z.boolean(),
+  /** quiet ticks for actions in the interface (switching views and tabs, folding panels, sending) */
+  uiSounds: z.boolean(),
   debugLogs: z.boolean(),
   defaultProjectDir: z.string().nullable(),
   /** continue a session on its own once a usage limit that stopped it has reset */

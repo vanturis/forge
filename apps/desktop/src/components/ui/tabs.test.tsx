@@ -4,6 +4,8 @@ import { TabBar } from "./tabs";
 
 /** Width jsdom reports for the bar; every tab is 100 px wide with its label and 40 px without. */
 let barWidth = 1000;
+/** Width of the room around a hugging tray (fit="hug"). */
+let roomWidth = 1000;
 let resize: (() => void) | null = null;
 /** Width of the Chat tab with its label, before and after the web font has loaded. */
 let chatWidth = 100;
@@ -25,6 +27,7 @@ beforeEach(() => {
     },
   );
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+    if (this.dataset.tabRoom !== undefined) return roomWidth;
     return this.getAttribute("role") === "tablist" ? barWidth : 0;
   });
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
@@ -44,6 +47,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   barWidth = 1000;
+  roomWidth = 1000;
   chatWidth = 100;
   observed = [];
 });
@@ -94,5 +98,30 @@ describe("TabBar indicator", () => {
     chatWidth = 120;
     act(() => resize?.());
     expect(indicator().width).toBe("120px");
+  });
+});
+
+describe("TabBar fit hug", () => {
+  const Hug = ({ reserve = 0 }: { reserve?: number }) => (
+    <TabBar<string> fit="hug" size="lg" reserve={reserve} trailing={<span>Session</span>} value="chat" onChange={() => {}} tabs={[...tabs, { value: "settings", label: "Einstellungen", icon: <svg />, iconOnly: true }]} />
+  );
+
+  it("measures the room around the tray, not the tray, and keeps the reserve free for what follows", () => {
+    // Three tabs of 100 px and the gear of 40 px, plus the tray's padding and border.
+    roomWidth = 346;
+    render(<Hug />);
+    expect(screen.getByRole("tab", { name: "Dateien" }).textContent).toContain("Dateien");
+    expect(screen.getByText("Session")).toBeTruthy();
+    cleanup();
+
+    render(<Hug reserve={100} />);
+    expect(screen.getByRole("tab", { name: "Dateien" }).textContent).toBe("");
+  });
+
+  it("shows a tab marked iconOnly without its label, with the label as tooltip", () => {
+    render(<Hug />);
+    const gear = screen.getByRole("tab", { name: "Einstellungen" });
+    expect(gear.textContent).toBe("");
+    expect(gear.getAttribute("title")).toBe("Einstellungen");
   });
 });

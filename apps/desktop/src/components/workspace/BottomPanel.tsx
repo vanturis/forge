@@ -51,11 +51,13 @@ export function BottomPanel({ project }: { project: Project }) {
   const activeTerminal = tabs.find((t) => t.key === active);
 
   return (
-    // Hidden, not unmounted (terminals keep running); the animation plays again each time it is shown.
-    <div className={cn("mx-2.5 mb-2.5 flex h-64 shrink-0 animate-panel-up flex-col overflow-hidden rounded-xl border border-border bg-bg shadow-sm", !open && "hidden")}>
+    // Folded, not unmounted (terminals keep running). The panel keeps its height inside the fold, so a
+    // terminal is not resized while it opens or closes.
+    <div className="collapsible shrink-0" data-open={open} inert={!open}>
+    <div>
+    <div className="mx-2.5 mb-2.5 flex h-64 flex-col overflow-hidden rounded-xl border border-border bg-bg shadow-sm">
       <div className="flex shrink-0 items-center gap-1 p-2 pb-0">
         <TabBar<string>
-          boxed
           value={activeTerminal || active === "dev" ? active : "output"}
           onChange={setActive}
           tabs={[
@@ -99,6 +101,8 @@ export function BottomPanel({ project }: { project: Project }) {
           </div>
         )}
       </div>
+    </div>
+    </div>
     </div>
   );
 }

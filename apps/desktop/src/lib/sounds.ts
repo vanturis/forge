@@ -50,3 +50,40 @@ export function playSound(kind: SoundKind, volume = 0.12) {
   const t = ac.currentTime + 0.02;
   for (const [f, o, d] of PATTERNS[kind]) note(ac, f, t + o, d, volume);
 }
+
+/** What the interface itself answers with: a view or tab changed, a panel folded, a message went out. */
+export type UiSoundKind = "switch" | "open" | "close" | "send";
+
+/**
+ * Short and quiet, far below the signals above: they confirm an action, they must not ask for attention.
+ * A tick is one sine note of a few hundredths of a second; open goes up, close down, send is a quick rise.
+ */
+const UI_PATTERNS: Record<UiSoundKind, Array<[freq: number, offset: number, duration: number]>> = {
+  switch: [[1046.5, 0, 0.06]],
+  open: [
+    [783.99, 0, 0.05],
+    [1046.5, 0.035, 0.07],
+  ],
+  close: [
+    [1046.5, 0, 0.05],
+    [783.99, 0.035, 0.07],
+  ],
+  send: [
+    [659.25, 0, 0.06],
+    [987.77, 0.045, 0.06],
+    [1318.5, 0.09, 0.12],
+  ],
+};
+
+let lastUiSound = 0;
+
+export function playUiSound(kind: UiSoundKind, volume = 0.035) {
+  // One action can change several things at once (a project opens: view, tab and session): one tick for it.
+  const now = performance.now();
+  if (now - lastUiSound < 60) return;
+  lastUiSound = now;
+  const ac = audio();
+  if (!ac) return;
+  const t = ac.currentTime + 0.01;
+  for (const [f, o, d] of UI_PATTERNS[kind]) note(ac, f, t + o, d, volume);
+}

@@ -255,7 +255,7 @@ function Stats({ r }: { r: DailyReport }) {
     ...(r.calls ? [{ label: rp.stats.calls, value: r.calls.length, sub: rp.stats.answeredCount(r.calls.filter((c) => c.result === "answered").length) }] : []),
   ];
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
+    <div className="stagger grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
       {tiles.map((tile) => (
         <div key={tile.label} className="rounded-xl border border-border bg-surface p-4 shadow-sm">
           <div className="text-small text-muted">{tile.label}</div>
@@ -292,7 +292,7 @@ function Section({ title, count, emptyText, children }: { title: string; count: 
       <SectionTitle>
         {title} <span className="tabular-nums">({count})</span>
       </SectionTitle>
-      {count ? <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface shadow-sm">{children}</div> : <p className="text-body text-muted">{emptyText}</p>}
+      {count ? <div className="stagger divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface shadow-sm">{children}</div> : <p className="text-body text-muted">{emptyText}</p>}
     </section>
   );
 }
@@ -479,7 +479,7 @@ function ReportSkeleton() {
   return (
     <SkeletonRegion label={rp.skeletonLabel} className="flex flex-col gap-6">
       <UsageSkeleton />
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
+      <div className="stagger grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
         {[0, 1, 2, 3, 4].map((i) => (
           <div key={i} className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4 shadow-sm">
             <Skeleton className="h-2.5 w-14" />
@@ -491,7 +491,7 @@ function ReportSkeleton() {
       {[3, 2, 4].map((rows, s) => (
         <div key={s}>
           <Skeleton className="mb-2 h-3 w-24" />
-          <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
+          <div className="stagger divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
             {Array.from({ length: rows }, (_, i) => (
               <div key={i} className="flex items-center gap-3 px-3.5 py-2.5">
                 <Skeleton className="h-7 w-7 shrink-0 rounded-md" />

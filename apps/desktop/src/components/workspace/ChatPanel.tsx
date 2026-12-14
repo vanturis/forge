@@ -165,20 +165,14 @@ export function ChatPanel({ project, detached = false, pane }: { project: Projec
 export function ChatPanelSkeleton({ detached = false }: { detached?: boolean }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 rule-b px-4" aria-hidden>
-        {detached ? (
-          <>
-            <Skeleton className="h-5 w-5" />
-            <Skeleton className="h-3 w-24" />
-            <Skeleton className="h-3 w-40" />
-          </>
-        ) : (
-          <div className="flex items-center gap-1.5 px-2 py-1">
-            <Skeleton className="h-3.5 w-3.5 rounded-sm" />
-            <Skeleton className="h-3 w-44" />
-          </div>
-        )}
-      </div>
+      {/* Only a chat window draws the session's bar itself; elsewhere it sits in the bar of the area. */}
+      {detached && (
+        <div className="flex h-13 shrink-0 items-center gap-2 px-3.5" aria-hidden>
+          <Skeleton className="h-5.5 w-5.5 rounded-md" />
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-3 w-40" />
+        </div>
+      )}
       <ChatColumnSkeleton />
     </div>
   );
@@ -408,7 +402,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
   return (
     <>
       {view !== "all" && (
-        <div className="flex shrink-0 animate-fade-in items-center justify-center gap-3 rule-b bg-surface px-4 py-1.5 text-small" role="status">
+        <div className="mx-auto mb-1 flex shrink-0 animate-fade-in items-center justify-center gap-3 rounded-full border border-border bg-surface-2 px-4 py-1 text-small shadow-xs" role="status">
           <span className="text-muted">{view === "files" ? t.chat.view.bannerFiles : t.chat.view.banner(view === "prompts" ? t.chat.view.bannerPrompts : t.chat.view.bannerAnswers, items.length, allItems.length)}</span>
           <button type="button" className="font-medium text-accent hover:underline" onClick={() => setView("all")}>
             {t.chat.view.showAll}

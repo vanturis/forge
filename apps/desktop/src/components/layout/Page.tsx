@@ -3,6 +3,7 @@ import { AlwaysOnTopButton } from "./AlwaysOnTopButton";
 import { SyncButton } from "./SyncButton";
 import { PhoneButton } from "./PhoneButton";
 import { hasTitleBar, windowDrag } from "@/lib/title-bar";
+import { cn } from "@/lib/utils";
 
 /** Thin vertical line between groups of header controls. */
 export function HeaderDivider() {
@@ -25,21 +26,29 @@ export function AppButtons({ divider = false }: { divider?: boolean }) {
   );
 }
 
+/** On a very wide window a page keeps to a centred column: lists and forms do not run across the whole screen. */
+const PAGE_COLUMN = "mx-auto w-full max-w-[1500px]";
+
 export function Page({ title, subtitle, actions, children }: { title: string; subtitle?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header {...windowDrag} className="flex min-h-18 select-none items-center justify-between gap-4 px-7 pb-3 pt-5">
-        <div className="min-w-0">
-          <h1 className="text-display font-semibold leading-tight tracking-tight">{title}</h1>
-          {subtitle && <div className="mt-0.5 text-body text-muted">{subtitle}</div>}
-        </div>
-        {/* Not part of the drag area: a page's actions may hold controls Tauri does not recognize as such. */}
-        <div data-tauri-drag-region="false" className="flex shrink-0 items-center gap-2">
-          {actions}
-          <AppButtons divider={!!actions} />
+      <header {...windowDrag} className="select-none px-7 pb-3 pt-5">
+        <div className={cn("flex min-h-10 animate-fade-in items-center justify-between gap-4", PAGE_COLUMN)}>
+          <div className="min-w-0">
+            <h1 className="text-display font-semibold leading-tight tracking-tight">{title}</h1>
+            {subtitle && <div className="mt-0.5 text-body text-muted">{subtitle}</div>}
+          </div>
+          {/* Not part of the drag area: a page's actions may hold controls Tauri does not recognize as such. */}
+          <div data-tauri-drag-region="false" className="flex shrink-0 items-center gap-2">
+            {actions}
+            <AppButtons divider={!!actions} />
+          </div>
         </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-7 pb-6 pt-3">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-7 pb-6 pt-3">
+        {/* What the page holds comes in one piece after the other (stagger in styles.css). */}
+        <div className={cn("stagger", PAGE_COLUMN)}>{children}</div>
+      </div>
     </div>
   );
 }

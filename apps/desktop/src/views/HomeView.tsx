@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { CalendarDays, CheckCircle2, Database, Download, ExternalLink, FolderOpen, FolderPlus, GitBranch, GitPullRequestArrow, MessageSquare, MessageSquareDashed, Phone, Play, RotateCcw, Server, ShieldQuestion, Sparkles, SquareTerminal } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronRight, Database, Download, ExternalLink, FolderOpen, FolderPlus, GitBranch, GitPullRequestArrow, MessageSquare, MessageSquareDashed, Phone, Play, RotateCcw, Server, ShieldQuestion, Sparkles, SquareTerminal } from "lucide-react";
 import type { ResultOf } from "@forge/protocol";
 import { call, keys, useAppUpdate, useClaudeSetup, useDiagnostics, useLiveSessions, usePhoneState, useProjects } from "@/lib/queries";
 import { useModelLabel } from "@/lib/models";
@@ -49,10 +49,15 @@ export function HomeView() {
     >
       <ApiKeyWarning />
       {projects.isLoading && (
-        <SkeletonRegion label={h.loadingHome} className="flex flex-col gap-8">
-          <QuickStartSkeleton />
-          <StatusGroupSkeleton rows={1} />
-          <StatusGroupSkeleton title={h.recentlyEdited} rows={3} lead="tile" />
+        <SkeletonRegion label={h.loadingHome} className="flex flex-col gap-6">
+          <GlanceSkeleton />
+          <div className={COLUMNS}>
+            <div className="flex min-w-0 flex-col gap-6">
+              <StatusGroupSkeleton rows={1} />
+              <StatusGroupSkeleton title={h.recentlyEdited} rows={3} lead="tile" />
+            </div>
+            <QuickStartSkeleton />
+          </div>
         </SkeletonRegion>
       )}
       {projects.isError && <ErrorBanner>{t.views.common.projectsLoadFailed}</ErrorBanner>}
@@ -74,13 +79,74 @@ export function HomeView() {
         </EmptyState>
       )}
       {projects.isSuccess && !none && (
-        <div className="flex flex-col gap-8">
-          <QuickStart />
-          <RunningNow />
-          <ResumeSection />
+        // The numbers first, then what runs and what to pick up on the left, the ways to start on the right.
+        <div className="stagger flex flex-col gap-6">
+          <Glance />
+          <div className={COLUMNS}>
+            <div className="stagger flex min-w-0 flex-col gap-6">
+              <RunningNow />
+              <ResumeSection />
+            </div>
+            <QuickStart />
+          </div>
         </div>
       )}
     </Page>
+  );
+}
+
+/** Two columns on a wide window; below that the ways to start come first, above the lists. */
+const COLUMNS = "grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]";
+const TILES = "grid grid-cols-2 gap-3 lg:grid-cols-4";
+
+/** The state of FORGE in four numbers; each leads to the page behind it. */
+function Glance() {
+  const live = useLiveSessions();
+  const projects = useProjects();
+  const setView = useUi((s) => s.setView);
+  if (live.isLoading) return <GlanceSkeleton />;
+  const sessions = live.data ?? [];
+  const working = sessions.filter((s) => WORKING.has(s.status)).length;
+  const waiting = sessions.filter((s) => s.status === "waiting_approval").length;
+  const tiles: Array<{ label: string; n: number; icon: ReactNode; tone?: Tone; view: "sessions" | "projects" }> = [
+    { label: h.glanceWorking, n: working, icon: <Sparkles className="h-4 w-4" />, tone: working ? "accent" : undefined, view: "sessions" },
+    { label: h.glanceWaiting, n: waiting, icon: <ShieldQuestion className="h-4 w-4" />, tone: waiting ? "warning" : undefined, view: "sessions" },
+    { label: h.glanceOpen, n: sessions.length, icon: <MessageSquare className="h-4 w-4" />, view: "sessions" },
+    { label: h.glanceProjects, n: splitProjects(projects.data ?? []).roots.length, icon: <FolderOpen className="h-4 w-4" />, view: "projects" },
+  ];
+  return (
+    <div className={cn("stagger", TILES)}>
+      {tiles.map((tile) => (
+        <button
+          key={tile.label}
+          type="button"
+          onClick={() => setView(tile.view)}
+          className="lift flex min-w-0 items-center gap-3 rounded-xl border border-border bg-surface p-4 text-left shadow-sm hover:border-border-strong hover:bg-surface-2"
+        >
+          <IconTile className={cn(tile.tone && ICON_TONE[tile.tone], tile.tone === "accent" && "animate-soft-pulse")}>{tile.icon}</IconTile>
+          <span className="min-w-0">
+            <span className="block text-title font-semibold leading-tight tracking-tight tabular-nums">{tile.n}</span>
+            <span className="block truncate text-small text-muted">{tile.label}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function GlanceSkeleton() {
+  return (
+    <div className={TILES}>
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4 shadow-sm">
+          <Skeleton className="h-9 w-9 shrink-0 rounded-md" />
+          <div className="flex min-w-0 flex-1 flex-col gap-2 py-0.5">
+            <Skeleton className="h-4 w-8 rounded-sm" />
+            <Skeleton className="h-2.5 w-24 max-w-full rounded-sm" />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -161,7 +227,7 @@ function RunningNow() {
     );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="stagger flex flex-col gap-6">
       {call_ && (
         <StatusGroup title={h.phone}>
           <StatusRow
@@ -253,7 +319,7 @@ function StatusGroup({ title, children }: { title: string; children: ReactNode }
   return (
     <section>
       <SectionTitle>{title}</SectionTitle>
-      <div className="divide-y divide-border rounded-xl border border-border bg-surface shadow-sm">{children}</div>
+      <div className="stagger divide-y divide-border rounded-xl border border-border bg-surface shadow-sm">{children}</div>
     </section>
   );
 }
@@ -304,7 +370,7 @@ function StatusGroupSkeleton({ title, rows, lead = "icon" }: { title?: string; r
   );
 }
 
-/** The ways to start something, so the page is useful even when nothing runs. */
+/** The ways to start something, so the page is useful even when nothing runs: a card of rows beside the lists. */
 function QuickStart() {
   const setNewProject = useUi((s) => s.setNewProject);
   const actions = [
@@ -314,21 +380,17 @@ function QuickStart() {
     { icon: <GitBranch className="h-4 w-4" />, title: h.cloneRepo, hint: h.cloneRepoHint, run: () => setNewProject("clone") },
   ];
   return (
-    <section>
+    <section className="order-first xl:order-none">
       <SectionTitle>{h.quickStart}</SectionTitle>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+      <div className="stagger grid gap-1 rounded-xl border border-border bg-surface p-1.5 shadow-sm sm:grid-cols-2 xl:grid-cols-1">
         {actions.map((a) => (
-          <button
-            key={a.title}
-            type="button"
-            onClick={a.run}
-            className="group flex min-w-0 items-center gap-3 rounded-xl border border-border bg-surface p-3.5 text-left shadow-sm transition-colors duration-120 hover:border-border-strong hover:bg-surface-2"
-          >
+          <button key={a.title} type="button" onClick={a.run} className="group flex min-w-0 items-center gap-3 rounded-lg p-2.5 text-left transition-colors duration-120 hover:bg-surface-2">
             <IconTile className="transition-colors duration-120 group-hover:text-accent">{a.icon}</IconTile>
-            <span className="min-w-0">
-              <span className="block truncate text-ui font-semibold leading-tight">{a.title}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-body font-semibold leading-tight">{a.title}</span>
               <span className="mt-0.5 block truncate text-small text-muted">{a.hint}</span>
             </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-subtle transition-transform duration-120 group-hover:translate-x-0.5 group-hover:text-fg" />
           </button>
         ))}
       </div>
@@ -338,11 +400,11 @@ function QuickStart() {
 
 function QuickStartSkeleton() {
   return (
-    <section>
+    <section className="order-first xl:order-none">
       <SectionTitle>{h.quickStart}</SectionTitle>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+      <div className="grid gap-1 rounded-xl border border-border bg-surface p-1.5 shadow-sm sm:grid-cols-2 xl:grid-cols-1">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3.5 shadow-sm">
+          <div key={i} className="flex items-center gap-3 p-2.5">
             <Skeleton className="h-9 w-9 shrink-0 rounded-md" />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <Skeleton className="h-3 w-24 rounded-sm" />
@@ -371,9 +433,9 @@ function ResumeSection() {
   return (
     <section>
       <SectionTitle>{h.recentlyEdited}</SectionTitle>
-      <div className="divide-y divide-border rounded-xl border border-border bg-surface shadow-sm">
+      <div className="stagger divide-y divide-border rounded-xl border border-border bg-surface shadow-sm">
         {items.map((s) => (
-          <div key={s.id} className="flex items-center gap-3 px-4 py-2.5">
+          <div key={s.id} className="flex items-center gap-3 px-4 py-2.5 transition-colors duration-120 first:rounded-t-xl last:rounded-b-xl hover:bg-surface-2/60">
             <IconTile size="sm">
               <MessageSquare className="h-3.5 w-3.5" />
             </IconTile>

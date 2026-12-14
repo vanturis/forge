@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { TooltipProvider } from "@radix-ui/react-tooltip";
 import type { DevServerState, GitSummary, ProjectWithStatus, WorktreeSetupState } from "@forge/protocol";
 import type * as RpcModuleNs from "@/lib/rpc";
 import { useUi } from "@/stores/ui";
@@ -60,7 +61,9 @@ function setup(open: ProjectWithStatus) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <AgentsTab project={open} />
+      <TooltipProvider>
+        <AgentsTab project={open} />
+      </TooltipProvider>
     </QueryClientProvider>,
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, FolderOpen, GitBranch, GitMerge, Globe, Plus, RotateCcw, Square, Trash2, Users } from "lucide-react";
+import { Blocks, Bot, FolderOpen, GitBranch, GitMerge, Globe, Plus, RotateCcw, Square, Trash2, Users } from "lucide-react";
 import type { DevServerState, Project, ProjectWithStatus, SessionStatus } from "@forge/protocol";
 import { call, keys, useProjects } from "@/lib/queries";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
-import { Badge, Checkbox, EmptyState, ErrorBanner, SectionTitle } from "@/components/ui/misc";
+import { Badge, Checkbox, EmptyState, ErrorBanner, InfoTip, SectionTitle } from "@/components/ui/misc";
 import { LimitForecastWarning } from "@/components/usage/UsageWindows";
 import { SessionStatusBadge } from "./SessionStatusBadge";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
@@ -86,29 +86,29 @@ export function AgentsTab({ project }: { project: ProjectWithStatus }) {
   };
 
   return (
-    <div className="h-full overflow-y-auto p-6">
-      <div className="flex max-w-5xl flex-col gap-6">
+    <div className="h-full overflow-y-auto px-6 pb-6 pt-3">
+      <div className="stagger mx-auto flex max-w-6xl flex-col gap-8">
         <section>
           <SectionTitle
             action={
-              <Button size="sm" variant="primary" onClick={() => setCreating(true)} disabled={!!blocker || findingRoot} title={blocker ?? undefined}>
-                <Plus className="h-3.5 w-3.5" /> {t.workspace.agents.newAgent}
-              </Button>
+              <div className="flex items-center gap-2">
+                {project.parentId && root && (
+                  <Button size="sm" variant="ghost" onClick={() => openProject(root.id)}>
+                    {t.workspace.agents.openRoot}
+                  </Button>
+                )}
+                <Button size="sm" variant="primary" onClick={() => setCreating(true)} disabled={!!blocker || findingRoot} title={blocker ?? undefined}>
+                  <Plus className="h-3.5 w-3.5" /> {t.workspace.agents.newAgent}
+                </Button>
+              </div>
             }
           >
-            {t.workspace.agents.title}
+            {/* The long explanation sits behind the "i": the page leads with the agents themselves. */}
+            <span className="inline-flex items-center gap-1.5">
+              {t.workspace.agents.title}
+              <InfoTip>{t.workspace.agents.intro(root?.name ?? null)}</InfoTip>
+            </span>
           </SectionTitle>
-          <p className="mb-3 text-small text-muted">
-            {t.workspace.agents.intro(root?.name ?? null)}
-            {project.parentId && root && (
-              <>
-                {" "}
-                <button className="text-accent underline" onClick={() => openProject(root.id)}>
-                  {t.workspace.agents.openRoot}
-                </button>
-              </>
-            )}
-          </p>
           {blocker && (
             <p className="mb-3 text-small text-warning">
               {blocker}
@@ -129,7 +129,7 @@ export function AgentsTab({ project }: { project: ProjectWithStatus }) {
               {t.workspace.agents.emptyText}
             </EmptyState>
           )}
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-3">
+          <div className="stagger grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-3">
             {worktrees.map((w) => {
               const current = w.id === project.id;
               const startRemove = () => {
@@ -226,20 +226,26 @@ function Subagents({ projectId }: { projectId: string }) {
   const docs = useQuery({ queryKey: ["docs", "agent", projectId], queryFn: () => call("config.docs", { kind: "agent", projectId }) });
   return (
     <section>
-      <SectionTitle>{t.workspace.agents.subagents}</SectionTitle>
-      <p className="mb-2 text-small text-muted">
-        {t.workspace.agents.subagentsIntro}{" "}
-        <button className="text-accent underline" onClick={() => setView("mcp")}>
-          {t.workspace.agents.subagentsLink}
-        </button>
-        .
-      </p>
+      <SectionTitle
+        action={
+          <Button size="sm" variant="ghost" onClick={() => setView("mcp")}>
+            <Blocks className="h-3.5 w-3.5" /> {t.workspace.agents.subagentsLink}
+          </Button>
+        }
+      >
+        <span className="inline-flex items-center gap-1.5">
+          {t.workspace.agents.subagents}
+          <InfoTip>
+            {t.workspace.agents.subagentsIntro} {t.workspace.agents.subagentsLink}.
+          </InfoTip>
+        </span>
+      </SectionTitle>
       {docs.isLoading && <SubagentGridSkeleton />}
       {docs.isError && <ErrorBanner title={t.workspace.agents.subagentsNotLoaded}>{errorMessage(docs.error)}</ErrorBanner>}
       {docs.data?.length === 0 && <p className="text-small text-subtle">{t.workspace.agents.noSubagents}</p>}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2">
+      <div className="stagger grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
         {docs.data?.map((a) => (
-          <div key={`${a.scope}:${a.name}`} className="rounded-lg border border-border bg-surface p-3">
+          <div key={`${a.scope}:${a.name}`} className="rounded-xl border border-border bg-surface p-3.5 shadow-sm">
             <div className="flex items-center gap-2 text-body">
               <Bot className="h-4 w-4 shrink-0 text-accent" />
               <span className="min-w-0 flex-1 truncate">{a.name}</span>

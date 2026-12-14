@@ -148,7 +148,6 @@ export function NewProjectDialog() {
     >
       <div className="-mt-1 mb-4">
         <TabBar<NewProjectMode>
-          boxed
           value={mode ?? "import"}
           onChange={(m) => {
             setMode(m);

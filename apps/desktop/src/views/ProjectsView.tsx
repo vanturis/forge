@@ -28,7 +28,7 @@ import { t } from "@/i18n";
 type Filter = "all" | "favorites" | "dirty" | "missing";
 /** value of the "all groups" entry; group keys are lower-case names and "" */
 const ALL_GROUPS = "*";
-const GRID = "grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3";
+const GRID = "stagger grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3";
 
 export function ProjectsView() {
   const projects = useProjects();

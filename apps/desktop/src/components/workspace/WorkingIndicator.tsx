@@ -157,8 +157,12 @@ export function WorkingLine({ startedAt, now, children }: { startedAt: string; n
   return (
     <ChatRow
       marker={
-        <span className="flex motion-safe:animate-spin-slow">
-          <ClaudeMark size={18} />
+        // The turning mark is a square: at an angle its corners reach past the line. Clipped to its own box,
+        // it can never give a scrolling parent something to scroll.
+        <span className="flex h-[18px] w-[18px] shrink-0 overflow-clip rounded-full">
+          <span className="flex motion-safe:animate-spin-slow">
+            <ClaudeMark size={18} />
+          </span>
         </span>
       }
     >
@@ -214,7 +218,8 @@ export const WorkingIndicator = memo(function WorkingIndicator({
     }
   };
   return (
-    <div className="max-h-40 shrink-0 overflow-y-auto px-6 pt-2 text-small">
+    // No scrolling here: a scroll bar would flicker next to the turning mark. Only the unfolded list of subagents scrolls.
+    <div data-working-indicator className="shrink-0 overflow-clip px-6 pt-2 text-small">
       <WorkingLine startedAt={startedAt} now={now}>
         <span className="tabular-nums text-subtle">
           ({formatElapsed(elapsed)}
@@ -228,6 +233,7 @@ export const WorkingIndicator = memo(function WorkingIndicator({
           </span>
         </ChatRow>
       )}
+      <div className={cn(agents.scrolls && "max-h-48 overflow-y-auto")}>
       {agents.shown.map((a) => (
         <ChatRow key={a.taskId} marker={<Bot className="h-3.5 w-3.5 text-accent" />}>
           <div
@@ -261,6 +267,7 @@ export const WorkingIndicator = memo(function WorkingIndicator({
           </div>
         </ChatRow>
       ))}
+      </div>
       {agents.toggle}
     </div>
   );

@@ -55,6 +55,7 @@ beforeEach(() => {
     enterToSend: true,
     inlineImages: true,
     sounds: true,
+    uiSounds: false,
     debugLogs: false,
     defaultProjectDir: "C:\\Projekte",
     autoContinueAfterLimit: true,

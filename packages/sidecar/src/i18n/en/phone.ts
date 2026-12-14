@@ -951,6 +951,7 @@ Security:
     projectDir: (dir: string) => `new projects go to ${dir}`,
     noProjectDir: "no folder for new projects",
     sounds: (v: boolean) => `sounds ${on(v)}`,
+    uiSounds: (v: boolean) => `interface sounds ${on(v)}`,
     desktopNotifications: (v: boolean) => `desktop notifications ${on(v)}`,
     enterSends: "Enter sends",
     enterNewLine: "Enter makes a new line",

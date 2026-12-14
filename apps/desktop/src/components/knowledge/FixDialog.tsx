@@ -130,7 +130,6 @@ export function FixDialog({
         ) : (
           <>
             <TabBar<View>
-              boxed
               value={view}
               onChange={setView}
               tabs={[

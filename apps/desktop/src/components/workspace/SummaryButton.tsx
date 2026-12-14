@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { NotebookText } from "lucide-react";
 import { call } from "@/lib/queries";
@@ -12,25 +12,29 @@ import { Markdown } from "./Markdown";
 import { t } from "@/i18n";
 
 /** "Where was I?": a Claude-written summary built only from the recorded session. */
-export function SummaryButton({ sessionId, title, size = "sm" }: { sessionId: string; title: string | null; size?: "sm" | "icon-sm" }) {
+export function SummaryButton({ sessionId, title, size = "sm", className }: { sessionId: string; title: string | null; size?: "sm" | "icon-sm" | "icon"; className?: string }) {
   const [open, setOpen] = useState(false);
-  const m = useMutation({ mutationFn: () => call("sessions.summarize", { sessionId }) });
   return (
     <>
-      <Button
-        size={size}
-        variant="ghost"
-        title={t.chat.summary.tooltip}
-        aria-label={t.chat.summary.label}
-        onClick={() => {
-          setOpen(true);
-          if (!m.data) m.mutate();
-        }}
-      >
+      <Button size={size} variant="ghost" className={className} title={t.chat.summary.tooltip} aria-label={t.chat.summary.label} onClick={() => setOpen(true)}>
         <NotebookText className="h-3.5 w-3.5" />
         {size === "sm" && t.chat.summary.button}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen} title={t.chat.summary.title} description={title ?? undefined}>
+      <SummaryDialog sessionId={sessionId} title={title} open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
+
+/** The summary itself; asked for when the dialog opens first, kept while its owner stays mounted. */
+export function SummaryDialog({ sessionId, title, open, onOpenChange }: { sessionId: string; title: string | null; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const m = useMutation({ mutationFn: () => call("sessions.summarize", { sessionId }) });
+  const { mutate, isIdle } = m;
+  useEffect(() => {
+    if (open && isIdle) mutate();
+  }, [open, isIdle, mutate]);
+  return (
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange} title={t.chat.summary.title} description={title ?? undefined}>
         {m.isPending && (
           <>
             <SkeletonRegion label={t.chat.summary.loading} className="flex flex-col gap-4 py-1">

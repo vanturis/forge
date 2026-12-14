@@ -165,6 +165,9 @@ interface UiState {
   toggleToolbar: (open?: boolean) => void;
   rightPanelOpen: boolean;
   bottomPanelOpen: boolean;
+  /** the app's sidebar folded to a rail of icons, so the main area gets its width */
+  sidebarCollapsed: boolean;
+  toggleSidebar: (collapsed?: boolean) => void;
   newProject: NewProjectMode | null;
   /** the setup assistant, opened again by hand (it opens on its own until the first setup is done) */
   setupWizard: boolean;
@@ -284,9 +287,13 @@ interface UiState {
   setSplitRoom: (room: number) => void;
 }
 
+/** Width of the app's sidebar, open and folded to the rail; the workspace reads it to know its own room. */
+export const SIDEBAR_WIDTH = 248;
+export const SIDEBAR_RAIL_WIDTH = 56;
+
 const PREFS_KEY = "forge.ui";
 
-type Prefs = Pick<UiState, "activeProjectId" | "toolbarOpen" | "collapsedGroups" | "collapsedProjectGroups" | "splitPanes" | "splitStash">;
+type Prefs = Pick<UiState, "activeProjectId" | "toolbarOpen" | "sidebarCollapsed" | "collapsedGroups" | "collapsedProjectGroups" | "splitPanes" | "splitStash">;
 
 /** Reopens the last project on start. Side and bottom panel always start closed and open only on request. */
 function loadPrefs(): Partial<UiState> {
@@ -295,6 +302,7 @@ function loadPrefs(): Partial<UiState> {
     return {
       // Read from toolbarShown only: the older field toolbarOpen holds the former default (closed) of everyone who never touched it.
       ...(typeof p.toolbarShown === "boolean" ? { toolbarOpen: p.toolbarShown } : {}),
+      ...(typeof p.sidebarCollapsed === "boolean" ? { sidebarCollapsed: p.sidebarCollapsed } : {}),
       ...(Array.isArray(p.collapsedGroups) ? { collapsedGroups: p.collapsedGroups.filter((g): g is string => typeof g === "string") } : {}),
       ...(Array.isArray(p.collapsedProjectGroups) ? { collapsedProjectGroups: p.collapsedProjectGroups.filter((g): g is string => typeof g === "string") } : {}),
       ...(typeof p.activeProjectId === "string" ? { activeProjectId: p.activeProjectId, view: "workspace" as const } : {}),
@@ -312,7 +320,7 @@ function savePrefs(s: Prefs) {
   try {
     localStorage.setItem(
       PREFS_KEY,
-      JSON.stringify({ activeProjectId: s.activeProjectId, toolbarShown: s.toolbarOpen, collapsedGroups: s.collapsedGroups, collapsedProjectGroups: s.collapsedProjectGroups, splitPanes: s.splitPanes, splitStash: s.splitStash }),
+      JSON.stringify({ activeProjectId: s.activeProjectId, toolbarShown: s.toolbarOpen, sidebarCollapsed: s.sidebarCollapsed, collapsedGroups: s.collapsedGroups, collapsedProjectGroups: s.collapsedProjectGroups, splitPanes: s.splitPanes, splitStash: s.splitStash }),
     );
   } catch {
     /* preferences are optional */
@@ -327,6 +335,7 @@ export const useUi = create<UiState>((set, get) => ({
   toolbarOpen: true,
   rightPanelOpen: false,
   bottomPanelOpen: false,
+  sidebarCollapsed: false,
   newProject: null,
   setupWizard: false,
   supportOpen: false,
@@ -538,6 +547,10 @@ export const useUi = create<UiState>((set, get) => ({
   },
   toggleBottomPanel: (open) => {
     set((s) => ({ bottomPanelOpen: open ?? !s.bottomPanelOpen }));
+  },
+  toggleSidebar: (collapsed) => {
+    set((s) => ({ sidebarCollapsed: collapsed ?? !s.sidebarCollapsed }));
+    savePrefs(get());
   },
   setNewProject: (newProject) => set({ newProject }),
   setSetupWizard: (setupWizard) => set({ setupWizard }),

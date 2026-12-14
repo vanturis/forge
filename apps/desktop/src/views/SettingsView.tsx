@@ -24,7 +24,7 @@ import { PUBLISHER, STATS_PAGE_URL, type Diagnostics, type ProfileId, type Setti
 import { call, keys, useDiagnostics, useRuntimeInfo, useSettings } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { openExternal, pickFolder } from "@/lib/native";
-import { playSound } from "@/lib/sounds";
+import { playSound, playUiSound } from "@/lib/sounds";
 import { toast } from "@/stores/toast";
 import { useUi, type SettingsSection } from "@/stores/ui";
 import { Page } from "@/components/layout/Page";
@@ -234,6 +234,23 @@ function GeneralSection({ s, save }: { s: Settings; save: Save }) {
             ))}
             <span className="ml-2">
               <Switch checked={s.sounds} onChange={(v) => void save({ sounds: v })} label={sv.soundsLabel} />
+            </span>
+          </div>
+        </Row>
+        <Row label={sv.uiSoundsLabel} description={sv.uiSoundsDescription}>
+          <div className="flex items-center gap-1">
+            <Button size="icon-sm" variant="ghost" onClick={() => playUiSound("switch")} aria-label={sv.uiSoundPlay} title={sv.uiSoundPlay}>
+              <Volume2 className="h-3.5 w-3.5" />
+            </Button>
+            <span className="ml-2">
+              <Switch
+                checked={s.uiSounds}
+                onChange={(v) => {
+                  void save({ uiSounds: v });
+                  if (v) playUiSound("switch");
+                }}
+                label={sv.uiSoundsLabel}
+              />
             </span>
           </div>
         </Row>

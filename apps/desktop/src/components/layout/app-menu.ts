@@ -109,6 +109,7 @@ export const APP_MENU: ReadonlyArray<{ submenu: string; items: readonly MenuNode
         ],
       },
       "-",
+      a("sidebar", m.sidebar, { accelerator: "CmdOrCtrl+B" }),
       a("bottom", m.bottom, { accelerator: "CmdOrCtrl+J" }),
       a("right", m.right, { accelerator: "CmdOrCtrl+Shift+E" }),
       "-",

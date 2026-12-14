@@ -26,3 +26,20 @@ export function useThrottledValue<T>(value: T, ms: number): T {
   }, [value, ms]);
   return ms <= 0 ? value : shown;
 }
+
+/**
+ * Keeps something mounted for its exit animation: `mounted` stays true for `ms` after `show` went
+ * false, and `leaving` says that this time runs (the element then carries its exit class).
+ */
+export function useExitPresence(show: boolean, ms: number): { mounted: boolean; leaving: boolean } {
+  const [mounted, setMounted] = useState(show);
+  useEffect(() => {
+    if (show) {
+      setMounted(true);
+      return;
+    }
+    const t = setTimeout(() => setMounted(false), ms);
+    return () => clearTimeout(t);
+  }, [show, ms]);
+  return { mounted: show || mounted, leaving: !show && mounted };
+}

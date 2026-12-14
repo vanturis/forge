@@ -5,6 +5,7 @@ import { call, keys, queryClient, useSettings } from "@/lib/queries";
 import { uploadFile } from "@/lib/attachments";
 import { errorMessage } from "@/lib/rpc";
 import { toast } from "@/stores/toast";
+import { uiSound } from "@/lib/ui-sounds";
 import { NO_OPTIONS, useDrafts, type PendingFile } from "@/stores/drafts";
 import { usePendingMessages } from "@/stores/pending-messages";
 import { useSessionEvents } from "@/stores/session-events";
@@ -108,6 +109,7 @@ export function useSendMessage({
     // Shown in the chat at once and the composer empties; the real message replaces it when it arrives.
     // Slash commands are not echoed as messages, so they get no placeholder.
     const pendingKey = session?.id ?? draftKey;
+    uiSound("send");
     const pendingId = prompt.startsWith("/")
       ? null
       : usePendingMessages.getState().add(pendingKey, {

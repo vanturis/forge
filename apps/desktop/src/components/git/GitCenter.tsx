@@ -140,7 +140,6 @@ export function GitCenter({ project }: { project: Project }) {
 
         <div className={cn("shrink-0 px-2 pt-1", notRepo && "hidden")}>
           <TabBar
-            boxed
             value={tab}
             onChange={(next) => {
               setTab(next);

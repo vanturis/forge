@@ -290,6 +290,7 @@ export const phoneTools: typeof De = {
       default_profile: "Profile of new projects",
       default_project_dir: "Folder new projects are created in",
       sounds: "Sounds",
+      ui_sounds: "Interface sounds: quiet ticks when switching, folding and sending",
       desktop_notifications: "Windows notifications",
       enter_to_send: "Enter sends the message",
       inline_images: "Show images from tool results (e.g. PNGs read, screenshots) right in the chat",

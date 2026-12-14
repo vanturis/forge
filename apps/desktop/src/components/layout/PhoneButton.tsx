@@ -46,7 +46,7 @@ export function PhoneButton() {
   if (state.call) {
     const c = state.call;
     return (
-      <div className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-success/40 bg-success-soft pl-3.5 pr-1 text-body">
+      <div className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-success/40 bg-success-soft pl-3.5 pr-1 text-body">
         <PhoneCall className="h-3.5 w-3.5 animate-soft-pulse text-success" />
         <span className="max-w-36 truncate font-mono">{c.number || t.layout.phone.unknown}</span>
         {c.state === "ringing" ? <span className="text-muted">{c.direction === "out" ? t.layout.phone.ringing : t.layout.phone.connecting}</span> : <Duration since={c.startedAt} />}

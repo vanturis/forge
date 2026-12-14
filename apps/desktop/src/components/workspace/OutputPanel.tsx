@@ -27,7 +27,7 @@ export function OutputPanel({ projectId, embedded = false }: { projectId: string
 
   return (
     <div className={embedded ? "flex h-full flex-col" : "flex h-56 shrink-0 flex-col rule-t"}>
-      <div className={embedded ? "hidden" : "flex h-8 shrink-0 items-center gap-2 rule-b px-3 text-small"}>
+      <div className={embedded ? "hidden" : "flex h-10 shrink-0 items-center gap-2 rule-b px-3 text-small"}>
         <span className="font-semibold">{t.workspace.output.title}</span>
         <span className="text-subtle">{t.workspace.output.events(events.length)}</span>
         <div className="flex-1" />

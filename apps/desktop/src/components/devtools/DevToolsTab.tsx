@@ -60,7 +60,7 @@ export function DevToolsTab({ project }: { project: Project }) {
   );
 
   return (
-    <div className="h-full overflow-y-auto px-6 py-5">
+    <div className="h-full overflow-y-auto px-6 pb-6 pt-3">
       <SettingsLayout sections={SECTIONS} current={section} onSelect={setSection} label={m.navLabel}>
         {section === "server" ? (
           <DevServerCard project={project} />

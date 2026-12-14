@@ -1,3 +1,5 @@
+import { Bar } from "@/components/ui/bar";
+import { BarSlotsProvider } from "./bar-slots";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useShallow } from "zustand/react/shallow";
@@ -5,7 +7,6 @@ import { EyeOff, FolderX, GripHorizontal, LayoutGrid } from "lucide-react";
 import { useLiveSessions, useProject } from "@/lib/queries";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
 import { paneCapacity, paneRows, SPLIT_BAR_HEIGHT } from "@/lib/split-view";
-import { windowDrag } from "@/lib/title-bar";
 import { cn, relativeTime } from "@/lib/utils";
 import { canSwapAreas, MAIN_AREA, useUi, type SplitPane } from "@/stores/ui";
 import { Button } from "@/components/ui/button";
@@ -177,7 +178,7 @@ function HiddenPanes({ panes }: { panes: SplitPane[] }) {
   const close = useUi((s) => s.closeSplitPane);
   const text = panes.length === 1 ? t.workspace.split.hiddenOne : t.workspace.split.hiddenMany(panes.length);
   return (
-    <div role="status" className="flex h-9 shrink-0 animate-fade-in items-center gap-2 rule-b bg-surface px-4 text-small text-muted">
+    <div role="status" className="mx-2.5 mb-1 flex h-9 shrink-0 animate-fade-in items-center gap-2 rounded-lg bg-surface-2 px-3 text-small text-muted">
       <EyeOff className="h-3.5 w-3.5 shrink-0" />
       <span className="min-w-0 flex-1 truncate" title={text}>
         {text}
@@ -215,6 +216,7 @@ function PaneProject({ pane, projectId }: { pane: SplitPane; projectId: string }
     );
   }
   return (
+    <BarSlotsProvider>
     <div className="flex h-full min-h-0 flex-col">
       <WorkspaceHeader projectId={projectId} pane={pane} />
       <div className="min-h-0 flex-1">
@@ -227,6 +229,7 @@ function PaneProject({ pane, projectId }: { pane: SplitPane; projectId: string }
         )}
       </div>
     </div>
+    </BarSlotsProvider>
   );
 }
 
@@ -234,11 +237,12 @@ function PaneProject({ pane, projectId }: { pane: SplitPane; projectId: string }
 function PaneSkeleton() {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-14 shrink-0 items-center gap-3 px-5" aria-hidden>
-        <Skeleton className="h-6.5 w-6.5 rounded-lg" />
-        <Skeleton className="h-4 w-36" />
+      <div className="flex h-13 shrink-0 items-center gap-2 px-3.5" aria-hidden>
+        <Skeleton className="ml-1 h-6.5 w-6.5 rounded-md" />
+        <Skeleton className="h-3.5 w-28" />
+        <Skeleton className="ml-3 h-8 w-40 rounded-lg" />
         <div className="flex-1" />
-        <Skeleton className="h-6 w-24" />
+        <Skeleton className="h-5 w-20" />
         <Skeleton className="h-7 w-7" />
         <Skeleton className="h-7 w-7" />
       </div>
@@ -253,12 +257,12 @@ function PaneSkeleton() {
 function PaneMessage({ pane, title = t.workspace.split.area, children }: { pane: SplitPane; title?: string; children: ReactNode }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header {...windowDrag} className="relative flex h-14 shrink-0 select-none items-center gap-3 px-5">
+      <Bar className="gap-3 pl-5">
         <AreaGrip area={pane.id} />
         <LayoutGrid className="h-4 w-4 shrink-0 text-muted" />
         <h1 className="min-w-0 flex-1 truncate text-ui font-semibold">{title}</h1>
         <PaneActions pane={pane} />
-      </header>
+      </Bar>
       <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
     </div>
   );

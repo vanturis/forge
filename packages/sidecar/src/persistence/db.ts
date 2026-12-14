@@ -490,6 +490,7 @@ export const DEFAULT_SETTINGS: Settings = {
   enterToSend: true,
   inlineImages: true,
   sounds: true,
+  uiSounds: true,
   debugLogs: false,
   defaultProjectDir: null,
   autoContinueAfterLimit: true,

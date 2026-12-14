@@ -7,28 +7,47 @@ import { AlwaysOnTopButton } from "./AlwaysOnTopButton";
 import { Logo } from "./Logo";
 import { PhoneButton } from "./PhoneButton";
 import { SyncButton } from "./SyncButton";
+import { SidebarToggle } from "./Sidebar";
+import { SearchField } from "./SearchField";
+import { SupportButton } from "@/components/settings/SupportSettings";
 import { t } from "@/i18n";
 
 /**
- * FORGE's own title bar on Windows, in place of the native one: logo, the layout switches of the open
- * project and the app-wide buttons, then minimize, maximize and close. Search and support stay in the sidebar.
+ * FORGE's own title bar on Windows, in place of the native one: the fold switch of the sidebar and the logo,
+ * the search in the middle, the layout switches of the open project and the app-wide buttons (sync, phone,
+ * pin, support), then minimize, maximize and close.
  * Everything without `data-tauri-drag-region` is a control; the rest moves the window.
  * `bare` while the app starts (no sidecar yet) and in chat windows, which carry their own header.
  */
 export function TitleBar({ mode }: { mode: "bare" | "main" }) {
   return (
     <header data-tauri-drag-region className="flex h-11 shrink-0 select-none items-center">
-      <div data-tauri-drag-region className="flex min-w-0 flex-1 items-center pl-4.5">
+      <div data-tauri-drag-region className={cn("flex min-w-0 flex-1 items-center gap-2.5", mode === "main" ? "pl-3.5" : "pl-4.5")}>
+        {mode === "main" && (
+          <Quiet>
+            <SidebarToggle />
+          </Quiet>
+        )}
         <span className="pointer-events-none flex">
           <Logo height={18} />
         </span>
       </div>
+      {/* The search in the middle of the bar: both sides take the same share of the room around it. */}
       {mode === "main" && (
-        <Quiet>
-          <MainItems />
-        </Quiet>
+        <div className="w-[min(26rem,32vw)] shrink">
+          <Quiet>
+            <SearchField compact />
+          </Quiet>
+        </div>
       )}
-      <WindowControls />
+      <div data-tauri-drag-region className="flex min-w-0 flex-1 items-center justify-end">
+        {mode === "main" && (
+          <Quiet>
+            <MainItems />
+          </Quiet>
+        )}
+        <WindowControls />
+      </div>
     </header>
   );
 }
@@ -47,6 +66,7 @@ function MainItems() {
       <SyncButton />
       <PhoneButton />
       <AlwaysOnTopButton />
+      <SupportButton bare />
       {/* What comes after it acts on the window itself (minimize, maximize, close), not inside FORGE. */}
       <span aria-hidden className={DIVIDER} />
     </div>
@@ -129,6 +149,6 @@ class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
     console.error("[forge] title bar", error);
   }
   override render() {
-    return this.state.failed ? <div data-tauri-drag-region className="flex-1 self-stretch" /> : this.props.children;
+    return this.state.failed ? <div data-tauri-drag-region className="self-stretch" /> : this.props.children;
   }
 }

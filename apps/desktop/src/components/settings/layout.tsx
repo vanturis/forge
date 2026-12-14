@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ACTIVE_NAV } from "@/components/ui/bar";
 import { LabelWithDescription } from "@/components/ui/misc";
 import { Switch } from "@/components/ui/switch";
 
@@ -63,7 +64,7 @@ export function SettingsLayout<Id extends string>({
       </nav>
 
       {/* Keyed per section: each switch fades the new section in. */}
-      <div key={current} className={cn("flex min-w-0 flex-1 animate-view-in flex-col gap-6 pb-10", !wide && "max-w-3xl")}>
+      <div key={current} className={cn("stagger flex min-w-0 flex-1 flex-col gap-6 pb-10", !wide && "max-w-3xl")}>
         {children}
       </div>
     </div>
@@ -78,11 +79,11 @@ function SectionButton<Id extends string>({ section: x, active, onSelect }: { se
       aria-current={active ? "page" : undefined}
       title={x.hint}
       className={cn(
-        "flex h-9 w-full items-center gap-3 rounded-full px-3.5 text-left text-body font-medium transition-[color,background-color,box-shadow,transform] duration-120 active:scale-[0.98]",
-        active ? "bg-surface-3 text-fg shadow-xs" : "text-muted hover:bg-surface-2 hover:text-fg",
+        "flex h-9 w-full items-center gap-3 rounded-md px-3 text-left text-body font-medium transition-[color,background-color,box-shadow,transform] duration-120 active:scale-[0.98]",
+        active ? ACTIVE_NAV : "text-muted hover:bg-surface-2 hover:text-fg",
       )}
     >
-      <x.Icon className={cn("h-4 w-4 shrink-0", active && "text-accent")} />
+      <x.Icon className="h-4 w-4 shrink-0" />
       <span className="min-w-0 truncate">{x.label}</span>
     </button>
   );

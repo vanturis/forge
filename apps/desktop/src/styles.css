@@ -85,12 +85,13 @@
   --text-display: 22px;
 
   /*
-   * Round shapes: controls and rows 10px, fields and list rows 14px, cards and menus 18px, the
-   * floating panels of the shell and dialogs 24px. Buttons, badges and the navigation are pills.
+   * Round shapes: controls (buttons, fields, selects, chips, tab trays, navigation rows) 8px, list rows and
+   * hint boxes 14px, cards and menus 18px, the floating panels of the shell and dialogs 24px. Only badges
+   * and status chips are pills.
    */
   --radius-xs: 4px;
   --radius-sm: 6px;
-  --radius-md: 10px;
+  --radius-md: 8px;
   --radius-lg: 14px;
   --radius-xl: 18px;
   --radius-2xl: 24px;
@@ -132,13 +133,14 @@
   --animate-slide-up-in: forge-rise-in 200ms var(--ease-snappy) both;
   --animate-toast-out: forge-toast-out 150ms var(--ease-exit) both;
   /* view, tab and session switches: enter only, so a switch never waits */
-  --animate-view-in: forge-view-in 160ms var(--ease-snappy) both;
+  --animate-view-in: forge-view-in 240ms var(--ease-snappy) both;
   --animate-shimmer: forge-shimmer 1.4s ease-in-out infinite;
   /* side and bottom panels: in from their edge */
   --animate-panel-in: forge-panel-in 200ms var(--ease-snappy) both;
   /* the send arrow flies up and comes back */
   --animate-send: forge-send 320ms var(--ease-snappy);
   --animate-panel-up: forge-panel-up 200ms var(--ease-snappy) both;
+  --animate-panel-out: forge-panel-out 140ms var(--ease-exit) both;
   /* snipping overlay: the picture flashes once when it is taken */
   --animate-snip-flash: forge-snip-flash 240ms var(--ease-exit) both;
 
@@ -200,7 +202,19 @@
   @keyframes forge-view-in {
     from {
       opacity: 0;
-      transform: translateY(2px);
+      transform: translateY(6px);
+    }
+  }
+  @keyframes forge-panel-out {
+    to {
+      opacity: 0;
+      transform: translateX(12px);
+    }
+  }
+  @keyframes forge-stagger-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
     }
   }
   @keyframes forge-send {
@@ -287,6 +301,66 @@
   --syntax-invalid: #cd3131;
   --syntax-line-number: #6e7681;
   --color-overlay: #1b1b1f66;
+}
+
+/*
+ * Content that arrives comes in one piece after the other: the sections of a page, the cards of a grid,
+ * the rows of a list. `stagger` on the parent; each child rises in a moment after the one before it, the
+ * ones past the twelfth together. Only on mount (an animation runs once per element), so a row added
+ * later comes in on its own and nothing replays on an update. Not for virtual lists: their rows mount
+ * while scrolling. `backwards` holds the start only during the delay; afterwards no transform is left
+ * that could catch a sticky or fixed child.
+ */
+.stagger > * {
+  animation: forge-stagger-in 320ms var(--ease-snappy) backwards;
+}
+.stagger > :nth-child(2) {
+  animation-delay: 35ms;
+}
+.stagger > :nth-child(3) {
+  animation-delay: 70ms;
+}
+.stagger > :nth-child(4) {
+  animation-delay: 105ms;
+}
+.stagger > :nth-child(5) {
+  animation-delay: 140ms;
+}
+.stagger > :nth-child(6) {
+  animation-delay: 170ms;
+}
+.stagger > :nth-child(7) {
+  animation-delay: 200ms;
+}
+.stagger > :nth-child(8) {
+  animation-delay: 230ms;
+}
+.stagger > :nth-child(9) {
+  animation-delay: 255ms;
+}
+.stagger > :nth-child(10) {
+  animation-delay: 280ms;
+}
+.stagger > :nth-child(11) {
+  animation-delay: 300ms;
+}
+.stagger > :nth-child(n + 12) {
+  animation-delay: 320ms;
+}
+
+/* Cards and tiles that can be clicked answer the pointer: a step lighter and a hair up. */
+.lift {
+  transition:
+    transform 160ms var(--ease-snappy),
+    border-color 120ms,
+    background-color 120ms,
+    box-shadow 160ms;
+}
+.lift:hover {
+  transform: translateY(-1px);
+}
+.lift:active {
+  transform: translateY(0) scale(0.995);
 }
 
 /* No motion for those who asked for none: animations and transitions end right away. */

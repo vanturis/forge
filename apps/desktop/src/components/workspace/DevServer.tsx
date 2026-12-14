@@ -128,7 +128,7 @@ export function DevServerPanel({ project, controls = true }: { project: Project;
   if (query.isLoading)
     return (
       <div className="flex h-full flex-col">
-        <div className="flex h-8 shrink-0 items-center gap-2 rule-b px-3" aria-hidden>
+        <div className="flex h-10 shrink-0 items-center gap-2 rule-b px-3" aria-hidden>
           {controls && <Skeleton className="h-5 w-14 rounded-full" />}
           <Skeleton className="h-2.5 w-32" />
           <div className="flex-1" />
@@ -142,7 +142,7 @@ export function DevServerPanel({ project, controls = true }: { project: Project;
   const running = state.status === "running";
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-8 shrink-0 items-center gap-2 rule-b px-3 text-small">
+      <div className="flex h-10 shrink-0 items-center gap-2 rule-b px-3 text-small">
         {controls && statusBadge(state)}
         <span className="min-w-0 truncate font-mono text-subtle">{state.command ?? state.effectiveCommand ?? t.workspace.devServer.noCommand}</span>
         {running && state.url && (

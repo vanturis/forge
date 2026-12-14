@@ -172,7 +172,7 @@ export function PullRequestBar({ project }: { project: Project }) {
   // Until status and account are known the bar may still appear; its height is kept so the graph does not jump.
   if (status.isLoading || (onGitHub && account.isLoading))
     return (
-      <SkeletonRegion label={t.git.sync.loadingPr} className="flex h-8 shrink-0 items-center gap-2 rule-b px-3">
+      <SkeletonRegion label={t.git.sync.loadingPr} className="flex h-10 shrink-0 items-center gap-2 rule-b px-3">
         <Skeleton className="h-3.5 w-3.5 shrink-0 rounded-sm" />
         <PrStatusSkeleton />
       </SkeletonRegion>
@@ -181,7 +181,7 @@ export function PullRequestBar({ project }: { project: Project }) {
   const onMain = summary.branch === "main" || summary.branch === "master";
 
   return (
-    <div className="flex h-8 shrink-0 items-center gap-2 rule-b px-3 text-small">
+    <div className="flex h-10 shrink-0 items-center gap-2 rule-b px-3 text-small">
       <GitPullRequest className="h-3.5 w-3.5 shrink-0 text-muted" />
       {pr.isLoading ? (
         <SkeletonRegion label={t.git.sync.loadingPr} className="flex min-w-0 flex-1 items-center gap-2">

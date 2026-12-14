@@ -238,6 +238,7 @@ export interface ForgeSettingsPatch {
   defaultProfile?: ProfileId;
   defaultProjectDir?: string;
   sounds?: boolean;
+  uiSounds?: boolean;
   desktopNotifications?: boolean;
   enterToSend?: boolean;
   /** images in tool results show right in the chat */
@@ -943,6 +944,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
       default_profile: { type: "string", optional: true, enum: ProfileId.options },
       default_project_dir: { type: "string", optional: true },
       sounds: { type: "boolean", optional: true },
+      ui_sounds: { type: "boolean", optional: true },
       desktop_notifications: { type: "boolean", optional: true },
       enter_to_send: { type: "boolean", optional: true },
       auto_continue: { type: "boolean", optional: true },
@@ -979,6 +981,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
         defaultProfile: ProfileId.options.find((x) => x === a.default_profile),
         defaultProjectDir: opt(a.default_project_dir),
         sounds: optBool(a.sounds),
+        uiSounds: optBool(a.ui_sounds),
         desktopNotifications: optBool(a.desktop_notifications),
         enterToSend: optBool(a.enter_to_send),
         inlineImages: optBool(a.inline_images),

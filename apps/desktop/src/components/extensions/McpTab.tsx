@@ -103,7 +103,7 @@ export function McpTab({ projectId }: { projectId?: string }) {
       )}
       {list.isError && <ErrorBanner>{errorMessage(list.error)}</ErrorBanner>}
       {list.data?.length === 0 && <EmptyState icon={<Server className="h-8 w-8" />} title={m.empty} />}
-      <div className={cn("divide-y divide-border rounded-lg border border-border", !list.data?.length && "hidden")}>
+      <div className={cn("stagger divide-y divide-border rounded-lg border border-border", !list.data?.length && "hidden")}>
         {list.data?.map((s) => {
           const auth = authSummary(s);
           return (
