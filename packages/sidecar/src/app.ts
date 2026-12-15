@@ -350,6 +350,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     if (!handlers) throw new Error(tr().core.app.starting);
     return handlers;
   };
+  sessions.useProjectAdmin((method, params) => invokeHandler(viaHandlers(), method, params));
   sync = new SyncService({
     stateFile: path.join(opts.dataDir, "sync", "state.json"),
     appVersion: process.env.FORGE_APP_VERSION ?? "dev",

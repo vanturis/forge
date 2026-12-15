@@ -68,7 +68,7 @@ export function mentionedDirs(db: Pick<Db, "getSession" | "listRecentUserMessage
 }
 
 /** Finds a project by the name Claude or the user gave: exact first, then as part of the name. */
-function byName(candidates: Project[], name: string): Project[] {
+export function byName(candidates: Project[], name: string): Project[] {
   const q = name.trim().replace(/^@/, "").toLowerCase();
   const exact = candidates.filter((p) => p.name.trim().toLowerCase() === q);
   if (exact.length) return exact;

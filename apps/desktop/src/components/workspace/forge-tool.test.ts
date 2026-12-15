@@ -35,3 +35,35 @@ describe("list_projects", () => {
     }
   });
 });
+
+describe("manage_projects and remove_project", () => {
+  it("leads to the created project by the id in the result, in both languages", () => {
+    for (const text of ["Projekt haproxy angelegt in Gruppe LDI.\nOrdner: D:\\Coding\\LDI\\haproxy\nProjekt-ID: p1", "Project haproxy created in group LDI.\nFolder: D:\\Coding\\LDI\\haproxy\nProject ID: p1"]) {
+      expect(forgeToolView("manage_projects", { action: "create", name: "haproxy", group: "LDI" }, done(text))).toMatchObject({
+        title: "Projekt angelegt",
+        ref: "haproxy",
+        icon: "projectAdd",
+        target: { kind: "project", id: "p1" },
+      });
+    }
+    expect(forgeToolView("manage_projects", { action: "clone", url: "vanturis/forge" }, null)).toMatchObject({ title: "Klont Repository", ref: "vanturis/forge" });
+  });
+
+  it("names unchanged projects, group actions and failures", () => {
+    expect(forgeToolView("manage_projects", { action: "update", project: "cento" }, done("Nothing changed. Settings of cento: group none"))).toMatchObject({ title: "Projekt unverändert", icon: "projectEdit" });
+    expect(forgeToolView("manage_projects", { action: "rename_group", group: "LDI", name: "Amt" }, done("Gruppe LDI heißt jetzt Amt (1 Projekt)."))).toMatchObject({
+      title: "Gruppe umbenannt",
+      ref: "LDI",
+      target: { kind: "project", id: null },
+    });
+    expect(forgeToolView("manage_projects", { action: "import", path: "D:\\x" }, done("Fehler: Projekt existiert schon"))).toMatchObject({ title: "Projekt nicht importiert", tone: "danger", target: null });
+  });
+
+  it("shows a declined removal as a warning", () => {
+    expect(forgeToolView("remove_project", { project: "alt" }, null)).toMatchObject({ title: "Entfernt Projekt", icon: "projectRemove" });
+    expect(forgeToolView("remove_project", { project: "alt" }, done("Projekt alt aus FORGE entfernt. Der Ordner D:\\alt bleibt."))).toMatchObject({ title: "Projekt entfernt", tone: "accent" });
+    for (const text of ["Abgelehnt: Der Nutzer will alt nicht entfernen. Nichts geändert.", "Declined: The user does not want to remove alt. Nothing changed."]) {
+      expect(forgeToolView("remove_project", { project: "alt" }, done(text))).toMatchObject({ title: "Entfernen abgelehnt", tone: "warning", target: null });
+    }
+  });
+});

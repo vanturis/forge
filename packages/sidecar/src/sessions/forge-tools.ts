@@ -14,6 +14,7 @@ import type { DevAction, DevEnvironment, DevTarget } from "../devtools/environme
 import { MAX_STEP_MS, type PreviewService, type PreviewStep } from "../preview/preview.js";
 import { PROJECT_FILES_ONLY_TAG } from "../policy/profiles.js";
 import { listProjectsTool } from "./project-refs.js";
+import { projectAdminTools, type ProjectAdminDeps } from "./project-admin.js";
 import { tr } from "../i18n/index.js";
 
 /** dev_environment with wait: an install without a shared store can take minutes. */
@@ -78,6 +79,8 @@ export interface ForgeToolDeps {
   /** A notice when the limit forecast runs full before the reset; added to start_agent, never blocks it. */
   limitWarning?: (() => Promise<string | null>) | null;
   report?: DailyReportText | null;
+  /** manage_projects and remove_project; without it sessions only look projects up */
+  admin?: ProjectAdminDeps | null;
 }
 
 /** The daily report as text: projectId null covers all projects; date JJJJ-MM-TT, today without it. */
@@ -407,11 +410,14 @@ export function forgeSessionTools(rec: SessionRecord, d: ForgeToolDeps): { tools
     : null;
   // A project confined to its own files cannot read the others; offering them would only lead to refusals.
   const listProjects = project.tags.includes(PROJECT_FILES_ONLY_TAG) ? null : listProjectsTool(d.projects, rec.projectId, d.project?.knowledge ?? null);
-  const common = [notify, ...(usageStatus ? [usageStatus] : []), ...(dailyReport ? [dailyReport] : []), ...(listProjects ? [listProjects] : [])];
+  // Agents work on a task in a worktree; adding or removing the user's projects is no part of that.
+  const admin = d.admin && listProjects && !parent ? projectAdminTools(sessionId, project.parentId ?? project.id, { projects: d.projects, emit: d.emit }, d.admin) : [];
+  const common = [notify, ...(usageStatus ? [usageStatus] : []), ...(dailyReport ? [dailyReport] : []), ...(listProjects ? [listProjects] : []), ...admin];
   const commonLines = [
     usageStatus ? (limitWarnings ? m.usageLine : m.usageLineQuiet) : "",
     dailyReport ? m.dailyReportLine : "",
     listProjects ? m.projectsLine : "",
+    admin.length ? m.manageProjectsLine : "",
   ]
     .filter(Boolean)
     .join("\n");

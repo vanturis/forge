@@ -723,6 +723,53 @@ describe("SessionService", () => {
     expect(() => svc.respondApproval(s.id, "r1", "allow", "once")).toThrow(/nicht mehr offen/);
   });
 
+  it("lets Claude manage projects; removing one asks the user even in Autonomous", async () => {
+    mkdirSync(path.join(t.dir, "alt"), { recursive: true });
+    const other = await projects.import(path.join(t.dir, "alt"));
+    const removed: string[] = [];
+    svc.useProjectAdmin((async (method: string, params: { projectId: string }) => {
+      if (method !== "projects.remove") throw new Error(`unexpected ${method}`);
+      removed.push(params.projectId);
+      return { removed: true, folderDeleted: false, githubDeleted: false };
+    }) as never);
+    projects.update(projectId, { profile: "autonomous", gitEnabled: false });
+    const s = await svc.start({ projectId, prompt: "Räum die Projekte auf" });
+    const tools = rt.started[0]!.tools!;
+    expect(tools.map((x) => [x.name, x.autoAllow])).toEqual([
+      ["notify", true],
+      ["usage_status", true],
+      ["list_projects", true],
+      ["manage_projects", false],
+      ["remove_project", true],
+    ]);
+    expect(rt.started[0]!.context).toMatch(/manage_projects:/);
+    const remove = tools.find((x) => x.name === "remove_project")!;
+
+    await expect(remove.run({ project: "proj" })).rejects.toThrow(/Projekt dieser Session/);
+
+    const first = remove.run({ project: "alt" });
+    await vi.waitFor(() => expect(svc.get(s.id).status).toBe("waiting_approval"));
+    const req = db.listEvents(s.id).findLast((e) => e.body.type === "approval.request")!.body as Extract<SessionEventBody, { type: "approval.request" }>;
+    expect(req.toolName).toBe("mcp__forge__remove_project");
+    expect(req.title).toBe("Projekt alt aus FORGE entfernen?");
+    expect(req.allowSessionScope).toBe(false);
+    svc.respondApproval(s.id, req.requestId, "deny", "once");
+    expect(await first).toBe("Abgelehnt: Der Nutzer will alt nicht entfernen. Nichts geändert.");
+    expect(removed).toEqual([]);
+
+    const second = remove.run({ project: "alt" });
+    await vi.waitFor(() => expect(svc.get(s.id).status).toBe("waiting_approval"));
+    const again = db.listEvents(s.id).findLast((e) => e.body.type === "approval.request")!.body as Extract<SessionEventBody, { type: "approval.request" }>;
+    svc.respondApproval(s.id, again.requestId, "allow", "once");
+    expect(await second).toMatch(/^Projekt alt aus FORGE entfernt\. Der Ordner .* bleibt\.$/);
+    expect(removed).toEqual([other.id]);
+  });
+
+  it("offers no manage_projects without project admin", async () => {
+    await svc.start({ projectId, prompt: "x" });
+    expect(rt.started[0]!.tools!.map((x) => x.name)).not.toContain("manage_projects");
+  });
+
   it("does not offer session-wide approval in Safe", async () => {
     projects.update(projectId, { profile: "safe" });
     const s = await svc.start({ projectId, prompt: "x" });

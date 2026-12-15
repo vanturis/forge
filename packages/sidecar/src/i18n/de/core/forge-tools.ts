@@ -157,6 +157,97 @@ export const forgeTools = {
     `[FORGE-Hinweis, nicht vom Nutzer geschrieben] Der Nutzer verweist in dieser Nachricht auf andere Projekte in FORGE:\n${lines}\nLies dort mit Read, Glob und Grep über absolute Pfade, was du für die Aufgabe brauchst; das ist freigegeben. Ändere in diesen Projekten nichts, außer der Nutzer verlangt es ausdrücklich.`,
   mentionNoteConfined: (names: string) =>
     `[FORGE-Hinweis, nicht vom Nutzer geschrieben] Der Nutzer verweist auf andere Projekte in FORGE (${names}). Dieses Projekt erlaubt Dateizugriffe aber nur im eigenen Ordner (Tag project-files-only), du kannst dort nicht lesen. Sag das dem Nutzer.`,
+  // manage_projects and remove_project
+  manageProjectsDescription:
+    "Legt Projekte in FORGE an und verwaltet sie. action: create (neuer Ordner mit name, optional group, git, github), import (vorhandener Ordner path), clone (Git-URL oder owner/name in url), update (project: Name, Gruppe, Favorit, Profil, Modell, Befehle, Git, Agenten), create_group, rename_group, dissolve_group, untracked (Ordner ohne Projekt), relocate (neuer Ordner für ein verschobenes Projekt). Projekte nur auf Wunsch des Nutzers anlegen oder ändern.",
+  manageAction: "Was getan wird",
+  manageProject: "update, relocate: Name des Projekts in FORGE, auch ungefähr",
+  manageName: "create: Name des neuen Projekts (auch Ordnername); clone: Ordnername; update: neuer Name; rename_group: neuer Gruppenname",
+  managePath:
+    "import: der Ordner; create und clone: Elternordner (ohne: Gruppenordner bzw. Ordner für neue Projekte aus den Einstellungen); relocate: der neue Ordner (ohne: der gefundene)",
+  manageUrl: "clone: Git-URL oder owner/name auf GitHub",
+  manageGroup: "create, import, clone: Gruppe des neuen Projekts; update: neue Gruppe (leer: aus der Gruppe nehmen); create_group, rename_group, dissolve_group: die Gruppe",
+  manageMoveFolder: "update mit Gruppenwechsel, rename_group, dissolve_group: Projektordner mit verschieben (Standard: nein)",
+  manageGit: "create, import: false legt das Projekt ohne Git an; update: Git ein- oder ausschalten",
+  manageGitHub: "create: zusätzlich ein GitHub-Repository anlegen, privat oder öffentlich",
+  manageGitHubOwner: "create mit github: Organisation statt des eigenen Kontos",
+  manageFavorite: "update: als Favorit markieren oder nicht",
+  manageAgents: "update: parallele Agenten erlauben oder ausschalten",
+  manageProfile: "update: Berechtigungsprofil",
+  manageModel: "update: Standardmodell, leer setzt es zurück",
+  manageEffort: "update: Standard-Aufwand, default setzt ihn zurück",
+  manageTestCommand: "update: Testbefehl, leer setzt ihn zurück",
+  manageDevCommand: "update: Befehl für den Dev-Server, leer setzt ihn zurück",
+  manageProjectsLine:
+    "- manage_projects: Projekte in FORGE anlegen (create, import, clone), umbenennen, in Gruppen einordnen, Einstellungen ändern, Gruppen verwalten. remove_project entfernt ein Projekt, FORGE fragt den Nutzer dabei immer selbst. Nur auf ausdrücklichen Wunsch des Nutzers.",
+  manageNeeds: (field: string, action: string) => `${field} fehlt für ${action}.`,
+  manageNoDir: "Kein Elternordner. Gib path an oder lass den Nutzer in den Einstellungen einen Ordner für neue Projekte festlegen.",
+  manageProjectId: (id: string) => `Projekt-ID: ${id}`,
+  manageFolder: (dir: string) => `Ordner: ${dir}`,
+  manageCreated: (name: string, group: string | null, git: boolean) =>
+    `Projekt ${name} angelegt${group ? ` in Gruppe ${group}` : ""}${git ? "" : ", ohne Git"}.`,
+  manageGitHubCreated: (url: string) => `GitHub-Repository: ${url}`,
+  manageGitHubFailed: (error: string | null) => `GitHub-Repository nicht angelegt${error ? `: ${error}` : ""}. Das Projekt gibt es trotzdem.`,
+  manageImported: (name: string, group: string | null, git: boolean) =>
+    `Projekt ${name} importiert${group ? ` in Gruppe ${group}` : ""}${git ? "" : ", ohne Git"}.`,
+  manageForcedGit: "Der Ordner hat schon ein Git-Repository, deshalb läuft das Projekt mit Git.",
+  manageCloned: (name: string, group: string | null) => `Repository geklont, Projekt ${name}${group ? ` in Gruppe ${group}` : ""}.`,
+  manageUpdated: (name: string, changes: string) => `Projekt ${name} geändert: ${changes}.`,
+  manageNothing: (name: string, settings: string) => `Nichts geändert. Einstellungen von ${name}: ${settings}.`,
+  manageSettings: (s: { group: string | null; favorite: boolean; git: boolean; agents: boolean; profile: string; model: string | null; effort: string | null; test: string | null; dev: string | null }) =>
+    [
+      `Gruppe ${s.group ?? "keine"}`,
+      s.favorite ? "Favorit" : "",
+      s.git ? "mit Git" : "ohne Git",
+      s.agents ? "Agenten erlaubt" : "Agenten aus",
+      `Profil ${s.profile}`,
+      `Modell ${s.model ?? "Standard"}`,
+      `Aufwand ${s.effort ?? "Standard"}`,
+      `Test ${s.test ?? "keiner"}`,
+      `Dev-Server ${s.dev ?? "erkannt"}`,
+    ]
+      .filter(Boolean)
+      .join(", "),
+  manageChange: {
+    name: (v: string) => `Name ${v}`,
+    group: (v: string | null) => (v ? `Gruppe ${v}` : "aus der Gruppe genommen"),
+    favorite: (v: boolean): string => (v ? "Favorit" : "kein Favorit"),
+    git: (v: boolean): string => (v ? "Git an" : "Git aus"),
+    agents: (v: boolean): string => (v ? "Agenten erlaubt" : "Agenten aus"),
+    profile: (v: string) => `Profil ${v}`,
+    model: (v: string | null) => `Modell ${v ?? "Standard"}`,
+    effort: (v: string | null) => `Aufwand ${v ?? "Standard"}`,
+    test: (v: string | null) => `Test ${v ?? "keiner"}`,
+    dev: (v: string | null) => `Dev-Server ${v ?? "erkannt"}`,
+  },
+  manageFolderMoved: (to: string) => `Ordner verschoben nach ${to}.`,
+  manageFolderStays: (from: string, to: string) => `Der Ordner bleibt in ${from}. Mit move_folder=true zieht er nach ${to}.`,
+  manageFolderBlocked: (why: string) => `Der Ordner kann gerade nicht verschoben werden: ${why}`,
+  manageGroupCreated: (group: string, dir: string | null) => `Gruppe ${group} angelegt${dir ? `, Ordner ${dir}` : ""}.`,
+  manageGroupRenamed: (from: string, to: string, count: number) => `Gruppe ${from} heißt jetzt ${to} (${count === 1 ? "1 Projekt" : `${count} Projekte`}).`,
+  manageGroupDissolved: (group: string, count: number) => `Gruppe ${group} aufgelöst, ${count === 1 ? "1 Projekt ist" : `${count} Projekte sind`} jetzt ohne Gruppe.`,
+  manageGroupFolder: (dir: string) => `Der Gruppenordner ${dir} bleibt. Mit move_folder=true zieht er mit.`,
+  manageGroupNote: (note: string) => `Hinweis: ${note}`,
+  manageUntracked: (lines: string) => `Ordner ohne Projekt in FORGE (mit action import und path übernehmen):\n${lines}`,
+  manageUntrackedLine: (name: string, group: string | null, dir: string, missing: string | null) =>
+    `- ${name}${group ? ` (Gruppe ${group})` : ""}: ${dir}${missing ? `, vermutlich der verschobene Ordner von ${missing} (action relocate)` : ""}`,
+  manageNoUntracked: "Keine Ordner ohne Projekt im Ordner für neue Projekte.",
+  manageMissing: (names: string) => `Projekte ohne Ordner: ${names}.`,
+  manageNoSuggestion: (name: string) => `Für ${name} ist kein passender Ordner bekannt. Gib path an.`,
+  manageRelocated: (name: string, dir: string) => `Projekt ${name} liegt jetzt in ${dir}.`,
+  removeProjectDescription:
+    "Entfernt ein Projekt aus FORGE (Sessions und Einstellungen dort gehen mit). Der Ordner bleibt, außer delete_folder ist true. FORGE fragt den Nutzer vorher immer selbst. Nur auf ausdrücklichen Wunsch des Nutzers.",
+  removeProject: "Name des Projekts in FORGE",
+  removeDeleteFolder: "true löscht auch den Ordner auf der Festplatte samt Inhalt",
+  removeOwnProject: "Das ist das Projekt dieser Session. Entfernen geht nur aus einer anderen Session oder in der Oberfläche.",
+  removeConfirmTitle: (name: string, folder: boolean) => (folder ? `Projekt ${name} entfernen und Ordner löschen?` : `Projekt ${name} aus FORGE entfernen?`),
+  removeConfirmText: (dir: string, folder: boolean) =>
+    folder
+      ? `Claude möchte das Projekt entfernen und den Ordner ${dir} mit allen Dateien löschen. Sessions und Einstellungen in FORGE gehen mit. Das lässt sich nicht rückgängig machen.`
+      : `Claude möchte das Projekt aus FORGE entfernen. Sessions und Einstellungen in FORGE gehen mit, der Ordner ${dir} bleibt.`,
+  removeDeclined: (name: string) => `Abgelehnt: Der Nutzer will ${name} nicht entfernen. Nichts geändert.`,
+  removeDone: (name: string, folderDeleted: boolean, dir: string) =>
+    `Projekt ${name} aus FORGE entfernt. ${folderDeleted ? `Ordner ${dir} gelöscht.` : `Der Ordner ${dir} bleibt.`}`,
   // session context
   introNoGit: "Du läufst in FORGE, einer Desktop-Oberfläche für Claude Code. Neben deinen Werkzeugen gibt es FORGE-Werkzeuge (mcp__forge__…).",
   noGit: (cwd: string) =>

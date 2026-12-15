@@ -6,6 +6,9 @@ import {
   BookOpen,
   Camera,
   ChevronRight,
+  FolderCog,
+  FolderMinus,
+  FolderPlus,
   FolderSearch,
   Gauge,
   GitBranchPlus,
@@ -42,6 +45,9 @@ const ICONS: Record<ForgeToolIcon, LucideIcon> = {
   console: SquareTerminal,
   interact: MousePointerClick,
   projects: FolderSearch,
+  projectAdd: FolderPlus,
+  projectEdit: FolderCog,
+  projectRemove: FolderMinus,
   forge: Anvil,
 };
 
@@ -84,7 +90,16 @@ export function ForgeToolCard({
   const openKnowledge = useUi((s) => s.openKnowledge);
   const openDevTools = useUi((s) => s.openDevTools);
   const setWorkspaceTab = useUi((s) => s.setWorkspaceTab);
-  const go = (t: ForgeTarget) => (t.kind === "knowledge" ? openKnowledge(t.id) : t.kind === "devtools" ? openDevTools(t.section) : setWorkspaceTab(t.kind));
+  const openProject = useUi((s) => s.openProject);
+  const setView = useUi((s) => s.setView);
+  const go = (t: ForgeTarget) => {
+    if (t.kind === "knowledge") openKnowledge(t.id);
+    else if (t.kind === "devtools") openDevTools(t.section);
+    else if (t.kind === "project") {
+      if (t.id) openProject(t.id);
+      else setView("projects");
+    } else setWorkspaceTab(t.kind);
+  };
 
   const body = (
     <>

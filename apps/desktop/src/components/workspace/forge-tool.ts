@@ -16,10 +16,18 @@ export type ForgeToolIcon =
   | "console"
   | "interact"
   | "projects"
+  | "projectAdd"
+  | "projectEdit"
+  | "projectRemove"
   | "forge";
 
 /** Where the card's button leads: an entry of the knowledge (or the list), the agents, the dev tools. */
-export type ForgeTarget = { kind: "knowledge"; id: string | null } | { kind: "agents" } | { kind: "devtools"; section: DevToolsSection };
+export type ForgeTarget =
+  | { kind: "knowledge"; id: string | null }
+  | { kind: "agents" }
+  | { kind: "devtools"; section: DevToolsSection }
+  /** a project by its id, or the project list (id null) */
+  | { kind: "project"; id: string | null };
 
 export interface ForgeToolView {
   title: string;
@@ -192,6 +200,31 @@ export function forgeToolView(tool: string, input: Record<string, unknown>, resu
         target: null,
       });
     }
+    case "manage_projects": {
+      const action = str(input, "action") ?? "update";
+      const titles = t.chat.forgeTools.projectAdmin[action] ?? t.chat.forgeTools.projectAdmin.update!;
+      const unchanged = done && /^(?:Nichts geändert|Nothing changed)/.test(text);
+      const id = /^(?:Projekt-ID|Project ID): (\S+)$/m.exec(text)?.[1] ?? null;
+      const adds = action === "create" || action === "import" || action === "clone";
+      return view({
+        title: !result ? titles.running : unchanged ? t.chat.forgeTools.projectUnchanged : titles.done,
+        failedTitle: titles.failed,
+        ref: str(input, adds ? "name" : "project") ?? str(input, "group") ?? str(input, "url") ?? str(input, "path"),
+        icon: adds ? "projectAdd" : "projectEdit",
+        target: { kind: "project", id },
+      });
+    }
+    case "remove_project": {
+      const declined = done && /^(?:Abgelehnt|Declined):/.test(text);
+      return view({
+        title: !result ? t.chat.forgeTools.projectRemoving : declined ? t.chat.forgeTools.projectRemoveDeclined : t.chat.forgeTools.projectRemoved,
+        failedTitle: t.chat.forgeTools.projectRemoveFailed,
+        ref: str(input, "project"),
+        icon: "projectRemove",
+        tone: declined ? "warning" : "accent",
+        target: null,
+      });
+    }
     case "start_agent":
       return view({
         title: result ? t.chat.forgeTools.agentStarted : t.chat.forgeTools.agentStarting,
@@ -283,5 +316,6 @@ export function forgeToolView(tool: string, input: Record<string, unknown>, resu
 
 export function forgeTargetLabel(target: ForgeTarget): string {
   if (target.kind === "knowledge") return target.id ? t.chat.forgeTools.openEntry : t.chat.forgeTools.openKnowledge;
+  if (target.kind === "project") return target.id ? t.chat.forgeTools.openProject : t.chat.forgeTools.openProjects;
   return target.kind === "agents" ? t.chat.forgeTools.viewAgents : t.chat.forgeTools.openDevTools;
 }

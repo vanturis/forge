@@ -40,6 +40,7 @@ import { ClaudeAssist } from "./claude-assist.js";
 import { SessionLifecycle, type StartParams } from "./lifecycle.js";
 import { BUSY } from "./live-session.js";
 import { AgentRegistry, forgeSessionTools, type DailyReportText, type ProjectToolDeps } from "./forge-tools.js";
+import type { ConfirmRequest, ProjectAdminDeps, ProjectRpc } from "./project-admin.js";
 import { mentionedDirs, mentionNote } from "./project-refs.js";
 import { WorktreeService } from "../automation/worktrees.js";
 import type { WorktreeSetup } from "../automation/worktree-setup.js";
@@ -104,6 +105,8 @@ export class SessionService {
   private uiCompare: UiCompareService | null = null;
   /** the daily report as text for the tool daily_report; set by app.ts, the report needs this service */
   private dailyReport: DailyReportText | null = null;
+  /** manage_projects and remove_project; set by app.ts, they go through the RPC handlers */
+  private projectAdmin: ProjectAdminDeps | null = null;
   /** live collaboration with other FORGE installations; set by app.ts, it needs this service itself */
   private startHold: () => Promise<void> | null = () => null;
 
@@ -275,6 +278,7 @@ export class SessionService {
           project: this.projectDeps,
           finisher: this.agentFinisher,
           report: this.dailyReport,
+          admin: this.projectAdmin,
           usage: async () => describeUsage(await this.catalog.planUsage(false), this.limits.state()),
           limitWarning: async () => limitWarning(await this.catalog.planUsage(false)),
         }),
@@ -323,6 +327,28 @@ export class SessionService {
   /** The tool daily_report for sessions started from now on. */
   useDailyReport(report: DailyReportText) {
     this.dailyReport = report;
+  }
+
+  /** manage_projects and remove_project for sessions started from now on. */
+  useProjectAdmin(rpc: ProjectRpc) {
+    this.projectAdmin = { rpc, confirm: (sessionId, req) => this.confirmInChat(sessionId, req) };
+  }
+
+  /**
+   * A yes/no question to the user as an approval card, in every profile. Stopping the session denies
+   * it like any open prompt (denyPending).
+   */
+  private async confirmInChat(sessionId: string, req: ConfirmRequest): Promise<boolean> {
+    const live = this.core.live.get(sessionId);
+    if (!live) return false;
+    const requestId = randomUUID();
+    const d = await this.approvals.request(
+      sessionId,
+      live,
+      { requestId, toolUseId: `forge-confirm-${requestId}`, toolName: req.toolName, input: req.input, title: req.title, description: req.description, reason: null, suppressAlwaysAllow: true },
+      new AbortController().signal,
+    );
+    return d.behavior === "allow";
   }
 
   /**
