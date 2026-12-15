@@ -2103,7 +2103,7 @@ describe("PhoneService end to end with a test PBX", () => {
     expect(db.getSettings().disabledPolicyRules).toContain("git-reset-hard");
     expect(await conv.tools.forgeSettings({ policyRule: "git-reset-hard" })).toBe("Die Regel git reset hard ist aus.");
     expect(await conv.tools.forgeSettings({ policyRule: "git-reset-hard", policyRuleOn: true })).not.toContain("git reset hard");
-    expect(await conv.tools.forgeSettings({})).toContain("Töne aus, Desktop-Benachrichtigungen");
+    expect(await conv.tools.forgeSettings({})).toContain("Töne aus, Töne der Oberfläche an, Desktop-Benachrichtigungen");
     expect(await conv.tools.forgeSettings({})).toContain("untätige Claude-Prozesse schließen nach 60 Minuten");
     expect(await conv.tools.forgeSettings({ idleCloseMinutes: 30 })).toBe("Gespeichert: untätige Claude-Prozesse schließen nach 30 Minuten.");
     expect(await conv.tools.forgeSettings({ idleCloseMinutes: 0 })).toBe("Gespeichert: untätige Claude-Prozesse bleiben offen.");
