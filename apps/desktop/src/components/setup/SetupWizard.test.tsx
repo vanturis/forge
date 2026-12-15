@@ -65,7 +65,6 @@ beforeEach(() => {
     updateChannel: "stable",
     desktopNotifications: true,
     alwaysOnTop: false,
-    screenshotKey: true,
     uiCompare: true,
     learnTemplates: true,
     askPushOnClose: true,

@@ -101,16 +101,6 @@ export const lib: typeof De = {
     lastsSentence: "At this pace it lasts until the reset.",
     limitSentence: (time: string) => `At this pace the limit is reached around ${time}, before the reset.`,
   },
-  screenshot: {
-    notStarted: "Screenshot not started",
-    inClipboard: "Screenshot in the clipboard",
-    noChat: "No chat is open. Paste it later with Ctrl+V.",
-    tooMany: (n: number) => `The chat already has ${n} attachments.`,
-    attached: "Screenshot attached",
-    attachedBody: "It is also in the clipboard. Remove it with the X on the attachment.",
-    notAttached: "Screenshot not attached",
-    notAttachedBody: (error: string) => `It is in the clipboard. ${error}`,
-  },
   serverEvents: {
     claudeUpdated: "Claude Code updated",
     claudeUpdatedBody: "Open sessions use the new version after a restart.",

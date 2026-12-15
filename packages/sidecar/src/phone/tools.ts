@@ -269,8 +269,6 @@ export interface ForgeSettingsPatch {
   updateChannel?: UpdateChannel;
   debugLogs?: boolean;
   stripApiKey?: boolean;
-  /** the Print key opens FORGE's snipping tool */
-  screenshotKey?: boolean;
   /** before/after screenshots of the web app when a turn changes UI files */
   uiCompare?: boolean;
   /** FORGE turns repeated messages into templates on its own */
@@ -963,7 +961,6 @@ const TOOL_DEFS: readonly ToolDef[] = [
       update_channel: { type: "string", optional: true, enum: UpdateChannel.options },
       debug_logs: { type: "boolean", optional: true },
       strip_api_key: { type: "boolean", optional: true },
-      screenshot_key: { type: "boolean", optional: true },
       ui_compare: { type: "boolean", optional: true },
       learn_templates: { type: "boolean", optional: true },
       ask_push_on_close: { type: "boolean", optional: true },
@@ -1000,7 +997,6 @@ const TOOL_DEFS: readonly ToolDef[] = [
         updateChannel: UpdateChannel.options.find((x) => x === a.update_channel),
         debugLogs: optBool(a.debug_logs),
         stripApiKey: optBool(a.strip_api_key),
-        screenshotKey: optBool(a.screenshot_key),
         uiCompare: optBool(a.ui_compare),
         learnTemplates: optBool(a.learn_templates),
         askPushOnClose: optBool(a.ask_push_on_close),

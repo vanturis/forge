@@ -979,8 +979,6 @@ Sicherheit:
     debugLogs: (v: boolean) => `Debug-Logs ${on(v)}`,
     stripApiKey: "ein API-Key aus der Umgebung geht nicht an Claude Code",
     passApiKey: "ein API-Key aus der Umgebung geht an Claude Code",
-    screenshotKey: "die Druck-Taste öffnet das Snipping-Tool von FORGE",
-    windowsScreenshot: "die Druck-Taste bleibt bei Windows",
     uiCompare: (v: boolean) => `Vorher-Nachher-Bilder bei UI-Änderungen ${on(v)}`,
     alwaysOnTop: (v: boolean) => `im Vordergrund bleiben ${on(v)}`,
     colorScheme: (name: string) => `Farbschema ${name}`,

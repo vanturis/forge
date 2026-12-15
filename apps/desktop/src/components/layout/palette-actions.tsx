@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, Camera, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, Search, Server, Settings2, Shield, ShieldBan, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
+import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, Search, Server, Settings2, Shield, ShieldBan, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
 import { isTmpChat, mentionable } from "@forge/protocol";
 import { openTempChat } from "@/lib/temp-chat";
 import { insertMentionSoon } from "@/lib/project-mention";
@@ -35,7 +35,6 @@ import { errorMessage, RpcCallError } from "@/lib/rpc";
 import { openChatWindow, pinChatWindow, recallChatWindow, type ChatWindowList } from "@/lib/chat-windows";
 import { setAlwaysOnTop } from "@/lib/window-options";
 import { useDesign } from "@/lib/design";
-import { takeScreenshot } from "@/lib/screenshot";
 import { openChatFindSoon } from "@/lib/chat-find";
 import { COMPOSER_HISTORY_EVENT } from "@/stores/composer-history";
 import { toggleDictationSoon } from "@/stores/dictation";
@@ -141,7 +140,6 @@ const SETTING_TOGGLES: Record<Exclude<BooleanSetting, keyof typeof UNLISTED_SETT
   inlineImages: { label: t.layout.actions.toggles.inlineImages, section: "general", keywords: "bilder bild inline chat anzeigen png screenshot vorschau subagent images image inline show preview" },
   desktopNotifications: { label: t.layout.actions.toggles.desktopNotifications, section: "general", keywords: "windows desktop benachrichtigung meldung notification" },
   alwaysOnTop: { label: t.layout.actions.toggles.alwaysOnTop, section: "general", keywords: "vordergrund hauptfenster fenster immer oben anheften anpinnen always on top main window pin" },
-  screenshotKey: { label: t.layout.actions.toggles.screenshotKey, section: "general", keywords: "screenshot bildschirmfoto snipping druck print taste key screen capture" },
   sounds: { label: t.layout.actions.toggles.sounds, section: "general", keywords: "töne ton sound sounds signal klang audio" },
   uiSounds: { label: t.layout.actions.toggles.uiSounds, section: "general", keywords: "töne ton oberfläche klick klicken tick wechseln senden sound sounds interface ui click audio feedback" },
   autoContinueAfterLimit: { label: t.layout.actions.toggles.autoContinueAfterLimit, section: "claude", keywords: "auto weitermachen nutzungslimit limit reset continue usage" },
@@ -685,7 +683,6 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
     }
   }
 
-  act("screenshot", t.layout.actions.screenshot, icon(Camera), takeScreenshot, { hint: settings?.screenshotKey ? t.layout.actions.printKey : undefined, keywords: "screenshot aufnehmen bildschirmfoto snipping ausschneiden markieren bild take capture screen cut mark image" });
   act("backup", t.layout.actions.backup, icon(Archive), () => void createBackup(qc), { keywords: "backup anlegen sichern sicherung create" });
   act("push-all", t.layout.actions.pushAll, icon(CloudUpload), openPushAll, { keywords: "alles pushen alle projekte commit committen github hochladen ungepusht anderes gerät weiterarbeiten push all projects upload unpushed other device" });
   if (settings?.syncEnabled) act("sync-now", t.layout.actions.syncNow, icon(RefreshCcw), () => void syncNow(qc), { keywords: "jetzt github abgleichen sync synchronisieren andere pc now other computers" });

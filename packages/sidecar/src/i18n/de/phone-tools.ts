@@ -284,7 +284,6 @@ export const phoneTools = {
       update_channel: "woher FORGE Updates bekommt: stable sind die Releases von main, dev die Vorabversionen aus dem Branch dev. dev geht nur, wenn das GitHub-Konto in FORGE Schreibrecht auf das FORGE-Repository hat",
       debug_logs: "ausführliche Protokolle",
       strip_api_key: "einen API-Key aus der Umgebung nicht an Claude Code geben, damit das Abo zählt",
-      screenshot_key: "die Druck-Taste öffnet das Snipping-Tool von FORGE statt dem von Windows",
       ui_compare: "Vorher-Nachher-Bilder der Web-App, wenn Claude UI-Dateien ändert und ein Dev-Server läuft",
       learn_templates: "FORGE macht aus Aufträgen, die der Anrufer immer wieder schickt, von selbst Prompt-Vorlagen",
       ask_push_on_close: "beim Schließen von FORGE fragen, ob alles noch nicht Gepushte committet und gepusht werden soll",

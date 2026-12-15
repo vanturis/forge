@@ -36,7 +36,6 @@ import { ProjectsView } from "@/views/ProjectsView";
 import { WorkspaceView } from "@/views/WorkspaceView";
 import { useGlobalShortcuts } from "@/lib/shortcuts";
 import { useAlwaysOnTop } from "@/lib/window-options";
-import { useScreenshotKey } from "@/lib/screenshot";
 import { useUiSounds } from "@/lib/ui-sounds";
 import { reopenChatWindows } from "@/lib/app-install";
 import type { ChatWindowTarget } from "@/lib/chat-windows";
@@ -152,7 +151,6 @@ function Shell() {
   useDesignSync();
   useGlobalShortcuts();
   useAlwaysOnTop();
-  useScreenshotKey();
   useUiSounds();
   useEffect(() => void reopenChatWindows(), []);
   const view = useUi((s) => s.view);

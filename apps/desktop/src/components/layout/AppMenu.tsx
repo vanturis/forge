@@ -16,7 +16,7 @@ interface Live {
 }
 
 /** Actions that belong where they are, not in the main window: they do not bring it to the front. */
-const STAY = new Set(["screenshot", "chat-window-recall", "setting-alwaysOnTop", "support-feedback"]);
+const STAY = new Set(["chat-window-recall", "setting-alwaysOnTop", "support-feedback"]);
 
 /**
  * The menu bar of macOS with FORGE's actions. The items run the entries of the command palette, so

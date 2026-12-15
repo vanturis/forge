@@ -9,8 +9,6 @@ import { startPresenceReporting } from "./lib/presence";
 import { chatWindowTarget, prepareChatWindowUi, startChatWindowTracking } from "./lib/chat-windows";
 import { startChatWindowEvents } from "./lib/chat-window-events";
 import { startPushOnClose } from "./lib/push-on-close";
-import { isScreenshotWindow, startScreenshotReceiver } from "./lib/screenshot";
-import { ScreenshotOverlay } from "./components/screenshot/ScreenshotOverlay";
 import { paintStoredDesign } from "./lib/design";
 import "./styles.css";
 
@@ -18,35 +16,23 @@ paintStoredDesign();
 
 const root = createRoot(document.getElementById("root")!);
 
-if (isScreenshotWindow()) {
-  // The snipping overlay of the Print key: no sidecar, no presence, only the overlay.
-  root.render(
-    <StrictMode>
-      <TooltipProvider>
-        <ScreenshotOverlay />
-      </TooltipProvider>
-    </StrictMode>,
-  );
+const chatWindow = chatWindowTarget();
+if (chatWindow) {
+  prepareChatWindowUi(chatWindow);
+  startChatWindowEvents(queryClient);
 } else {
-  const chatWindow = chatWindowTarget();
-  if (chatWindow) {
-    prepareChatWindowUi(chatWindow);
-    startChatWindowEvents(queryClient);
-  } else {
-    startServerEvents(queryClient);
-    void startPushOnClose().catch(() => {});
-  }
-  startPresenceReporting();
-  startScreenshotReceiver();
-  void startChatWindowTracking().catch(() => {});
-
-  root.render(
-    <StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <TooltipProvider>
-          <App chatWindow={chatWindow} />
-        </TooltipProvider>
-      </QueryClientProvider>
-    </StrictMode>,
-  );
+  startServerEvents(queryClient);
+  void startPushOnClose().catch(() => {});
 }
+startPresenceReporting();
+void startChatWindowTracking().catch(() => {});
+
+root.render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <App chatWindow={chatWindow} />
+      </TooltipProvider>
+    </QueryClientProvider>
+  </StrictMode>,
+);

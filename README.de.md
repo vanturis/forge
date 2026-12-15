@@ -98,8 +98,8 @@
       Eine Session in ein eigenes Fenster lösen und im Vordergrund halten. Ein temporärer Chat braucht kein Projekt und wird nach 30 Tagen gelöscht.
     </td>
     <td valign="top">
-      <h3>Diktat und Screenshots</h3>
-      Ins Eingabefeld diktieren, mit der Spracheingabe von Claude. Den Bildschirm mit der Druck-Taste aufnehmen, die Stelle markieren und an die Nachricht hängen.
+      <h3>Diktat und Bilder</h3>
+      Ins Eingabefeld diktieren, mit der Spracheingabe von Claude. Einen Screenshot mit Strg+V einfügen, er geht mit der Nachricht mit.
     </td>
   </tr>
   <tr>
@@ -155,9 +155,8 @@ es beim ersten Start über den offiziellen Installer von Anthropic.
    Das Skript ([scripts/install.sh](scripts/install.sh)) nimmt aus dem neuesten Release die Version für Apple
    Silicon oder Intel, prüft ihre SHA-256-Prüfsumme, legt FORGE in **Programme** (oder `~/Applications`) und
    startet es. So installiert, blockiert macOS den ersten Start nicht.
-2. macOS fragt nach Berechtigungen, sobald eine Funktion sie zum ersten Mal braucht: **Bildschirmaufnahme** für das
-   Screenshot-Werkzeug und **Mikrofon** für die Spracheingabe. Hast du abgelehnt, erlaube es FORGE später unter
-   Systemeinstellungen > Datenschutz & Sicherheit.
+2. macOS fragt nach der Berechtigung für das **Mikrofon**, wenn du das Diktat zum ersten Mal nutzt. Hast du abgelehnt,
+   erlaube es FORGE später unter Systemeinstellungen > Datenschutz & Sicherheit.
 
 <details>
 <summary>Ohne Terminal: die dmg</summary>

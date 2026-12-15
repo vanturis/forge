@@ -98,8 +98,8 @@
       Pop a session out into its own window and keep it on top. A temporary chat needs no project and is deleted after 30 days.
     </td>
     <td valign="top">
-      <h3>Dictation and screenshots</h3>
-      Dictate into the input field with Claude's own speech input. Capture the screen with the Print key, mark what you mean and attach it to the message.
+      <h3>Dictation and images</h3>
+      Dictate into the input field with Claude's own speech input. Paste a screenshot with Ctrl+V and it goes along with the message.
     </td>
   </tr>
   <tr>
@@ -154,8 +154,8 @@ it on first start with the official installer from Anthropic.
    The script ([scripts/install.sh](scripts/install.sh)) picks the build for Apple silicon or Intel from the newest
    release, checks its SHA-256 checksum, puts FORGE into **Applications** (or `~/Applications`) and starts it.
    Installed this way, macOS does not block the first start.
-2. macOS asks for permissions when a feature first needs them: **Screen Recording** for the screenshot tool and
-   **Microphone** for dictation. If you declined, allow FORGE later in System Settings > Privacy & Security.
+2. macOS asks for the **Microphone** permission when you first use dictation. If you declined, allow FORGE later in
+   System Settings > Privacy & Security.
 
 <details>
 <summary>Without Terminal: the dmg</summary>

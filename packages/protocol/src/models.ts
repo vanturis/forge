@@ -734,8 +734,6 @@ export const Settings = z.object({
   desktopNotifications: z.boolean(),
   /** the main window stays above other apps; chat windows are pinned one by one */
   alwaysOnTop: z.boolean(),
-  /** while FORGE runs, the Print key opens FORGE's snipping tool instead of the one of Windows */
-  screenshotKey: z.boolean(),
   /** before/after screenshots of the web app when a turn changes UI files and a dev server runs */
   uiCompare: z.boolean(),
   /** FORGE turns requests the user sends again and again into prompt templates (marked as learned) */

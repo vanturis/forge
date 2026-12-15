@@ -529,8 +529,6 @@ function settingText(s: Settings, key: keyof ForgeSettingsPatch | "alwaysOnTop")
       return m.settings.debugLogs(s.debugLogs);
     case "stripApiKey":
       return s.stripApiKey ? m.settings.stripApiKey : m.settings.passApiKey;
-    case "screenshotKey":
-      return s.screenshotKey ? m.settings.screenshotKey : m.settings.windowsScreenshot;
     case "uiCompare":
       return m.settings.uiCompare(s.uiCompare);
     case "alwaysOnTop":
@@ -3178,7 +3176,7 @@ export class PhoneService {
           const cur = await call("settings.get", {});
           const update: Partial<Settings> = {};
           const changed: Array<keyof ForgeSettingsPatch> = [];
-          const flags = ["sounds", "uiSounds", "desktopNotifications", "enterToSend", "inlineImages", "autoContinueAfterLimit", "limitWarnings", "idleCompaction", "fullContextWindow", "promptSuggestions", "autoBackgroundTasks", "claudeUpdateOnStart", "updateChecks", "debugLogs", "stripApiKey", "screenshotKey", "uiCompare", "learnTemplates", "askPushOnClose", "usageStats"] as const;
+          const flags = ["sounds", "uiSounds", "desktopNotifications", "enterToSend", "inlineImages", "autoContinueAfterLimit", "limitWarnings", "idleCompaction", "fullContextWindow", "promptSuggestions", "autoBackgroundTasks", "claudeUpdateOnStart", "updateChecks", "debugLogs", "stripApiKey", "uiCompare", "learnTemplates", "askPushOnClose", "usageStats"] as const;
           for (const k of flags) {
             const v = patch[k];
             if (v === undefined) continue;

@@ -7,7 +7,6 @@ import { isWorking } from "@/lib/working";
 import { cn } from "@/lib/utils";
 import { COMPOSER_HISTORY_EVENT, composerHistory, rememberSent, searchComposerHistory } from "@/stores/composer-history";
 import { draftKey, useDrafts } from "@/stores/drafts";
-import { composerFocused, registerComposer } from "@/lib/screenshot";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu } from "@/components/ui/dropdown";
 import { Select } from "@/components/ui/select";
@@ -106,7 +105,6 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   const setText = useCallback((t: string) => useDrafts.getState().setText(key, t), [key]);
   const attachments = useAttachments(key);
   const { files } = attachments;
-  useEffect(() => registerComposer(key, !slot.pane), [key, slot.pane]);
   const options = useComposerOptions(project, session, key);
   const { send, sending } = useSendMessage({ project, session, draftKey: key, resumeClaudeSessionId, options, slot });
   const [cmdIndex, setCmdIndex] = useState(0);
@@ -600,10 +598,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
             if (holding.current) e.preventDefault();
             releaseHold();
           }}
-          onFocus={() => {
-            dictation.prewarm();
-            composerFocused(key);
-          }}
+          onFocus={() => dictation.prewarm()}
           // Focus gone while holding: the key-up never arrives here, so the recording ends now.
           onBlur={releaseHold}
           onKeyDown={(e) => {

@@ -66,7 +66,6 @@ export const APP_MENU: ReadonlyArray<{ submenu: string; items: readonly MenuNode
       "-",
       a(["chat-window-open", "chat-window-recall"], m.chatWindow, { live: true }),
       "-",
-      a("screenshot", m.screenshot),
       a("backup", m.backup),
       a("push-all", m.pushAll),
       "-",

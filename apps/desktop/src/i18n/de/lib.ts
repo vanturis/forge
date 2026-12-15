@@ -102,16 +102,6 @@ export const lib = {
     lastsSentence: "Bei diesem Tempo reicht es bis zum Reset.",
     limitSentence: (time: string) => `Bei diesem Tempo ist das Limit gegen ${time} erreicht, vor dem Reset.`,
   },
-  screenshot: {
-    notStarted: "Screenshot nicht gestartet",
-    inClipboard: "Screenshot in der Zwischenablage",
-    noChat: "Es ist kein Chat offen. Mit Strg+V fügst du ihn später ein.",
-    tooMany: (n: number) => `Der Chat hat schon ${n} Anhänge.`,
-    attached: "Screenshot angehängt",
-    attachedBody: "Liegt auch in der Zwischenablage. Mit dem X am Anhang entfernst du ihn wieder.",
-    notAttached: "Screenshot nicht angehängt",
-    notAttachedBody: (error: string) => `Er liegt in der Zwischenablage. ${error}`,
-  },
   serverEvents: {
     claudeUpdated: "Claude Code aktualisiert",
     claudeUpdatedBody: "Offene Sessions nutzen die neue Version nach einem Neustart.",
