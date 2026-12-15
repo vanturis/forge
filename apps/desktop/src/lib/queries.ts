@@ -92,8 +92,18 @@ export function call<M extends MethodName>(method: M, params: ParamsOf<M>): Prom
 /** Branches and changes can move outside FORGE; after a minute away the list refreshes on focus. */
 export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: () => call("projects.list", {}), staleTime: 60_000, refetchOnWindowFocus: true });
 
+/**
+ * Starts from the project's entry in the list (same shape, git included), so opening a project shows
+ * the workspace at once instead of a skeleton while the sidecar runs git status; stale data refetches as usual.
+ */
 export const useProject = (id: string | null) =>
-  useQuery({ queryKey: keys.project(id ?? ""), queryFn: () => call("projects.get", { projectId: id! }), enabled: !!id });
+  useQuery({
+    queryKey: keys.project(id ?? ""),
+    queryFn: () => call("projects.get", { projectId: id! }),
+    enabled: !!id,
+    initialData: () => (id ? queryClient.getQueryData<ResultOf<"projects.list">>(keys.projects)?.find((p) => p.id === id) : undefined),
+    initialDataUpdatedAt: () => queryClient.getQueryState(keys.projects)?.dataUpdatedAt,
+  });
 
 /** Whether a folder picked for import already is a git repository; empty path: nothing asked. */
 export const useFolderInspect = (path: string) =>
