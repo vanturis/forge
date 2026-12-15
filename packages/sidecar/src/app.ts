@@ -74,10 +74,18 @@ export interface App {
 
 /** Upper bound for a clean shutdown; the desktop shell is waiting for the sidecar to exit. */
 export const SHUTDOWN_LIMIT_MS = 5_000;
+const SEARCH_COPY_FIRST_MS = 30_000;
+const SEARCH_COPY_STEP_MS = 50;
 
 /** Wires all services. Separate from index.ts so tests can run it in-process. */
 export function createApp(opts: { dataDir: string; write: Writer; log?: (m: string) => void; runtime?: ClaudeRuntime }): App {
   const db = new Db(path.join(opts.dataDir, "forge.db"));
+  try {
+    const freed = db.compactIfWorthIt();
+    if (freed > 0) opts.log?.(`Datenbank verkleinert um ${Math.round(freed / 1024 ** 2)} MB`);
+  } catch (e) {
+    opts.log?.(`Datenbank nicht verkleinert: ${e instanceof Error ? e.message : String(e)}`);
+  }
   setLanguage(db.getSettings().language);
   db.markOrphanedSessions();
   const git = new GitEngine();
@@ -271,6 +279,20 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     log: (m) => opts.log?.(m),
   });
   tmpChatCleanup.start();
+  // The text copy of the old search index goes in small steps, not while FORGE starts.
+  let searchCopyTimer: ReturnType<typeof setTimeout> | null = null;
+  const dropSearchCopy = (ms: number) => {
+    searchCopyTimer = setTimeout(() => {
+      searchCopyTimer = null;
+      try {
+        if (db.dropOldSearchCopy()) dropSearchCopy(SEARCH_COPY_STEP_MS);
+      } catch (e) {
+        opts.log?.(`Alte Kopie des Suchindex nicht gelöscht: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }, ms);
+    searchCopyTimer.unref?.();
+  };
+  dropSearchCopy(SEARCH_COPY_FIRST_MS);
   projects.nameTmpChats();
   const claudeFor = () => {
     const settings = db.getSettings();
@@ -508,6 +530,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
       clearTimeout(timer);
       sessions.shutdown();
       tmpChatCleanup.stop();
+      if (searchCopyTimer) clearTimeout(searchCopyTimer);
       tokenMeter.stop();
       updates.stop();
       installs.stop();

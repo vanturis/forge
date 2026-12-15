@@ -399,6 +399,33 @@ export const MIGRATIONS: string[] = [
   DELETE FROM sessions WHERE crew_mirror IS NOT NULL;
   ALTER TABLE sessions DROP COLUMN crew_mirror;
   `,
+  // The search index reads its text from events instead of keeping a copy of it (events_fts_content
+  // was almost as large as events). The view yields exactly the text the triggers indexed, so the index
+  // stays as it is: no rebuild, which would take hours on databases of hundreds of GB. Only the
+  // definition in sqlite_schema changes (needs defensive mode off, see migrate); the old copy is
+  // deleted bit by bit afterwards (dropOldSearchCopy). Deleting from an external-content index needs
+  // the old text, hence the 'delete' command in the trigger.
+  `
+  CREATE VIEW events_fts_source AS
+    SELECT rowid AS id, CASE type
+      WHEN 'tool.use' THEN json_extract(body, '$.name') || ' ' || coalesce((SELECT group_concat(value, ' ') FROM json_tree(body, '$.input') WHERE json_tree.type = 'text'), '')
+      WHEN 'tool.result' THEN json_extract(body, '$.content.text')
+      ELSE json_extract(body, '$.text') END AS text
+    FROM events WHERE type IN ('user.message', 'assistant.text', 'tool.use', 'tool.result');
+  PRAGMA writable_schema = ON;
+  UPDATE sqlite_schema
+    SET sql = 'CREATE VIRTUAL TABLE events_fts USING fts5(text, content = ''events_fts_source'', content_rowid = ''id'', tokenize = ''unicode61 remove_diacritics 2'')'
+    WHERE type = 'table' AND name = 'events_fts';
+  PRAGMA writable_schema = RESET;
+  DROP TRIGGER events_fts_delete;
+  CREATE TRIGGER events_fts_delete AFTER DELETE ON events
+    WHEN old.type IN ('user.message', 'assistant.text', 'tool.use', 'tool.result') BEGIN
+      INSERT INTO events_fts(events_fts, rowid, text) VALUES ('delete', old.rowid, CASE old.type
+        WHEN 'tool.use' THEN json_extract(old.body, '$.name') || ' ' || coalesce((SELECT group_concat(value, ' ') FROM json_tree(old.body, '$.input') WHERE json_tree.type = 'text'), '')
+        WHEN 'tool.result' THEN json_extract(old.body, '$.content.text')
+        ELSE json_extract(old.body, '$.text') END);
+    END;
+  `,
 ];
 
 /** user_version once the agents_enabled migration ran */
@@ -508,7 +535,6 @@ export const DEFAULT_SETTINGS: Settings = {
   updateChannel: "stable",
   desktopNotifications: true,
   alwaysOnTop: false,
-  screenshotKey: true,
   uiCompare: true,
   learnTemplates: true,
   askPushOnClose: true,
@@ -772,6 +798,11 @@ function toSession(r: SessionRow): SessionRecord {
   };
 }
 
+/** Rewriting up to 4 GB takes seconds at start; beyond that it would take minutes and as much free disk space again. */
+const COMPACT_MAX_FILE_BYTES = 4 * 1024 ** 3;
+const COMPACT_MIN_FREE_BYTES = 64 * 1024 ** 2;
+const COMPACT_MIN_FREE_SHARE = 0.2;
+
 export class Db {
   readonly sql: DatabaseSync;
   private seqCache = new Map<string, number>();
@@ -796,17 +827,60 @@ export class Db {
   private migrate() {
     this.repairAgentsEnabledOrder();
     const row = this.sql.prepare("PRAGMA user_version").get() as { user_version: number };
-    for (let v = row.user_version; v < MIGRATIONS.length; v++) {
-      this.sql.exec("BEGIN");
-      try {
-        this.sql.exec(MIGRATIONS[v]!);
-        this.sql.exec(`PRAGMA user_version = ${v + 1}`);
-        this.sql.exec("COMMIT");
-      } catch (e) {
-        this.sql.exec("ROLLBACK");
-        throw e;
+    if (row.user_version >= MIGRATIONS.length) return;
+    // The search index migration rewrites sqlite_schema, which defensive mode (on by default) forbids.
+    this.sql.enableDefensive(false);
+    try {
+      for (let v = row.user_version; v < MIGRATIONS.length; v++) {
+        this.sql.exec("BEGIN");
+        try {
+          this.sql.exec(MIGRATIONS[v]!);
+          this.sql.exec(`PRAGMA user_version = ${v + 1}`);
+          this.sql.exec("COMMIT");
+        } catch (e) {
+          this.sql.exec("ROLLBACK");
+          throw e;
+        }
       }
+    } finally {
+      this.sql.enableDefensive(true);
     }
+  }
+
+  /**
+   * Deletes up to `batch` rows of the text copy the search index kept before it read from events
+   * (see the events_fts_source migration), and the table once it is empty. Small steps, so a copy of
+   * hundreds of GB goes without blocking the sidecar. Returns whether something is left.
+   */
+  dropOldSearchCopy(batch = 1_000): boolean {
+    const exists = this.sql.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'events_fts_content'").get();
+    if (!exists) return false;
+    // Still counts as a shadow table of the index, and those are read-only in defensive mode.
+    this.sql.enableDefensive(false);
+    try {
+      const { changes } = this.sql.prepare("DELETE FROM events_fts_content WHERE id IN (SELECT id FROM events_fts_content LIMIT ?)").run(batch);
+      if (changes > 0) return true;
+      this.sql.exec("DROP TABLE events_fts_content");
+      return false;
+    } finally {
+      this.sql.enableDefensive(true);
+    }
+  }
+
+  /**
+   * Gives free pages back to the disk (VACUUM) when there are many and the file is small enough to be
+   * rewritten in a few seconds; for larger files the free pages are simply filled again by new events.
+   * Called once at start, before anything else uses the database. Returns the bytes given back.
+   */
+  compactIfWorthIt(maxFileBytes = COMPACT_MAX_FILE_BYTES): number {
+    const pragma = (name: string) => Number((this.sql.prepare(`PRAGMA ${name}`).get() as Record<string, number>)[name]);
+    const pageSize = pragma("page_size");
+    const total = pragma("page_count") * pageSize;
+    const free = pragma("freelist_count") * pageSize;
+    if (total > maxFileBytes || free < COMPACT_MIN_FREE_BYTES || free < total * COMPACT_MIN_FREE_SHARE) return 0;
+    this.sql.exec("VACUUM");
+    this.sql.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+    return total - pragma("page_count") * pageSize;
   }
 
   /**
