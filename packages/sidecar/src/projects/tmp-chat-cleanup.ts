@@ -10,7 +10,7 @@ const INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 export interface TmpChatCleanupDeps {
   projects: () => Project[];
-  sessions: (projectId: string) => Array<{ id: string; updatedAt: string }>;
+  sessions: (projectId: string) => Array<{ id: string; updatedAt: string; cwd?: string }>;
   isLive: (sessionId: string) => boolean;
   deleteSession: (sessionId: string) => Promise<unknown>;
   changed: (projectId: string) => void;
@@ -65,8 +65,13 @@ export class TmpChatCleanup {
   private async clean(p: Project, cutoff: number) {
     const sessions = this.d.sessions(p.id);
     let removed = 0;
+    /** folders of the chats that stay: each chat works in its own, which may sit untouched while the chat goes on */
+    const kept = new Set<string>();
     for (const s of sessions) {
-      if (new Date(s.updatedAt).getTime() >= cutoff || this.d.isLive(s.id)) continue;
+      if (new Date(s.updatedAt).getTime() >= cutoff || this.d.isLive(s.id)) {
+        if (s.cwd && path.dirname(s.cwd) === p.path) kept.add(path.basename(s.cwd));
+        continue;
+      }
       await this.d.deleteSession(s.id);
       removed++;
     }
@@ -74,7 +79,7 @@ export class TmpChatCleanup {
     // A running chat may be working on an old file.
     if (sessions.some((s) => this.d.isLive(s.id))) return;
     for (const name of await readdir(p.path)) {
-      if (name.startsWith(".")) continue;
+      if (name.startsWith(".") || kept.has(name)) continue;
       const target = path.join(p.path, name);
       if ((await newestChange(target, cutoff)) < cutoff) await rm(target, { recursive: true, force: true });
     }

@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { KnowledgeMissingRef, Project, ServerEvent, Session, SessionEventBody } from "@forge/protocol";
+import { isTmpChat, type KnowledgeMissingRef, type Project, type ServerEvent, type Session, type SessionEventBody } from "@forge/protocol";
 import { z } from "zod";
 import { slugify, type WorktreeService } from "../automation/worktrees.js";
 import type { AgentFinisher } from "../automation/agent-finish.js";
@@ -363,7 +363,8 @@ export function forgeSessionTools(rec: SessionRecord, d: ForgeToolDeps): { tools
   const project = d.projects.get(rec.projectId);
   let own: { tools: SessionTool[]; context: string[] } = { tools: [], context: [] };
   try {
-    if (d.project && project.exists) own = projectTools(rec, d.project);
+    // A temporary chat has no project to know about: knowledge saved by one would reach every later one.
+    if (d.project && project.exists && !isTmpChat(project)) own = projectTools(rec, d.project);
   } catch (e) {
     // Without knowledge and dev tools the session still gets the other FORGE tools; the timeline says why.
     d.record(sessionId, { type: "status", status: "starting", detail: m.projectToolsUnavailable(e instanceof Error ? e.message : String(e)) });

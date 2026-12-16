@@ -303,115 +303,123 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
   );
 
   return (
-    <Bar rule className="@container">
+    <Bar rule>
       <AreaGrip area={pane ? pane.id : MAIN_AREA} />
-      {/* Project, then its tools, then the session of the chat: the tools keep their place whatever tool is open. */}
-      <div className="flex min-w-0 shrink-0 items-center">
-        {temp ? (
-          <span className="flex min-w-0 items-center gap-2 pl-1 pr-1">
-            {icon}
-            {name}
-          </span>
-        ) : pane ? (
-          <span className="flex min-w-0 items-center gap-2 pl-1" onContextMenu={contextItems(projectItems)}>
-            {icon}
-            <ProjectSwitch pane={pane} current={projectId}>
+      {/*
+        The widths at which words give way to icons are measured here, without the layout switches and the
+        app-wide buttons after it: those sit in the title bar on Windows and in this bar elsewhere (macOS,
+        Linux), and the same steps must leave the same room on both.
+      */}
+      <div className="@container flex min-w-0 flex-1 items-center gap-2">
+        {/* Project, then its tools, then the session of the chat: the tools keep their place whatever tool is open. */}
+        <div className="flex min-w-0 shrink-0 items-center">
+          {temp ? (
+            <span className="flex min-w-0 items-center gap-2 pl-1 pr-1">
+              {icon}
               {name}
-            </ProjectSwitch>
-          </span>
-        ) : (
-          <DropdownMenu
-            align="start"
-            header={shortPath(project.path, 4)}
-            items={projectItems()}
-            trigger={
-              <button
-                className="flex h-9 min-w-0 shrink-0 items-center gap-2 rounded-md pl-1.5 pr-2.5 transition-colors duration-120 hover:bg-surface-3"
-                aria-label={m.projectMenu(project.name)}
-                onContextMenu={contextItems(projectItems)}
-              >
-                {icon}
+            </span>
+          ) : pane ? (
+            <span className="flex min-w-0 items-center gap-2 pl-1" onContextMenu={contextItems(projectItems)}>
+              {icon}
+              <ProjectSwitch pane={pane} current={projectId}>
                 {name}
-                {project.favorite && <Star aria-label={m.favorite} className="h-3.5 w-3.5 shrink-0 fill-warning text-warning" />}
-              </button>
-            }
-          />
-        )}
-      </div>
-
-      {toolsShown && (
-        <>
-          {/* Names next to the icons only while the bar keeps plenty of room after them (useToolLabels); else the names are tooltips. */}
-          <div className="hidden shrink-0 @3xl:flex">
-            <TabBar<WorkspaceTab> size="lg" labels={labels} value={workspaceTab} onChange={setWorkspaceTab} tabs={tools} />
-          </div>
-          {/* A narrow bar (split view) has no room for the tray: the open tool as a chip with the others in its menu. */}
-          <div className="shrink-0 @3xl:hidden">
+              </ProjectSwitch>
+            </span>
+          ) : (
             <DropdownMenu
               align="start"
-              header={m.toolbar}
-              items={tools.map((tool) => ({ label: tool.label, icon: tool.icon, hint: tool.value === workspaceTab ? m.open : undefined, onSelect: () => setWorkspaceTab(tool.value) }))}
+              header={shortPath(project.path, 4)}
+              items={projectItems()}
               trigger={
-                <button className={cn(BAR_CHIP, "gap-1.5 px-2.5 [&>svg:first-child]:text-accent")} aria-label={m.toolbar} title={tools.find((tool) => tool.value === workspaceTab)?.label}>
-                  {tools.find((tool) => tool.value === workspaceTab)?.icon}
-                  <ChevronDown className="h-3.5 w-3.5 text-muted" />
+                <button
+                  className="flex h-9 min-w-0 shrink-0 items-center gap-2 rounded-md pl-1.5 pr-2.5 transition-colors duration-120 hover:bg-surface-3"
+                  aria-label={m.projectMenu(project.name)}
+                  onContextMenu={contextItems(projectItems)}
+                >
+                  {icon}
+                  {name}
+                  {project.favorite && <Star aria-label={m.favorite} className="h-3.5 w-3.5 shrink-0 fill-warning text-warning" />}
                 </button>
               }
             />
-          </div>
-        </>
-      )}
-      <div ref={room} className="flex min-w-0 flex-1 items-center gap-1.5">
-        {session}
+          )}
+        </div>
+
+        {toolsShown && (
+          <>
+            {/* Names next to the icons only while the bar keeps plenty of room after them (useToolLabels); else the names are tooltips. */}
+            <div className="hidden shrink-0 @3xl:flex">
+              <TabBar<WorkspaceTab> size="lg" labels={labels} value={workspaceTab} onChange={setWorkspaceTab} tabs={tools} />
+            </div>
+            {/* A narrow bar (split view) has no room for the tray: the open tool as a chip with the others in its menu. */}
+            <div className="shrink-0 @3xl:hidden">
+              <DropdownMenu
+                align="start"
+                header={m.toolbar}
+                items={tools.map((tool) => ({ label: tool.label, icon: tool.icon, hint: tool.value === workspaceTab ? m.open : undefined, onSelect: () => setWorkspaceTab(tool.value) }))}
+                trigger={
+                  <button className={cn(BAR_CHIP, "gap-1.5 px-2.5 [&>svg:first-child]:text-accent")} aria-label={m.toolbar} title={tools.find((tool) => tool.value === workspaceTab)?.label}>
+                    {tools.find((tool) => tool.value === workspaceTab)?.icon}
+                    <ChevronDown className="h-3.5 w-3.5 text-muted" />
+                  </button>
+                }
+              />
+            </div>
+          </>
+        )}
+        <div ref={room} className="flex min-w-0 flex-1 items-center gap-1.5">
+          {session}
+        </div>
+
+        {!pane && split && (
+          <Tooltip content={m.mainAreaTooltip}>
+            <span className="hidden shrink-0 @5xl:inline-flex">
+              <Badge tone="accent">{m.mainArea}</Badge>
+            </span>
+          </Tooltip>
+        )}
+        {project.parentId && (
+          <Button size="md" variant="outline" className="h-9 shrink-0 gap-1.5" onClick={() => useAgentReview.getState().request(projectId)} title={m.finishAgentTitle} aria-label={m.finishAgent}>
+            <GitMerge className="h-4 w-4" />
+            <span className="hidden @6xl:inline">{m.finishAgent}</span>
+          </Button>
+        )}
+        {!temp && (
+          <DropdownMenu
+            header={m.profileHeader}
+            trigger={
+              <button className={cn(BAR_CHIP, "shrink-0 px-2.5")} aria-label={m.profileAria(PROFILE_INFO[project.profile].label)} title={m.profileChange}>
+                <ProfileIcon profile={project.profile} />
+                <span className="hidden @4xl:inline">{PROFILE_INFO[project.profile].label}</span>
+              </button>
+            }
+            items={PROFILE_IDS.map((p) => ({
+              label: `${PROFILE_INFO[p].label}${p === project.profile ? m.active : ""}`,
+              disabled: (p === "autonomous" && sandboxOnly) || (p === "auto" && !autoOffered && project.profile !== p),
+              hint: p === "autonomous" && sandboxOnly ? "sandbox-only" : p === "auto" && !autoOffered && project.profile !== p ? t.projects.profile.autoUnavailableShort : undefined,
+              icon: <ProfileIcon profile={p} />,
+              onSelect: () => void setProfile(p),
+            }))}
+          />
+        )}
+        <BarSlot name="actions" />
+        {pane && (
+          <>
+            <BarDivider />
+            <PaneActions pane={pane} />
+          </>
+        )}
       </div>
-
-      {!pane && split && (
-        <Tooltip content={m.mainAreaTooltip}>
-          <span className="hidden shrink-0 @5xl:inline-flex">
-            <Badge tone="accent">{m.mainArea}</Badge>
-          </span>
-        </Tooltip>
-      )}
-      {project.parentId && (
-        <Button size="md" variant="outline" className="h-9 shrink-0 gap-1.5" onClick={() => useAgentReview.getState().request(projectId)} title={m.finishAgentTitle} aria-label={m.finishAgent}>
-          <GitMerge className="h-4 w-4" />
-          <span className="hidden @6xl:inline">{m.finishAgent}</span>
-        </Button>
-      )}
       {controls && (
-        <InTitleBar>
-          {temp ? <SplitButton /> : <LayoutToggles project={project} />}
-          <RemoteControlButton project={project} compact={hasTitleBar} />
-        </InTitleBar>
-      )}
-
-      {!temp && (
-        <DropdownMenu
-          header={m.profileHeader}
-          trigger={
-            <button className={cn(BAR_CHIP, "shrink-0 px-2.5")} aria-label={m.profileAria(PROFILE_INFO[project.profile].label)} title={m.profileChange}>
-              <ProfileIcon profile={project.profile} />
-              <span className="hidden @4xl:inline">{PROFILE_INFO[project.profile].label}</span>
-            </button>
-          }
-          items={PROFILE_IDS.map((p) => ({
-            label: `${PROFILE_INFO[p].label}${p === project.profile ? m.active : ""}`,
-            disabled: (p === "autonomous" && sandboxOnly) || (p === "auto" && !autoOffered && project.profile !== p),
-            hint: p === "autonomous" && sandboxOnly ? "sandbox-only" : p === "auto" && !autoOffered && project.profile !== p ? t.projects.profile.autoUnavailableShort : undefined,
-            icon: <ProfileIcon profile={p} />,
-            onSelect: () => void setProfile(p),
-          }))}
-        />
-      )}
-      <BarSlot name="actions" />
-      {pane ? (
         <>
-          <BarDivider />
-          <PaneActions pane={pane} />
+          {!hasTitleBar && <BarDivider />}
+          <InTitleBar>
+            {temp ? <SplitButton /> : <LayoutToggles project={project} />}
+            <RemoteControlButton project={project} compact={hasTitleBar} />
+          </InTitleBar>
+          {/* App-wide switches, apart from the project's own controls. */}
+          <AppButtons divider />
         </>
-      ) : (
-        // App-wide switches, apart from the project's own controls.
-        controls && <AppButtons divider />
       )}
     </Bar>
   );

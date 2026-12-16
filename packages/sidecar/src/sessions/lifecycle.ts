@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { ForgeError, type Attachment, type EffortLevel, type Session } from "@forge/protocol";
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import { ForgeError, isTmpChat, TMP_CHAT_TAG, type Attachment, type EffortLevel, type Session } from "@forge/protocol";
 import { fallbackFor, type ClaudeRuntime, type OutgoingMessage, type RuntimeSession, type SessionSink, type SessionTool } from "../claude/runtime.js";
 import { Normalizer } from "../claude/normalize.js";
 import { locateClaude, sessionEnv } from "../claude/environment.js";
@@ -39,6 +41,20 @@ export interface LifecycleParts {
   sessionTools?: (rec: SessionRecord) => { tools: SessionTool[]; context: string } | null;
   /** something keeps CLI processes from starting right now (Claude Code is being updated): resolves when it is over; null when nothing does */
   startHold?: () => Promise<void> | null;
+}
+
+/**
+ * Every temporary chat works in a folder of its own inside the tmp project: the files an earlier chat left
+ * are not in its view, and Claude Code keeps its transcripts and memory per folder.
+ */
+async function tmpChatDir(tmpDir: string, sessionId: string): Promise<string> {
+  const dir = path.join(tmpDir, `chat-${sessionId.slice(0, 8)}`);
+  try {
+    await mkdir(dir, { recursive: true });
+  } catch {
+    throw new ForgeError("PATH_NOT_ACCESSIBLE", tr().system.projects.noAccess(dir));
+  }
+  return dir;
 }
 
 /** Starting, resuming, stopping and ending the CLI process of a session. */
@@ -101,11 +117,12 @@ export class SessionLifecycle {
     const model = params.model ?? project.defaultModel ?? settings.defaultModel ?? null;
     const planOnly = params.planOnly ?? project.tags.includes("plan-first");
     const permissionMode = effectivePermissionMode(profile, planOnly);
+    const id = randomUUID();
     const rec: SessionRecord = {
-      id: randomUUID(),
+      id,
       projectId: project.id,
       claudeSessionId: params.resumeClaudeSessionId ?? null,
-      cwd: project.path,
+      cwd: isTmpChat(project) && !params.resumeClaudeSessionId ? await tmpChatDir(project.path, id) : project.path,
       title: titleFrom(params.prompt) || remotePlaceholderTitle(),
       archived: false,
       model,
@@ -287,6 +304,8 @@ export class SessionLifecycle {
           promptSuggestions: settings.promptSuggestions,
           // Plan mode needs its own approval (ExitPlanMode), which the CLI withholds together with the prompts.
           denyPrompts: tags.includes(NO_PROMPTS_TAG) && rec.permissionMode !== "plan",
+          // A temporary chat starts like a ghost chat: nothing an earlier one noted to memory.
+          ...(tags.includes(TMP_CHAT_TAG) ? { autoMemory: false } : {}),
           // The plan file of plan mode lies outside the project; without it a session could not finish a plan.
           ...(tags.includes(PROJECT_FILES_ONLY_TAG) ? { confineFiles: { allow: [claudePlansDir()] } } : {}),
           claudePath,

@@ -214,6 +214,8 @@ describe("fullWindowSettings", () => {
     const s = { onMessage: () => {}, onApproval: async () => ({ behavior: "allow" as const, scope: "once" as const }), preToolUse: async () => null, onEnd: () => {} };
     new AgentSdkRuntime().startSession({ ...base, fullContextWindow: { models: ["claude-fable-5-2"] } }, s);
     expect(last().options.settings).toEqual({ autoCompactWindow: 1_000_000, modelSettings: { "claude-fable-5-2": { autoCompactWindow: 1_000_000 } } });
+    new AgentSdkRuntime().startSession({ ...base, autoMemory: false }, s);
+    expect(last().options.settings).toEqual({ autoMemoryEnabled: false });
     new AgentSdkRuntime().startSession(base, s);
     expect(last().options.settings).toBeUndefined();
   });

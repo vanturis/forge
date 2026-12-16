@@ -77,6 +77,8 @@ export interface StartOptions {
   promptSuggestions?: boolean;
   /** a call that would wait for an approval is denied at once; Claude gets no questions and no plan tools */
   denyPrompts?: boolean;
+  /** false: Claude Code neither reads nor writes its auto memory (temporary chats start without what earlier ones left) */
+  autoMemory?: boolean;
   /** subagents the session can start besides Claude Code's own */
   agents?: Record<string, AgentDefinition>;
 }
@@ -511,10 +513,11 @@ export class AgentSdkRuntime implements ClaudeRuntime {
         pathToClaudeCodeExecutable: opts.claudePath,
         canUseTool,
         ...(opts.promptSuggestions ? { promptSuggestions: true } : {}),
-        ...(opts.idleCompaction === false || opts.confineFiles || opts.denyPrompts || opts.fastMode || opts.fullContextWindow
+        ...(opts.idleCompaction === false || opts.confineFiles || opts.denyPrompts || opts.fastMode || opts.fullContextWindow || opts.autoMemory === false
           ? {
               settings: {
                 ...(opts.idleCompaction === false ? { idleCompaction: false } : {}),
+                ...(opts.autoMemory === false ? { autoMemoryEnabled: false } : {}),
                 ...(opts.fastMode ? { fastMode: true } : {}),
                 ...(opts.fullContextWindow ? fullWindowSettings(opts.fullContextWindow.models) : {}),
                 ...(opts.confineFiles || opts.denyPrompts

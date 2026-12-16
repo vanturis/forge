@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExternalSession, PlanUsage, ServerEvent, SessionEventBody } from "@forge/protocol";
-import { idleClosedDetail } from "@forge/protocol";
+import { idleClosedDetail, TMP_CHAT_TAG } from "@forge/protocol";
 import { IDLE_CHECK_MS } from "../src/sessions/idle-close.js";
 import type { ClaudeRuntime, RuntimeSession, SessionSink, StartOptions } from "../src/claude/runtime.js";
 import { AgentSdkRuntime, REMOTE_UNAVAILABLE } from "../src/claude/runtime.js";
@@ -2738,6 +2738,23 @@ describe("what newer Claude Code versions report", () => {
     projects.update(projectId, { tags: ["no-prompts", "plan-first"] });
     await svc.start({ projectId, prompt: "Plane b" });
     expect(rt.started[1]).toMatchObject({ permissionMode: "plan", denyPrompts: false });
+  });
+
+  it("gives every temporary chat a folder of its own and no auto memory", async () => {
+    const tmp = path.join(t.dir, "tmp");
+    mkdirSync(tmp);
+    const tmpId = (await projects.import(tmp)).id;
+    projects.update(tmpId, { tags: [TMP_CHAT_TAG] });
+    const a = await svc.start({ projectId: tmpId, prompt: "a" });
+    const b = await svc.start({ projectId: tmpId, prompt: "b" });
+    expect(path.dirname(a.cwd)).toBe(projects.get(tmpId).path);
+    expect(existsSync(a.cwd)).toBe(true);
+    expect(b.cwd).not.toBe(a.cwd);
+    expect(rt.started[0]).toMatchObject({ cwd: a.cwd, autoMemory: false });
+    // an ordinary project keeps its folder and Claude Code's memory
+    await svc.start({ projectId, prompt: "c" });
+    expect(rt.started[2]!.cwd).toBe(projects.get(projectId).path);
+    expect(rt.started[2]!.autoMemory).toBeUndefined();
   });
 
   it("moves long tasks to the background only when the setting is on", async () => {

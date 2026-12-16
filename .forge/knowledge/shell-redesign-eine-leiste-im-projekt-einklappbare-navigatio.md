@@ -2,7 +2,7 @@
 title: "Shell-Redesign: eine Leiste im Projekt, Navigation, Maße, Linien, Einblenden (Bar, BarNote, line-b, stagger, uiSounds)"
 summary: "Aufbau der Desktop-Oberfläche seit dem Redesign vom 2026-12-14: was wo liegt, welche Höhen, Ecken und Trennlinien gelten, wie Inhalte einblenden und welche Bausteine dafür da sind. Vor jeder Änderung an Shell, Projektkopf, Seitenleiste, Reitern oder neuen Seiten lesen."
 tags: ["ui","konvention","stolperfalle","einstellungen","preview"]
-updated: "2026-12-14T15:35:43.480Z"
+updated: "2026-12-16T17:16:32.454Z"
 ---
 
 # Shell-Redesign vom 2026-12-14
@@ -12,9 +12,9 @@ Auftrag des Besitzers: komplettes Redesign, weil Designs durchmischt waren (übe
 Dieser Eintrag ersetzt in den älteren Einträgen „Design nach der Claude-Karte“ und „UI-Design: Formensprache“: Hauptnavigation als orange Pills, `Button` als Pill, `rounded-md` 10 px, Projektkopf `h-14` plus Reiterzeile plus Session-Leiste, „keine Trennlinie unter dem Projektkopf“, „Suchfeld und Herz bleiben in der Seitenleiste“, Schnellstart-Kacheln oben auf der Startseite. Schriftskala, Farben, Schatten und die Claude-Karte gelten weiter.
 
 ## Was wo liegt
-- **Titelleiste (nur Windows, `TitleBar.tsx`)**: links Hamburger (`SidebarToggle`, Icon `Menu`, ausdrücklich so gewünscht) und Logo, in der Mitte die Suche (`SearchField compact`), rechts Layout-Schalter des Projekts (Slot `InTitleBar`), Sync, Telefon, Pin, Herz (`SupportButton bare`), Fensterknöpfe. Ohne eigene Titelleiste (macOS, Linux) sitzen Logo, Schalter, Suche und Herz oben in der Seitenleiste.
+- **Titelleiste (nur Windows, `TitleBar.tsx`)**: links Hamburger (`SidebarToggle`, Icon `Menu`, ausdrücklich so gewünscht) und Logo, in der Mitte die Suche (`SearchField compact`), rechts Layout-Schalter des Projekts (Slot `InTitleBar`), Sync, Telefon, Pin, Herz (`SupportButton bare`), Fensterknöpfe. Ohne eigene Titelleiste (macOS, Linux) sitzen Logo, Schalter, Suche und Herz oben in der Seitenleiste, Layout-Schalter, Remote und Sync/Pin/Telefon (`AppButtons`) rechts in der Projektleiste.
 - **Seitenleiste (`Sidebar.tsx`)**: 248 px, einklappbar auf eine Schiene von 56 px (`sidebarCollapsed`, `toggleSidebar` in `stores/ui.ts`, gespeichert in `forge.ui`; Strg+B, Palette-Aktion `sidebar`, macOS-Menü, Rechtsklick). Breiten als `SIDEBAR_WIDTH`/`SIDEBAR_RAIL_WIDTH` im Store, `useNarrow` rechnet damit. Schiene: Navigations-Icons, Icons der offenen Projekte mit Statuspunkt (`RailProjects`), Update-Icon, Claude-Zeichen mit Prozent.
-- **Projekt: genau eine Leiste (`WorkspaceHeader.tsx`)** mit Haarlinie darunter (`Bar rule`; ohne Linie fand der Besitzer den Übergang zum Chat schlecht). Reihenfolge Projekt, Werkzeuge, Session, dann rechts Profil, „⋯“, „Neu“. Die Werkzeuge stehen vor der Session, damit sie beim Wechsel nicht springen (die Session gibt es nur im Chat). Stern, Tags, Projekt-Einstellungen und Tagesbericht stecken im Menü des Projektnamens (auch Rechtsklick).
+- **Projekt: genau eine Leiste (`WorkspaceHeader.tsx`)** mit Haarlinie darunter (`Bar rule`; ohne Linie fand der Besitzer den Übergang zum Chat schlecht). Reihenfolge Projekt, Werkzeuge, Session, dann rechts Profil, „⋯“, „Neu“, auf macOS/Linux danach Layout-Schalter, Remote und App-Knöpfe. Die Werkzeuge stehen vor der Session, damit sie beim Wechsel nicht springen (die Session gibt es nur im Chat). Stern, Tags, Projekt-Einstellungen und Tagesbericht stecken im Menü des Projektnamens (auch Rechtsklick).
 - **Werkzeuge nur als Icons** (`TabBar labels={false}`, Name im Tooltip): mit Beschriftung war die Leiste dem Besitzer zu voll.
 - **Session in der Leiste**: `SessionBar.tsx` rendert per Portal in zwei Slots der Leiste (`bar-slots.tsx`: `BarSlotsProvider` um Leiste und Chat, `BarSlot`, `InBarSlot`). Nur im Chat-Fenster (`detached`) ist sie eine eigene `Bar`. „⋯“ enthält Chat-Ansichten, Fenster, Prozess beenden, Zusammenfassung (`SummaryDialog`; kein festes Symbol in der Leiste), Archiv, Löschen.
 - **Status und Hinweise der Session** („1 im Hintergrund“, „Nur planen“, Bypass, Auth, cwd, Archiv) sind `BarNote` (Text mit farbigem Icon wie der Status), keine Badges: eine Pill neben den 36-px-Elementen passte nicht.
@@ -29,10 +29,11 @@ Ausdrückliche Vorgabe: keine Striche von Rand zu Rand („altbacken“). Immer 
 - Flächen nebeneinander (Bereiche der geteilten Ansicht) trennt Abstand mit Rahmen, keine Linie.
 
 ## Nichts in der Leiste darf abgeschnitten werden
-Ausdrückliche Vorgabe. Kein `overflow-hidden` um Status oder Hinweise. Bei wenig Platz (Container-Abfragen an der `Bar`) weicht der Text, das Element bleibt:
+Ausdrückliche Vorgabe. Kein `overflow-hidden` um Status oder Hinweise. Bei wenig Platz (Container-Abfragen) weicht der Text, das Element bleibt:
 - unter `@5xl`: Hinweise nur als Icon (Text im Tooltip); unter `@4xl`: Profil nur als Icon;
 - unter `@3xl`: Statuswort weg (Punkt bleibt), „Neu“ nur als Plus, Projektname weg (Icon bleibt), und die Werkzeug-Schale wird zu einem Chip mit dem offenen Werkzeug und Menü der übrigen;
 - der Titel in der Session-Auswahl kürzt sich (`truncate`, höchstens `max-w-60`).
+- **Der `@container` der Projektleiste ist ein inneres `div`, nicht die `Bar`**: Layout-Schalter, Remote und `AppButtons` stehen danach, außerhalb der Messung. Unter Windows wandern sie in die Titelleiste, auf macOS/Linux bleiben sie in der Leiste. Als die `Bar` selbst der Container war, rechneten die Stufen auf dem Mac mit rund 250 px, die gar nicht frei waren: Session-Auswahl und Status schoben sich über die Knöpfe (Meldung des Besitzers vom MacBook, 2026-12-16). Neue Elemente, die nur ohne Titelleiste in der Leiste stehen, gehören ebenfalls hinter das innere `div`.
 Der schmalste Bereich der geteilten Ansicht ist 560 px (`MIN_PANE_WIDTH`): dort muss alles passen.
 
 ## Maße (nicht abweichen)
@@ -55,5 +56,5 @@ Einstellung `uiSounds`, **Standard an** (Wunsch des Besitzers): leise Klicks bei
 - `lib/presence.ts` gibt es schon (Anwesenheit des Fensters, `startPresenceReporting`): nicht für UI-Helfer überschreiben.
 - Ein `InfoTip` braucht in Tests einen `TooltipProvider` um die Komponente.
 - Release-Lauf: Jeder Push auf `dev` bricht den laufenden Lauf ab (`concurrency`, `cancel-in-progress`). Wer das Ergebnis der macOS-Jobs braucht, pusht erst nach deren Ende. Beide macOS-Jobs laufen auf `macos-latest` und warten oft 10 Minuten und länger auf einen Runner; „The job was not acquired by Runner of type hosted“ ist ein Engpass bei GitHub, kein Baufehler: nur diesen Job neu starten (`gh run rerun <id> --failed`).
-- Die Vite-Brücke für die Vorschau liefert seit 2026-12-14 auch unter `/` die Vorschau (Weiterleitung auf `/preview.html`) und beendet ihren Sidecar beim Schließen. Die Konfiguration unter `node_modules/.cache` lädt Vite nicht selbst neu: Prozesse beenden und neu starten. Nach Änderungen an Protokoll oder Sidecar: `pnpm --filter @forge/sidecar build`, dann Brücke neu starten.
+- Vorschau im Browser: Vite-Brücke `apps/desktop/node_modules/.cache/forge-preview/vite.config.mjs`, Start mit `pnpm exec vite --config node_modules/.cache/forge-preview/vite.config.mjs` in `apps/desktop`, Adresse `http://127.0.0.1:1430/preview.html` (auch `/` leitet dorthin), beendet ihren Sidecar beim Schließen. Sie gibt sich als Tauri aus, zeigt unter Windows also die eigene Titelleiste. **`/preview.html?mac`** setzt `navigator.platform` auf `MacIntel`: dann gilt das macOS-Layout (keine Titelleiste, `isMac`), so lässt sich die Mac-Ansicht unter Windows prüfen. Die Konfiguration lädt Vite nicht selbst neu: Prozess samt Kindern beenden (`taskkill /T`, ein `TaskStop` auf pnpm lässt Vite weiterlaufen) und neu starten. Nach Änderungen an Protokoll oder Sidecar: `pnpm --filter @forge/sidecar build`, dann Brücke neu starten. Der `tauri dev`-Server von FORGE (Port 1420) zeigt im Browser nur „läuft nur als Desktop-App“.
 - Gruppen im Baum „Geöffnet“ nicht mit `Collapse` animieren: verborgene Zeilen blieben sonst in der Pfeiltasten-Reihenfolge (`OpenSessions.test.tsx`).

@@ -191,7 +191,8 @@ export function SessionBar({
             Auth: {session.apiKeySource}
           </BarNote>
         )}
-        {session && session.cwd !== project.path && (
+        {/* A temporary chat works in a folder of its own below the project's: no remark there. */}
+        {session && session.cwd !== project.path && !isTmpChat(project) && (
           <BarNote tone="warning" icon={<FolderOpen />} className="max-w-64" title={`cwd: ${session.cwd}`}>
             {session.cwd}
           </BarNote>

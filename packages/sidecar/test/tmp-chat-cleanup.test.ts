@@ -13,7 +13,7 @@ const later = () => Date.now() + TMP_CHAT_MAX_AGE_MS + DAY;
 const fresh = (file: string) => utimesSync(file, new Date(later()), new Date(later()));
 const iso = (ms: number) => new Date(ms).toISOString();
 
-function cleanup(sessions: Array<{ id: string; updatedAt: string }>, project: Partial<Project> = {}) {
+function cleanup(sessions: Array<{ id: string; updatedAt: string; cwd?: string }>, project: Partial<Project> = {}) {
   const deleteSession = vi.fn(async () => undefined);
   const job = new TmpChatCleanup({
     projects: () => [{ id: "p", path: tmp, exists: true, tags: [TMP_CHAT_TAG], ...project } as Project],
@@ -66,6 +66,17 @@ describe("quick chat cleanup", () => {
     live.add("running");
     await cleanup([{ id: "running", updatedAt: iso(later()) }]).job.run();
     expect(existsSync(path.join(tmp, "old.txt"))).toBe(true);
+  });
+
+  it("keeps the old folder of a chat that stays and removes the one of a deleted chat", async () => {
+    mkdirSync(path.join(tmp, "chat-kept"));
+    mkdirSync(path.join(tmp, "chat-gone"));
+    await cleanup([
+      { id: "kept", updatedAt: iso(later() - DAY), cwd: path.join(tmp, "chat-kept") },
+      { id: "gone", updatedAt: iso(Date.now() - DAY), cwd: path.join(tmp, "chat-gone") },
+    ]).job.run();
+    expect(existsSync(path.join(tmp, "chat-kept"))).toBe(true);
+    expect(existsSync(path.join(tmp, "chat-gone"))).toBe(false);
   });
 
   it("does not touch a project that only carries the tag", async () => {
