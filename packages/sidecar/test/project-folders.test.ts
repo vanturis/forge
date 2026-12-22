@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ForgeError } from "@forge/protocol";
@@ -114,6 +114,23 @@ describe("group folders", () => {
     // Out of the group: back into the folder for new projects.
     pm.update(p.id, { group: "Kunde A" });
     expect((await folders.move(p.id, null)).path).toBe(from);
+  });
+
+  it("moves and recognizes projects when the folder for new projects is a link", async () => {
+    const link = path.join(t.dir, "Verknüpfung");
+    symlinkSync(root, link, "junction");
+    db.updateSettings({ defaultProjectDir: link });
+    const p = await project("shop", link);
+    expect(p.path).toBe(path.join(root, "shop"));
+    mkdirSync(path.join(link, "weg"));
+    folders.setHidden(path.join(link, "weg"), true);
+    const r = await folders.untracked();
+    expect(r.folders).toEqual([]);
+    expect(r.hidden.map((f) => f.name)).toEqual(["weg"]);
+    expect((await folders.move(p.id, "Kunde A")).path).toBe(path.join(root, "Kunde A", "shop"));
+    pm.update(p.id, { group: "Kunde A" });
+    expect(await folders.dissolveGroup("Kunde A")).toBeNull();
+    expect(pm.get(p.id).path).toBe(path.join(root, "shop"));
   });
 
   it("takes projects in a subfolder along and does not move under their session", async () => {

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TMP_CHAT_TAG } from "@forge/protocol";
@@ -61,12 +61,11 @@ describe("quick chats", () => {
     pm = new ProjectManager(db, new GitEngine(), () => "balanced", () => dir, dataDir);
     dir = null;
     const p = await pm.tmpChat();
-    // Projects keep the resolved path: the temp folder is a link on macOS and a short name on Windows runners.
-    expect(p.path).toBe(path.join(realpathSync.native(dataDir), "tmp"));
+    expect(p.path).toBe(path.join(dataDir, "tmp"));
     expect(p).toMatchObject({ gitEnabled: false, agentsEnabled: false, tags: [TMP_CHAT_TAG] });
     // Once a folder is set, new temporary chats go there.
     dir = t.dir;
-    expect((await pm.tmpChat()).path).toBe(path.join(realpathSync.native(t.dir), "tmp"));
+    expect((await pm.tmpChat()).path).toBe(path.join(t.dir, "tmp"));
   });
 
   it("asks for the folder for new projects when there is neither one nor a data folder", async () => {

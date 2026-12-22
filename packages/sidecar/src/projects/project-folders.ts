@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rmdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { ForgeError, TMP_CHAT_TAG, type FolderMove, type Project, type UntrackedFolder } from "@forge/protocol";
@@ -38,6 +38,15 @@ function claudeProjectDir(claudeDir: string, cwd: string): string {
   return path.join(claudeDir, "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"));
 }
 
+/** The path as projects store it (canonicalize): links and short names resolved. A path that is gone stays as it is. */
+function real(p: string): string {
+  try {
+    return realpathSync.native(path.resolve(p));
+  } catch {
+    return path.resolve(p);
+  }
+}
+
 /** `p` inside `from` moved to `to`: the same relative path below `to`. */
 function remap(p: string, from: string, to: string): string {
   const rel = path.relative(from, p);
@@ -67,10 +76,10 @@ export interface ProjectFolderDeps {
 export class ProjectFolders {
   constructor(private readonly d: ProjectFolderDeps) {}
 
-  /** The folder for new projects, when set and there. */
+  /** The folder for new projects, when set and there. Resolved, else no project in a linked folder counts as inside. */
   root(): string | null {
     const r = this.d.root();
-    return r && existsSync(r) ? path.resolve(r) : null;
+    return r && existsSync(r) ? real(r) : null;
   }
 
   private requireRoot(): string {
@@ -456,7 +465,7 @@ export class ProjectFolders {
       const k = path.basename(p.path).toLowerCase();
       missing.set(k, [...(missing.get(k) ?? []), p]);
     }
-    const hiddenKeys = new Set(this.d.db.getLocalList("hiddenFolders").map((h) => pathKey(h)));
+    const hiddenKeys = new Set(this.d.db.getLocalList("hiddenFolders").map((h) => pathKey(real(h))));
     const folders: UntrackedFolder[] = [];
     const hidden: UntrackedFolder[] = [];
 
@@ -497,14 +506,14 @@ export class ProjectFolders {
       const parts = gitdir.split(/[\\/]/);
       const i = parts.lastIndexOf("worktrees");
       if (i < 1 || parts[i - 1] !== ".git") return false;
-      return known.has(pathKey(parts.slice(0, i - 1).join(path.sep)));
+      return known.has(pathKey(real(parts.slice(0, i - 1).join(path.sep))));
     } catch {
       return false;
     }
   }
 
   setHidden(folder: string, hidden: boolean) {
-    const list = this.d.db.getLocalList("hiddenFolders").filter((h) => pathKey(h) !== pathKey(folder));
-    this.d.db.setLocalList("hiddenFolders", hidden ? [...list, path.resolve(folder)] : list);
+    const list = this.d.db.getLocalList("hiddenFolders").filter((h) => pathKey(real(h)) !== pathKey(real(folder)));
+    this.d.db.setLocalList("hiddenFolders", hidden ? [...list, real(folder)] : list);
   }
 }

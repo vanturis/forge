@@ -1,11 +1,12 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { run } from "../src/util/proc.js";
 
 export function tempDir(prefix = "forge-test-"): { dir: string; cleanup: () => void } {
   // Spaces and umlauts on purpose: paths like these must work everywhere.
-  const base = mkdtempSync(path.join(os.tmpdir(), prefix));
+  // Resolved, as FORGE stores paths: the temp folder is a link on macOS and a short name on Windows runners.
+  const base = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), prefix)));
   const dir = path.join(base, "Projekte mit Ümläut");
   return {
     dir,
