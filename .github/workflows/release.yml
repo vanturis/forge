@@ -38,7 +38,7 @@
 # switching the channel installs the newest build of the other one, also a lower number (channelReleases
 # and versionChannel). FORGE Setup, the download counter, install.sh and the download page skip
 # pre-releases. Dev builds up to 0.1.130 had plain versions; no app takes them any more. Built for speed:
-# Windows and macOS (no Linux), no lint or typecheck, no Authenticode, no per-file signatures. The update
+# all platforms, but no lint or typecheck, no Authenticode, no per-file signatures. The update
 # signature stays: the app installs nothing without it.
 # Bringing dev into main: "Dev nach Main übernehmen" in the settings, or a merge on GitHub.
 name: Release
@@ -56,6 +56,7 @@ on:
       - "apps/installer/**"
       - ".github/workflows/setup.yml"
       - ".github/workflows/ci.yml"
+      - ".github/workflows/retry.yml"
       - "**.png"
       - "**.docx"
       - ".forge/**"
@@ -99,7 +100,7 @@ jobs:
           last=$(gh api "repos/${{ github.repository }}/releases?per_page=50" --jq '[.[] | select((.tag_name | startswith("v")) and (.prerelease | not))][0].target_commitish // empty')
           if [ -z "$last" ] || ! git cat-file -e "$last^{commit}" 2>/dev/null; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           # the statistics service deploys through Coolify, FORGE Setup through setup.yml, documents do not ship with the app
-          changed=$(git diff --name-only "$last" HEAD | grep -Ev '\.md$|^docs/|^services/|^apps/installer/|^\.github/workflows/(setup|ci)\.yml$|\.png$|\.docx$|^\.forge/' || true)
+          changed=$(git diff --name-only "$last" HEAD | grep -Ev '\.md$|^docs/|^services/|^apps/installer/|^\.github/workflows/(setup|ci|retry)\.yml$|\.png$|\.docx$|^\.forge/' || true)
           if [ -n "$changed" ]; then echo "build=true" >> "$GITHUB_OUTPUT"; else echo "build=false" >> "$GITHUB_OUTPUT"; echo "Nothing to release since $last"; fi
 
   release:
@@ -350,7 +351,6 @@ jobs:
   # Separate jobs after the Windows release: whatever happens here, the Windows release stays as it is.
   macos:
     needs: release
-    # Dev builds include macOS (owner's Mac on the dev channel); Linux stays stable only, for speed.
     runs-on: macos-latest
     timeout-minutes: 60
     strategy:
@@ -448,7 +448,6 @@ jobs:
 
   linux:
     needs: release
-    if: needs.release.outputs.channel != 'dev'
     # The oldest supported runner: an AppImage runs on systems with this glibc or newer.
     runs-on: ubuntu-22.04
     timeout-minutes: 60

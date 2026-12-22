@@ -1,0 +1,35 @@
+# GitHub sometimes has no free macOS runner: the job waits 15 minutes, never starts and ends as "cancelled",
+# the run as failed, and the release lacks the builds for that Mac. This starts such jobs again, up to three
+# times. Builds and tests that really ran and failed are left alone.
+# GitHub reads workflow_run workflows from main only: changes here take effect once dev was merged.
+name: Retry
+
+on:
+  workflow_run:
+    workflows: [Release, CI]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+      WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - run: |
+          set -euo pipefail
+          waiting=$(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "cancelled" and (.runner_name // "") == "")] | length')
+          if [ "$waiting" -eq 0 ]; then echo "Every job had a runner: nothing to retry."; exit 0; fi
+          # A rerun joins the concurrency group of its branch and would cancel a newer build there.
+          newest=$(gh api --method GET "repos/$GH_REPO/actions/workflows/$WORKFLOW/runs" -f branch="$BRANCH" -f per_page=1 --jq '.workflow_runs[0].id')
+          if [ "$newest" != "$RUN" ]; then echo "Run $newest is newer: nothing to retry."; exit 0; fi
+          echo "$waiting job(s) without a runner, starting again."
+          gh run rerun "$RUN" --failed

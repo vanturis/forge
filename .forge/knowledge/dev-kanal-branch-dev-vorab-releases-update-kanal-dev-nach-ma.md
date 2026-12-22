@@ -2,7 +2,7 @@
 title: "Entwicklungsversion (Branch dev): Version 2.0.N-dev, Kanalwechsel, Dev nach Main (DevChannelService, versionChannel)"
 summary: "Neue Arbeit immer auf dev, nie direkt auf main; Versionsschema 2.0.<n> (seit 2026-11-15, vorher 0.1.<run>), Dev-Releases mit -dev, jeder Kanal nimmt nur eigene Builds, Kanalwechsel, Rechteprüfung, Dev nach Main, Stolperfallen im Release-Workflow."
 tags: ["release","update","github-actions","konvention","stolperfalle"]
-updated: "2026-11-15T09:11:34.014Z"
+updated: "2026-12-22T10:24:42.798Z"
 ---
 
 # Entwicklungsversion (Branch dev)
@@ -40,7 +40,7 @@ Gebaut 2026-10-20 (Wunsch des Besitzers: auf dev pushen, Apps auf dev aktualisie
 - Push auf `dev` startet den Workflow (paths-ignore wie der Nacht-Check, u. a. `**.md`, `.forge/**`, `services/**`). **Stolperfalle:** Das Anlegen von dev als Kopie von main löst nichts aus; dann `gh workflow run release.yml -R vanturis/forge --ref dev`. Ein Dev-Lauf nutzt die `release.yml` des Branches dev.
 - Main baut nur nachts (03:00 UTC, wenn main sich geändert hat) oder per `gh workflow run release.yml -R vanturis/forge --ref main`. Main-Läufe machen Lint und Typecheck, Dev-Läufe nicht: Lint-Fehler auf dev fallen erst beim main-Release auf, vor dem Übernehmen `pnpm lint` und `pnpm typecheck` laufen lassen.
 - Kanal aus `github.ref_name` (Job `changes`, Output `channel`); Plan-Schritt gibt `version` (mit -dev) und `core` (ohne) aus.
-- Dev schneller: kein Lint/Typecheck, keine Authenticode-Signatur, keine Alt-Signaturen, kein Linux-Job. macOS-Job läuft auch für dev (Besitzer nutzt die Entwicklungsversion auf dem Mac). Ed25519-Update-Signatur bleibt Pflicht.
+- Dev schneller: kein Lint/Typecheck, keine Authenticode-Signatur, keine Alt-Signaturen. Seit 2026-12-22 baut dev alle Plattformen, auch Linux (Vorgabe des Besitzers: Linux und macOS so gut wie Windows). Ed25519-Update-Signatur bleibt Pflicht. Rote Läufe und fehlende Mac-Rechner: [[rote-github-laeufe-macos-ohne-rechner-retry-yml-ci-fehler-je]].
 - Voller Installer im Dev-Lauf nur, wenn es für den Laufzeit-Schlüssel in keinem Release (auch main) einen gibt.
 - Release-Notes seit dem letzten Release desselben Kanals (per API: dev = Tags `^v[0-9].*-dev$`).
 - Aufräumen im Dev-Lauf: die 3 neuesten `-dev`-Releases plus das neueste mit setup.exe bleiben, Rest mit `--cleanup-tag` gelöscht.
