@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DONATE_LINK_ID, donations, resetDonationsCache, sumDonations } from "./donations";
 import { formats } from "./format";
 
@@ -49,6 +49,41 @@ describe("donations", () => {
     // cached: no second round to Stripe
     await donations(fake);
     expect(calls).toHaveLength(2);
+  });
+
+  it("keeps the last figure while Stripe is down and does not ask for every visitor", async () => {
+    process.env.STRIPE_SECRET_KEY = "rk_test_x";
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      let down = false;
+      const fake = (async () => {
+        calls++;
+        if (down) throw new Error("timeout");
+        return new Response(JSON.stringify({ data: [{ id: "cs_1", amount_total: 1000, currency: "eur", payment_status: "paid" }], has_more: false }));
+      }) as typeof fetch;
+      expect(await donations(fake)).toEqual({ cents: 1000, count: 1 });
+      down = true;
+      vi.advanceTimersByTime(11 * 60_000);
+      for (let i = 0; i < 5; i++) expect(await donations(fake)).toEqual({ cents: 1000, count: 1 });
+      await vi.advanceTimersByTimeAsync(0);
+      for (let i = 0; i < 5; i++) expect(await donations(fake)).toEqual({ cents: 1000, count: 1 });
+      expect(calls).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not hold up a page when Stripe hangs and no figure is known", async () => {
+    process.env.STRIPE_SECRET_KEY = "rk_test_x";
+    vi.useFakeTimers();
+    try {
+      const page = donations((() => new Promise(() => {})) as typeof fetch);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(await page).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("takes another link from STRIPE_PAYMENT_LINK", async () => {

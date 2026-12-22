@@ -35,6 +35,7 @@ export async function fetchReleases(fetchFn: typeof fetch = fetch): Promise<Gith
 
 let cache: { value: GithubRelease[]; at: number } | null = null;
 let failedAt = 0;
+let lastError: unknown = null;
 let inflight: Promise<GithubRelease[]> | null = null;
 
 /**
@@ -44,6 +45,8 @@ let inflight: Promise<GithubRelease[]> | null = null;
 export function getReleases(fetchFn: typeof fetch = fetch): Promise<GithubRelease[]> {
   const now = Date.now();
   if (cache && (now - cache.at < CACHE_MS || now - failedAt < RETRY_MS)) return Promise.resolve(cache.value);
+  // Nothing to show after a restart, but asking GitHub again for every visitor does not help either.
+  if (!cache && now - failedAt < RETRY_MS) return Promise.reject(lastError);
   inflight ??= fetchReleases(fetchFn)
     .then((value) => {
       cache = { value, at: Date.now() };
@@ -51,6 +54,7 @@ export function getReleases(fetchFn: typeof fetch = fetch): Promise<GithubReleas
     })
     .catch((err: unknown) => {
       failedAt = Date.now();
+      lastError = err;
       if (!cache) throw err;
       console.error("releases failed:", err instanceof Error ? err.message : err);
       return cache.value;
