@@ -5,7 +5,7 @@ import { useEffect, type ReactNode } from "react";
 import { loginDaysLeft, type UsageWindow } from "@forge/protocol";
 import { usageItems } from "@/components/usage/UsageWindows";
 import { forecastLabel, forecastSentence } from "@/lib/usage-forecast";
-import { call, useAppUpdate, useClaudeSetup, useClaudeUpdate, useDiagnostics, useGitHubAccount, useLiveSessions, useProjects, useSettings, useUsage } from "@/lib/queries";
+import { call, useAppUpdate, useClaudeSetup, useClaudeUpdate, useDiagnostics, useGitHubAccount, useLiveSessions, usePendingRequests, useProjects, useSettings, useUsage } from "@/lib/queries";
 import { AuthorAvatar } from "@/components/git/AuthorAvatar";
 import { errorMessage } from "@/lib/rpc";
 import { toast } from "@/stores/toast";
@@ -56,7 +56,9 @@ export function Sidebar() {
   const activeProjectId = useUi((s) => s.activeProjectId);
   const hasSplit = useUi((s) => s.splitPanes.length > 0);
   const hasOpen = liveCount > 0 || (activeProjectId !== null && (view === "workspace" || hasSplit));
-  const counts: Partial<Record<View, { n: number; label: string }>> = {
+  const pending = usePendingRequests().data?.length ?? 0;
+  const counts: Partial<Record<View, { n: number; label: string; urgent?: boolean }>> = {
+    home: { n: pending, label: t.layout.sidebar.pendingCount(pending), urgent: true },
     projects: { n: list.length, label: t.layout.sidebar.projectCount(list.length) },
     sessions: { n: liveCount, label: t.layout.sidebar.openSessionCount(liveCount) },
   };
@@ -108,6 +110,7 @@ export function Sidebar() {
                 className={cn(RAIL_BUTTON, active ? NAV_ACTIVE : "text-muted hover:bg-surface-2 hover:text-fg")}
               >
                 <n.Icon className="h-4.5 w-4.5" />
+                {count?.urgent && count.n > 0 && <span aria-hidden className="absolute right-1 top-1 h-2 w-2 animate-soft-pulse rounded-full bg-warning ring-2 ring-sidebar" />}
               </button>
             );
           })}
@@ -166,7 +169,7 @@ export function Sidebar() {
             >
               <n.Icon className="h-4.5 w-4.5 shrink-0" />
               <span className="flex-1 text-left">{n.label}</span>
-              {badge && <span className={cn("inline-grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-caption tabular-nums", active ? "bg-fg/10 text-fg" : "bg-surface-3 text-muted")}>{badge.n}</span>}
+              {badge && <span className={cn("inline-grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-caption tabular-nums", badge.urgent ? "bg-warning-soft font-semibold text-warning" : active ? "bg-fg/10 text-fg" : "bg-surface-3 text-muted")}>{badge.n}</span>}
             </button>
           );
         })}
@@ -190,24 +193,8 @@ export function Sidebar() {
         </ErrorBoundary>
         {/* While these load, OpenSessions shows its skeleton in place of the hint. */}
         {!hasOpen && !live.isPending && !projects.isPending && (
-          <>
-            <p className="px-2.5 pb-3 text-small text-subtle">{t.layout.sidebar.noneOpen}</p>
-            <Button
-              variant="outline"
-              onClick={() => setNewProject("import")}
-              className="h-9 w-full justify-start gap-3 border-dashed px-2.5 text-body font-normal text-muted shadow-none hover:border-border-strong hover:bg-transparent hover:text-fg"
-            >
-              <Plus className="h-4 w-4" /> {t.layout.sidebar.addProject}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => void openTempChat()}
-              title={t.layout.sidebar.tempChatTitle}
-              className="mt-1.5 h-9 w-full justify-start gap-3 border-dashed px-2.5 text-body font-normal text-muted shadow-none hover:border-border-strong hover:bg-transparent hover:text-fg"
-            >
-              <MessageSquareDashed className="h-4 w-4" /> {t.layout.sidebar.tempChat}
-            </Button>
-          </>
+          // Adding a project and a temporary chat are the two buttons right above.
+          <p className="px-2.5 pb-3 text-small text-subtle">{t.layout.sidebar.noneOpen}</p>
         )}
       </div>
 

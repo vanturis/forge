@@ -317,6 +317,7 @@ export function createHandlers(s: Services): Handlers {
     "sessions.list": ({ projectId }) => s.sessions.list(projectId),
     "sessions.listAll": ({ query, status, archived }) => s.sessions.listAll(query, status, archived),
     "sessions.listLive": () => s.sessions.listLive(),
+    "sessions.pending": () => s.sessions.pendingRequests(),
     "sessions.delete": ({ sessionId, deleteTranscript }) => s.sessions.delete(sessionId, deleteTranscript),
     "sessions.deleteAll": ({ deleteTranscript }) => s.sessions.deleteAll(deleteTranscript),
     "sessions.archive": ({ sessionId, archived }) => s.sessions.archive(sessionId, archived),

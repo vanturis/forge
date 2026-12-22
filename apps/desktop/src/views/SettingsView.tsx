@@ -19,6 +19,8 @@ import {
   SquareTerminal,
   Volume2,
   XCircle,
+  Search,
+  X,
 } from "lucide-react";
 import { PUBLISHER, STATS_PAGE_URL, type Diagnostics, type ProfileId, type Settings, type ToolCheck, type EffortLevel } from "@forge/protocol";
 import { call, keys, useDiagnostics, useRuntimeInfo, useSettings } from "@/lib/queries";
@@ -57,6 +59,9 @@ import { supportsFullInstall } from "@/lib/app-install";
 import { LanguageSelect } from "@/components/settings/LanguageSelect";
 import { cn, planLabel } from "@/lib/utils";
 import { DesignSettings } from "@/components/settings/DesignSettings";
+import { SettingsSearchResults } from "@/components/settings/SettingsSearch";
+import { togglePatch, type ToggleKey } from "@/components/settings/settings-index";
+import { setAlwaysOnTop } from "@/lib/window-options";
 import { t } from "@/i18n";
 
 const sv = t.views.settings;
@@ -98,11 +103,42 @@ export function SettingsView() {
 
   const s = settings.data;
   const current = SECTIONS.find((x) => x.id === section) ?? SECTIONS[0]!;
+  const [query, setQuery] = useState("");
+  const searching = !!query.trim();
+  const open = (id: SettingsSection) => {
+    setQuery("");
+    openSettings(id);
+  };
+  const toggle = (key: ToggleKey, on: boolean) => (key === "alwaysOnTop" ? void setAlwaysOnTop(qc, on) : void save(togglePatch(key, on)));
   return (
-    <Page title={sv.title} subtitle={sv.subtitle}>
-      <SettingsLayout sections={SECTIONS} current={current.id} onSelect={openSettings} label={sv.sectionsLabel}>
+    <Page
+      title={sv.title}
+      subtitle={sv.subtitle}
+      actions={
+        <div className="relative w-72">
+          <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-subtle" />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && query && setQuery("")}
+            placeholder={sv.search.placeholder}
+            aria-label={sv.search.placeholder}
+            className="pl-8 pr-8 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery("")} aria-label={sv.search.clear} title={sv.search.clear} className="absolute right-1.5 top-1.5 rounded p-1 text-subtle hover:text-fg">
+              <X className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+      }
+    >
+      <SettingsLayout sections={SECTIONS} current={searching ? null : current.id} onSelect={open} label={sv.sectionsLabel}>
         {!s ? (
           <FormSkeleton groups={2} label={sv.loading} />
+        ) : searching ? (
+          <SettingsSearchResults query={query} sections={SECTIONS} settings={s} onToggle={toggle} onOpen={open} />
         ) : current.id === "general" ? (
           <GeneralSection s={s} save={save} />
         ) : current.id === "design" ? (
@@ -294,7 +330,7 @@ function ClaudeSection({ s, save }: { s: Settings; save: Save }) {
 
       <UsageSettings />
 
-      <Group title={sv.behaviorTitle}>
+      <Group title={sv.limitsTitle}>
         <SwitchRow
           label={sv.autoContinueLabel}
           description={sv.autoContinueDescription}
@@ -306,12 +342,6 @@ function ClaudeSection({ s, save }: { s: Settings; save: Save }) {
           description={sv.limitWarningsDescription}
           checked={s.limitWarnings}
           onChange={(v) => void save({ limitWarnings: v })}
-        />
-        <SwitchRow
-          label={sv.uiCompareLabel}
-          description={sv.uiCompareDescription}
-          checked={s.uiCompare}
-          onChange={(v) => void save({ uiCompare: v })}
         />
         <Row label={sv.subagentEffortLabel} description={sv.subagentEffortDescription}>
           <Select
@@ -334,12 +364,24 @@ function ClaudeSection({ s, save }: { s: Settings; save: Save }) {
           checked={s.fullContextWindow}
           onChange={(v) => void save({ fullContextWindow: v })}
         />
+        <Row label={sv.longSessionLabel} description={sv.longSessionDescription}>
+          <Select
+            value={String(s.longSessionTokens)}
+            onChange={(v) => void save({ longSessionTokens: Number(v) })}
+            className="w-64"
+            options={longSessionOptions(s.longSessionTokens)}
+            aria-label={sv.longSessionLabel}
+          />
+        </Row>
         <SwitchRow
-          label={sv.promptSuggestionsLabel}
-          description={sv.promptSuggestionsDescription}
-          checked={s.promptSuggestions}
-          onChange={(v) => void save({ promptSuggestions: v })}
+          label={sv.stripKeyLabel}
+          description={sv.stripKeyDescription}
+          checked={s.stripApiKey}
+          onChange={(v) => void save({ stripApiKey: v })}
         />
+      </Group>
+
+      <Group title={sv.backgroundTitle}>
         <SwitchRow
           label={sv.autoBackgroundTasksLabel}
           description={sv.autoBackgroundTasksDescription}
@@ -364,23 +406,20 @@ function ClaudeSection({ s, save }: { s: Settings; save: Save }) {
             aria-label={sv.idleCloseLabel}
           />
         </Row>
-        <Row
-          label={sv.longSessionLabel}
-          description={sv.longSessionDescription}
-        >
-          <Select
-            value={String(s.longSessionTokens)}
-            onChange={(v) => void save({ longSessionTokens: Number(v) })}
-            className="w-64"
-            options={longSessionOptions(s.longSessionTokens)}
-            aria-label={sv.longSessionLabel}
-          />
-        </Row>
+      </Group>
+
+      <Group title={sv.behaviorTitle}>
         <SwitchRow
-          label={sv.stripKeyLabel}
-          description={sv.stripKeyDescription}
-          checked={s.stripApiKey}
-          onChange={(v) => void save({ stripApiKey: v })}
+          label={sv.promptSuggestionsLabel}
+          description={sv.promptSuggestionsDescription}
+          checked={s.promptSuggestions}
+          onChange={(v) => void save({ promptSuggestions: v })}
+        />
+        <SwitchRow
+          label={sv.uiCompareLabel}
+          description={sv.uiCompareDescription}
+          checked={s.uiCompare}
+          onChange={(v) => void save({ uiCompare: v })}
         />
       </Group>
 

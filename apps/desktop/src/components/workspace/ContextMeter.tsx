@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/misc";
 import { t } from "@/i18n";
 
+/** Percent from which the composer shows the meter at all; before that nobody has to act on it (/context tells). */
+export const CONTEXT_SHOWN_FROM = 50;
 /** From here on the meter warns; Claude Code compacts on its own near the limit. */
 const WARN_AT = 70;
 const DANGER_AT = 90;

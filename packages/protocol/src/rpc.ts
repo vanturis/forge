@@ -71,6 +71,7 @@ import {
   MemoryScope,
   PermissionMode,
   ProfileId,
+  PendingRequest,
   PlanUsage,
   SessionUsage,
   Project,
@@ -410,6 +411,8 @@ export const methods = {
     result: z.array(Session.extend({ projectName: z.string() })),
   },
   "sessions.listLive": { params: z.object({}), result: z.array(Session.extend({ projectName: z.string() })) },
+  /** open approvals, questions and plans of all sessions, the longest waiting first */
+  "sessions.pending": { params: z.object({}), result: z.array(PendingRequest) },
   "sessions.delete": {
     params: sessionRef.extend({ deleteTranscript: z.boolean().default(true) }),
     result: z.object({ deleted: z.boolean(), transcriptDeleted: z.boolean() }),

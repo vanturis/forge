@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useShallow } from "zustand/react/shallow";
-import { BookOpen, Bot, CalendarDays, ChevronDown, ChevronRight, Columns2, FileText, FlaskConical, FolderTree, GitBranch, GitMerge, LayoutGrid, Maximize2, MessageSquare, Settings2, SquareTerminal, Star, Tag, Wrench, X } from "lucide-react";
+import { BookOpen, Bot, CalendarDays, ChevronDown, ChevronRight, Columns2, FileText, FlaskConical, FolderTree, GitBranch, GitMerge, LayoutGrid, Maximize2, MessageSquare, PanelsTopLeft, Settings2, SquareTerminal, Star, Tag, Wrench, X } from "lucide-react";
 import { isTmpChat, type ProfileId } from "@forge/protocol";
 import { TempChatIcon } from "./TempChat";
 import { call, keys, useProject, useProjects } from "@/lib/queries";
@@ -57,10 +57,10 @@ export function useNarrow() {
 }
 
 /**
- * The layout switches side by side: tab row (Chat, Agenten, Git ...) like a ribbon, by default
+ * The layout switches in one menu: tab row (Chat, Agenten, Git ...) like a ribbon, by default
  * the chat fills the view; bottom panel; right sidebar; a further area of the split view.
  */
-function LayoutToggles({ project }: { project: { gitEnabled: boolean } }) {
+function ViewMenu({ project }: { project: { gitEnabled: boolean } }) {
   const workspaceTab = useWorkspaceTab(project);
   const { toolbarOpen, toggleToolbar, rightPanelOpen, toggleRightPanel, bottomPanelOpen, toggleBottomPanel } = useUi(
     useShallow((s) => ({
@@ -74,50 +74,33 @@ function LayoutToggles({ project }: { project: { gitEnabled: boolean } }) {
   );
   const narrow = useNarrow();
   const showRight = rightPanelOpen && !narrow && workspaceTab === "chat";
+  const split = useSplitLayout();
+  const addPane = useUi((s) => s.addSplitPane);
+  const full = !!split && split.shown >= split.capacity;
+  const c = "h-3.5 w-3.5";
+  const items: MenuItem[] = [
+    { label: m.toolbar, icon: <Wrench className={c} />, checked: toolbarOpen, onSelect: () => toggleToolbar() },
+    { label: m.bottomBar, icon: <SquareTerminal className={c} />, hint: t.layout.actions.ctrl("J"), checked: bottomPanelOpen, onSelect: () => toggleBottomPanel() },
+    {
+      label: m.rightSidebar,
+      icon: <FolderTree className={c} />,
+      hint: narrow ? m.tooNarrow : workspaceTab !== "chat" ? m.chatOnly : t.layout.actions.ctrlShift("E"),
+      checked: showRight,
+      disabled: narrow || workspaceTab !== "chat",
+      onSelect: () => toggleRightPanel(),
+    },
+    ...(split ? [{ label: m.split, icon: <Columns2 className={c} />, hint: full ? m.noRoom : undefined, disabled: full, onSelect: () => addPane() }] : []),
+  ];
   return (
-    <div className="flex shrink-0 items-center gap-0.5">
-      <Button
-        size="icon-sm"
-        variant="ghost"
-        onClick={() => toggleToolbar()}
-        aria-pressed={toolbarOpen}
-        aria-label={m.toolbar}
-        title={m.toolbarTitle(toolbarOpen, project.gitEnabled)}
-        className={cn(toolbarOpen && "text-accent")}
-      >
-        <Wrench className="h-4 w-4" />
-      </Button>
-      <Button
-        size="icon-sm"
-        variant="ghost"
-        onClick={() => toggleBottomPanel()}
-        aria-pressed={bottomPanelOpen}
-        aria-label={m.bottomBar}
-        title={m.bottomBarTitle(bottomPanelOpen)}
-        className={cn(bottomPanelOpen && "text-accent")}
-      >
-        <SquareTerminal className="h-4 w-4" />
-      </Button>
-      <Button
-        size="icon-sm"
-        variant="ghost"
-        onClick={() => toggleRightPanel()}
-        aria-pressed={showRight}
-        aria-label={m.rightSidebar}
-        disabled={narrow || workspaceTab !== "chat"}
-        title={
-          narrow
-            ? m.sidebarTooNarrow
-            : workspaceTab !== "chat"
-              ? m.sidebarChatOnly
-              : m.sidebarTitle(showRight, project.gitEnabled)
-        }
-        className={cn(showRight && "text-accent")}
-      >
-        <FolderTree className="h-4 w-4" />
-      </Button>
-      <SplitButton />
-    </div>
+    <DropdownMenu
+      header={m.view}
+      trigger={
+        <Button size="icon-sm" variant="ghost" aria-label={m.view} title={m.viewTitle}>
+          <PanelsTopLeft className="h-4 w-4" />
+        </Button>
+      }
+      items={items}
+    />
   );
 }
 
@@ -178,13 +161,13 @@ export function SplitControlBar({ projectId }: { projectId: string }) {
       {project ? (
         <>
           <InTitleBar>
-            {isTmpChat(project) ? <SplitButton /> : <LayoutToggles project={project} />}
+            {isTmpChat(project) ? <SplitButton /> : <ViewMenu project={project} />}
             <RemoteControlButton project={project} compact={hasTitleBar} />
           </InTitleBar>
         </>
       ) : (
         <div className="flex items-center gap-0.5" aria-hidden>
-          {[0, 1, 2, 3, 4].map((i) => (
+          {[0, 1].map((i) => (
             <Skeleton key={i} className="h-7 w-7" />
           ))}
         </div>
@@ -414,7 +397,7 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
         <>
           {!hasTitleBar && <BarDivider />}
           <InTitleBar>
-            {temp ? <SplitButton /> : <LayoutToggles project={project} />}
+            {temp ? <SplitButton /> : <ViewMenu project={project} />}
             <RemoteControlButton project={project} compact={hasTitleBar} />
           </InTitleBar>
           {/* App-wide switches, apart from the project's own controls. */}

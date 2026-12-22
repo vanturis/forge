@@ -16,6 +16,7 @@ import type {
   Session,
   SessionUsage,
   SlashCommand,
+  PendingRequest,
 } from "@forge/protocol";
 import { ForgeError, idleClosedDetail } from "@forge/protocol";
 import { transcriptImages, transcriptToolImages } from "../claude/attachments.js";
@@ -468,6 +469,22 @@ export class SessionService {
       const rec = this.db.getSession(id);
       return rec ? [{ ...this.core.toSession(rec), projectName: this.projects.get(rec.projectId).name }] : [];
     });
+  }
+
+  /** What the sessions wait for the user with, the longest waiting first. */
+  pendingRequests(): PendingRequest[] {
+    return [...this.core.live]
+      .flatMap(([id, live]) => {
+        const rec = live.pending.size ? this.db.getSession(id) : null;
+        if (!rec) return [];
+        const projectName = this.projects.get(rec.projectId).name;
+        return this.db.listEventsOfTypes(id, ["approval.request"]).flatMap(({ ts, body }) =>
+          body.type === "approval.request" && live.pending.has(body.requestId)
+            ? [{ sessionId: id, projectId: rec.projectId, projectName, title: rec.title, cwd: rec.cwd, ts, request: body }]
+            : [],
+        );
+      })
+      .sort((a, b) => a.ts.localeCompare(b.ts));
   }
 
   /** The newest events after afterSeq; older ones are paged with beforeSeq. */

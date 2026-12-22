@@ -1,21 +1,20 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowUp, ListTodo, Paperclip, SlidersHorizontal, Square } from "lucide-react";
-import { findProjectMentions, findTemplates, isTmpChat, matchMentionTargets, mentionQueryAt, mentionText, suggestTemplates, templatePlaceholders, type EffortLevel, type Project, type ProjectWithStatus, type PromptTemplate, type Session } from "@forge/protocol";
+import { ArrowUp, ListTodo, Paperclip, Square } from "lucide-react";
+import { findProjectMentions, findTemplates, matchMentionTargets, mentionQueryAt, mentionText, suggestTemplates, templatePlaceholders, type Project, type ProjectWithStatus, type PromptTemplate, type Session } from "@forge/protocol";
 import { useRuntimeInfo, useSettings, useTemplates } from "@/lib/queries";
 import { EFFORT_LEVELS, findModel, modelChoices, modelLabel, type ModelOption } from "@/lib/models";
 import { isWorking } from "@/lib/working";
 import { cn } from "@/lib/utils";
-import { COMPOSER_HISTORY_EVENT, composerHistory, rememberSent, searchComposerHistory } from "@/stores/composer-history";
+import { COMPOSER_HISTORY_EVENT, composerHistory, rememberSent, searchComposerHistory, showKeyHints } from "@/stores/composer-history";
 import { draftKey, useDrafts } from "@/stores/drafts";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu } from "@/components/ui/dropdown";
-import { Select } from "@/components/ui/select";
+
 import { Kbd, Tooltip } from "@/components/ui/misc";
-import { ContextMeter } from "./ContextMeter";
+import { CONTEXT_SHOWN_FROM, ContextMeter } from "./ContextMeter";
 import { SessionUsageMeter } from "@/components/usage/SessionUsage";
 import { LongSessionHint } from "./handoff";
 import { RateLimitBadge } from "./RateLimitBadge";
-import { TempChatBadge } from "./TempChat";
+
 import { AttachmentList } from "./AttachmentList";
 import { ComposerHistoryMenu } from "./ComposerHistoryMenu";
 import { CLEAR_COMMANDS, isClearCommand, SlashCommandMenu, useSlashCommands, type Command } from "./SlashCommandMenu";
@@ -30,7 +29,7 @@ import { hasUltrathink } from "./ultrathink";
 import { composerMention, ProjectMentionMenu, useMentionTargets, withMentions } from "./project-mentions";
 import { insertMention, MENTION_INSERT_EVENT } from "@/lib/project-mention";
 import { ArchivedBar } from "./SessionArchive";
-import { FastModeButton } from "./FastModeButton";
+import { ModelMenu } from "./ModelMenu";
 import { SideAnswerCard, sideQuestionText, useSideQuestion } from "./SideQuestion";
 import { TemplateSuggestions } from "@/components/templates/TemplateSuggestions";
 import { TemplateFillDialog } from "@/components/templates/TemplateFillDialog";
@@ -511,12 +510,9 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   // A running session reports the resolved ID ("claude-opus-5-5"); select the listed entry ("Opus 5.5") instead.
   const modelValue = options.model ? (modelInfo && modelInfo.value !== "default" ? modelInfo.value : options.model) : "__default";
   if (options.model && !modelOptions.some((o) => o.value === modelValue)) modelOptions.unshift({ value: modelValue, label: modelLabel(modelValue, runtime.data?.models), description: "" });
-  const modelItem = (o: ModelOption) => ({
-    label: o.label,
-    hint: o.value === modelValue ? t.chat.composer.active : undefined,
-    onSelect: () => void options.changeModel(o.value === "__default" ? null : o.value),
-  });
-  const olderModels = modelOptions.filter((o) => o.section);
+  // Without a choice of its own the session runs on what Claude Code takes: its name says more than "default".
+  const behindDefault = !options.model && modelInfo?.resolvedModel ? findModel(modelInfo.resolvedModel, runtime.data?.models ?? []) : undefined;
+  const modelName = options.model ? modelLabel(options.model, runtime.data?.models) : (behindDefault?.displayName ?? t.chat.composer.defaultModel);
   const effortLevels = modelInfo?.supportedEffortLevels?.length ? modelInfo.supportedEffortLevels : EFFORT_LEVELS;
   // Unknown models keep the picker; listed ones only when Claude Code reports effort support.
   const showEffort = !modelInfo || modelInfo.supportsEffort === true;
@@ -837,71 +833,42 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
               <span className="hidden @2xl/composer:inline">{t.chat.composer.plan}</span>
             </Button>
           </Tooltip>
-          {session && (modelInfo?.supportsFastMode === true || session.fastMode) && <FastModeButton session={session} onChange={options.changeFastMode} />}
+
           {/* The displays give way first: still too narrow after the breakpoints, they are cut off here instead of pushing send and stop out of the window. */}
           <div className="flex min-w-0 flex-1 items-center justify-end gap-2 overflow-hidden">
-            {isTmpChat(project) && <TempChatBadge />}
             <RateLimitBadge autoContinueAt={session?.autoContinueAt ?? null} />
             {session && (
               <div className="hidden shrink-0 @xl/composer:flex">
                 <SessionUsageMeter sessionId={session.id} title={session.title} />
               </div>
             )}
-            {session?.context && <ContextMeter usage={session.context} onCompact={() => void compactSession(session.id)} disabled={working || waiting || sending} />}
+            {session?.context && session.context.percentage >= CONTEXT_SHOWN_FROM && <ContextMeter usage={session.context} onCompact={() => void compactSession(session.id)} disabled={working || waiting || sending} />}
           </div>
-          <span className="hidden shrink-0 whitespace-nowrap text-caption text-subtle @6xl/composer:inline">
-            {enterToSend ? (
-              <>
-                <Kbd>Enter</Kbd> {t.chat.composer.send} · <Kbd>{t.chat.composer.shiftEnter}</Kbd> {t.chat.composer.newline}
-              </>
-            ) : (
-              <>
-                <Kbd>{t.chat.composer.ctrlEnter}</Kbd> {t.chat.composer.send}
-              </>
-            )}
-          </span>
-          {showEffort && (
-            <Select
-              size="sm"
-              value={options.effort ?? "__default"}
-              onChange={(v) => void options.changeEffort(v === "__default" ? null : (v as EffortLevel))}
-              options={[{ value: "__default", label: t.chat.composer.effortDefault }, ...effortLevels.map((l) => ({ value: l, label: t.chat.composer.effortLevel(l) }))]}
-              className="hidden w-36 shrink-0 @5xl/composer:inline-flex"
-              aria-label={t.chat.composer.effort}
-              disabled={working}
-            />
+          {showKeyHints() && (
+            <span className="hidden shrink-0 whitespace-nowrap text-caption text-subtle @5xl/composer:inline">
+              {enterToSend ? (
+                <>
+                  <Kbd>Enter</Kbd> {t.chat.composer.send} · <Kbd>{t.chat.composer.shiftEnter}</Kbd> {t.chat.composer.newline}
+                </>
+              ) : (
+                <>
+                  <Kbd>{t.chat.composer.ctrlEnter}</Kbd> {t.chat.composer.send}
+                </>
+              )}
+            </span>
           )}
-          <Select
-            size="sm"
-            value={modelValue}
-            onChange={(v) => void options.changeModel(v === "__default" ? null : v)}
-            options={modelOptions}
-            className="hidden w-40 shrink-0 @3xl/composer:inline-flex"
-            aria-label={t.chat.composer.model}
+          <ModelMenu
+            label={modelName}
+            models={modelOptions}
+            model={modelValue}
+            onModel={(v) => void options.changeModel(v)}
+            effortLevels={showEffort ? effortLevels : null}
+            effort={options.effort}
+            onEffort={(v) => void options.changeEffort(v)}
             disabled={working}
+            fastSession={session && (modelInfo?.supportsFastMode === true || session.fastMode) ? session : null}
+            onFast={options.changeFastMode}
           />
-          {/* Narrow: Effort (and below that the model) move into one menu instead of squeezing the row. */}
-          <div className="shrink-0 @5xl/composer:hidden">
-            <DropdownMenu
-              header={t.chat.composer.modelAndEffort}
-              trigger={
-                <Button size="icon-sm" variant="ghost" aria-label={t.chat.composer.modelAndEffort} title={t.chat.composer.modelAndEffort} disabled={working}>
-                  <SlidersHorizontal className="h-3.5 w-3.5" />
-                </Button>
-              }
-              items={[
-                ...modelOptions.filter((o) => !o.section).map(modelItem),
-                ...(olderModels.length ? [{ label: t.ui.olderModels, items: olderModels.map(modelItem) }] : []),
-                ...(showEffort
-                  ? [{ value: "__default", label: t.chat.composer.effortDefault }, ...effortLevels.map((l) => ({ value: l, label: t.chat.composer.effortLevel(l) }))].map((o) => ({
-                      label: o.label,
-                      hint: o.value === (options.effort ?? "__default") ? t.chat.composer.active : undefined,
-                      onSelect: () => void options.changeEffort(o.value === "__default" ? null : (o.value as EffortLevel)),
-                    }))
-                  : []),
-              ]}
-            />
-          </div>
           {working && (
             <Button
               size="sm"

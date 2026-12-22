@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseWorkflow } from "./WorkflowCard";
 import { parseSkillProposals } from "./SkillProposalsCard";
 import { sideQuestionText } from "./SideQuestion";
-import { fastModeHeld } from "./FastModeButton";
+import { fastModeHeld } from "./fast-mode";
 import { toolSummary } from "./chat-items";
 
 // The answer of the Workflow tool as Claude Code 2.1.337 writes it (paths shortened).

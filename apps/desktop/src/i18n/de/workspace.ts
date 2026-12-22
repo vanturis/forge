@@ -417,14 +417,13 @@ export const workspace = {
   },
   header: {
     toolbar: "Werkzeugleiste",
-    toolbarTitle: (open: boolean, git: boolean) =>
-      `Werkzeugleiste ${open ? "ausblenden" : "einblenden"}\nReiter oben im Projekt:\n- ${git ? "Chat, Agenten, Git, Dateien" : "Chat, Dateien"}\n- Dev-Tools, Wissen, Einstellungen${open ? "\n\nAusblenden führt zurück zum Chat." : ""}`,
+    view: "Ansicht",
+    viewTitle: "Ansicht\n- Werkzeugleiste\n- Untere Leiste\n- Rechte Seitenleiste\n- Ansicht teilen",
     bottomBar: "Untere Leiste",
-    bottomBarTitle: (open: boolean) => `Untere Leiste ${open ? "ausblenden" : "einblenden"} (Strg+J)\n- Terminal\n- Dev-Server\n- Claude-Ausgabe`,
     rightSidebar: "Rechte Seitenleiste",
-    sidebarTooNarrow: "Seitenleiste\nDer Bereich ist zu schmal dafür.",
-    sidebarChatOnly: "Seitenleiste\nGibt es nur im Chat.",
-    sidebarTitle: (open: boolean, git: boolean) => `Seitenleiste ${open ? "ausblenden" : "einblenden"} (Strg+Umschalt+E)\n- Dateien${git ? "\n- Änderungen" : ""}\n- Aktivität`,
+    tooNarrow: "zu schmal",
+    chatOnly: "nur im Chat",
+    noRoom: "kein Platz",
     split: "Ansicht teilen",
     splitHint: (shown: number, capacity: number) =>
       `Ansicht teilen\nÖffnet ein weiteres Projekt oder eine weitere Session daneben. ${shown} von ${capacity} Plätzen belegt, wie viele passen, hängt von der Fenstergröße ab.`,

@@ -25,7 +25,8 @@ export function SettingsLayout<Id extends string>({
   children,
 }: {
   sections: ReadonlyArray<SettingsSectionDef<Id>>;
-  current: Id;
+  /** null: something other than a section shows (search results) */
+  current: Id | null;
   onSelect: (id: Id) => void;
   label: string;
   /** lists and tables instead of form rows: the content takes the width that is left */
@@ -64,7 +65,7 @@ export function SettingsLayout<Id extends string>({
       </nav>
 
       {/* Keyed per section: each switch fades the new section in. */}
-      <div key={current} className={cn("stagger flex min-w-0 flex-1 flex-col gap-6 pb-10", !wide && "max-w-3xl")}>
+      <div key={current ?? ""} className={cn("stagger flex min-w-0 flex-1 flex-col gap-6 pb-10", !wide && "max-w-3xl")}>
         {children}
       </div>
     </div>

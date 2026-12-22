@@ -723,6 +723,27 @@ describe("SessionService", () => {
     expect(() => svc.respondApproval(s.id, "r1", "allow", "once")).toThrow(/nicht mehr offen/);
   });
 
+  it("lists the open requests of all sessions, the longest waiting first", async () => {
+    const a = await svc.start({ projectId, prompt: "eins" });
+    const b = await svc.start({ projectId, prompt: "zwei" });
+    const ask = (sink: SessionSink, requestId: string) =>
+      sink.onApproval({ requestId, toolUseId: requestId, toolName: "Bash", input: { command: requestId }, title: null, description: null, reason: null, suppressAlwaysAllow: false }, new AbortController().signal);
+    expect(svc.pendingRequests()).toEqual([]);
+    void ask(rt.sinks[1]!, "b1");
+    await new Promise((r) => setTimeout(r, 5));
+    void ask(rt.sinks[0]!, "a1");
+    void ask(rt.sinks[0]!, "a2");
+    expect(svc.pendingRequests().map((p) => [p.sessionId, p.request.requestId])).toEqual([
+      [b.id, "b1"],
+      [a.id, "a1"],
+      [a.id, "a2"],
+    ]);
+    svc.respondApproval(a.id, "a1", "allow", "once");
+    expect(svc.pendingRequests().map((p) => p.request.requestId)).toEqual(["b1", "a2"]);
+    svc.close(b.id);
+    expect(svc.pendingRequests().map((p) => p.request.requestId)).toEqual(["a2"]);
+  });
+
   it("keeps an approval of a background subagent open beyond the end of the turn", async () => {
     const s = await svc.start({ projectId, prompt: "x" });
     const ask = (requestId: string) =>

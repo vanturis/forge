@@ -3,7 +3,8 @@ import { QueryClient } from "@tanstack/react-query";
 import { PolicyRuleId, Settings, type ProjectWithStatus, type Session } from "@forge/protocol";
 import { DEV_TOOLS_SECTIONS, EXTENSIONS_TABS, PROJECT_SETTINGS_SECTIONS, SETTINGS_SECTIONS, SKILLS_TABS, WORKSPACE_TABS, useUi } from "@/stores/ui";
 import { TAG_INFO } from "@/components/workspace/ProjectSettingsTab";
-import { buildActions, UNLISTED_SETTINGS, type ActionContext } from "./palette-actions";
+import { UNLISTED_SETTINGS } from "@/components/settings/settings-index";
+import { buildActions, type ActionContext } from "./palette-actions";
 import { rank } from "./CommandPalette";
 import { NAV } from "./nav";
 import { PALETTE_ID, menuActions, menuItemState } from "./app-menu";
@@ -125,7 +126,7 @@ describe("command palette covers all of FORGE", () => {
   it("can switch every boolean setting", () => {
     const listed = booleanSettings.filter((k) => !(k in UNLISTED_SETTINGS));
     expect(listed.length).toBeGreaterThan(0);
-    expect(missing("setting-", listed, ids), hint("Schalter in Settings (models.ts)", "SETTING_TOGGLES oder mit Begründung in UNLISTED_SETTINGS (palette-actions.tsx)")).toEqual([]);
+    expect(missing("setting-", listed, ids), hint("Schalter in Settings (models.ts)", "SETTING_TOGGLES oder mit Begründung in UNLISTED_SETTINGS (settings-index.ts)")).toEqual([]);
   });
 
   it("sets the idle time of Claude processes, without the current choice", () => {

@@ -231,6 +231,10 @@ interface UiState {
   openReport: (projectId: string | null) => void;
   settingsSection: SettingsSection;
   /** what the design settings should open once they are shown (palette: a new color scheme) */
+  /** status filter the session list opens with (a tile of the start page) */
+  sessionsRequest: string | null;
+  openSessions: (status: string) => void;
+  clearSessionsRequest: () => void;
   designRequest: "new" | null;
   setDesignRequest: (designRequest: "new" | null) => void;
   /** opens the settings at one section */
@@ -423,6 +427,12 @@ export const useUi = create<UiState>((set, get) => ({
   reportProjectId: null,
   openReport: (reportProjectId) => set({ view: "report", reportProjectId }),
   settingsSection: "general",
+  sessionsRequest: null,
+  openSessions: (status) => {
+    set({ sessionsRequest: status });
+    get().setView("sessions");
+  },
+  clearSessionsRequest: () => set({ sessionsRequest: null }),
   designRequest: null,
   setDesignRequest: (designRequest) => set({ designRequest }),
   openSettings: (settingsSection) => set({ view: "settings", settingsSection }),

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Archive, ArchiveRestore, History, MessageSquare, Power, Search, Trash2 } from "lucide-react";
 import type { Session } from "@forge/protocol";
@@ -43,7 +43,13 @@ const STATUS = [
 
 export function SessionsView() {
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState("all");
+  const request = useUi((s) => s.sessionsRequest);
+  const [status, setStatus] = useState(request ?? "all");
+  useEffect(() => {
+    if (!request) return;
+    setStatus(request);
+    useUi.getState().clearSessionsRequest();
+  }, [request]);
   const openProject = useUi((s) => s.openProject);
   const [deleting, setDeleting] = useState<Session | null>(null);
   const [deletingAll, setDeletingAll] = useState(false);

@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import type * as RpcModuleNs from "@/lib/rpc";
+import { useUi } from "@/stores/ui";
 
 type RpcModule = typeof RpcModuleNs;
 
@@ -28,6 +29,7 @@ const project = (id: string, over: Record<string, unknown> = {}) => ({
 });
 
 let busy = true;
+
 const callMock = vi.fn(async (method: string, params: { projectId?: string }) => {
   switch (method) {
     case "projects.list":
@@ -41,6 +43,15 @@ const callMock = vi.fn(async (method: string, params: { projectId?: string }) =>
         : [];
     case "sessions.listAll":
       return [];
+    case "sessions.pending":
+      return busy
+        ? [
+            { sessionId: "s2", projectId: "shop", projectName: "Shop", title: "Warenkorb", cwd: "C:\\code\\shop", ts: "2026-10-13T10:00:00Z", request: { type: "approval.request", requestId: "r1", toolUseId: "t1", toolName: "Bash", input: { command: "pnpm test" }, title: null, description: null, reason: null, allowSessionScope: true, outsideProject: false } },
+            { sessionId: "s3", projectId: "app", projectName: "App", title: "Farben", cwd: "C:\\code\\app", ts: "2026-10-13T10:01:00Z", request: { type: "approval.request", requestId: "r2", toolUseId: "t2", toolName: "AskUserQuestion", input: { questions: [{ question: "Welche Farbe?", header: "Farbe", multiSelect: false, options: [{ label: "Blau", description: "" }, { label: "Rot", description: "" }] }] }, title: null, description: null, reason: null, allowSessionScope: false, outsideProject: false } },
+          ]
+        : [];
+    case "sessions.respondApproval":
+      return { ok: true };
     case "phone.state":
       return { enabled: true, registration: "registered", message: null, desk: null, call: busy ? { id: "c1", direction: "in", number: "017612345", state: "active", startedAt: "2026-10-13T10:00:00Z", unlocked: false, reason: null } : null };
     case "devserver.state":
@@ -76,17 +87,39 @@ describe("start page", () => {
     show(<HomeView />);
     expect(await screen.findByText("Telefonat mit 017612345")).toBeTruthy();
     expect(await screen.findByText("Login bauen")).toBeTruthy();
-    expect(screen.getByText("Wartet auf dich")).toBeTruthy();
+    expect(await screen.findByText("Wartet auf dich")).toBeTruthy();
     expect(screen.getByText("Warenkorb")).toBeTruthy();
     expect(await screen.findByText("Dev-Server: App")).toBeTruthy();
     expect(screen.queryByText("Favoriten")).toBeNull();
     expect(screen.queryByRole("button", { name: "App öffnen" })).toBeNull();
   });
 
-  it("says so when nothing runs", async () => {
+  it("answers approvals and questions of every session right there", async () => {
+    busy = true;
+    show(<HomeView />);
+    expect(await screen.findByText("pnpm test")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Erlauben" }));
+    await waitFor(() => expect(callMock).toHaveBeenCalledWith("sessions.respondApproval", { sessionId: "s2", requestId: "r1", decision: "allow", scope: "once", message: undefined }));
+    fireEvent.click(screen.getByRole("button", { name: "Rot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Antworten" }));
+    await waitFor(() =>
+      expect(callMock).toHaveBeenCalledWith("sessions.respondApproval", { sessionId: "s3", requestId: "r2", decision: "allow", scope: "once", message: undefined, answers: { "Welche Farbe?": "Rot" } }),
+    );
+  });
+
+  it("leads from a number to the sessions behind it", async () => {
+    busy = true;
+    show(<HomeView />);
+    fireEvent.click(await screen.findByRole("button", { name: /Brauchen dich/ }));
+    expect(useUi.getState()).toMatchObject({ view: "sessions", sessionsRequest: "waiting_approval" });
+  });
+
+  it("says so when nothing runs, and shows no numbers then", async () => {
     busy = false;
     show(<HomeView />);
     expect(await screen.findByText("Gerade läuft nichts")).toBeTruthy();
+    expect(screen.queryByText("Offene Sessions")).toBeNull();
+    expect(screen.queryByText("Wartet auf dich")).toBeNull();
   });
 });
 

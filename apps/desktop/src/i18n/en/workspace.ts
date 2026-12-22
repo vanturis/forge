@@ -417,14 +417,13 @@ export const workspace: typeof De = {
   },
   header: {
     toolbar: "Toolbar",
-    toolbarTitle: (open, git) =>
-      `${open ? "Hide" : "Show"} toolbar\nTabs at the top of the project:\n- ${git ? "Chat, Agents, Git, Files" : "Chat, Files"}\n- Dev tools, Knowledge, Settings${open ? "\n\nHiding returns to the chat." : ""}`,
+    view: "View",
+    viewTitle: "View\n- Toolbar\n- Bottom panel\n- Right sidebar\n- Split view",
     bottomBar: "Bottom panel",
-    bottomBarTitle: (open) => `${open ? "Hide" : "Show"} bottom panel (Ctrl+J)\n- Terminal\n- Dev server\n- Claude output`,
     rightSidebar: "Right sidebar",
-    sidebarTooNarrow: "Sidebar\nThe area is too narrow for it.",
-    sidebarChatOnly: "Sidebar\nOnly available in the chat.",
-    sidebarTitle: (open, git) => `${open ? "Hide" : "Show"} sidebar (Ctrl+Shift+E)\n- Files${git ? "\n- Changes" : ""}\n- Activity`,
+    tooNarrow: "too narrow",
+    chatOnly: "chat only",
+    noRoom: "no room",
     split: "Split view",
     splitHint: (shown, capacity) =>
       `Split view\nOpens another project or session alongside. ${shown} of ${capacity} slots in use, how many fit depends on the window size.`,

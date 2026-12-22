@@ -1,0 +1,80 @@
+import type { Settings } from "@forge/protocol";
+import type { SettingsSection } from "@/stores/ui";
+import { t } from "@/i18n";
+
+/** What there is to set, by name and search words: for the command palette and the search on the settings page. */
+
+type BooleanSetting = { [K in keyof Settings]-?: Settings[K] extends boolean ? K : never }[keyof Settings];
+
+/** Boolean settings the palette leaves out on purpose, with the reason. */
+export const UNLISTED_SETTINGS = {
+  debugLogs: "hat keinen Schalter in den Einstellungen und wird nirgends ausgewertet",
+  setupDone: "merkt sich, dass der Einrichtungsassistent durch ist; den Assistenten öffnet die Aktion „Einrichtungsassistent öffnen“",
+  syncAsked: "merkt sich, dass die Frage nach der Synchronisierung beantwortet ist",
+  usageStatsAsked: "merkt sich, dass die Frage nach der Nutzungsstatistik beantwortet ist",
+  designAsked: "merkt sich, dass der Hinweis auf die Design-Einstellungen gezeigt wurde",
+} as const satisfies Partial<Record<BooleanSetting, string>>;
+
+export type ToggleKey = Exclude<BooleanSetting, keyof typeof UNLISTED_SETTINGS>;
+
+export const SETTING_TOGGLES: Record<ToggleKey, { label: string; section: SettingsSection; keywords?: string }> = {
+  enterToSend: { label: t.layout.actions.toggles.enterToSend, section: "general", keywords: "enter sendet senden zeilenumbruch tastatur send newline keyboard" },
+  inlineImages: { label: t.layout.actions.toggles.inlineImages, section: "general", keywords: "bilder bild inline chat anzeigen png screenshot vorschau subagent images image inline show preview" },
+  desktopNotifications: { label: t.layout.actions.toggles.desktopNotifications, section: "general", keywords: "windows desktop benachrichtigung meldung notification" },
+  alwaysOnTop: { label: t.layout.actions.toggles.alwaysOnTop, section: "general", keywords: "vordergrund hauptfenster fenster immer oben anheften anpinnen always on top main window pin" },
+  sounds: { label: t.layout.actions.toggles.sounds, section: "general", keywords: "töne ton sound sounds signal klang audio" },
+  uiSounds: { label: t.layout.actions.toggles.uiSounds, section: "general", keywords: "töne ton oberfläche klick klicken tick wechseln senden sound sounds interface ui click audio feedback" },
+  autoContinueAfterLimit: { label: t.layout.actions.toggles.autoContinueAfterLimit, section: "claude", keywords: "auto weitermachen nutzungslimit limit reset continue usage" },
+  idleCompaction: { label: t.layout.actions.toggles.idleCompaction, section: "claude", keywords: "komprimieren zusammenfassen leerlauf lange session cache tokens compact idle compaction summarize" },
+  fullContextWindow: { label: t.layout.actions.toggles.fullContextWindow, section: "claude", keywords: "kontext kontextfenster 1m million 400k komprimieren autocompact voll fenster opus sonnet context window full compact" },
+  promptSuggestions: { label: t.layout.actions.toggles.promptSuggestions, section: "claude", keywords: "vorschlag vorschläge nächste nachricht eingabefeld tab grau prompt suggestion suggestions next message ghost text" },
+  autoBackgroundTasks: { label: t.layout.actions.toggles.autoBackgroundTasks, section: "claude", keywords: "hintergrund lange aufgaben subagenten mcp aufruf task warten background long tasks subagents auto" },
+  claudeUpdateOnStart: { label: t.layout.actions.toggles.claudeUpdateOnStart, section: "claude", keywords: "claude code update aktualisieren start starten automatisch version cli sperre neueste update on start automatic latest lock" },
+  limitWarnings: { label: t.layout.actions.toggles.limitWarnings, section: "claude", keywords: "limit warnung warnungen nutzungslimit fast voll bald voll prognose hinweis abfragen nerven usage warning forecast nearly full" },
+  askPushOnClose: { label: t.layout.actions.toggles.askPushOnClose, section: "general", keywords: "schließen beenden pushen push github ungepusht commit andere gerät weiterarbeiten close quit unpushed other device" },
+  learnTemplates: { label: t.layout.actions.toggles.learnTemplates, section: "templates", keywords: "prompt vorlagen templates wiederkehrende nachrichten shortcuts textvorschläge selbst anlegen lernen learn automatic recurring messages suggestions" },
+  uiCompare: { label: t.layout.actions.toggles.uiCompare, section: "claude", keywords: "screenshot vergleich vorschau dev-server ui oberfläche bild vorher nachher before after compare preview image" },
+  stripApiKey: { label: t.layout.actions.toggles.stripApiKey, section: "claude", keywords: "api key abo ausblenden hide subscription" },
+  updateChecks: { label: t.layout.actions.toggles.updateChecks, section: "about", keywords: "update updates release version automatisch suchen check automatic" },
+  usageStats: { label: t.layout.actions.toggles.usageStats, section: "about", keywords: "nutzungsstatistik statistik telemetrie datenschutz zahlen tokens anonym senden usage statistics telemetry privacy anonymous" },
+  syncEnabled: { label: t.layout.actions.toggles.syncEnabled, section: "github", keywords: "synchronisierung sync abgleich andere pc rechner repository forge-data cloud github other computers" },
+};
+
+/** Single options of the settings that are no switch; the entry opens their section. */
+export const SETTING_OPTIONS: ReadonlyArray<{ id: string; label: string; section: SettingsSection; keywords?: string }> = [
+  { id: "language", label: t.layout.paletteLanguageOption, section: "general", keywords: "sprache language english englisch deutsch german flagge" },
+  { id: "update-channel", label: t.layout.actions.options.updateChannel, section: "about", keywords: "update kanal channel dev branch stabil stable main vorabversion pre-release" },
+  { id: "default-model", label: t.layout.actions.options.defaultModel, section: "general", keywords: "standardmodell modell model default opus sonnet haiku" },
+  { id: "default-effort", label: t.layout.actions.options.defaultEffort, section: "general", keywords: "denkaufwand aufwand effort thinking nachdenken default" },
+  { id: "subagent-effort", label: t.layout.actions.options.subagentEffort, section: "claude", keywords: "subagenten denkaufwand aufwand effort subagent agents verbrauch limit" },
+  { id: "default-profile", label: t.layout.actions.options.defaultProfile, section: "general", keywords: "profil rechte profile permission safe balanced auto mode automatisch klassifizierer classifier autonomous" },
+  { id: "project-dir", label: t.layout.actions.options.projectDir, section: "general", keywords: "ordner pfad verzeichnis folder path directory projects" },
+  { id: "github", label: t.layout.actions.options.github, section: "github", keywords: "github anmeldung konto login account sign in" },
+  { id: "git-identity", label: t.layout.actions.options.gitIdentity, section: "github", keywords: "git name e-mail email commit autor author identity user.name user.email" },
+  { id: "claude-setup", label: t.layout.actions.options.claudeSetup, section: "claude", keywords: "claude code installieren anmelden login abo update version install subscription" },
+  { id: "claude-path", label: t.layout.actions.options.claudePath, section: "claude", keywords: "pfad claude cli executable programm path program" },
+  { id: "idle-close", label: t.layout.actions.options.idleClose, section: "claude", keywords: "untätige sessions claude-prozess beenden inaktiv leerlauf timeout automatisch schließen minuten stunden idle close process minutes hours" },
+  { id: "bash-background", label: t.layout.actions.options.bashBackground, section: "claude", keywords: "hintergrund befehl shell bash zeitlimit timeout dev-server build lange laufzeit minuten stunden background command time limit minutes hours" },
+  { id: "long-session", label: t.layout.actions.options.longSession, section: "claude", keywords: "lange sessions melden kontext tokens verbrauch limit warnung neue session übergabe fortsetzen long session context usage limit warning new session handoff continue" },
+  { id: "phone-setup", label: t.layout.actions.options.phoneSetup, section: "phone", keywords: "telefon einrichten anruf sip gemini openai stimme tischtelefon phone call voice desk phone set up" },
+  { id: "phone-numbers", label: t.layout.actions.options.phoneNumbers, section: "phone", keywords: "telefonnummern nummer handy rufnummer erlaubte anrufer benachrichtigung einschalten ausschalten phone numbers mobile allowed callers notification" },
+  { id: "sync-projects", label: t.layout.actions.options.syncProjects, section: "github", keywords: "projekte holen sync klonen abgleich rechner pc fetch projects clone other computers" },
+  { id: "sync-passphrase", label: t.layout.actions.options.syncPassphrase, section: "github", keywords: "sync-passwort verschlüsselung schlüssel passwort vergessen github password passphrase encryption key forgot" },
+  { id: "sync-local-only", label: t.layout.actions.options.syncLocalOnly, section: "github", keywords: "nur lokal out of sync nicht synchronisiert gelöscht anderer pc local only deleted removed other computer" },
+  { id: "transparency", label: t.layout.actions.options.transparency, section: "design", keywords: "deckkraft transparenz transparent durchsichtig durchscheinend fenster regler opacity transparency see-through window slider" },
+  { id: "sync-force", label: t.layout.actions.options.syncForce, section: "github", keywords: "sync zurücksetzen überschreiben neuester stand github reset overwrite latest hard" },
+  { id: "sync-versions", label: t.layout.actions.options.syncVersions, section: "github", keywords: "versionen sync verlauf commit wiederherstellen backup versions history restore" },
+  { id: "backup-restore", label: t.layout.actions.options.backupRestore, section: "backup", keywords: "backup herunterladen zurücksetzen sichern wiederherstellen export download restore" },
+  { id: "global-rules", label: t.layout.actions.options.globalRules, section: "rules", keywords: "globale regeln claude.md memory anweisungen global rules instructions edit" },
+  { id: "publisher", label: t.layout.actions.options.publisher, section: "about", keywords: "herausgeber vanturis firma impressum lizenz agpl open source quellcode datenschutz publisher company legal notice license source code privacy" },
+  { id: "updates", label: t.layout.actions.options.updates, section: "about", keywords: "updates version release" },
+  { id: "privacy", label: t.layout.actions.options.privacy, section: "about", keywords: "datenschutz telemetrie nutzungsstatistik anonym privacy telemetry usage statistics anonymous" },
+  { id: "diagnostics", label: t.layout.actions.options.diagnostics, section: "about", keywords: "diagnose system node git gh api key fehler diagnostics error" },
+];
+
+/** What switching saves: some switches also answer the question FORGE would otherwise ask later. */
+export function togglePatch(key: ToggleKey, on: boolean): Partial<Settings> {
+  if (key === "syncEnabled") return { syncEnabled: on, syncAsked: true };
+  if (key === "usageStats") return { usageStats: on, usageStatsAsked: true };
+  return { [key]: on };
+}

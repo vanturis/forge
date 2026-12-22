@@ -130,6 +130,7 @@ export const PHONE_TOOL_FOR: Partial<Record<MethodName, string>> = {
   "sessions.setFastMode": "session_settings",
   "sessions.setPermissionMode": "session_settings",
   "sessions.respondApproval": "respond",
+  "sessions.pending": "status",
   "search.sessions": "search",
 
   "devserver.state": "dev_server",

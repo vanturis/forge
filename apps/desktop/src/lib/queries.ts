@@ -34,6 +34,7 @@ export const keys = {
   sessions: (projectId: string) => ["sessions", projectId] as const,
   allSessions: (q: string, status: string) => ["allSessions", q, status] as const,
   liveSessions: ["liveSessions"] as const,
+  pending: ["pendingRequests"] as const,
   session: (id: string) => ["session", id] as const,
   settings: ["settings"] as const,
   diagnostics: ["diagnostics"] as const,
@@ -298,6 +299,9 @@ export const useArchivedSessions = (enabled = true) =>
 
 /** Sessions with a running Claude process, across projects; refreshed on every session.updated. */
 export const useLiveSessions = () => useQuery({ queryKey: keys.liveSessions, queryFn: () => call("sessions.listLive", {}), staleTime: Infinity });
+
+/** What Claude waits for, of all sessions; refreshed with every request and answer. */
+export const usePendingRequests = () => useQuery({ queryKey: keys.pending, queryFn: () => call("sessions.pending", {}), staleTime: Infinity });
 
 /** The session as one of the loaded lists has it: shown until sessions.get answers, e.g. after a longer time in another chat. */
 function listedSession(sessionId: string): Session | undefined {

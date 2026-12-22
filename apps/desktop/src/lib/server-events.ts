@@ -119,6 +119,7 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
         if (qc.getQueryData<ResultOf<"settings.get">>(keys.settings)?.sounds !== false) playSound(kind);
         void notifySession(qc, e.payload, kind);
       }
+      if (t === "approval.request" || t === "approval.resolved") void qc.invalidateQueries({ queryKey: keys.pending });
       if (t === "auto_continue") void notifyAutoContinue(qc, e.payload);
       if (t === "turn.result" && !isChatWindow()) agentTurnEnded(qc, e.payload);
       if (e.payload.body.type === "tool.use") git.toolStarted(e.payload.body.toolUseId, e.payload.body.name);
@@ -140,6 +141,8 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
     case "session.updated":
       qc.setQueryData(keys.session(e.payload.id), e.payload);
       patchSessionLists(qc, e.payload);
+      // A process that is gone takes its open requests with it.
+      if (!e.payload.live && qc.getQueryData<ResultOf<"sessions.pending">>(keys.pending)?.some((p) => p.sessionId === e.payload.id)) void qc.invalidateQueries({ queryKey: keys.pending });
       // Only the Sessions view shows these; inactive queries are just marked stale.
       void qc.invalidateQueries({ queryKey: ["allSessions"] });
       if (e.payload.status === "idle" || e.payload.status === "stopped") {

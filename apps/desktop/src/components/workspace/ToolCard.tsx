@@ -442,7 +442,7 @@ export function ApprovalBlock({ req, resolved, sessionId, projectDir }: { req: A
   }
 
   return (
-    <div className="rounded-md border border-l-2 border-warning/40 border-l-warning bg-warning-soft px-3 py-2.5" role="group" aria-label={t.chat.tool.approvalRequest}>
+    <div className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2.5" role="group" aria-label={t.chat.tool.approvalRequest}>
       <div className="flex items-start gap-2 text-body">
         <ShieldQuestion className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
         <div className="min-w-0 flex-1">

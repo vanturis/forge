@@ -15,6 +15,7 @@ import { Badge, EmptyState, ErrorBanner, IconTile, SectionTitle, Spinner } from 
 import { SessionStatusBadge, SessionStatusText } from "@/components/workspace/SessionStatusBadge";
 import { openTempChat } from "@/lib/temp-chat";
 import { SummaryButton } from "@/components/workspace/SummaryButton";
+import { PendingRequests } from "@/components/workspace/PendingRequests";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
 
@@ -50,11 +51,9 @@ export function HomeView() {
       <ApiKeyWarning />
       {projects.isLoading && (
         <SkeletonRegion label={h.loadingHome} className="flex flex-col gap-6">
-          <GlanceSkeleton />
           <div className={COLUMNS}>
             <div className="flex min-w-0 flex-col gap-6">
-              <StatusGroupSkeleton rows={1} />
-              <StatusGroupSkeleton title={h.recentlyEdited} rows={3} lead="tile" />
+              <StatusGroupSkeleton title={h.recentlyEdited} rows={5} lead="tile" />
             </div>
             <QuickStartSkeleton />
           </div>
@@ -79,11 +78,13 @@ export function HomeView() {
         </EmptyState>
       )}
       {projects.isSuccess && !none && (
-        // The numbers first, then what runs and what to pick up on the left, the ways to start on the right.
+        // By what matters now: requests, then the numbers and what runs, as long as there is something.
+        // Otherwise the page starts with what to pick up again. The ways to start stand on the right.
         <div className="stagger flex flex-col gap-6">
           <Glance />
           <div className={COLUMNS}>
             <div className="stagger flex min-w-0 flex-col gap-6">
+              <PendingRequests />
               <RunningNow />
               <ResumeSection />
             </div>
@@ -97,30 +98,28 @@ export function HomeView() {
 
 /** Two columns on a wide window; below that the ways to start come first, above the lists. */
 const COLUMNS = "grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]";
-const TILES = "grid grid-cols-2 gap-3 lg:grid-cols-4";
 
-/** The state of FORGE in four numbers; each leads to the page behind it. */
+/** The sessions in numbers while something works or waits, only those above zero; each leads to the list behind it. */
 function Glance() {
-  const live = useLiveSessions();
-  const projects = useProjects();
-  const setView = useUi((s) => s.setView);
-  if (live.isLoading) return <GlanceSkeleton />;
-  const sessions = live.data ?? [];
+  const openSessions = useUi((s) => s.openSessions);
+  const sessions = useLiveSessions().data ?? [];
   const working = sessions.filter((s) => WORKING.has(s.status)).length;
   const waiting = sessions.filter((s) => s.status === "waiting_approval").length;
-  const tiles: Array<{ label: string; n: number; icon: ReactNode; tone?: Tone; view: "sessions" | "projects" }> = [
-    { label: h.glanceWorking, n: working, icon: <Sparkles className="h-4 w-4" />, tone: working ? "accent" : undefined, view: "sessions" },
-    { label: h.glanceWaiting, n: waiting, icon: <ShieldQuestion className="h-4 w-4" />, tone: waiting ? "warning" : undefined, view: "sessions" },
-    { label: h.glanceOpen, n: sessions.length, icon: <MessageSquare className="h-4 w-4" />, view: "sessions" },
-    { label: h.glanceProjects, n: splitProjects(projects.data ?? []).roots.length, icon: <FolderOpen className="h-4 w-4" />, view: "projects" },
+  const all: Array<{ label: string; n: number; icon: ReactNode; tone?: Tone; status: string }> = [
+    { label: h.glanceWaiting, n: waiting, icon: <ShieldQuestion className="h-4 w-4" />, tone: "warning", status: "waiting_approval" },
+    { label: h.glanceWorking, n: working, icon: <Sparkles className="h-4 w-4" />, tone: "accent", status: "running" },
+    { label: h.glanceOpen, n: sessions.length, icon: <MessageSquare className="h-4 w-4" />, status: "all" },
   ];
+  // Open but idle sessions alone are no news: the sidebar counts and lists them.
+  if (!waiting && !working) return null;
+  const tiles = all.filter((tile) => tile.n > 0);
   return (
-    <div className={cn("stagger", TILES)}>
+    <div className="stagger grid grid-flow-col auto-cols-fr gap-3">
       {tiles.map((tile) => (
         <button
           key={tile.label}
           type="button"
-          onClick={() => setView(tile.view)}
+          onClick={() => openSessions(tile.status)}
           className="lift flex min-w-0 items-center gap-3 rounded-xl border border-border bg-surface p-4 text-left shadow-sm hover:border-border-strong hover:bg-surface-2"
         >
           <IconTile className={cn(tile.tone && ICON_TONE[tile.tone], tile.tone === "accent" && "animate-soft-pulse")}>{tile.icon}</IconTile>
@@ -134,37 +133,17 @@ function Glance() {
   );
 }
 
-function GlanceSkeleton() {
-  return (
-    <div className={TILES}>
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4 shadow-sm">
-          <Skeleton className="h-9 w-9 shrink-0 rounded-md" />
-          <div className="flex min-w-0 flex-1 flex-col gap-2 py-0.5">
-            <Skeleton className="h-4 w-8 rounded-sm" />
-            <Skeleton className="h-2.5 w-24 max-w-full rounded-sm" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function RunningNow() {
   const projects = useProjects().data ?? [];
   const names = new Map(projects.map((p) => [p.id, p.name]));
   const openProject = useUi((s) => s.openProject);
   const openDevTools = useUi((s) => s.openDevTools);
   const label = useModelLabel();
-  const phoneQuery = usePhoneState();
-  const liveQuery = useLiveSessions();
-  const appUpdateQuery = useAppUpdate();
-  const setupQuery = useClaudeSetup();
-  const phone = phoneQuery.data;
-  const live = liveQuery.data ?? [];
+  const phone = usePhoneState().data;
+  const live = useLiveSessions().data ?? [];
   const ops = useActivity((s) => s.ops);
-  const appUpdate = appUpdateQuery.data;
-  const setup = setupQuery.data;
+  const appUpdate = useAppUpdate().data;
+  const setup = useClaudeSetup().data;
   const existing = projects.filter((p) => p.exists);
   const devServers = useQueries({
     queries: existing.map((p) => ({ queryKey: keys.devServer(p.id), queryFn: () => call("devserver.state", { projectId: p.id }), staleTime: 30_000 })),
@@ -173,7 +152,6 @@ function RunningNow() {
     queries: existing.filter((p) => !p.parentId).map((p) => ({ queryKey: keys.testDb(p.id), queryFn: () => call("testdb.state", { projectId: p.id }), staleTime: Infinity })),
   });
 
-  const waiting = live.filter((s) => s.status === "waiting_approval");
   const working = live.filter((s) => WORKING.has(s.status));
   const servers = devServers.map((q) => q.data).filter((d) => d?.status === "running");
   const dbs = testDbs.map((q) => q.data).filter((d) => d && d.status !== "stopped" && d.status !== "failed");
@@ -184,47 +162,25 @@ function RunningNow() {
     openProject(projectId);
     openDevTools(section);
   };
-  const sessionRow = (s: LiveSession, tone: Tone, icon: ReactNode) => (
+  const sessionRow = (s: LiveSession) => (
     <StatusRow
       key={s.id}
-      icon={icon}
-      tone={tone}
-      pulse={tone === "accent"}
+      icon={<Sparkles className="h-4 w-4" />}
+      tone="accent"
+      pulse
       title={s.title ?? t.views.common.untitled}
       detail={`${s.projectName}${s.model ? ` · ${label(s.model)}` : ""}`}
       badge={<SessionStatusBadge status={s.status} live={s.live} autoContinueAt={s.autoContinueAt} />}
       action={
-        <Button size="sm" variant={tone === "warning" ? "primary" : "ghost"} onClick={() => openProject(s.projectId, s.id)}>
+        <Button size="sm" variant="ghost" onClick={() => openProject(s.projectId, s.id)}>
           <Play className="h-3.5 w-3.5" /> {t.views.common.open}
         </Button>
       }
     />
   );
 
-  const empty = !call_ && !waiting.length && !working.length && !ops.length && !servers.length && !dbs.length && !updating;
-  const loading = [phoneQuery, liveQuery, appUpdateQuery, setupQuery, ...devServers, ...testDbs].some((q) => q.isLoading);
-  if (empty && loading)
-    return (
-      <SkeletonRegion label={h.loadingRunning}>
-        <StatusGroupSkeleton rows={1} />
-      </SkeletonRegion>
-    );
-  // One line: the page should lead with what can be picked up, not with a large box saying nothing.
-  if (empty)
-    return (
-      <section>
-        <SectionTitle>{h.runningNow}</SectionTitle>
-        <div className="flex items-center gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 shadow-sm">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-body">{h.nothingRunning}</div>
-            <div className="truncate text-caption text-subtle" title={h.nothingRunningHint}>
-              {h.nothingRunningHint}
-            </div>
-          </div>
-        </div>
-      </section>
-    );
+  // Nothing runs, or it is not known yet: the page then starts with what can be picked up.
+  if (!call_ && !working.length && !ops.length && !servers.length && !dbs.length && !updating) return null;
 
   return (
     <div className="stagger flex flex-col gap-6">
@@ -239,8 +195,7 @@ function RunningNow() {
           />
         </StatusGroup>
       )}
-      {waiting.length > 0 && <StatusGroup title={h.waitingForYou}>{waiting.map((s) => sessionRow(s, "warning", <ShieldQuestion className="h-4 w-4" />))}</StatusGroup>}
-      {working.length > 0 && <StatusGroup title={h.sessionsWorking}>{working.map((s) => sessionRow(s, "accent", <Sparkles className="h-4 w-4" />))}</StatusGroup>}
+      {working.length > 0 && <StatusGroup title={h.sessionsWorking}>{working.map(sessionRow)}</StatusGroup>}
       {ops.length > 0 && (
         <StatusGroup title="Git">
           {ops.map((o) => (
@@ -417,19 +372,38 @@ function QuickStartSkeleton() {
   );
 }
 
+/** No session to pick up and none that runs: says what will show here. */
+function NothingYet() {
+  return (
+    <section>
+      <SectionTitle>{h.runningNow}</SectionTitle>
+      <div className="flex items-center gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 shadow-sm">
+        <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-body">{h.nothingRunning}</div>
+          <div className="truncate text-caption text-subtle" title={h.nothingRunningHint}>
+            {h.nothingRunningHint}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /** Sessions to pick up again: the latest ones that do not run right now. */
 function ResumeSection() {
   const label = useModelLabel();
   const openProject = useUi((s) => s.openProject);
+  const anyLive = !!useLiveSessions().data?.length;
   const sessions = useQuery({ queryKey: keys.allSessions("", "all"), queryFn: () => call("sessions.listAll", {}) });
   const items = (sessions.data ?? []).filter((s) => !WORKING.has(s.status) && s.status !== "waiting_approval").slice(0, 8);
   if (sessions.isLoading)
     return (
       <SkeletonRegion label={h.loadingResume}>
-        <StatusGroupSkeleton title={h.recentlyEdited} rows={3} lead="tile" />
+        <StatusGroupSkeleton title={h.recentlyEdited} rows={5} lead="tile" />
       </SkeletonRegion>
     );
-  if (!items.length) return null;
+  if (!items.length) return anyLive ? null : <NothingYet />;
   return (
     <section>
       <SectionTitle>{h.recentlyEdited}</SectionTitle>

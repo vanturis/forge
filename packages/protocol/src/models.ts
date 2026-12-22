@@ -298,6 +298,34 @@ export const ModelTokens = z.object({
 });
 export type ModelTokens = z.infer<typeof ModelTokens>;
 
+/** A tool, question, plan or MCP server waits for the user's answer. */
+export const ApprovalRequestBody = z.object({
+  type: z.literal("approval.request"),
+  requestId: z.string(),
+  toolUseId: z.string(),
+  toolName: z.string(),
+  input: z.record(z.string(), z.unknown()),
+  title: z.string().nullable(),
+  description: z.string().nullable(),
+  reason: z.string().nullable(),
+  allowSessionScope: z.boolean(),
+  outsideProject: z.boolean(),
+  /** long string fields of the input were shortened before storing; the decision covers the full input */
+  inputTruncated: z.boolean().optional(),
+});
+
+/** An open request with the session it belongs to, for answering it outside of its chat. */
+export const PendingRequest = z.object({
+  sessionId: z.string(),
+  projectId: z.string(),
+  projectName: z.string(),
+  title: z.string().nullable(),
+  cwd: z.string(),
+  ts: z.string(),
+  request: ApprovalRequestBody,
+});
+export type PendingRequest = z.infer<typeof PendingRequest>;
+
 export const SessionEventBody = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("session.init"),
@@ -379,20 +407,7 @@ export const SessionEventBody = z.discriminatedUnion("type", [
     isError: z.boolean(),
     content: ToolResultContent,
   }),
-  z.object({
-    type: z.literal("approval.request"),
-    requestId: z.string(),
-    toolUseId: z.string(),
-    toolName: z.string(),
-    input: z.record(z.string(), z.unknown()),
-    title: z.string().nullable(),
-    description: z.string().nullable(),
-    reason: z.string().nullable(),
-    allowSessionScope: z.boolean(),
-    outsideProject: z.boolean(),
-    /** long string fields of the input were shortened before storing; the decision covers the full input */
-    inputTruncated: z.boolean().optional(),
-  }),
+  ApprovalRequestBody,
   z.object({
     type: z.literal("approval.resolved"),
     requestId: z.string(),
