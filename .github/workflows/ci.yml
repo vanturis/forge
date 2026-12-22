@@ -67,7 +67,8 @@ jobs:
 
       - name: Sidecar tests
         if: success() || failure()
-        run: pnpm --filter @forge/sidecar test
+        # The Windows runner takes several times as long as a desktop: 5 s per test (the default) is too short there.
+        run: pnpm --filter @forge/sidecar test --testTimeout=30000
 
       - name: Desktop tests
         if: success() || failure()
