@@ -25,6 +25,9 @@ export class RuntimeCatalog {
   /** from the latest system/init; null until a session has started */
   private mcpServers: Array<{ name: string; status: string }> | null = null;
   private usageCache: { at: number; value: PlanUsage } | null = null;
+  /** a reading under way; views that ask at the same moment share it instead of each starting a CLI */
+  private usageRead: Promise<PlanUsage> | null = null;
+  private usageFailed: { at: number; value: PlanUsage } | null = null;
   private commandCache = new Map<string, { at: number; value: SlashCommand[] }>();
 
   constructor(
@@ -62,22 +65,27 @@ export class RuntimeCatalog {
     this.initAt = 0;
     this.commandCache.clear();
     this.usageCache = null;
+    this.usageFailed = null;
+    // A reading of the old account must not be handed out any more.
+    this.usageRead = null;
   }
 
   /**
    * Tells the UI when Claude Code's model list changed, and which models are new. New models come with
    * Claude Code updates (also its own background updates), so no FORGE update is needed for them.
+   * Compared by the model behind an entry: "opus" stays "opus" when it moves from Opus 5.5 to 5.6, and
+   * the older one then gets an entry of its own, which is nothing new.
    */
   private noticeModels(init: SDKControlInitializeResponse) {
     const models = (init.models ?? []).filter((m) => m.value !== "default");
-    const values = models.map((m) => m.value);
-    const key = values.join("\n");
+    const id = (m: (typeof models)[number]) => m.resolvedModel ?? m.value;
+    const key = models.map((m) => `${m.value}=${id(m)}`).join("\n");
     if (key === this.lastModels) return;
     const first = this.lastModels === null;
     this.lastModels = key;
     const known = this.core.db.getKnownModels();
-    const added = known ? models.filter((m) => !known.includes(m.value)) : [];
-    if (!known || added.length) this.core.db.setKnownModels([...new Set([...(known ?? []), ...values])]);
+    const added = known ? models.filter((m, i) => !isOlderModel(m) && !known.includes(id(m)) && models.findIndex((x) => id(x) === id(m)) === i) : [];
+    if (!known || models.some((m) => !known.includes(id(m)))) this.core.db.setKnownModels([...new Set([...(known ?? []), ...models.map(id)])]);
     if (!first || added.length) this.core.emit({ event: "runtime.models", payload: { added: added.map((m) => ({ value: m.value, displayName: m.displayName || m.value })) } });
   }
 
@@ -124,6 +132,17 @@ export class RuntimeCatalog {
     const cache = this.usageCache;
     const now = this.now();
     if (!refresh && cache && now - cache.at < 60_000 && !resetSince(cache.value, cache.at, now)) return this.forecast(settleUsage(cache.value, now), now);
+    const failed = this.usageFailed;
+    if (!refresh && failed && now - failed.at < 60_000) return failed.value;
+    if (this.usageRead) return this.usageRead;
+    const read = this.readPlanUsage().finally(() => {
+      if (this.usageRead === read) this.usageRead = null;
+    });
+    this.usageRead = read;
+    return read;
+  }
+
+  private async readPlanUsage(): Promise<PlanUsage> {
     const settings = this.core.db.getSettings();
     const claudePath = locateClaude(settings.claudePath);
     const unavailable = (error: string): PlanUsage => ({ available: false, subscriptionType: null, windows: [], fetchedAt: new Date().toISOString(), error });
@@ -132,10 +151,13 @@ export class RuntimeCatalog {
       const value = await this.runtime.planUsage({ cwd: process.cwd(), env: sessionEnv(settings.stripApiKey), claudePath });
       const at = this.now();
       this.usageCache = { at, value };
+      this.usageFailed = null;
       if (value.available) this.core.db.addUsageSamples(samplesOf(value, at), at - SAMPLE_MAX_AGE_MS, at);
       return this.forecast(settleUsage(value, at), at);
     } catch (e) {
-      return unavailable(e instanceof Error ? e.message.slice(0, 300) : String(e));
+      const value = unavailable(e instanceof Error ? e.message.slice(0, 300) : String(e));
+      this.usageFailed = { at: this.now(), value };
+      return value;
     }
   }
 
@@ -195,6 +217,11 @@ export class RuntimeCatalog {
   }
 }
 
+/** Claude Code lists superseded models behind the current ones; the field is not in the SDK typings (0.3.x). */
+function isOlderModel(m: object): boolean {
+  return (m as { overflow?: unknown }).overflow === true;
+}
+
 function toRuntimeInfo(init: SDKControlInitializeResponse): RuntimeInfo {
   return {
     models: (init.models ?? []).map((m) => ({
@@ -205,6 +232,8 @@ function toRuntimeInfo(init: SDKControlInitializeResponse): RuntimeInfo {
       supportedEffortLevels: m.supportedEffortLevels,
       supportsFastMode: m.supportsFastMode,
       supportsAutoMode: m.supportsAutoMode,
+      ...(m.resolvedModel ? { resolvedModel: m.resolvedModel } : {}),
+      ...(isOlderModel(m) ? { older: true } : {}),
     })),
     commands: (init.commands ?? []).map((c) => ({ name: c.name, description: c.description })),
     agents: (init.agents ?? []).map((a) => ({ name: a.name, description: a.description })),

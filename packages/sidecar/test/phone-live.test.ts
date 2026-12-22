@@ -355,7 +355,7 @@ class FakeLive implements LiveConversation {
   }
 }
 
-function liveSetup(o: { checkPin?: ((pin: string) => Promise<PinResult>) | null; greeting?: string | null; opening?: string | null } = {}) {
+function liveSetup(o: { checkPin?: ((pin: string) => Promise<PinResult>) | null; greeting?: string | null; opening?: string | null; tools?: PhoneToolset; idleMs?: number } = {}) {
   const call = new FakeCall();
   const rtp = new FakeRtp();
   const transcript: string[] = [];
@@ -364,14 +364,14 @@ function liveSetup(o: { checkPin?: ((pin: string) => Promise<PinResult>) | null;
   let unlocked = 0;
   const ctl = new LiveCallController(call as unknown as SipCall, rtp as unknown as RtpSession, {
     createLive: (h) => (live = new FakeLive(h)),
-    tools: toolset(calls),
+    tools: o.tools ?? toolset(calls),
     checkPin: o.checkPin ?? null,
     greeting: o.greeting === undefined ? "Hallo, hier ist FORGE." : o.greeting,
     opening: o.opening ?? null,
     onTranscript: (role, text) => transcript.push(`${role}:${text}`),
     onUnlock: () => (unlocked++, ""),
     log: () => {},
-    timing: { hangupGraceMs: 300 },
+    timing: { hangupGraceMs: 300, ...(o.idleMs ? { idleMs: o.idleMs } : {}) },
   });
   return { call, rtp, ctl, transcript, calls, live: () => live!, unlocked: () => unlocked };
 }
@@ -407,6 +407,21 @@ describe("call with Gemini Live", () => {
     await sleep(20);
     expect(s.live().responses).toHaveLength(2);
     s.ctl.dispose();
+  });
+
+  it("does not take a caller for gone while a tool runs", async () => {
+    let finish = () => {};
+    const slow = { ...toolset(), git: () => new Promise<string>((r) => (finish = () => r("geklont"))) };
+    const c = liveSetup({ tools: slow, idleMs: 60, greeting: null });
+    c.ctl.begin();
+    c.live().h.onToolCall([{ id: "1", name: "git", args: { project: "shop", action: "pull" } }]);
+    await sleep(250);
+    expect(c.live().texts).toEqual([]);
+    finish();
+    await until(() => c.live().responses.length === 1);
+    // The result is out and nobody says anything: now the call is idle.
+    await until(() => c.live().texts.length === 1);
+    c.ctl.dispose();
   });
 
   it("collects speech before playing it, so the line does not run dry", async () => {

@@ -180,6 +180,8 @@ if [ -d "$src" ] && [ -d "$dst" ]; then
       ok=1
     else
       echo "Fehler: neue App nicht eingesetzt, alte zurück" >> "$log"
+      # A copy across volumes that broke off leaves a partial app, and mv would put the old one inside it.
+      rm -rf "$dst"
       mv "$old" "$dst" 2>>"$log"
     fi
   else

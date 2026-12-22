@@ -36,9 +36,31 @@ export const useSplitLayout = () => useContext(SplitLayoutContext);
 /** Id of the composer field; only the main chat has it, keyboard shortcuts and "Neue Session" focus that one. */
 export const composerInputId = (slot: ChatSlot) => (slot.pane ? undefined : "composer-input");
 
+function composerOf(slot: Pick<ChatSlot, "pane">): HTMLElement | null {
+  return slot.pane ? document.querySelector<HTMLElement>(`[data-split-pane="${slot.pane}"] [data-composer]`) : document.getElementById("composer-input");
+}
+
 export function focusComposer(slot: Pick<ChatSlot, "pane">) {
-  const el = slot.pane ? document.querySelector<HTMLElement>(`[data-split-pane="${slot.pane}"] [data-composer]`) : document.getElementById("composer-input");
-  el?.focus();
+  composerOf(slot)?.focus();
+}
+
+export function composerFocused(slot: Pick<ChatSlot, "pane">): boolean {
+  const el = composerOf(slot);
+  return !!el && el === document.activeElement;
+}
+
+/** Draft key of the composer that takes over the cursor once it is there: a started session shows a new one after its history loaded. */
+let focusNext: string | null = null;
+
+export function handFocusTo(draftKey: string) {
+  focusNext = draftKey;
+}
+
+/** Whether the composer of this draft should take the cursor; not when the user has put it elsewhere since. */
+export function takesFocus(draftKey: string): boolean {
+  if (focusNext !== draftKey) return false;
+  focusNext = null;
+  return !document.activeElement || document.activeElement === document.body;
 }
 
 /**

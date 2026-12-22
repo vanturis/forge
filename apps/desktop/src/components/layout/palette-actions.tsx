@@ -168,6 +168,7 @@ const SETTING_OPTIONS: ReadonlyArray<{ id: string; label: string; section: Setti
   { id: "default-profile", label: t.layout.actions.options.defaultProfile, section: "general", keywords: "profil rechte profile permission safe balanced auto mode automatisch klassifizierer classifier autonomous" },
   { id: "project-dir", label: t.layout.actions.options.projectDir, section: "general", keywords: "ordner pfad verzeichnis folder path directory projects" },
   { id: "github", label: t.layout.actions.options.github, section: "github", keywords: "github anmeldung konto login account sign in" },
+  { id: "git-identity", label: t.layout.actions.options.gitIdentity, section: "github", keywords: "git name e-mail email commit autor author identity user.name user.email" },
   { id: "claude-setup", label: t.layout.actions.options.claudeSetup, section: "claude", keywords: "claude code installieren anmelden login abo update version install subscription" },
   { id: "claude-path", label: t.layout.actions.options.claudePath, section: "claude", keywords: "pfad claude cli executable programm path program" },
   { id: "idle-close", label: t.layout.actions.options.idleClose, section: "claude", keywords: "untätige sessions claude-prozess beenden inaktiv leerlauf timeout automatisch schließen minuten stunden idle close process minutes hours" },

@@ -32,6 +32,8 @@ export interface ConversationCallbacks {
   onSentence(text: string): void;
   onTurnDone(): void;
   onHangup(): void;
+  /** a tool starts or is done; meanwhile nobody says anything */
+  onTool?(running: boolean): void;
   onError(message: string): void;
 }
 
@@ -89,6 +91,8 @@ export class CallController implements CallHandler {
   private conversation: Conversation | null = null;
   /** Claude is writing a reply */
   private turnActive = false;
+  /** tools running right now; the call does not count as idle then */
+  private toolsRunning = 0;
   /** sentences of the current turn are dropped (the caller moved on) */
   private muted = false;
   /** messages for Claude that wait for the current turn to end */
@@ -190,6 +194,10 @@ export class CallController implements CallHandler {
         this.touch();
         this.flushOutbox();
       },
+      onTool: (running) => {
+        this.toolsRunning += running ? 1 : -1;
+        this.touch();
+      },
       onHangup: () => {
         this.startClosing();
         this.hangupPending = true;
@@ -254,8 +262,10 @@ export class CallController implements CallHandler {
   }
 
   private touch() {
+    if (this.ended) return;
     if (this.idleTimer) clearTimeout(this.idleTimer);
-    this.idleTimer = setTimeout(() => this.farewell(tr().phone.call.idle), IDLE_HANGUP_MS);
+    // Cloning a repository or the first start of the test database can take minutes; the caller waits.
+    this.idleTimer = setTimeout(() => (this.toolsRunning > 0 ? this.touch() : this.farewell(tr().phone.call.idle)), IDLE_HANGUP_MS);
   }
 
   // ---------- speech output

@@ -129,7 +129,11 @@ export class ProjectFolders {
     const live = this.d.liveProjects();
     if ([p, ...children].some((x) => live.has(x.id))) return m.busySession(p.name);
     if (children.length) return m.busyAgent(p.name);
-    for (const x of [p, ...children]) if (await this.d.devServerRunning(x.id)) return m.busyDevServer(p.name);
+    // Projects in a subfolder (packages of a monorepo) move along.
+    const inner = this.d.projects.all().filter((x) => x.id !== p.id && isInside(x.path, p.path));
+    const working = inner.find((x) => live.has(x.id));
+    if (working) return m.busySession(working.name);
+    for (const x of [p, ...inner]) if (await this.d.devServerRunning(x.id)) return m.busyDevServer(x.name);
     return null;
   }
 
@@ -362,6 +366,13 @@ export class ProjectFolders {
   private async followMove(projectId: string, from: string, to: string) {
     if (from === to) return;
     this.d.db.setProjectPath(projectId, to, pathKey(to));
+    for (const x of this.d.db.listProjects()) {
+      if (x.id === projectId || !isInside(x.path, from)) continue;
+      const next = remap(x.path, from, to);
+      // Still where it was, or its new place is a project of its own already: not moved along.
+      if (pathKey(from) !== pathKey(to) && (existsSync(x.path) || this.d.db.findProjectByKey(pathKey(next)))) continue;
+      this.d.db.setProjectPath(x.id, next, pathKey(next));
+    }
     const cwds = new Map<string, string>([[from, to]]);
     for (const s of this.d.db.listSessionCwds()) {
       if (!isInside(s.cwd, from)) continue;

@@ -11,6 +11,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Badge, EmptyState, ErrorBanner, SectionTitle } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { CreateDocDialog } from "./CreateDocDialog";
+import { DiscardDialog } from "./DiscardDialog";
 import { DocEditor } from "./DocEditor";
 import { t } from "@/i18n";
 
@@ -22,6 +23,14 @@ export function DocsTab({ kind, projectId }: { kind: ConfigDocKind; projectId?: 
   const qc = useQueryClient();
   const docs = useQuery({ queryKey: ["docs", kind, projectId ?? "global"], queryFn: () => call("config.docs", { kind, projectId }) });
   const [selected, setSelected] = useState<ConfigDoc | null>(null);
+  const [dirty, setDirty] = useState(false);
+  /** picked or created while the open one has unsaved changes */
+  const [leaveTo, setLeaveTo] = useState<ConfigDoc | null>(null);
+  const select = (d: ConfigDoc) => {
+    if (selected && d.name === selected.name && d.scope === selected.scope) return;
+    if (dirty) setLeaveTo(d);
+    else setSelected(d);
+  };
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<ConfigDoc | null>(null);
   const m = t.extensions.docs;
@@ -59,7 +68,7 @@ export function DocsTab({ kind, projectId }: { kind: ConfigDocKind; projectId?: 
           {docs.data?.map((d) => (
             <li key={`${d.scope}:${d.name}`}>
               <button
-                onClick={() => setSelected(d)}
+                onClick={() => select(d)}
                 className={cn(
                   "w-full rounded-md px-2 py-1.5 text-left",
                   selected?.name === d.name && selected.scope === d.scope ? "bg-surface-3" : "hover:bg-surface-2",
@@ -77,7 +86,7 @@ export function DocsTab({ kind, projectId }: { kind: ConfigDocKind; projectId?: 
       </section>
       <section className="min-w-0 rounded-xl border border-border bg-surface shadow-sm p-4">
         {selected ? (
-          <DocEditor key={`${selected.scope}:${selected.name}`} doc={selected} projectId={projectId} onDelete={() => setDeleting(selected)} />
+          <DocEditor key={`${selected.scope}:${selected.name}`} doc={selected} projectId={projectId} onDelete={() => setDeleting(selected)} onDirty={setDirty} />
         ) : (
           <EmptyState icon={kind === "skill" ? <Blocks className="h-8 w-8" /> : <Bot className="h-8 w-8" />} title={k.pick}>
             {k.intro}
@@ -91,9 +100,10 @@ export function DocsTab({ kind, projectId }: { kind: ConfigDocKind; projectId?: 
         projectId={projectId}
         onCreated={(d) => {
           void refresh();
-          setSelected(d);
+          select(d);
         }}
       />
+      <DiscardDialog open={!!leaveTo} onClose={() => setLeaveTo(null)} onDiscard={() => setSelected(leaveTo)} />
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ForgeError } from "@forge/protocol";
@@ -114,6 +114,19 @@ describe("group folders", () => {
     // Out of the group: back into the folder for new projects.
     pm.update(p.id, { group: "Kunde A" });
     expect((await folders.move(p.id, null)).path).toBe(from);
+  });
+
+  it("takes projects in a subfolder along and does not move under their session", async () => {
+    const mono = await project("mono");
+    mkdirSync(path.join(mono.path, "packages", "web"), { recursive: true });
+    const web = await pm.import(path.join(mono.path, "packages", "web"), null, false);
+    live.add(web.id);
+    expect(await folders.busy(mono)).toMatch(/web/);
+    live.clear();
+    const moved = path.join(root, "mono-neu");
+    renameSync(mono.path, moved);
+    await folders.relocate(mono.id, moved);
+    expect(pm.get(web.id)).toMatchObject({ path: path.join(moved, "packages", "web"), exists: true });
   });
 
   it("leaves projects outside the folder for new projects, worktrees and folders in place out of the plan", async () => {

@@ -430,6 +430,7 @@ export const layout = {
       defaultProfile: "Profil für neue Projekte",
       projectDir: "Ordner für neue Projekte",
       github: "GitHub-Anmeldung",
+      gitIdentity: "Name und E-Mail für Commits",
       claudeSetup: "Claude Code installieren und anmelden",
       claudePath: "Pfad zur Claude-CLI",
       idleClose: "Untätige Sessions schließen nach",

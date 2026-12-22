@@ -40,12 +40,12 @@ export const RULE_GROUPS: ReadonlyArray<{ title: string; description: string; ru
 ];
 
 /** The blocklist rules as switches: on means FORGE blocks it. Stored as the list of switched-off rules. */
-export function PolicySettings({ s, save }: { s: Settings; save: (patch: Partial<Settings>) => Promise<void> }) {
+export function PolicySettings({ s, save }: { s: Settings; save: (patch: Partial<Settings>) => Promise<unknown> }) {
   const qc = useQueryClient();
   const off = new Set(s.disabledPolicyRules);
   // The list is saved whole: one switch at a time, each built on what the last save returned,
   // otherwise two quick clicks both start from the same rendered list and undo each other.
-  const queue = useRef(Promise.resolve());
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const set = (id: PolicyRuleId, active: boolean) => {
     queue.current = queue.current.then(() => {
       const rest = (qc.getQueryData<Settings>(keys.settings) ?? s).disabledPolicyRules.filter((r) => r !== id);

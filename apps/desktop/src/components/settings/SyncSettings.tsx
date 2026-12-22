@@ -22,7 +22,7 @@ const ts = t.settings.sync;
 export const SYNC_INCLUDED = ts.included;
 export const SYNC_EXCLUDED = ts.excluded;
 
-export function SyncSettings({ s, save }: { s: Settings; save: (patch: Partial<Settings>) => Promise<void> }) {
+export function SyncSettings({ s, save }: { s: Settings; save: (patch: Partial<Settings>) => Promise<unknown> }) {
   const account = useGitHubAccount();
   const status = useSyncStatus();
   const st = status.data;

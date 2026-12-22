@@ -138,14 +138,24 @@ export class SessionStream {
         const authFailed = this.authFailed.delete(live) || (body.isError && isAuthFailure(body.text ?? ""));
         if (authFailed && !wasInterrupt) this.core.emit({ event: "claude.authRequired", payload: { sessionId: id } });
         live.subagents.clear();
-        this.core.setStatus(id, "idle", wasInterrupt ? "Gestoppt" : null, { lastError: failed ? (body.text ?? body.subtype) : null });
+        // A subagent in the background may wait for an approval beyond the end of the turn.
+        const open = [...live.pending.values()].at(-1)?.req;
+        this.core.setStatus(id, open ? "waiting_approval" : "idle", open ? (open.title ?? open.toolName) : wasInterrupt ? "Gestoppt" : null, {
+          lastError: failed ? (body.text ?? body.subtype) : null,
+        });
         if (!wasInterrupt && !body.isError) this.automation.schedule(id);
+        else this.automation.noteUnfinished(id);
         this.autoContinue.onTurnResult(id, body, wasInterrupt);
         this.recovery.onTurnResult(id, body, wasInterrupt);
         if (live.pluginsMissing) this.reloadMissingPlugins(live);
         else if (live.reloadPending) this.reloadWhenIdle(live);
       }
     }
+  }
+
+  /** The session's process is gone: what waited for its next turn result is void. */
+  processEnded(id: string) {
+    this.recovery.forget(id);
   }
 
   /**

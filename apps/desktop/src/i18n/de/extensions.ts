@@ -13,7 +13,7 @@ export const extensions = {
     command: "Befehl",
     url: "URL",
     args: "Argumente",
-    argsHint: "Durch Leerzeichen getrennt",
+    argsHint: "Durch Leerzeichen getrennt, Argumente mit Leerzeichen in Anführungszeichen",
     env: "Umgebungsvariablen (optional)",
     envHint: "Eine pro Zeile: NAME=wert",
     editTitle: (name: string) => `MCP Server ${name} bearbeiten`,

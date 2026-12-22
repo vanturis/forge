@@ -23,7 +23,16 @@ vi.mock("@/lib/rpc", async (orig) => ({
     },
   },
 }));
-vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDropEvent: () => Promise.resolve(() => {}) }) }));
+type DropEvent = { payload: { type: "drop"; paths: string[]; position: { x: number; y: number } } };
+const dropListeners = new Set<(e: DropEvent) => void>();
+vi.mock("@tauri-apps/api/webview", () => ({
+  getCurrentWebview: () => ({
+    onDragDropEvent: (l: (e: DropEvent) => void) => {
+      dropListeners.add(l);
+      return Promise.resolve(() => dropListeners.delete(l));
+    },
+  }),
+}));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 
 const { Composer } = await import("./Composer");
@@ -196,6 +205,79 @@ describe("Composer", () => {
     await waitFor(() =>
       expect(callMock).toHaveBeenCalledWith("sessions.send", { sessionId: "s1", text: "Was siehst du?", attachments: [{ kind: "path", path: "C:\\uploads\\u1\\bild.png" }] }),
     );
+  });
+
+  describe("while a pasted file uploads", () => {
+    const paste = async () => {
+      const calls: { resolve: (r: { path: string }) => void; reject: (e: Error) => void } = { resolve: () => {}, reject: () => {} };
+      const base = callMock.getMockImplementation()!;
+      callMock.mockImplementation((method: string, params: unknown) =>
+        method === "attachments.upload" ? new Promise((resolve, reject) => Object.assign(calls, { resolve, reject })) : base(method, params),
+      );
+      Object.assign(URL, { createObjectURL: () => "blob:vorschau", revokeObjectURL: () => {} });
+      useDrafts.getState().setText("s1", "Was siehst du?");
+      setup(<Composer project={project("p1")} session={session} />);
+      const field = screen.getByLabelText("Nachricht an Claude");
+      const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "bild.png", { type: "image/png" });
+      await act(async () => fireEvent.paste(field, { clipboardData: { files: [png] } }));
+      await waitFor(() => expect(callMock).toHaveBeenCalledWith("attachments.upload", expect.anything()));
+      return { field, calls };
+    };
+    const sends = () => callMock.mock.calls.filter(([m]) => m === "sessions.send").length;
+
+    it("a second Enter does not send the message twice", async () => {
+      const { field, calls } = await paste();
+      await act(async () => {
+        fireEvent.keyDown(field, { key: "Enter" });
+        fireEvent.keyDown(field, { key: "Enter" });
+      });
+      await act(async () => calls.resolve({ path: "C:\\uploads\\bild.png" }));
+      await waitFor(() => expect(sends()).toBe(1));
+      await act(async () => {});
+      expect(sends()).toBe(1);
+    });
+
+    it("the message stays in the field when the upload fails", async () => {
+      const { field, calls } = await paste();
+      await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+      await act(async () => calls.reject(new Error("Platte voll")));
+      await act(async () => {});
+      expect(sends()).toBe(0);
+      expect(useDrafts.getState().drafts.s1?.text).toBe("Was siehst du?");
+    });
+  });
+
+  it("takes only files dropped on its own area of the split view", async () => {
+    const other: Session = { ...session, id: "s2" };
+    setup(
+      <>
+        <div data-split-area="main" data-testid="links">
+          <Composer project={project("p1")} session={session} />
+        </div>
+        <div data-split-area="b">
+          <Composer project={project("p1")} session={other} />
+        </div>
+      </>,
+    );
+    const at = vi.fn(() => screen.getByTestId("links"));
+    Object.assign(document, { elementFromPoint: at });
+    await act(async () => dropListeners.forEach((l) => l({ payload: { type: "drop", paths: ["C:\\a.txt"], position: { x: 10, y: 10 } } })));
+    expect(useDrafts.getState().drafts.s1?.files.map((f) => f.name)).toEqual(["a.txt"]);
+    expect(useDrafts.getState().drafts.s2?.files ?? []).toEqual([]);
+  });
+
+  it("hands what was typed meanwhile to the session it started", async () => {
+    let started: (s: Session) => void = () => {};
+    const base = callMock.getMockImplementation()!;
+    callMock.mockImplementation((method: string, params: unknown) => (method === "sessions.start" ? new Promise((r) => (started = r)) : base(method, params)));
+    const key = draftKey("p1", null);
+    useDrafts.getState().setText(key, "Los geht's");
+    setup(<Composer project={project("p1")} session={null} />);
+    await act(async () => fireEvent.keyDown(screen.getByLabelText("Nachricht an Claude"), { key: "Enter" }));
+    act(() => useDrafts.getState().setText(key, "und noch etwas"));
+    await act(async () => started({ ...session, id: "neu" }));
+    expect(useDrafts.getState().drafts.neu?.text).toBe("und noch etwas");
+    expect(useDrafts.getState().drafts[key]?.text).toBe("");
   });
 
   it("lays out the colored copy for ultrathink exactly like the field", () => {

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { copyFile, readFile, rm, stat } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { copyFile, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -36,6 +37,21 @@ const ARTIFACT_PATH = /(^|\/)(node_modules|dist|build|target|\.next|out|coverage
 
 export function isSensitiveFile(p: string): boolean {
   return SENSITIVE_FILE.test(p.replace(/\\/g, "/")) && !/\.example$|\.sample$|\.template$/i.test(p);
+}
+
+/**
+ * Paths go to git over stdin: Windows limits a command line to about 32,000 characters, which a few
+ * hundred changed files exceed (spawn ENAMETOOLONG).
+ */
+export const PATHS_FROM_STDIN = ["--pathspec-from-file=-", "--pathspec-file-nul"];
+
+export function pathList(paths: string[]): string {
+  return paths.map((p) => `${p}\0`).join("");
+}
+
+/** Staged as new and deleted again since: nothing of it is left to commit. */
+export function isGoneAgain(f: Pick<GitStatus["files"][number], "index" | "worktree">): boolean {
+  return (f.index === "A" || f.index === "R" || f.index === "C") && f.worktree === "D";
 }
 
 export function isArtifactPath(p: string): boolean {
@@ -80,8 +96,8 @@ export class GitEngine {
     return r;
   }
 
-  private async ok(cwd: string, args: string[], input?: string, timeoutMs?: number): Promise<string> {
-    const r = await this.exec(cwd, args, input, timeoutMs);
+  private async ok(cwd: string, args: string[], input?: string, timeoutMs?: number, env?: Record<string, string>): Promise<string> {
+    const r = await this.exec(cwd, args, input, timeoutMs, env);
     if (r.code !== 0) {
       const msg = (r.stderr || r.stdout).trim() || tr().system.git.commandFailed(args[0], r.code);
       if (/not a git repository/i.test(msg)) throw new ForgeError("GIT_NOT_REPO", "Kein Git-Repository.");
@@ -202,14 +218,15 @@ export class GitEngine {
 
   async stage(cwd: string, paths: string[]) {
     paths.forEach((p) => this.assertRelative(cwd, p));
-    await this.ok(cwd, ["add", "--", ...paths]);
+    if (paths.length) await this.ok(cwd, ["add", ...PATHS_FROM_STDIN], pathList(paths));
   }
 
   async unstage(cwd: string, paths: string[]) {
     paths.forEach((p) => this.assertRelative(cwd, p));
+    if (!paths.length) return;
     const hasHead = (await this.exec(cwd, ["rev-parse", "--verify", "-q", "HEAD"])).code === 0;
-    if (hasHead) await this.ok(cwd, ["reset", "-q", "HEAD", "--", ...paths]);
-    else await this.ok(cwd, ["rm", "--cached", "-q", "--", ...paths]);
+    if (hasHead) await this.ok(cwd, ["reset", "-q", ...PATHS_FROM_STDIN, "HEAD"], pathList(paths));
+    else await this.ok(cwd, ["rm", "--cached", "-q", ...PATHS_FROM_STDIN], pathList(paths));
   }
 
   /**
@@ -242,16 +259,25 @@ export class GitEngine {
 
     const pathspec = new Set<string>();
     for (const p of paths) {
-      pathspec.add(p);
-      const orig = byPath.get(p)?.origPath;
-      if (orig) pathspec.add(orig);
+      const f = byPath.get(p)!;
+      // The add below takes such a file out of the index; naming it in the commit would fail as a whole.
+      if (!isGoneAgain(f)) pathspec.add(p);
+      if (f.origPath && f.index !== "C") pathspec.add(f.origPath);
     }
     const list = [...pathspec];
     // A staged deletion or the old side of a staged rename is neither on disk nor in the index:
     // `git add` fails on it ("pathspec did not match"). Staged-only entries need no add anyway.
     const toAdd = paths.filter((p) => byPath.get(p)?.unstaged);
-    if (toAdd.length) await this.ok(cwd, ["add", "-A", "--", ...toAdd]);
-    await this.ok(cwd, ["commit", "-q", "-F", "-", "--only", "--", ...list], message);
+    if (toAdd.length) await this.ok(cwd, ["add", "-A", ...PATHS_FROM_STDIN], pathList(toAdd));
+    if (!list.length) throw new ForgeError("VALIDATION", tr().system.git.noChanges(paths.join(", ")), { paths });
+    // stdin carries the message here, so the paths come from a file.
+    const listFile = path.join(os.tmpdir(), `forge-paths-${randomUUID()}`);
+    try {
+      await writeFile(listFile, pathList(list));
+      await this.ok(cwd, ["commit", "-q", "-F", "-", "--only", `--pathspec-from-file=${listFile}`, "--pathspec-file-nul"], message);
+    } finally {
+      await rm(listFile, { force: true }).catch(() => {});
+    }
     this.onCommit?.();
     const [hash = "", summary = ""] = (await this.ok(cwd, ["log", "-1", "--format=%H%n%s"])).split("\n").map((l) => l.replace(/\r$/, "").trim());
     return { hash, summary };
@@ -275,10 +301,25 @@ export class GitEngine {
       await this.ok(cwd, ["stash", "push", "--include-untracked", "-m", tr().system.git.restoreStash(full.slice(0, 7)), "--", "."]);
     }
     // Tracked files that do not exist in the source are removed, so the folder matches the commit exactly.
-    await this.ok(cwd, ["restore", `--source=${full}`, "--staged", "--worktree", "--", "."]);
+    // Files ignored today that the commit still contains (an .env committed once) are in no stash: they stay as they are.
+    const keep = await this.untrackedIn(cwd, full);
+    if (keep.length) {
+      const spec = [".", ...keep.map((f) => `:(exclude,literal)${f}`)];
+      await this.ok(cwd, ["restore", `--source=${full}`, "--staged", "--worktree", ...PATHS_FROM_STDIN], pathList(spec), undefined, { GIT_LITERAL_PATHSPECS: "0" });
+    } else {
+      await this.ok(cwd, ["restore", `--source=${full}`, "--staged", "--worktree", "--", "."]);
+    }
     const subject = (await this.ok(cwd, ["log", "-1", "--format=%s", full])).trim();
     const after = await this.status(cwd);
     return { commit: full, subject, stashed, changed: after.files.length };
+  }
+
+  /** Files below `cwd` that are on disk and in the tree of `commit`, but not tracked now: taking that tree over would replace them. */
+  private async untrackedIn(cwd: string, commit: string): Promise<string[]> {
+    const names = (out: string) => out.split("\0").filter(Boolean);
+    const tracked = new Set(names(await this.ok(cwd, ["ls-files", "-z"])));
+    const theirs = names(await this.ok(cwd, ["ls-tree", "-r", "--name-only", "-z", commit]));
+    return theirs.filter((f) => !tracked.has(f) && existsSync(path.join(cwd, f)));
   }
 
   async log(cwd: string, limit: number): Promise<CommitInfo[]> {
@@ -521,6 +562,11 @@ export class GitEngine {
       await this.ok(cwd, ["branch", backupBranch, "HEAD"]);
     }
     // Whole repository, not only the project folder: reset --hard would drop changes in a monorepo's other folders too.
+    const top = (await this.ok(cwd, ["rev-parse", "--show-toplevel"])).trim() || cwd;
+    // Ignored here but tracked on origin (an .env, for example): reset --hard would replace it without a trace.
+    // Untracked files that are not ignored go into the stash anyway.
+    const replaced = await this.untrackedIn(top, remote);
+    if (replaced.length) await this.ok(top, ["add", "-f", ...PATHS_FROM_STDIN], pathList(replaced));
     const stashed = (await this.ok(cwd, ["status", "--porcelain", "--untracked-files=all"])).trim() !== "";
     if (stashed) await this.ok(cwd, ["stash", "push", "--include-untracked", "-m", m.resetStash(branch)]);
     await this.ok(cwd, ["reset", "--hard", remote]);

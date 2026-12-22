@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardE
 import { ArrowUp, ListTodo, Paperclip, SlidersHorizontal, Square } from "lucide-react";
 import { findProjectMentions, findTemplates, isTmpChat, matchMentionTargets, mentionQueryAt, mentionText, suggestTemplates, templatePlaceholders, type EffortLevel, type Project, type ProjectWithStatus, type PromptTemplate, type Session } from "@forge/protocol";
 import { useRuntimeInfo, useSettings, useTemplates } from "@/lib/queries";
-import { EFFORT_LEVELS, findModel, modelLabel } from "@/lib/models";
+import { EFFORT_LEVELS, findModel, modelChoices, modelLabel, type ModelOption } from "@/lib/models";
 import { isWorking } from "@/lib/working";
 import { cn } from "@/lib/utils";
 import { COMPOSER_HISTORY_EVENT, composerHistory, rememberSent, searchComposerHistory } from "@/stores/composer-history";
@@ -25,7 +25,7 @@ import { DictationButton, DictationToggleBar } from "./DictationButton";
 import { DICTATION_TOGGLE_EVENT } from "@/stores/dictation";
 import { useDictation } from "./useDictation";
 import { compactSession, stopSession, useComposerOptions, useSendMessage } from "./useSendMessage";
-import { composerInputId, useChatSlot } from "./chat-slot";
+import { takesFocus, composerInputId, useChatSlot } from "./chat-slot";
 import { hasUltrathink } from "./ultrathink";
 import { composerMention, ProjectMentionMenu, useMentionTargets, withMentions } from "./project-mentions";
 import { insertMention, MENTION_INSERT_EVENT } from "@/lib/project-mention";
@@ -103,10 +103,28 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   const key = draftKey(project.id, session?.id ?? null, resumeClaudeSessionId, slot.pane);
   const text = useDrafts((s) => s.drafts[key]?.text ?? "");
   const setText = useCallback((t: string) => useDrafts.getState().setText(key, t), [key]);
-  const attachments = useAttachments(key);
+  const frame = useRef<HTMLDivElement>(null);
+  const attachments = useAttachments(key, { within: frame });
   const { files } = attachments;
   const options = useComposerOptions(project, session, key);
-  const { send, sending } = useSendMessage({ project, session, draftKey: key, resumeClaudeSessionId, options, slot });
+  const { send, sending: onItsWay } = useSendMessage({ project, session, draftKey: key, resumeClaudeSessionId, options, slot });
+  /** a message waits for its pasted files; a second Enter must not send it twice */
+  const [uploading, setUploading] = useState(false);
+  const delivering = useRef(false);
+  const sending = onItsWay || uploading;
+  const deliver = async (message: string) => {
+    if (delivering.current) return;
+    delivering.current = true;
+    setUploading(true);
+    try {
+      const ready = await attachments.settled();
+      setUploading(false);
+      if (ready) await send(message, ready);
+    } finally {
+      delivering.current = false;
+      setUploading(false);
+    }
+  };
   const [cmdIndex, setCmdIndex] = useState(0);
   const ref = useRef<HTMLTextAreaElement>(null);
   const settings = useSettings();
@@ -185,13 +203,30 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
     ref.current?.focus();
   };
 
+  /** Takes a text over into the field; what stands there was never sent and stays above it. */
+  const addText = useCallback(
+    (added: string) => {
+      const cur = useDrafts.getState().drafts[key]?.text ?? "";
+      setText(cur.trim() && cur.trim() !== added.trim() ? `${cur.trimEnd()}\n\n${added}` : added);
+    },
+    [key, setText],
+  );
+
   useEffect(() => {
     if (prefill) {
-      setText(prefill);
+      addText(prefill);
       onPrefillConsumed?.();
       ref.current?.focus();
     }
-  }, [prefill, onPrefillConsumed, setText]);
+  }, [prefill, onPrefillConsumed, addText]);
+
+  // Started from the composer of a new session: go on typing where the cursor was.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !takesFocus(key)) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [key]);
 
   /**
    * A textarea cannot color a single word. With "ultrathink" in the text its own letters turn transparent
@@ -428,11 +463,11 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
       setText("");
       return;
     }
-    if (waiting && !clearTyped) return;
+    if ((waiting && !clearTyped) || sending || delivering.current) return;
     setSentTick((n) => n + 1);
     rememberSent(project.id, text);
     recall.current = null;
-    void attachments.settled().then((ready) => send(text, ready));
+    void deliver(text);
   };
   const stop = () => {
     if (session) void stopSession(session.id);
@@ -468,15 +503,20 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
     return () => el.removeEventListener(MENTION_INSERT_EVENT, onInsert);
   });
 
-  const models = runtime.data?.models.filter((m) => m.value !== "default") ?? [];
-  const modelOptions = [
+  const modelOptions: ModelOption[] = [
     ...(session && options.model ? [] : [{ value: "__default", label: t.chat.composer.defaultModel }]),
-    ...models.map((m) => ({ value: m.value, label: m.displayName || m.value, description: m.description })),
+    ...modelChoices(runtime.data?.models ?? []),
   ];
   const modelInfo = findModel(options.model, runtime.data?.models ?? []);
   // A running session reports the resolved ID ("claude-opus-5-5"); select the listed entry ("Opus 5.5") instead.
   const modelValue = options.model ? (modelInfo && modelInfo.value !== "default" ? modelInfo.value : options.model) : "__default";
-  if (options.model && !modelOptions.some((o) => o.value === modelValue)) modelOptions.push({ value: modelValue, label: modelLabel(modelValue, runtime.data?.models), description: "" });
+  if (options.model && !modelOptions.some((o) => o.value === modelValue)) modelOptions.unshift({ value: modelValue, label: modelLabel(modelValue, runtime.data?.models), description: "" });
+  const modelItem = (o: ModelOption) => ({
+    label: o.label,
+    hint: o.value === modelValue ? t.chat.composer.active : undefined,
+    onSelect: () => void options.changeModel(o.value === "__default" ? null : o.value),
+  });
+  const olderModels = modelOptions.filter((o) => o.section);
   const effortLevels = modelInfo?.supportedEffortLevels?.length ? modelInfo.supportedEffortLevels : EFFORT_LEVELS;
   // Unknown models keep the picker; listed ones only when Claude Code reports effort support.
   const showEffort = !modelInfo || modelInfo.supportsEffort === true;
@@ -507,7 +547,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
 
   return (
     // A container of its own: the bottom row drops what is not needed by the composer's width (split view, side panel), not the window's.
-    <div className="@container/composer relative w-full shrink-0 px-6 pb-5 pt-2">
+    <div ref={frame} className="@container/composer relative w-full shrink-0 px-6 pb-5 pt-2">
       {historyOpen && <ComposerHistoryMenu matches={historyMatches} index={historyIndex} onPick={pickHistory} />}
       <SlashCommandMenu matches={matches} index={cmdIndex} onPick={pickCommand} />
       {mentionOpen && <ProjectMentionMenu matches={mentionMatches} loading={mentionLoading} index={mentionIndex} onPick={pickMention} />}
@@ -521,7 +561,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
           canSend={!waiting && !dictating && !sending}
           onSubmit={(filled, o) => {
             setText(filled);
-            if (o.send) void attachments.settled().then((ready) => send(filled, ready));
+            if (o.send) void deliver(filled);
             else requestAnimationFrame(() => ref.current?.focus());
           }}
         />
@@ -533,7 +573,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
           side={side.side}
           onClose={side.close}
           onTake={(answer) => {
-            setText(answer);
+            addText(answer);
             requestAnimationFrame(() => ref.current?.focus());
           }}
         />
@@ -850,11 +890,8 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
                 </Button>
               }
               items={[
-                ...modelOptions.map((o) => ({
-                  label: o.label,
-                  hint: o.value === modelValue ? t.chat.composer.active : undefined,
-                  onSelect: () => void options.changeModel(o.value === "__default" ? null : o.value),
-                })),
+                ...modelOptions.filter((o) => !o.section).map(modelItem),
+                ...(olderModels.length ? [{ label: t.ui.olderModels, items: olderModels.map(modelItem) }] : []),
                 ...(showEffort
                   ? [{ value: "__default", label: t.chat.composer.effortDefault }, ...effortLevels.map((l) => ({ value: l, label: t.chat.composer.effortLevel(l) }))].map((o) => ({
                       label: o.label,

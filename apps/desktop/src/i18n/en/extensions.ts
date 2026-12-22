@@ -14,7 +14,7 @@ export const extensions: typeof De = {
     command: "Command",
     url: "URL",
     args: "Arguments",
-    argsHint: "Separated by spaces",
+    argsHint: "Separated by spaces, arguments with spaces in quotes",
     env: "Environment variables (optional)",
     envHint: "One per line: NAME=value",
     editTitle: (name) => `Edit MCP server ${name}`,

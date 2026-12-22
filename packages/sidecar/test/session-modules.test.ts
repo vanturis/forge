@@ -339,6 +339,16 @@ describe("RuntimeCatalog", () => {
     expect(await next.runtimeInfo()).toMatchObject({ models: [{ value: "default" }, { value: "opus" }, { value: "claude-opus-6" }] });
   });
 
+  it("announces the model an alias moved to, not the older one that got its own entry", async () => {
+    const events: ServerEvent[] = [];
+    const catalog = new RuntimeCatalog(new SessionCore(db, (e) => events.push(e)), {} as ProjectManager, {} as ClaudeRuntime);
+    const m = (value: string, resolvedModel: string, displayName: string, overflow?: boolean) => ({ ...model(value, displayName), resolvedModel, ...(overflow ? { overflow } : {}) });
+    catalog.noteInitialization(init(m("opus", "claude-opus-5-5", "Opus 5.5")));
+    catalog.noteInitialization(init(m("opus", "claude-opus-5-6", "Opus 5.6"), m("claude-opus-5-5", "claude-opus-5-5", "Opus 5.5", true), m("claude-opus-4-8", "claude-opus-4-8", "Opus 4.8", true)));
+    expect(events).toEqual([{ event: "runtime.models", payload: { added: [{ value: "opus", displayName: "Opus 5.6" }] } }]);
+    expect((await catalog.runtimeInfo())?.models.slice(1)).toMatchObject([{ value: "opus", resolvedModel: "claude-opus-5-6" }, { value: "claude-opus-5-5", older: true }, { older: true }]);
+  });
+
   it("reads the list again after invalidate and keeps the old one when that fails", async () => {
     let probes = 0;
     const runtime = {

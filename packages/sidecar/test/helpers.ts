@@ -9,7 +9,8 @@ export function tempDir(prefix = "forge-test-"): { dir: string; cleanup: () => v
   const dir = path.join(base, "Projekte mit Ümläut");
   return {
     dir,
-    cleanup: () => rmSync(base, { recursive: true, force: true }),
+    // On Windows a program that just ended may still hold a folder for a moment.
+    cleanup: () => rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }),
   };
 }
 

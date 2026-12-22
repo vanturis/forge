@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QueryClient, useMutation, useQuery } from "@tanstack/react-query";
-import type { MethodName, ParamsOf, ResultOf, SearchFilter } from "@forge/protocol";
+import type { MethodName, ParamsOf, ResultOf, SearchFilter, Session } from "@forge/protocol";
 import { rpc } from "./rpc";
 import { usageOutdated, usageRefetchIn } from "./rate-limit";
 import { loadOlderPages, useSessionEvents } from "@/stores/session-events";
@@ -299,8 +299,25 @@ export const useArchivedSessions = (enabled = true) =>
 /** Sessions with a running Claude process, across projects; refreshed on every session.updated. */
 export const useLiveSessions = () => useQuery({ queryKey: keys.liveSessions, queryFn: () => call("sessions.listLive", {}), staleTime: Infinity });
 
+/** The session as one of the loaded lists has it: shown until sessions.get answers, e.g. after a longer time in another chat. */
+function listedSession(sessionId: string): Session | undefined {
+  const lists = queryClient.getQueriesData<ResultOf<"sessions.list">>({ queryKey: ["sessions"] });
+  for (const [, list] of lists) {
+    const hit = list?.sessions?.find((s) => s.id === sessionId);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
 export const useSession = (sessionId: string | null) =>
-  useQuery({ queryKey: keys.session(sessionId ?? ""), queryFn: () => call("sessions.get", { sessionId: sessionId! }), enabled: !!sessionId });
+  useQuery({
+    queryKey: keys.session(sessionId ?? ""),
+    queryFn: () => call("sessions.get", { sessionId: sessionId! }),
+    enabled: !!sessionId,
+    initialData: () => (sessionId ? listedSession(sessionId) : undefined),
+    // Always asked again: a list may be older than the last change of the session.
+    initialDataUpdatedAt: 0,
+  });
 
 /** Loads persisted history once per session; live events arrive via startServerEvents. */
 export function useSessionHistory(sessionId: string | null) {

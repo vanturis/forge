@@ -46,6 +46,7 @@ export const automation: typeof De = {
   notMergedYet: (why) => `Not merged yet: ${why}`,
   waitSessionBusy: (target, files) =>
     `A session is working in ${target} right now, and there are uncommitted changes to files the agent also changed (${files.join(", ") || "see git status"}).`,
+  waitRebase: (target) => `A rebase of ${target} is under way in the project. FORGE tries again afterwards.`,
   waitUntracked: (files) => `The project has new, uncommitted files the agent created as well: ${files.join(", ")}.`,
   dryRunFailed: "The merge dry run failed.",
   waitClash: (files) =>

@@ -893,6 +893,10 @@ export const ModelInfo = z.object({
   supportsFastMode: z.boolean().optional(),
   /** Claude Code's auto mode works with this model; false falls back to asking */
   supportsAutoMode: z.boolean().optional(),
+  /** the model behind an alias ("opus" → "claude-opus-5-6"), what a running session reports */
+  resolvedModel: z.string().optional(),
+  /** superseded by a newer one; listed apart from the current models */
+  older: z.boolean().optional(),
 });
 export type ModelInfo = z.infer<typeof ModelInfo>;
 
@@ -1340,6 +1344,8 @@ export const RewindResult = z.object({
   filesChanged: z.array(z.string()),
   insertions: z.number(),
   deletions: z.number(),
+  /** files left as they are: no backup of them, or behind a link */
+  skipped: z.number().optional(),
 });
 export type RewindResult = z.infer<typeof RewindResult>;
 

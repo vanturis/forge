@@ -92,6 +92,15 @@ describe("AgentAutoMerge", () => {
     expect(records.filter((r) => r.sessionId === "main").map((r) => r.body)).toEqual([expect.objectContaining({ type: "automation", action: "merge", ok: true })]);
   }, 30_000);
 
+  it("merges agents that finish at the same moment one after the other", async () => {
+    const names = ["agent/eins", "agent/zwei", "agent/drei"];
+    for (const [i, n] of names.entries()) await agent(n, `f${i}.ts`);
+    await Promise.all(names.map((n) => auto.turnDone(`s-${n}`, true)));
+    expect(outcomes()).toEqual(["merged", "merged", "merged"]);
+    expect((await git(repo, "status", "--porcelain")).trim()).toBe("");
+    for (const i of [0, 1, 2]) expect(existsSync(path.join(repo, `f${i}.ts`))).toBe(true);
+  }, 60_000);
+
   it("is on for new projects with git, and does nothing without the tag or for plain sessions", async () => {
     expect((await projects.import(path.join(t.dir))).tags).toEqual([AUTO_MERGE_TAG]);
     const wt = await agent("agent/ohne");

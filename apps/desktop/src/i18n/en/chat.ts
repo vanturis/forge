@@ -574,6 +574,7 @@ export const chat: typeof De = {
     rewindConfirmDescription: "All file changes Claude made since this message are undone. The chat history stays.",
     rewindConfirm: "Reset",
     rewound: "Reset",
+    filesSkipped: (n, skipped) => `${files(n)}. ${files(skipped)} left as is: Claude Code had no backup, or it sits behind a link.`,
     files,
     rewindFailed: "Not reset",
     lineStats: (insertions, deletions) => `+${insertions} / -${deletions} lines`,

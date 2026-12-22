@@ -50,6 +50,7 @@ export function createGitRefresher(qc: QueryClient, delayMs = GIT_REFRESH_DELAY_
           void qc.invalidateQueries({ queryKey: keys.git(projectId) });
           void qc.invalidateQueries({ queryKey: keys.project(projectId) });
           void qc.invalidateQueries({ queryKey: ["diff", projectId] });
+          refreshFiles(qc, projectId);
         }, delayMs),
       );
     },
@@ -58,6 +59,12 @@ export function createGitRefresher(qc: QueryClient, delayMs = GIT_REFRESH_DELAY_
       timers.clear();
     },
   };
+}
+
+/** File tree and opened file; what is not on screen is only marked stale. */
+function refreshFiles(qc: QueryClient, projectId: string) {
+  void qc.invalidateQueries({ queryKey: ["files", projectId] });
+  void qc.invalidateQueries({ queryKey: ["file", projectId] });
 }
 
 type GitRefresher = ReturnType<typeof createGitRefresher>;
@@ -281,6 +288,7 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
       const id = e.payload.projectId;
       void qc.invalidateQueries({ queryKey: keys.git(id) });
       void qc.invalidateQueries({ queryKey: ["diff", id] });
+      refreshFiles(qc, id);
       void qc.invalidateQueries({ queryKey: keys.log(id) });
       void qc.invalidateQueries({ queryKey: keys.branches(id) });
       // Dev tools are kept under the project a worktree belongs to (DevToolsTab); the phone and the sync change them too.

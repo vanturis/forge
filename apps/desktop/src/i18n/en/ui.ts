@@ -9,6 +9,8 @@ export const ui: typeof De = {
   info: "Info",
   error: "Error",
   selectPlaceholder: "Select",
+  olderModels: "Older models",
+  discard: { title: "Discard changes?", description: "The open file has unsaved changes. Switching loses them.", confirm: "Discard" },
   loading: "Loading",
   loadingEllipsis: "Loading …",
   loadingPreview: "Loading preview",

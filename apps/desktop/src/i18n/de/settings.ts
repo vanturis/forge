@@ -6,6 +6,18 @@ export const settings = {
   languageHint: "Sprache der Oberfläche, der Meldungen von FORGE und des Telefons. Beim Umschalten lädt FORGE seine Fenster neu, laufende Sessions arbeiten weiter.",
   languageNotSaved: "Sprache nicht gespeichert",
 
+  gitIdentity: {
+    title: "Name und E-Mail für Commits",
+    description: "Steht als Autor in den Commits dieses Computers, auch in denen von Claude und FORGE.",
+    loading: "Lädt Git-Name und E-Mail",
+    name: "Git-Name",
+    namePlaceholder: "Vorname Nachname",
+    email: "Git-E-Mail",
+    emailPlaceholder: "du@example.com",
+    save: "Speichern",
+    notSaved: "Name und E-Mail nicht gespeichert",
+  },
+
   design: {
     schemeTitle: "Farbschema",
     schemeDescription: "Gilt für alle Fenster von FORGE. Ein Rechtsklick auf ein Schema bietet Kopieren, Bearbeiten und Löschen.",
@@ -141,7 +153,7 @@ export const settings = {
     restoreFromFile: "Aus Datei wiederherstellen",
     fileInfo:
       `Die Datei enthält deine Konfiguration im Klartext, auch API-Keys, die in MCP-Servern oder Hooks stehen. Bewahre sie auf wie ein Passwort. Die Zugangsdaten des Telefons bleiben verschlüsselt und funktionieren nur unter deinem ${byPlatform({ windows: "Windows-Konto", macos: "Benutzerkonto", linux: "Benutzerkonto" })}.`,
-    listInfo: "Beim Start sichert FORGE automatisch, wenn sich seit dem letzten Backup etwas geändert hat. Die letzten 40 bleiben.",
+    listInfo: "Beim Start sichert FORGE automatisch, wenn sich seit dem letzten Backup etwas geändert hat. Davon bleiben die letzten 40, von Hand angelegte zählen getrennt.",
     listTitle: "Gespeicherte Backups",
     loading: "Lädt Backups",
     emptyTitle: "Noch kein Backup",

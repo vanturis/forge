@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Project } from "@forge/protocol";
@@ -193,6 +193,42 @@ describe("AgentFinisher", () => {
     expect(projects.all().map((p) => p.id)).toEqual([parent.id]);
     expect(await git(repo, "branch", "--list", "agent/rest-gemergt")).toBe("");
   }, 20_000);
+
+  it("takes an agent on a drive that is not there for no remains", async () => {
+    const wt = await worktrees.create(parent, "agent/laufwerk", { fromDir: repo });
+    renameSync(repo, `${repo}-weg`);
+    renameSync(path.dirname(path.dirname(wt.path)), path.join(t.dir, "worktrees-weg"));
+    expect(finisher.isRemains(projects.get(wt.id))).toBe(false);
+    await finisher.clearRemains(wt.id);
+    expect(projects.all().map((p) => p.id)).toContain(wt.id);
+  }, 20_000);
+
+  it("waits while the target branch is being rebased in the project", async () => {
+    const wt = await worktrees.create(parent, "agent/rebase", { fromDir: repo });
+    await commitFile(wt.path, "a.txt", "a\n", "A");
+    await git(repo, "checkout", "-b", "andere");
+    await commitFile(repo, "README.md", "# Andere\n", "README andere");
+    await git(repo, "checkout", "main");
+    await commitFile(repo, "README.md", "# Main\n", "README main");
+    await git(repo, "rebase", "andere").catch(() => "");
+    const before = (await git(repo, "rev-parse", "main")).trim();
+    expect(await finisher.finish(wt.id, "merge")).toMatchObject({ outcome: "waiting", targetBranch: "main" });
+    expect((await git(repo, "rev-parse", "main")).trim()).toBe(before);
+    expect(existsSync(wt.path)).toBe(true);
+    await git(repo, "rebase", "--abort");
+    expect(await finisher.finish(wt.id, "merge")).toMatchObject({ outcome: "merged", targetBranch: "main" });
+  }, 40_000);
+
+  it("commits what is left although a staged file was deleted again", async () => {
+    const wt = await worktrees.create(parent, "agent/ad", { fromDir: repo });
+    writeFileSync(path.join(wt.path, "tmp.txt"), "x\n");
+    writeFileSync(path.join(wt.path, "bleibt.txt"), "x\n");
+    await git(wt.path, "add", "-A");
+    rmSync(path.join(wt.path, "tmp.txt"));
+    expect(await finisher.finish(wt.id, "merge")).toMatchObject({ outcome: "merged", commits: 1 });
+    expect(existsSync(path.join(repo, "bleibt.txt"))).toBe(true);
+    expect(existsSync(path.join(repo, "tmp.txt"))).toBe(false);
+  }, 30_000);
 
   it("keeps the branch of remains whose work is not merged", async () => {
     const wt = await worktrees.create(parent, "agent/rest-offen", { fromDir: repo });

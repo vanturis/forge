@@ -10,12 +10,16 @@ import { ExternalChangeBanner, useFileDraft } from "@/components/ui/file-draft";
 import { ErrorBanner, LabelWithInfo, SectionTitle } from "@/components/ui/misc";
 import { EditorSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { Select } from "@/components/ui/select";
+import { DiscardDialog } from "./DiscardDialog";
 import { t } from "@/i18n";
 
 const m = t.extensions.hooks;
 
+type HookScope = "user" | "project" | "local";
+
 export function HooksTab({ projectId }: { projectId?: string }) {
-  const [scope, setScope] = useState<"user" | "project" | "local">("user");
+  const [scope, setScope] = useState<HookScope>("user");
+  const [leaveTo, setLeaveTo] = useState<HookScope | null>(null);
   const q = useQuery({ queryKey: ["hooks", scope, projectId], queryFn: () => call("config.hooksRead", { scope, projectId }) });
   const [saving, setSaving] = useState(false);
   const { draft, setDraft, dirty, externalChange, expectedVersion, reload, keepEditing } = useFileDraft(q.data?.hooks, q.data?.mtimeMs, scope);
@@ -41,7 +45,7 @@ export function HooksTab({ projectId }: { projectId?: string }) {
       <div className="mb-2 flex items-center gap-2">
         <Select
           value={scope}
-          onChange={setScope}
+          onChange={(v) => (dirty ? setLeaveTo(v) : setScope(v))}
           className="w-64"
           aria-label={m.scope}
           options={[
@@ -78,6 +82,7 @@ export function HooksTab({ projectId }: { projectId?: string }) {
           <CodeEditor value={draft ?? q.data?.hooks ?? "{}"} onChange={setDraft} language="json" onSave={() => void save()} ariaLabel={m.editorAria} />
         </div>
       )}
+      <DiscardDialog open={!!leaveTo} onClose={() => setLeaveTo(null)} onDiscard={() => leaveTo && setScope(leaveTo)} />
       <details className="mt-3 text-small text-muted">
         <summary className="cursor-pointer">{m.example}</summary>
         <pre className="mt-2 rounded-md bg-bg p-2 font-mono">{`{

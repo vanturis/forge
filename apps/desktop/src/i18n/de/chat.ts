@@ -577,6 +577,7 @@ export const chat = {
     rewindConfirm: "Zurücksetzen",
     rewound: "Zurückgesetzt",
     files: (n: number) => `${n} Datei(en)`,
+    filesSkipped: (n: number, skipped: number) => `${n} Datei(en). ${skipped} blieb(en), wie sie sind: Claude Code hatte davon keine Sicherung oder sie liegen hinter einer Verknüpfung.`,
     rewindFailed: "Nicht zurückgesetzt",
     lineStats: (insertions: number, deletions: number) => `+${insertions} / -${deletions} Zeilen`,
     fromPhoneTitle: "Auf dem Handy in der Claude-App geschrieben",

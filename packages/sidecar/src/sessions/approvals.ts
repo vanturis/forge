@@ -135,7 +135,7 @@ export class ApprovalGate {
             source,
             reason: d.behavior === "deny" ? d.message : null,
           });
-          if (this.core.live.get(id) === live && live.pending.size === 0) this.core.setStatus(id, "running");
+          if (this.core.live.get(id) === live && live.pending.size === 0) this.core.setStatus(id, live.turnActive ? "running" : "idle");
         } finally {
           // The CLI waits for this answer; a failed log write must not leave it hanging.
           resolve(d);

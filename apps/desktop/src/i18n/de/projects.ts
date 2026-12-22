@@ -73,7 +73,7 @@ export const projects = {
     as: (path: string) => `als ${path}`,
     signInBefore: "Dafür zuerst unter ",
     signInAfter: " bei GitHub anmelden.",
-    settingsLink: "Einstellungen → Allgemein",
+    settingsLink: "Einstellungen → GitHub",
     folderPlaceholder: byPlatform({ windows: "C:\\Users\\…\\Projekte", macos: "/Users/…/Projekte", linux: "/home/…/Projekte" }),
     folderDialogFailed: "Ordnerdialog fehlgeschlagen",
     pick: "Wählen",

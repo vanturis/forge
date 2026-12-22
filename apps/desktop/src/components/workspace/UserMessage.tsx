@@ -5,6 +5,7 @@ import type { AgentReturnRef, RewindResult, TaskMessageRef } from "@forge/protoc
 import { useQueryClient } from "@tanstack/react-query";
 import { call, keys, useGitHubAccount, useSession, useSettings } from "@/lib/queries";
 import { draftKey, useDrafts } from "@/stores/drafts";
+import { cardKey, useCardState, useCardStore } from "@/stores/card-state";
 import { useMessageEdit } from "@/stores/message-edit";
 import { useTemplateDialogs } from "@/stores/templates";
 import { Textarea } from "@/components/ui/input";
@@ -196,7 +197,8 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
           if (!item.uuid) return;
           try {
             const r = await call("sessions.rewind", { sessionId, messageUuid: item.uuid, dryRun: false });
-            if (r.canRewind) toast.success(t.chat.user.rewound, t.chat.user.files(r.filesChanged.length));
+            if (r.canRewind && r.skipped) toast.info(t.chat.user.rewound, t.chat.user.filesSkipped(r.filesChanged.length, r.skipped));
+            else if (r.canRewind) toast.success(t.chat.user.rewound, t.chat.user.files(r.filesChanged.length));
             else toast.error(t.chat.user.rewindFailed, r.error ?? "");
           } catch (e) {
             toast.error(t.chat.user.rewindFailed, errorMessage(e));
@@ -293,12 +295,19 @@ function AgentReturnRow({ agent, time }: { agent: AgentReturnRef; time: string |
 
 /** Edits a sent prompt in place; sending stops a running turn and lets Claude go on with the new text. */
 function MessageEditor({ item, sessionId }: { item: Extract<ChatItem, { kind: "user" }>; sessionId: string }) {
-  const [text, setText] = useState(item.text);
+  // The row unmounts when it scrolls out of view; what was typed must be there again afterwards.
+  const stateKey = cardKey(sessionId, item.key, "edit");
+  const [text, setText] = useCardState(stateKey, item.text);
+  const [fresh] = useState(() => useCardStore.getState().values.get(stateKey) === undefined);
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
   const status = useSession(sessionId).data?.status;
   const enterToSend = useSettings().data?.enterToSend ?? true;
-  const stop = useMessageEdit((s) => s.stop);
+  const close = useMessageEdit((s) => s.stop);
+  const stop = () => {
+    useCardStore.getState().set(stateKey, undefined);
+    close();
+  };
   const running = status === "starting" || status === "running" || status === "waiting_approval";
   const save = async () => {
     const next = text.trim();
@@ -316,7 +325,7 @@ function MessageEditor({ item, sessionId }: { item: Extract<ChatItem, { kind: "u
   return (
     <div>
       <Textarea
-        autoFocus
+        autoFocus={fresh}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)}

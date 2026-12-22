@@ -5,7 +5,7 @@ import path from "node:path";
 import type { GitStatus, Project, ServerEvent, SessionEventBody } from "@forge/protocol";
 import { sessionEnv } from "../claude/environment.js";
 import type { Db } from "../persistence/db.js";
-import { isArtifactPath, isSensitiveFile, type GitEngine } from "../git/git.js";
+import { isArtifactPath, isGoneAgain, isSensitiveFile, type GitEngine } from "../git/git.js";
 import { runUserCommand } from "../util/shell.js";
 import type { ProjectManager } from "../projects/project-manager.js";
 import { analyzeTurn, equivalentTestCommands, isTestRelevant, scopedTestCommand } from "./test-gate.js";
@@ -49,6 +49,13 @@ export interface HeldTurn {
 export class TurnAutomation {
   /** Files already changed before a turn; auto-commit never takes those (foreign dirty state). */
   private baseline = new Map<string, Set<string>>();
+  /**
+   * Files the session changed in turns that ended without a commit (failed, stopped, red tests). They are
+   * its own work: the next baseline leaves them out, or auto-commit would commit the rest without them.
+   */
+  private unfinished = new Map<string, Set<string>>();
+  /** noteUnfinished still reads git status; the next baseline waits for it */
+  private noting = new Map<string, Promise<void>>();
   /** counts CLI turn starts per session; a change during afterTurn means a new turn touched files */
   private turnSeq = new Map<string, number>();
   private running = new Map<string, Promise<void>>();
@@ -91,12 +98,35 @@ export class TurnAutomation {
   captureBaseline(sessionId: string, cwd: string): Promise<void> {
     // Only the first turn moves the start; later ones keep tool events of interrupted turns for auto-test.
     if (!this.toolSeq.has(sessionId)) this.toolSeq.set(sessionId, this.lastSeq(sessionId));
-    const p = this.git.status(cwd).then(
-      (st) => void this.baseline.set(sessionId, new Set(st.files.map((f) => f.path))),
+    const noting = this.noting.get(sessionId);
+    const p = (noting ? noting.then(() => this.git.status(cwd)) : this.git.status(cwd)).then(
+      (st) => {
+        const own = this.unfinished.get(sessionId);
+        this.baseline.set(sessionId, new Set(st.files.map((f) => f.path).filter((f) => !own?.has(f))));
+      },
       () => void this.baseline.set(sessionId, new Set()),
     );
     this.track(p);
     return p;
+  }
+
+  /** A turn ended without its follow-up work (failed, stopped, process gone): keeps its files for the next commit. */
+  noteUnfinished(sessionId: string) {
+    const rec = this.db.getSession(sessionId);
+    const project = rec ? this.projects.get(rec.projectId) : null;
+    const baseline = this.baseline.get(sessionId);
+    if (!rec || !baseline || !project?.gitEnabled || !project.tags.includes("auto-commit")) return;
+    const p = this.git
+      .status(rec.cwd)
+      .then(
+        (st) => void this.unfinished.set(sessionId, new Set(st.files.map((f) => f.path).filter((f) => !baseline.has(f)))),
+        () => {},
+      )
+      .finally(() => {
+        if (this.noting.get(sessionId) === p) this.noting.delete(sessionId);
+      });
+    this.noting.set(sessionId, p);
+    this.track(p);
   }
 
   noteTurnStart(sessionId: string) {
@@ -125,6 +155,7 @@ export class TurnAutomation {
 
   forget(sessionId: string) {
     this.baseline.delete(sessionId);
+    this.unfinished.delete(sessionId);
     this.turnSeq.delete(sessionId);
     this.held.delete(sessionId);
     this.notes.delete(sessionId);
@@ -232,8 +263,10 @@ export class TurnAutomation {
       return true; // not a git repository: nothing to commit
     }
     const files = status.files
-      .filter((f) => !baseline.has(f.path) && f.kind !== "conflicted" && !isSensitiveFile(f.path) && !isArtifactPath(f.path))
+      .filter((f) => !baseline.has(f.path) && f.kind !== "conflicted" && !isGoneAgain(f) && !isSensitiveFile(f.path) && !isArtifactPath(f.path))
       .map((f) => f.path);
+    // Until they are committed below.
+    this.unfinished.set(sessionId, new Set(files));
     const before = await this.hashFiles(cwd, files);
     const testsOk = await this.runTests(sessionId, project, tags, cwd, baseline, status);
 
@@ -267,6 +300,7 @@ export class TurnAutomation {
   private async commitAndPush(sessionId: string, project: Project, cwd: string, files: string[], message: string, branch: string | null) {
     try {
       const r = await this.git.commit(cwd, message, files, false);
+      this.unfinished.delete(sessionId);
       this.report(sessionId, { type: "automation", action: "commit", ok: true, message: r.summary, hash: r.hash, files });
       this.host.emit({ event: "project.updated", payload: { projectId: project.id } });
       if (project.tags.includes("auto-push")) {

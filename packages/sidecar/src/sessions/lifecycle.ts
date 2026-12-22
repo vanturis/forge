@@ -353,6 +353,8 @@ export class SessionLifecycle {
     // Replaced by a newer process or shut down: the session's state belongs to someone else now.
     if (!current) return;
     this.remote.drop(id);
+    this.stream.processEnded(id);
+    if (live.turnActive) this.automation.noteUnfinished(id);
     this.automation.dropHeld(id, tr().core.sessions.sessionEnded);
     if (error) {
       const msg = describeRuntimeError(error, live.startupFailure);
@@ -376,8 +378,9 @@ export class SessionLifecycle {
     const status = this.core.db.getSession(sessionId)?.status;
     // Idle: no turn to stop and no result would follow; "stopping" would stick.
     if (!live || !status || !BUSY.includes(status)) return this.core.get(sessionId);
-    const dropped = this.automation.dropHeld(sessionId, "Gestoppt");
+    const dropped = this.automation.dropHeld(sessionId, "Gestoppt") + this.turns.cancelDeliveries(sessionId);
     if (!live.turnActive) {
+      denyPending(live, "Gestoppt");
       if (dropped || status !== "idle") this.core.setStatus(sessionId, "idle", "Gestoppt");
       return this.core.get(sessionId);
     }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { toast } from "@/stores/toast";
@@ -40,16 +40,26 @@ export async function uploadPasted(f: File, name: string, id: string = crypto.ra
  */
 let exclusiveDrops = 0;
 
+/** The drop event reaches every composer of the window; true when it points at another area of the split view. */
+function inOtherArea(el: HTMLElement | null | undefined, position: { x: number; y: number }): boolean {
+  const own = el?.closest("[data-split-area]");
+  if (!own) return false;
+  // Tauri reports device pixels.
+  const scale = window.devicePixelRatio || 1;
+  return !own.contains(document.elementFromPoint(position.x / scale, position.y / scale));
+}
+
 /**
  * Attachments of one composer draft: file picker, native drag and drop and pasted files. `exclusive`:
- * dropped files go only here while this composer is mounted.
+ * dropped files go only here while this composer is mounted. `within`: an element of the composer; in the
+ * split view it takes only what is dropped on its own area.
  */
-export function useAttachments(draftKey: string, { exclusive = false }: { exclusive?: boolean } = {}) {
+export function useAttachments(draftKey: string, { exclusive = false, within }: { exclusive?: boolean; within?: RefObject<HTMLElement | null> } = {}) {
   const files = useDrafts((s) => s.drafts[draftKey]?.files ?? NO_FILES);
   const setFiles = useCallback((fn: (cur: PendingFile[]) => PendingFile[]) => useDrafts.getState().updateFiles(draftKey, fn), [draftKey]);
   const [dragging, setDragging] = useState(false);
   const [preparing, setPreparing] = useState<PreparingFile[]>([]);
-  const running = useRef(new Set<Promise<void>>());
+  const running = useRef(new Set<Promise<boolean>>());
 
   const addPaths = useCallback(
     (paths: string[]) => {
@@ -69,16 +79,18 @@ export function useAttachments(draftKey: string, { exclusive = false }: { exclus
     [setFiles],
   );
 
-  /** Pasted files go to the sidecar right away (uploadPasted). */
-  const addBlob = async (f: File) => {
+  /** Pasted files go to the sidecar right away (uploadPasted); false when that failed. */
+  const addBlob = async (f: File): Promise<boolean> => {
     const id = crypto.randomUUID();
     const name = pastedName(f);
     setPreparing((p) => [...p, { id, name, isImage: f.type.startsWith("image/") }]);
     try {
       const file = await uploadPasted(f, name, id);
       setFiles((cur) => [...cur, file]);
+      return true;
     } catch (e) {
       toast.error(t.chat.attachments.notAdded, `${name}: ${errorMessage(e)}`);
+      return false;
     } finally {
       setPreparing((p) => p.filter((x) => x.id !== id));
     }
@@ -95,9 +107,13 @@ export function useAttachments(draftKey: string, { exclusive = false }: { exclus
     await Promise.all(jobs);
   };
 
-  /** The draft's attachments once every pasted file is uploaded; sending waits for it. */
-  const settled = useCallback(async () => {
-    await Promise.all([...running.current]);
+  /**
+   * The draft's attachments once every pasted file is uploaded; sending waits for it. Null when one of
+   * them failed meanwhile: the message must not go out without it.
+   */
+  const settled = useCallback(async (): Promise<PendingFile[] | null> => {
+    const uploads = await Promise.all([...running.current]);
+    if (uploads.includes(false)) return null;
     return useDrafts.getState().drafts[draftKey]?.files ?? NO_FILES;
   }, [draftKey]);
 
@@ -115,6 +131,7 @@ export function useAttachments(draftKey: string, { exclusive = false }: { exclus
     void getCurrentWebview()
       .onDragDropEvent((e) => {
         if (!exclusive && exclusiveDrops > 0) return setDragging(false);
+        if (e.payload.type !== "leave" && inOtherArea(within?.current, e.payload.position)) return setDragging(false);
         if (e.payload.type === "over" || e.payload.type === "enter") setDragging(true);
         else if (e.payload.type === "leave") setDragging(false);
         else if (e.payload.type === "drop") {
@@ -131,7 +148,7 @@ export function useAttachments(draftKey: string, { exclusive = false }: { exclus
       if (exclusive) exclusiveDrops--;
       unlisten?.();
     };
-  }, [addPaths, exclusive]);
+  }, [addPaths, exclusive, within]);
 
   const pick = async () => {
     const r = await open({

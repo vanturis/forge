@@ -17,6 +17,8 @@ export interface PhoneAgentOptions {
   onSentence(text: string): void;
   onTurnDone(): void;
   onHangup(): void;
+  /** a tool starts or is done; meanwhile nobody says anything */
+  onTool?(running: boolean): void;
   onError(message: string): void;
 }
 
@@ -37,9 +39,14 @@ export class PhoneAgent {
       name: "forge",
       version: "1.0.0",
       tools: PHONE_TOOLS.map((spec) =>
-        tool(spec.name, spec.description, zodShape(spec.params), async (a: Record<string, unknown>) => ({
-          content: [{ type: "text" as const, text: await spec.run(o.tools, a, ctx) }],
-        })),
+        tool(spec.name, spec.description, zodShape(spec.params), async (a: Record<string, unknown>) => {
+          o.onTool?.(true);
+          try {
+            return { content: [{ type: "text" as const, text: await spec.run(o.tools, a, ctx) }] };
+          } finally {
+            o.onTool?.(false);
+          }
+        }),
       ),
     });
 

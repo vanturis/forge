@@ -108,7 +108,13 @@ describe("design settings", () => {
     if (!s) return null;
     return (
       <>
-        <DesignSettings s={s} save={async (patch) => void qc.setQueryData(keys.settings, await call("settings.update", patch))} />
+        <DesignSettings
+          s={s}
+          save={async (patch) => {
+            qc.setQueryData(keys.settings, await call("settings.update", patch));
+            return true;
+          }}
+        />
         <ContextMenuHost search={false} />
       </>
     );

@@ -105,6 +105,17 @@ describe("worktrees", () => {
     expect(await git(clean.path, "log", "-1", "--format=%s")).toBe("zwei\n");
   }, 20_000);
 
+  it("leaves another repository inside the folder out of the handed over state", async () => {
+    const parent = await projects.import(repo);
+    const inner = path.join(repo, ".claude", "worktrees", "agent-x");
+    await git(repo, "worktree", "add", inner, "-b", "x");
+    writeFileSync(path.join(repo, "neu.txt"), "x\n");
+    const wt = await worktrees.create(parent, "agent/ohne-gitlink", { fromDir: repo, withChanges: true });
+    const tree = await git(wt.path, "ls-tree", "-r", "HEAD");
+    expect(tree).toContain("neu.txt");
+    expect(tree).not.toContain("160000");
+  }, 20_000);
+
   it("deletes only a branch FORGE made for this worktree", async () => {
     const parent = await projects.import(repo);
     await git(repo, "branch", "feature/vorher");

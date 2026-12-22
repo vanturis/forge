@@ -46,6 +46,22 @@ describe("quick chat cleanup", () => {
     expect(deleteSession.mock.calls).toEqual([["old"]]);
   });
 
+  it("keeps a folder in which a project of FORGE lies", async () => {
+    mkdirSync(path.join(tmp, "chat-1", "app"), { recursive: true });
+    mkdirSync(path.join(tmp, "chat-2"));
+    const job = new TmpChatCleanup({
+      projects: () => [{ id: "p", path: tmp, exists: true, tags: [TMP_CHAT_TAG] } as unknown as Project, { id: "app", path: path.join(tmp, "chat-1", "app"), exists: true, tags: [] as string[] } as Project],
+      sessions: () => [],
+      isLive: () => false,
+      deleteSession: async () => undefined,
+      changed: () => {},
+      now: later,
+    });
+    await job.run();
+    expect(existsSync(path.join(tmp, "chat-1", "app"))).toBe(true);
+    expect(existsSync(path.join(tmp, "chat-2"))).toBe(false);
+  });
+
   it("removes old entries of the folder, keeps recent ones and dot folders", async () => {
     writeFileSync(path.join(tmp, "old.txt"), "x");
     writeFileSync(path.join(tmp, "new.txt"), "x");

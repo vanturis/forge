@@ -60,6 +60,8 @@ export function sensitivePaths(home = os.homedir(), platform: NodeJS.Platform = 
     path.join(home, ".docker", "config.json"),
     path.join(home, ".kube"),
     path.join(home, ".npmrc"),
+    path.join(home, ".netrc"),
+    path.join(home, ".pgpass"),
     path.join(home, ".git-credentials"),
     path.join(home, ".claude", ".credentials.json"),
   ];

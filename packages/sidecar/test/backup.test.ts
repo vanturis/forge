@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { BackupPart } from "@forge/protocol";
-import { BackupService } from "../src/backup/backup.js";
+import { BackupService, MAX_BACKUPS } from "../src/backup/backup.js";
 import { Db } from "../src/persistence/db.js";
 import { pathKey } from "../src/util/paths.js";
 import { tempDir } from "./helpers.js";
@@ -139,6 +139,20 @@ describe("backups", () => {
     expect(await svc.createOnStart()).not.toBeNull();
     expect(await svc.list()).toHaveLength(2);
     expect(readdirSync(path.join(t.dir, "backups"))).toHaveLength(2);
+  });
+
+  it("makes no start backup for a project that was only opened, and never pushes out one made by hand", async () => {
+    const { db, svc, t, project } = setup();
+    project("p1", "app");
+    const manual = await svc.create("manual");
+    db.sql.prepare("UPDATE projects SET last_opened_at = ? WHERE id = ?").run(new Date().toISOString(), "p1");
+    expect(await svc.createOnStart()).toBeNull();
+    const dir = path.join(t.dir, "backups");
+    for (let i = 0; i < MAX_BACKUPS + 3; i++) writeFileSync(path.join(dir, `2030-01-01T00-00-${String(i).padStart(2, "0")}-000Z-start.json`), "{}");
+    await svc.create("before-restore");
+    const names = readdirSync(dir);
+    expect(names.filter((n) => n.endsWith("-start.json"))).toHaveLength(MAX_BACKUPS);
+    expect(names).toContain(`${manual.id}.json`);
   });
 
   it("exports to a file, reads it back and rejects other files", async () => {

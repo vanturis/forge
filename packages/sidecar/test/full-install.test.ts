@@ -145,7 +145,8 @@ describe("incomplete installations", () => {
   });
 });
 
-describe("FullInstallService", () => {
+// Unpacks and starts real programs; on Windows under a full test run that exceeds the 5 s default.
+describe("FullInstallService", { timeout: 30_000 }, () => {
   function service(opts: { runtimeDir: string | null; releases?: Release[]; canDownload?: boolean; localDirs?: string[]; failDownload?: boolean; requestInstall?: () => void }) {
     const states: AppInstallState[] = [];
     const calls: string[] = [];

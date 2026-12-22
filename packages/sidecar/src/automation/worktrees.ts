@@ -1,14 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { ForgeError, type Project } from "@forge/protocol";
-import { isArtifactPath, isSensitiveFile, type GitEngine } from "../git/git.js";
+import { isArtifactPath, isSensitiveFile, pathList, PATHS_FROM_STDIN, type GitEngine } from "../git/git.js";
 import type { ProjectManager } from "../projects/project-manager.js";
 import { tr } from "../i18n/index.js";
 import { pathKey } from "../util/paths.js";
 import type { WorktreeSetup } from "./worktree-setup.js";
+
+/** Mode of an entry that points to a commit of another repository (submodule or embedded clone). */
+const GITLINK = "160000";
 
 /** Branch-safe slug from free text. */
 export function slugify(text: string, max = 40): string {
@@ -55,6 +58,8 @@ export type BranchOwner = "worktree" | "forge" | null;
  */
 export class WorktreeService {
   private setup: WorktreeSetup | null = null;
+  /** last job per repository (its common git dir), see exclusive() */
+  private readonly queues = new Map<string, Promise<unknown>>();
 
   constructor(
     private readonly git: GitEngine,
@@ -67,11 +72,34 @@ export class WorktreeService {
   }
 
   /**
+   * Runs `job` alone among the jobs of the repository of `dir`. Two agents merged at the same time
+   * leave the index of the project half written, and parallel `git config` calls get lost.
+   * Not reentrant: a job must not call exclusive() for the same repository.
+   */
+  async exclusive<T>(dir: string, job: () => Promise<T>): Promise<T> {
+    const r = await this.git.exec(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).catch(() => null);
+    const key = pathKey(r?.code === 0 && r.stdout.trim() ? r.stdout.trim() : dir);
+    const before = this.queues.get(key) ?? Promise.resolve();
+    const mine = before.then(job, job);
+    const tail = mine.catch(() => null);
+    this.queues.set(key, tail);
+    try {
+      return await mine;
+    } finally {
+      if (this.queues.get(key) === tail) this.queues.delete(key);
+    }
+  }
+
+  /**
    * `fromDir`: a new branch starts at the HEAD of this working tree (the project or one of its
    * worktrees) instead of the parent's HEAD, so an agent continues from where its starter stands.
    */
   async create(parent: Project, branch: string, opts: { fromDir?: string; withChanges?: boolean } = {}): Promise<Project> {
     if (!(await this.git.isRepo(parent.path))) throw new ForgeError("GIT_NOT_REPO", tr().core.automation.needsGitRepo);
+    return this.exclusive(parent.path, () => this.createNow(parent, branch, opts));
+  }
+
+  private async createNow(parent: Project, branch: string, opts: { fromDir?: string; withChanges?: boolean }): Promise<Project> {
     if (!(await this.git.hasCommits(parent.path))) throw new ForgeError("GIT_FAILED", tr().core.automation.needsCommit);
     const check = await this.git.exec(parent.path, ["check-ref-format", "--branch", branch]);
     if (check.code !== 0 || branch.startsWith("-")) throw new ForgeError("VALIDATION", tr().core.automation.invalidBranch(branch));
@@ -144,17 +172,23 @@ export class WorktreeService {
     const index = path.join(os.tmpdir(), `forge-index-${randomUUID()}`);
     const env = { GIT_INDEX_FILE: index };
     const top = (await this.git.exec(dir, ["rev-parse", "--show-toplevel"])).stdout.trim() || dir;
-    const git = async (args: string[]) => {
-      const r = await this.git.exec(top, args, undefined, 120_000, env);
+    const git = async (args: string[], input?: string) => {
+      const r = await this.git.exec(top, args, input, 120_000, env);
       if (r.code !== 0) throw new ForgeError("GIT_FAILED", tr().core.automation.snapshotFailed((r.stderr || r.stdout).trim() || tr().core.automation.gitStepFailed(args[0] ?? "")));
       return r.stdout;
     };
     try {
       await git(["read-tree", head]);
       await git(["add", "-A", "."]);
-      const added = (await git(["diff", "--cached", "--name-only", "--diff-filter=A", "-z", head])).split("\0").filter(Boolean);
-      const skip = added.filter((f) => isSensitiveFile(f) || isArtifactPath(f));
-      if (skip.length) await git(["rm", "--cached", "-q", "--", ...skip]);
+      // ":<old mode> <new mode> <old id> <new id> A", then the path. Another repository inside this one
+      // (an agent's worktree under .claude/worktrees, a clone) would go in as a broken submodule.
+      const raw = (await git(["diff", "--cached", "--raw", "--no-renames", "--diff-filter=A", "-z", head])).split("\0");
+      const skip: string[] = [];
+      for (let i = 0; i + 1 < raw.length; i += 2) {
+        const file = raw[i + 1]!;
+        if (raw[i]!.split(" ")[1] === GITLINK || isSensitiveFile(file) || isArtifactPath(file)) skip.push(file);
+      }
+      if (skip.length) await git(["rm", "--cached", "-q", ...PATHS_FROM_STDIN], pathList(skip));
       const tree = (await git(["write-tree"])).trim();
       const base = (await git(["rev-parse", `${head}^{tree}`])).trim();
       if (tree === base) return null;
@@ -195,6 +229,20 @@ export class WorktreeService {
     const made = await read("forgeWorktree");
     if (made !== null) return made && pathKey(made) === pathKey(worktreeRoot(worktree.path)) ? "worktree" : null;
     return (await read("forgeOriginDir")) ? "forge" : null;
+  }
+
+  /** Whether a working tree of the repository is in the middle of rebasing `branch`: its HEAD is detached then, and git lists no branch for it. */
+  async rebasing(cwd: string, branch: string): Promise<boolean> {
+    for (const c of await this.checkouts(cwd)) {
+      if (c.branch !== null || !existsSync(c.path)) continue;
+      const r = await this.git.exec(c.path, ["rev-parse", "--git-path", "rebase-merge/head-name", "--git-path", "rebase-apply/head-name"]).catch(() => null);
+      if (!r || r.code !== 0) continue;
+      for (const file of r.stdout.split("\n").map((l) => l.trim()).filter(Boolean)) {
+        const name = await readFile(path.resolve(c.path, file), "utf8").catch(() => "");
+        if (name.trim() === `refs/heads/${branch}`) return true;
+      }
+    }
+    return false;
   }
 
   /** Working trees of the repository of `cwd` (git's list, folders already gone included) with their branch. */

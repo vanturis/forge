@@ -57,6 +57,33 @@ describe("restoreTo", { timeout: 30_000 }, () => {
     expect(readFileSync(path.join(repo, "neu.txt"), "utf8")).toBe("ungetrackt\n");
   });
 
+  it("leaves a file alone that is ignored today but in the old commit", async () => {
+    writeFileSync(path.join(repo, ".env"), "ALT=1\n");
+    const old = await commitAll("mit .env");
+    await git(repo, "rm", "-q", "--cached", ".env");
+    writeFileSync(path.join(repo, ".gitignore"), ".env\n");
+    writeFileSync(path.join(repo, ".env"), "NEU=2\n");
+    const newer = await commitAll("ohne .env");
+    await engine.restoreTo(repo, old);
+    expect(readFileSync(path.join(repo, ".env"), "utf8")).toBe("NEU=2\n");
+    // The old commit knows no .gitignore, so by now .env is an ordinary new file and goes into the stash.
+    expect(await engine.restoreTo(repo, newer)).toMatchObject({ stashed: true });
+    expect(await git(repo, "show", "stash@{0}^3:.env")).toBe("NEU=2\n");
+  });
+
+  it("commits, stages and unstages more paths than fit on a command line", async () => {
+    const dir = path.join(repo, "ein-ordner-mit-langem-namen-damit-es-schnell-viel-wird");
+    mkdirSync(dir);
+    const files = Array.from({ length: 700 }, (_, i) => `ein-ordner-mit-langem-namen-damit-es-schnell-viel-wird/datei-${i}.txt`);
+    for (const f of files) writeFileSync(path.join(repo, f), "x\n");
+    await engine.stage(repo, files);
+    expect((await engine.status(repo)).files.filter((f) => f.staged)).toHaveLength(700);
+    await engine.unstage(repo, files);
+    expect((await engine.status(repo)).files.filter((f) => f.staged)).toHaveLength(0);
+    await engine.commit(repo, "viele Dateien", files, false);
+    expect((await engine.status(repo)).files).toHaveLength(0);
+  }, 30_000);
+
   it("only touches the project folder when the project is a subfolder of the repo", async () => {
     mkdirSync(path.join(repo, "web"));
     writeFileSync(path.join(repo, "web", "page.txt"), "v1\n");

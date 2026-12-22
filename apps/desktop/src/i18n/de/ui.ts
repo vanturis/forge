@@ -8,6 +8,8 @@ export const ui = {
   info: "Info",
   error: "Fehler",
   selectPlaceholder: "Auswählen",
+  olderModels: "Ältere Modelle",
+  discard: { title: "Änderungen verwerfen?", description: "Die offene Datei hat ungespeicherte Änderungen. Beim Wechsel gehen sie verloren.", confirm: "Verwerfen" },
   loading: "Lädt",
   loadingEllipsis: "Lädt …",
   loadingPreview: "Lädt Vorschau",

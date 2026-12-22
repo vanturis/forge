@@ -429,6 +429,7 @@ export const layout: typeof De = {
       defaultProfile: "Profile for new projects",
       projectDir: "Folder for new projects",
       github: "GitHub login",
+      gitIdentity: "Name and email for commits",
       claudeSetup: "Install Claude Code and log in",
       claudePath: "Path to the Claude CLI",
       idleClose: "Close idle sessions after",

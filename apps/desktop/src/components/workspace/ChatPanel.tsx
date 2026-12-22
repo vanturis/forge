@@ -10,7 +10,8 @@ import { toast } from "@/stores/toast";
 import { shownSessions, splitActive, useUi, type SplitPane } from "@/stores/ui";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorBanner } from "@/components/ui/misc";
-import { ChatColumnSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { ChatColumnSkeleton, ComposerSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { useMessageEdit } from "@/stores/message-edit";
 import { Arrivals } from "@/lib/arrivals";
 import { usePending, usePendingMessages } from "@/stores/pending-messages";
 import { useInChatWindow } from "@/lib/chat-windows";
@@ -253,6 +254,11 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
   const [jump, setJump] = useState<JumpKind | null>(null);
   const [saved] = useState(() => threadViews.get(sessionId));
   const [follow] = useState(() => new FollowState(saved?.pinned ?? true));
+  // New output must not push the prompt that is being edited out of view.
+  const editing = useMessageEdit((s) => s.target?.sessionId === sessionId);
+  useEffect(() => {
+    if (editing) follow.unpin();
+  }, [editing, follow]);
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scrollRef.current,
@@ -494,7 +500,8 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
       </div>
       {/* Outside the scroll area: the line stays right above the composer, however short the chat is. */}
       {startedAt && <WorkingIndicator startedAt={startedAt} subagents={session?.subagents} sessionId={sessionId} retry={session?.retry} thinkingTokens={session?.thinkingTokens} thinking={session?.thinking} />}
-      <Composer project={project} session={session} prefill={retryText} onPrefillConsumed={clearRetry} />
+      {/* Without the session its composer would be the one of a new session, and Enter would start one. */}
+      {session ? <Composer project={project} session={session} prefill={retryText} onPrefillConsumed={clearRetry} /> : <ComposerSkeleton />}
       <TaskThreadDialog sessionId={sessionId} projectDir={session?.cwd ?? project.path} />
     </>
   );

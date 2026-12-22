@@ -72,6 +72,27 @@ describe("RuntimeCatalog.planUsage", () => {
 
   afterEach(() => vi.useRealTimers());
 
+  it("shares one reading between callers and does not repeat a failed one at once", async () => {
+    let reads = 0;
+    const core = { db: { getSettings: () => ({ claudePath: process.execPath, stripApiKey: true }) } } as unknown as SessionCore;
+    const runtime = {
+      planUsage: async () => {
+        reads++;
+        throw new Error("offline");
+      },
+    } as unknown as ClaudeRuntime;
+    const c = new RuntimeCatalog(core, {} as ProjectManager, runtime);
+    const all = await Promise.all([c.planUsage(false), c.planUsage(false), c.planUsage(true)]);
+    expect(all.map((u) => u.error)).toEqual(["offline", "offline", "offline"]);
+    expect(reads).toBe(1);
+    await c.planUsage(false);
+    expect(reads).toBe(1);
+    await c.planUsage(true);
+    vi.setSystemTime(T0 + 61_000);
+    await c.planUsage(false);
+    expect(reads).toBe(3);
+  });
+
   it("serves the cache within a minute while no window resets", async () => {
     answers.push(usage(at(30)));
     await catalog.planUsage(false);

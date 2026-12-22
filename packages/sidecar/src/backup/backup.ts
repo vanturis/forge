@@ -74,10 +74,14 @@ function backupId(createdAt: string, reason: BackupData["reason"]): string {
   return `${createdAt.replace(/[:.]/g, "-")}-${reason}`;
 }
 
-/** Only the content: two backups with the same settings compare equal whatever their time. */
+/**
+ * Only the content: two backups with the same settings compare equal whatever their time. What FORGE
+ * itself keeps up to date about a project (last opened, technologies found) is no change.
+ */
 function contentKey(d: BackupData): string {
-  const { createdAt: _c, reason: _r, appVersion: _a, ...rest } = d;
-  return JSON.stringify(rest);
+  const { createdAt: _c, reason: _r, appVersion: _a, projects, ...rest } = d;
+  const own = projects.map(({ lastOpenedAt: _o, technologies: _t, ...p }) => p);
+  return JSON.stringify({ ...rest, projects: own });
 }
 
 /**
@@ -174,8 +178,14 @@ export class BackupService {
   }
 
   private async prune() {
-    const ids = await this.ids();
-    for (const id of ids.slice(MAX_BACKUPS)) await rm(this.file(id), { force: true });
+    // Each kind has its own limit, so the backups at every start never push out one made by hand.
+    const kept = new Map<string, number>();
+    for (const id of await this.ids()) {
+      const reason = /Z-([a-z-]+)$/.exec(id)?.[1] ?? "";
+      const n = (kept.get(reason) ?? 0) + 1;
+      kept.set(reason, n);
+      if (n > MAX_BACKUPS) await rm(this.file(id), { force: true });
+    }
   }
 
   /** Stored backup ids, newest first. */

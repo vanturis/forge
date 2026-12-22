@@ -251,7 +251,14 @@ export class SipUserAgent extends EventEmitter<UaEvents> {
   async start() {
     this.stopped = false;
     await this.resolveServer();
+    if (this.stopped) return;
     await this.openSocket();
+    // Stopped while it looked up the PBX: stop() found nothing to close or sign off yet.
+    if (this.stopped) {
+      this.sock?.close();
+      this.sock = null;
+      return;
+    }
     this.keepalive = setInterval(() => this.sendTo("\r\n\r\n", this.server.ip, this.server.port), KEEPALIVE_MS);
     await this.register();
   }

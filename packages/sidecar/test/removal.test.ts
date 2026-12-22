@@ -79,7 +79,8 @@ describe("folderDeleteBlocker", () => {
   });
 });
 
-describe("removeProject", () => {
+// Many real git processes; under a full test run on Windows that exceeds the 5 s default.
+describe("removeProject", { timeout: 30_000 }, () => {
   let t: ReturnType<typeof tempDir>;
   let db: Db;
   let deps: RemovalDeps;

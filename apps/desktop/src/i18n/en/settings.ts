@@ -6,6 +6,18 @@ export const settings: typeof De = {
   languageHint: "Language of the interface, FORGE's messages and the phone. Switching reloads FORGE's windows, running sessions keep working.",
   languageNotSaved: "Language not saved",
 
+  gitIdentity: {
+    title: "Name and email for commits",
+    description: "The author of the commits on this computer, including those by Claude and FORGE.",
+    loading: "Loading Git name and email",
+    name: "Git name",
+    namePlaceholder: "First and last name",
+    email: "Git email",
+    emailPlaceholder: "you@example.com",
+    save: "Save",
+    notSaved: "Name and email not saved",
+  },
+
   design: {
     schemeTitle: "Color scheme",
     schemeDescription: "Applies to all FORGE windows. Right-click a scheme to copy, edit or delete it.",
@@ -141,7 +153,7 @@ export const settings: typeof De = {
     restoreFromFile: "Restore from file",
     fileInfo:
       `The file contains your configuration in plain text, including API keys in MCP servers or hooks. Keep it safe like a password. The phone credentials stay encrypted and only work under your ${byPlatform({ windows: "Windows account", macos: "user account", linux: "user account" })}.`,
-    listInfo: "On start, FORGE backs up automatically if anything changed since the last backup. The last 40 are kept.",
+    listInfo: "On start, FORGE backs up automatically if anything changed since the last backup. It keeps the last 40 of these; backups made by hand count separately.",
     listTitle: "Saved backups",
     loading: "Loading backups",
     emptyTitle: "No backup yet",

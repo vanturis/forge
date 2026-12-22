@@ -93,6 +93,30 @@ describe("guard: shell rules (all profiles)", () => {
     expect(bash(cmd)).toBeNull();
   });
 
+  it.each([
+    ["git push \\\n  --force", "git-force-push"],
+    ["git push `\r\n  --force origin feature", "git-force-push"],
+    ["git reset \\\n  --hard HEAD~1", "git-reset-hard"],
+    ['git commit -m "x" && git push --force', "git-force-push"],
+    ['git commit -m "$(git push --force)"', "git-force-push"],
+    ['git push "origin" "--force"', "git-force-push"],
+    ['ssh host "git push --force"', "git-force-push"],
+    ["grep x y; git reset --hard", "git-reset-hard"],
+  ])("blocks %j although it is split or quoted", (cmd, rule) => {
+    expect(bash(cmd)).toBe(rule);
+  });
+
+  it.each([
+    'git commit -m "docs: explain git reset --hard"',
+    "git commit -am 'git push --force erklärt'",
+    "git commit -m \"$(cat <<'EOF'\ndocs: git push --force vermeiden\n\nMit \"Zitat\" und git reset --hard.\nEOF\n)\"",
+    'gh pr create --title "Warnung vor git push --force" --body "git reset --hard ist gesperrt"',
+    'grep -rn "git push --force" docs',
+    'git log --grep="git branch -D"',
+  ])("allows %j, which only names a blocked command", (cmd) => {
+    expect(bash(cmd, { ...ctx, currentBranch: "main" })).toBeNull();
+  });
+
   it("blocks plain push while on a protected branch", () => {
     expect(bash("git push", { ...ctx, currentBranch: "main" })).toBe("git-push-protected");
     expect(bash("git push", ctx)).toBeNull();
@@ -230,6 +254,10 @@ describe("guard: file tools", () => {
     expect(checkToolUse("Read", { file_path: "~/.aws/credentials" }, ctx)?.rule).toBe("sensitive-path");
     expect(checkToolUse("Grep", { path: path.join(home, ".gnupg") }, ctx)?.rule).toBe("sensitive-path");
     expect(checkToolUse("Read", { file_path: path.join(projectDir, "src", "index.ts") }, ctx)).toBeNull();
+  });
+
+  it("blocks the login files for ftp and databases for file tools", () => {
+    for (const f of [".netrc", ".pgpass"]) expect(checkToolUse("Read", { file_path: `~/${f}` }, { ...ctx, home })?.rule).toBe("sensitive-path");
   });
 
   it("confines writes to the project only when the profile says so", () => {

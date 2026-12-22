@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import * as M from "@radix-ui/react-dropdown-menu";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { POPPER_MOTION } from "@/lib/motion";
 
@@ -32,16 +33,38 @@ export function MenuEntry({ item }: { item: MenuItem }) {
   );
 }
 
-export function DropdownMenu({ trigger, items, align = "end", header }: { trigger: ReactNode; items: MenuItem[]; align?: "start" | "end"; header?: ReactNode }) {
+/** Further entries behind one line of the menu. */
+export interface SubMenu {
+  label: string;
+  items: MenuItem[];
+}
+
+function SubMenuEntry({ menu }: { menu: SubMenu }) {
+  return (
+    <M.Sub>
+      <M.SubTrigger className="flex min-h-8 cursor-default select-none items-center gap-2.5 rounded-md px-2.5 py-1.5 text-body text-fg outline-none data-[highlighted]:bg-surface-3 data-[state=open]:bg-surface-3">
+        <span className="min-w-0 flex-1 truncate">{menu.label}</span>
+        <ChevronRight className="h-3.5 w-3.5 text-muted" />
+      </M.SubTrigger>
+      <M.Portal>
+        <M.SubContent sideOffset={6} className={cn(MENU_CONTENT_CLASS, "max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto")}>
+          {menu.items.map((it, i) => (
+            <MenuEntry key={i} item={it} />
+          ))}
+        </M.SubContent>
+      </M.Portal>
+    </M.Sub>
+  );
+}
+
+export function DropdownMenu({ trigger, items, align = "end", header }: { trigger: ReactNode; items: Array<MenuItem | SubMenu>; align?: "start" | "end"; header?: ReactNode }) {
   return (
     <M.Root>
       <M.Trigger asChild>{trigger}</M.Trigger>
       <M.Portal>
         <M.Content align={align} sideOffset={4} className={MENU_CONTENT_CLASS}>
           {header && <div className="px-2.5 py-1.5 text-small text-subtle">{header}</div>}
-          {items.map((it, i) => (
-            <MenuEntry key={i} item={it} />
-          ))}
+          {items.map((it, i) => ("items" in it ? <SubMenuEntry key={i} menu={it} /> : <MenuEntry key={i} item={it} />))}
         </M.Content>
       </M.Portal>
     </M.Root>

@@ -47,6 +47,7 @@ export const automation = {
   notMergedYet: (why: string) => `Noch nicht zusammengeführt: ${why}`,
   waitSessionBusy: (target: string, files: string[]) =>
     `In ${target} arbeitet gerade eine Session, und es gibt dort nicht committete Änderungen an Dateien, die auch der Agent geändert hat (${files.join(", ") || "siehe git status"}).`,
+  waitRebase: (target: string) => `Im Projekt läuft gerade ein Rebase von ${target}. Danach versucht FORGE es erneut.`,
   waitUntracked: (files: string[]) => `Im Projekt liegen neue, nicht committete Dateien, die der Agent ebenfalls angelegt hat: ${files.join(", ")}.`,
   dryRunFailed: "Probelauf des Zusammenführens fehlgeschlagen.",
   waitClash: (files: string[]) =>

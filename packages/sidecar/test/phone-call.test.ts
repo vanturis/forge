@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { createSocket, type Socket } from "node:dgram";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ForgeError, type ApiRetry, type BackgroundTask, type MemoryScope, type PhoneState, type PlanUsage, type ServerEvent, type Settings, type SubagentProgress } from "@forge/protocol";
 import * as cfg from "../src/config/claude-config.js";
 import { encodeG711, FRAME_SAMPLES, rms, decodeG711 } from "../src/phone/audio.js";
@@ -627,6 +627,29 @@ describe("PhoneService end to end with a test PBX", () => {
   });
 
   const lastState = () => [...events].reverse().find((e) => e.event === "phone.updated")?.payload as PhoneState | undefined;
+
+  it("stays off when it was switched off while the line still started", async () => {
+    let open = () => {};
+    secrets.gate = new Promise<void>((r) => (open = r));
+    const on = svc.setEnabled(true);
+    await sleep(20);
+    await svc.setEnabled(false);
+    open();
+    await on;
+    await sleep(100);
+    expect(svc.state()).toMatchObject({ enabled: false, registration: "off" });
+    expect(pbx.inbox.some((r) => r.msg.method === "REGISTER")).toBe(false);
+  });
+
+  it("tries again by itself when there was no network at the start", async () => {
+    timing.lineRetryMs = 50;
+    const start = vi.spyOn(SipUserAgent.prototype, "start").mockRejectedValueOnce(new Error("getaddrinfo ENOTFOUND pbx"));
+    await svc.setEnabled(true);
+    expect(svc.state().registration).toBe("failed");
+    await until(() => svc.state().registration === "registered", 5000, "registered after a retry");
+    expect(start).toHaveBeenCalledTimes(2);
+    start.mockRestore();
+  });
 
   it("rejects numbers that are not allowed, talks with allowed callers and unlocks steering with the PIN", async () => {
     expect(svc.config()).toMatchObject({ hasPassword: true, hasOpenAiKey: true, hasPin: true, allowedCallers: [{ number: "+49 30 1112233", enabled: true }] });
@@ -2097,6 +2120,7 @@ describe("PhoneService end to end with a test PBX", () => {
     expect(await conv.tools.extensions("plugin", "add", { name: "docs" })).toBe("Plugin docs installiert.");
     expect(await conv.tools.extensions("plugin", "remove", { name: "docs" })).toBe("Fehler: Plugin docs ist nicht installiert.");
 
+    expect(await conv.tools.forgeSettings({ language: "de" })).toMatch(/^Gespeichert: .*Deutsch\.$/);
     expect(await conv.tools.forgeSettings({ sounds: false, defaultEffort: "high" })).toBe("Gespeichert: Töne aus, Denkaufwand high.");
     expect(db.getSettings()).toMatchObject({ sounds: false, defaultEffort: "high" });
     expect(await conv.tools.forgeSettings({ policyRule: "git-reset-hard", policyRuleOn: false })).toMatch(/^Gespeichert: Sperrliste: aus sind .*git reset hard\.$/);

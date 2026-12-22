@@ -359,6 +359,24 @@ function searchViolation(toolName: string, input: Record<string, unknown>, ctx: 
   return blocked(typeof input.path === "string" && input.path ? input.path : root);
 }
 
+/** "..." without a command substitution, or '...': text the shell hands on as it is. */
+const PLAIN_QUOTED = "(?:\"(?:[^\"\\\\$`]|\\\\[^]|\\$(?!\\())*\"|'[^']*')";
+/** git and gh take these as text: commit messages, titles, searches in the history. */
+const TEXT_OPTION = String.raw`(?<=\b(?:git|gh)\b[^;&|\n]*\s(?:-[a-z]*m|--message|--grep|--title|--body|--notes)(?:\s+|=))`;
+const TEXT_ARGUMENT = new RegExp(TEXT_OPTION + PLAIN_QUOTED, "g");
+/** `-m "$(cat <<'EOF' ... EOF)"`, the way Claude writes longer messages; quoted, so nothing in it is expanded */
+const TEXT_HEREDOC = new RegExp(TEXT_OPTION + String.raw`"\$\(cat <<-?\s*(['"])(\w+)\1\r?\n[^]*?\n\s*\2\s*\)"`, "g");
+/** What a search looks for. */
+const SEARCH_PATTERN = new RegExp(String.raw`(?<=(?:^|[;&|\n(])\s*(?:git\s+grep|grep|egrep|rg|findstr|select-string)\b[^;&|\n]*\s)` + PLAIN_QUOTED, "gi");
+
+/**
+ * The command without texts that only name a command: "docs: explain git reset --hard" in a commit
+ * message or as a search pattern does not run anything.
+ */
+function withoutTexts(command: string): string {
+  return command.replace(TEXT_HEREDOC, '""').replace(TEXT_ARGUMENT, '""').replace(SEARCH_PATTERN, '""');
+}
+
 /**
  * Hard rules that apply to every profile, including bypassPermissions.
  * Returns the first violation or null.
@@ -367,8 +385,9 @@ function shellViolation(command: string, ctx: GuardContext, home: string, on: (r
   const root = rootTargetPattern(home, ctx.platform);
   const secret = homeSecretPattern(home, ctx.platform);
   for (const line of commandLines(command)) {
+    const acting = withoutTexts(line);
     for (const r of GIT_RULES) {
-      if (on(r.rule) && r.re.test(line)) return { rule: r.rule, message: r.message() };
+      if (on(r.rule) && r.re.test(acting)) return { rule: r.rule, message: r.message() };
     }
     const del = on("rm-root") ? rootDelete(line, root) : null;
     if (del === "unix") return { rule: "rm-root", message: tr().system.policy.rmRoot };
@@ -377,7 +396,7 @@ function shellViolation(command: string, ctx: GuardContext, home: string, on: (r
     if (on("sensitive-path") && (SENSITIVE_SEGMENTS.test(line) || secret.test(line))) {
       return { rule: "sensitive-path", message: tr().system.policy.sensitivePath };
     }
-    if (on("git-push-protected") && ctx.currentBranch && PROTECTED_BRANCHES.has(ctx.currentBranch) && ANY_PUSH.test(line)) {
+    if (on("git-push-protected") && ctx.currentBranch && PROTECTED_BRANCHES.has(ctx.currentBranch) && ANY_PUSH.test(acting)) {
       return { rule: "git-push-protected", message: tr().system.policy.pushFromProtected(ctx.currentBranch) };
     }
   }
@@ -386,7 +405,8 @@ function shellViolation(command: string, ctx: GuardContext, home: string, on: (r
 
 /** The shell command of a tool call. Not only Bash and PowerShell run one: Monitor does too, and so may tools added later. */
 function shellCommand(toolName: string, input: Record<string, unknown>): string | null {
-  if (typeof input.command === "string") return input.command;
+  // A line that ends in "\" (Bash) or "`" (PowerShell) goes on in the next one: one command, not two.
+  if (typeof input.command === "string") return input.command.replace(/[\\`]\r?\n/g, " ");
   return SHELL_TOOLS.has(toolName) ? "" : null;
 }
 
@@ -420,5 +440,5 @@ export function checkToolUse(toolName: string, input: Record<string, unknown>, c
 /** True if the shell command's push needs the current branch (the only check that runs git). */
 export function needsBranch(toolName: string, input: Record<string, unknown>): boolean {
   const command = shellCommand(toolName, input);
-  return !!command && commandLines(command).some((line) => ANY_PUSH.test(line));
+  return !!command && commandLines(command).some((line) => ANY_PUSH.test(withoutTexts(line)));
 }

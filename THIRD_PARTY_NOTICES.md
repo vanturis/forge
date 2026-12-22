@@ -7,10 +7,11 @@ FORGE contains the following npm packages: in the sidecar (`sidecar.mjs`) and in
 
 | Package | Version | License | Part | Copyright |
 |---|---|---|---|---|
-| @anthropic-ai/claude-agent-sdk | 0.3.337 | SEE LICENSE IN README.md | Sidecar | © Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance. |
-| @babel/runtime | 7.29.10 | MIT | Interface | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
+| @anthropic-ai/claude-agent-sdk | 0.3.355 | SEE LICENSE IN README.md | Sidecar | © Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance. |
+| @babel/runtime | 7.29.19 | MIT | Interface | Copyright (c) 2014-present Sebastian McKenzie and other contributors |
 | @codemirror/autocomplete | 6.20.3 | MIT | Interface | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | @codemirror/commands | 6.11.1 | MIT | Interface | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| @codemirror/commands | 6.11.2 | MIT | Interface | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | @codemirror/lang-angular | 0.1.4 | MIT | Interface | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | @codemirror/lang-cpp | 6.0.3 | MIT | Interface | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | @codemirror/lang-css | 6.3.1 | MIT | Interface | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
@@ -41,6 +42,7 @@ FORGE contains the following npm packages: in the sidecar (`sidecar.mjs`) and in
 | @codemirror/streamparser | 6.0.0 | MIT | Interface | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | @codemirror/theme-one-dark | 6.1.3 | MIT | Interface | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | @codemirror/view | 6.43.14 | MIT | Interface | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| @codemirror/view | 6.44.3 | MIT | Interface | Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | @floating-ui/core | 1.8.0 | MIT | Interface | Copyright (c) 2021-present Floating UI contributors; COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER |
 | @floating-ui/dom | 1.8.0 | MIT | Interface | Copyright (c) 2021-present Floating UI contributors; COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER |
 | @floating-ui/react-dom | 2.1.9 | MIT | Interface | Copyright (c) 2021-present Floating UI contributors; COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER |
@@ -48,6 +50,7 @@ FORGE contains the following npm packages: in the sidecar (`sidecar.mjs`) and in
 | @fontsource-variable/geist | 5.3.0 | OFL-1.1 | Interface | Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font) Geist-Italic[wght].ttf: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font); copyright statement(s).; Copyright Holder. This restriction only applies to the primary font name as; Copyright Holder(s) and the Author(s) or with their explicit written; COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, |
 | @fontsource-variable/geist-mono | 5.3.0 | OFL-1.1 | Interface | Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git) GeistMono-Italic[wght].ttf: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git); copyright statement(s).; Copyright Holder. This restriction only applies to the primary font name as; Copyright Holder(s) and the Author(s) or with their explicit written; COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, |
 | @lezer/common | 1.5.3 | MIT | Interface | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| @lezer/common | 1.5.7 | MIT | Interface | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | @lezer/cpp | 1.1.6 | MIT | Interface | Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | @lezer/css | 1.3.9 | MIT | Interface | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | @lezer/go | 1.0.1 | MIT | Interface | Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
@@ -243,6 +246,7 @@ FORGE contains the following npm packages: in the sidecar (`sidecar.mjs`) and in
 | stringify-entities | 4.0.4 | MIT | Interface | Copyright (c) 2015 Titus Wormer <mailto:tituswormer@gmail.com> |
 | strip-ansi | 6.0.1 | MIT | Interface | Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com) |
 | style-mod | 4.1.4 | MIT | Interface | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| style-mod | 4.1.5 | MIT | Interface | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
 | style-to-js | 1.1.21 | MIT | Interface | Copyright (c) 2020 Menglin "Mark" Xu <mark@remarkablemark.org> |
 | style-to-object | 1.0.14 | MIT | Interface | Copyright (c) 2017 Menglin "Mark" Xu <mark@remarkablemark.org> |
 | tailwind-merge | 3.7.0 | MIT | Interface | Copyright (c) 2021 Dany Castillo |
@@ -265,13 +269,13 @@ FORGE contains the following npm packages: in the sidecar (`sidecar.mjs`) and in
 | y18n | 4.0.3 | ISC | Interface | Copyright (c) 2015, Contributors |
 | yargs | 15.4.1 | MIT | Interface | Copyright 2010 James Halliday (mail@substack.net); Modified work Copyright 2014 Contributors (ben@npmjs.com) |
 | yargs-parser | 18.1.3 | ISC | Interface | Copyright (c) 2016, Contributors |
-| zod | 4.6.5 | MIT | Sidecar, Interface | Copyright (c) 2025 Colin McDonnell |
+| zod | 4.6.7 | MIT | Sidecar, Interface | Copyright (c) 2025 Colin McDonnell |
 | zustand | 5.0.15 | MIT | Interface | Copyright (c) 2019 Paul Henschel |
 | zwitch | 2.0.4 | MIT | Interface | Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com> |
 
 ## License texts
 
-### @anthropic-ai/claude-agent-sdk 0.3.337
+### @anthropic-ai/claude-agent-sdk 0.3.355
 
 License: SEE LICENSE IN README.md
 Source: https://github.com/anthropics/claude-agent-sdk-typescript
@@ -282,7 +286,7 @@ Source: https://github.com/anthropics/claude-agent-sdk-typescript
 © Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
 ```
 
-### @babel/runtime 7.29.10
+### @babel/runtime 7.29.19
 
 License: MIT
 Source: https://babel.dev/docs/en/next/babel-runtime
@@ -346,6 +350,37 @@ THE SOFTWARE.
 ```
 
 ### @codemirror/commands 6.11.1
+
+License: MIT
+Source: https://code.haverbeke.berlin/codemirror/commands.git
+
+`LICENSE`:
+
+```text
+MIT License
+
+Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
+### @codemirror/commands 6.11.2
 
 License: MIT
 Source: https://code.haverbeke.berlin/codemirror/commands.git
@@ -1306,6 +1341,37 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
+### @codemirror/view 6.44.3
+
+License: MIT
+Source: https://code.haverbeke.berlin/codemirror/view.git
+
+`LICENSE`:
+
+```text
+MIT License
+
+Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
 ### @floating-ui/core 1.8.0
 
 License: MIT
@@ -1633,6 +1699,37 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
 ### @lezer/common 1.5.3
+
+License: MIT
+Source: https://code.haverbeke.berlin/lezer/common.git
+
+`LICENSE`:
+
+```text
+MIT License
+
+Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
+### @lezer/common 1.5.7
 
 License: MIT
 Source: https://code.haverbeke.berlin/lezer/common.git
@@ -7803,6 +7900,35 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
+### style-mod 4.1.5
+
+License: MIT
+Source: https://code.haverbeke.berlin/marijn/style-mod
+
+`LICENSE`:
+
+```text
+Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
 ### style-to-js 1.1.21
 
 License: MIT
@@ -8448,7 +8574,7 @@ WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
 ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### zod 4.6.5
+### zod 4.6.7
 
 License: MIT
 Source: https://zod.dev

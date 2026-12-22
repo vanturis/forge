@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Save, Trash2 } from "lucide-react";
 import type { ConfigDoc } from "@forge/protocol";
@@ -14,13 +14,17 @@ import { t } from "@/i18n";
 
 const m = t.extensions.docEditor;
 
-export function DocEditor({ doc, projectId, onDelete }: { doc: ConfigDoc; projectId?: string; onDelete: () => void }) {
+export function DocEditor({ doc, projectId, onDelete, onDirty }: { doc: ConfigDoc; projectId?: string; onDelete: () => void; onDirty?: (dirty: boolean) => void }) {
   const q = useQuery({
     queryKey: ["doc", doc.kind, doc.scope, doc.name, projectId],
     queryFn: () => call("config.docRead", { kind: doc.kind, scope: doc.scope, name: doc.name, projectId }),
   });
   const [saving, setSaving] = useState(false);
   const { draft, setDraft, dirty, externalChange, expectedVersion, reload, keepEditing } = useFileDraft(q.data?.content, q.data?.mtimeMs);
+  useEffect(() => {
+    onDirty?.(dirty);
+    return () => onDirty?.(false);
+  }, [dirty, onDirty]);
   const save = useCallback(async () => {
     if (draft === null || externalChange) return;
     setSaving(true);

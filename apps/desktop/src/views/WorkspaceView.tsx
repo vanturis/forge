@@ -196,7 +196,7 @@ function RightPanel({ projectId, leaving = false }: { projectId: string; leaving
         />
       </div>
       <div key={tab} className="min-h-0 flex-1 animate-view-in">
-        {tab === "files" ? <FileTree project={project} /> : tab === "git" ? <GitPanel project={project} compact /> : <ActivityFeed projectId={projectId} projectDir={project.path} />}
+        {tab === "files" ? <FileTree project={project} /> : tab === "git" ? <GitPanel key={project.id} project={project} compact /> : <ActivityFeed projectId={projectId} projectDir={project.path} />}
       </div>
     </aside>
   );

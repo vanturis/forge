@@ -12,6 +12,7 @@ import { ErrorBanner } from "@/components/ui/misc";
 import { Select } from "@/components/ui/select";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { parseEnvLines, parseHeaderLines } from "./env";
+import { joinArgs, splitArgs } from "./mcp-args";
 import { authForm, authPayload, authProblem, EMPTY_AUTH, mcpScopeOptions, type McpAuthForm, type McpAuthKind } from "./mcp";
 import { t } from "@/i18n";
 
@@ -73,7 +74,7 @@ export function McpServerDialog({
     setName(cfg.name);
     setTransport(cfg.transport);
     setTarget(cfg.target);
-    setArgs(cfg.args.join(" "));
+    setArgs(joinArgs(cfg.args));
     setEnv(
       Object.entries(cfg.env)
         .map(([k, v]) => `${k}=${v}`)
@@ -108,7 +109,7 @@ export function McpServerDialog({
         scope,
         transport,
         target,
-        args: !remote && args.trim() ? args.trim().split(/\s+/) : [],
+        args: remote ? [] : splitArgs(args),
         env: parsedEnv.env,
         headers,
         oauth,

@@ -78,7 +78,11 @@ async fn install_update(app: tauri::AppHandle, path: String) -> Result<(), Strin
     tauri::async_runtime::spawn_blocking(move || {
         app.state::<Terminals>().shutdown();
         app.state::<Sidecar>().shutdown();
-        update::launch(plan)?;
+        if let Err(e) = update::launch(plan) {
+            // Installer or script blocked (antivirus, quarantine): FORGE goes on, and needs its sidecar for that.
+            let _ = app.state::<Sidecar>().start(&app);
+            return Err(e);
+        }
         app.exit(0);
         Ok(())
     })

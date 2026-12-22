@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { Fragment, useRef, type ReactNode } from "react";
 import * as S from "@radix-ui/react-select";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,8 @@ export interface SelectOption<T extends string> {
   disabled?: boolean;
   /** shown before the label, in the list and in the closed field */
   icon?: ReactNode;
+  /** heading above the first option that names it; options of one section stand together */
+  section?: string;
 }
 
 interface SelectProps<T extends string> {
@@ -60,9 +62,14 @@ export function Select<T extends string>({ value, onChange, options, placeholder
       <S.Portal>
         <S.Content position="popper" sideOffset={4} className={cn("z-50 max-h-80 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-border bg-surface-2 shadow-xl", POPPER_MOTION)}>
           <S.Viewport className="p-1.5">
-            {options.map((o) => (
+            {options.map((o, i) => (
+              <Fragment key={o.value}>
+              {o.section && o.section !== options[i - 1]?.section && (
+                <div className="mt-1 rule-t px-2.5 pb-1 pt-2 text-caption text-subtle" role="presentation">
+                  {o.section}
+                </div>
+              )}
               <S.Item
-                key={o.value}
                 value={o.value}
                 disabled={o.disabled}
                 className="relative flex min-h-8 cursor-default select-none flex-col justify-center rounded-md py-1.5 pl-8 pr-3 text-body text-fg outline-none data-[disabled]:opacity-40 data-[highlighted]:bg-surface-3"
@@ -82,6 +89,7 @@ export function Select<T extends string>({ value, onChange, options, placeholder
                 </S.ItemText>
                 {o.description && <span className="text-small text-muted">{o.description}</span>}
               </S.Item>
+              </Fragment>
             ))}
           </S.Viewport>
         </S.Content>

@@ -168,7 +168,7 @@ export const git = {
     failed: (label: string) => `${label} fehlgeschlagen`,
     loadingSync: "Lädt Abgleich",
     publishOnGitHub: "Auf GitHub veröffentlichen",
-    signInFirst: "Erst unter Einstellungen → Allgemein bei GitHub anmelden",
+    signInFirst: "Erst unter Einstellungen → GitHub anmelden",
     fetch: "Abrufen",
     fetched: "Remote abgerufen",
     fetchTitle: (upstream: string | null) => `Abrufen (fetch)${upstream ? ` von ${upstream}` : ""}`,

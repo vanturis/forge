@@ -73,7 +73,7 @@ export const projects: typeof De = {
     as: (path) => `as ${path}`,
     signInBefore: "Sign in to GitHub under ",
     signInAfter: " first.",
-    settingsLink: "Settings → General",
+    settingsLink: "Settings → GitHub",
     folderPlaceholder: byPlatform({ windows: "C:\\Users\\…\\Projects", macos: "/Users/…/Projects", linux: "/home/…/Projects" }),
     folderDialogFailed: "Folder dialog failed",
     pick: "Choose",

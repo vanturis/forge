@@ -90,7 +90,8 @@ export function BottomPanel({ project }: { project: Project }) {
             <TerminalView tab={t} />
           </div>
         ))}
-        {!activeTerminal && active !== "dev" && (
+        {/* Folded it would render every streamed token for nobody. */}
+        {open && !activeTerminal && active !== "dev" && (
           <div className="absolute inset-0">
             <OutputPanel projectId={project.id} embedded />
           </div>

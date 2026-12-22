@@ -190,6 +190,9 @@ export class LiveCallController implements CallHandler {
     this.bufferedSamples = 0;
   }
 
+  /** function calls running right now; the call does not count as idle then */
+  private toolsRunning = 0;
+
   private async runTools(calls: FunctionCall[]) {
     this.flushCaller();
     this.touch();
@@ -200,8 +203,10 @@ export class LiveCallController implements CallHandler {
         this.startGrace();
       },
     };
-    const results = await Promise.all(calls.map(async (c) => ({ id: c.id, name: c.name, result: await runPhoneTool(c.name, c.args, this.d.tools, ctx) })));
+    this.toolsRunning++;
+    const results = await Promise.all(calls.map(async (c) => ({ id: c.id, name: c.name, result: await runPhoneTool(c.name, c.args, this.d.tools, ctx) }))).finally(() => this.toolsRunning--);
     if (this.ended) return;
+    this.touch();
     this.live?.sendToolResponses(results.filter((r) => !this.cancelled.has(r.id)));
     // Withdrawn while it ran (the caller interrupted): it ran anyway, and the model must not believe otherwise.
     for (const r of results.filter((x) => this.cancelled.has(x.id))) {
@@ -263,7 +268,8 @@ export class LiveCallController implements CallHandler {
   private touch() {
     if (!this.begun || this.ended) return;
     if (this.idleTimer) clearTimeout(this.idleTimer);
-    this.idleTimer = setTimeout(() => this.farewell(tr().phone.call.idle), this.d.timing?.idleMs ?? IDLE_HANGUP_MS);
+    // Cloning a repository or the first start of the test database can take minutes; the caller waits.
+    this.idleTimer = setTimeout(() => (this.toolsRunning > 0 ? this.touch() : this.farewell(tr().phone.call.idle)), this.d.timing?.idleMs ?? IDLE_HANGUP_MS);
   }
 
   private flushCaller() {

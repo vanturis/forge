@@ -512,6 +512,8 @@ export class AgentSdkRuntime implements ClaudeRuntime {
         settingSources: ["user", "project", "local"],
         pathToClaudeCodeExecutable: opts.claudePath,
         canUseTool,
+        // Auto mode's check is not available (network, model): the user decides on a card instead of a plain refusal.
+        ...(opts.denyPrompts ? {} : { askWhenAutoModeCannotCheck: true }),
         ...(opts.promptSuggestions ? { promptSuggestions: true } : {}),
         ...(opts.idleCompaction === false || opts.confineFiles || opts.denyPrompts || opts.fastMode || opts.fullContextWindow || opts.autoMemory === false
           ? {
@@ -596,6 +598,8 @@ export class AgentSdkRuntime implements ClaudeRuntime {
           filesChanged: r.filesChanged ?? [],
           insertions: r.insertions ?? 0,
           deletions: r.deletions ?? 0,
+          // A real run counts both kinds in skippedLinks, a dry run knows only the missing backups.
+          ...((r.skippedLinks ?? r.skippedForFailedBackup ?? 0) > 0 ? { skipped: r.skippedLinks ?? r.skippedForFailedBackup } : {}),
         };
       },
       supportedCommands: async () => (await q.supportedCommands()).map(toCommand),

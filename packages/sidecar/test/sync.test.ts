@@ -690,7 +690,8 @@ describe("setup flag for existing installations", () => {
     const migration = MIGRATIONS.find((m) => m.includes("'setupDone'"))!;
     fresh.sql.exec(migration);
     expect(fresh.getSettings().setupDone).toBe(false);
-    fresh.setKnownModels(["opus"]);
+    // As the versions from before this migration stored it.
+    fresh.sql.prepare("INSERT INTO settings(key, value) VALUES('knownModels', ?)").run(JSON.stringify(["opus"]));
     fresh.sql.exec(migration);
     expect(fresh.getSettings().setupDone).toBe(false);
     fresh.updateSettings({ sounds: false });

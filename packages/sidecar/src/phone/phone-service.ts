@@ -254,8 +254,12 @@ export interface PhoneDeps {
     controller?: CallControllerDeps["timing"];
     live?: LiveControllerDeps["timing"];
     callbackTickMs?: number;
+    lineRetryMs?: number;
   };
 }
+
+/** A line that could not start (no network yet after a boot, VPN down) is tried again after this. */
+const LINE_RETRY_MS = 60_000;
 
 /** Before a call: how it will be talked through. */
 type Speech = { engine: "claude"; voice: VoiceProvider } | { engine: "gemini-live"; apiKey: string };
@@ -876,9 +880,16 @@ export class PhoneService {
     return r;
   }
 
+  /** counts connects and disconnects: a connect that was overtaken while it waited gives up */
+  private lineEpoch = 0;
+  private lineRetry: ReturnType<typeof setTimeout> | null = null;
+
   private async connect() {
-    await this.disconnect();
+    const epoch = ++this.lineEpoch;
+    await this.stopLine();
     const password = await this.d.secrets.get(SECRET_PASSWORD);
+    // Switched off, or connected with newer settings, while the password was read.
+    if (epoch !== this.lineEpoch) return;
     if (!password) throw new Error(tr().phone.line.missingSipPassword);
     const ua = this.f.ua({
       server: this.cfg.server,
@@ -901,16 +912,39 @@ export class PhoneService {
     this.registration = "registering";
     this.message = null;
     this.emitState();
-    await ua.start();
+    try {
+      await ua.start();
+    } catch (e) {
+      if (epoch !== this.lineEpoch) return;
+      // The user agent repeats a refused registration itself, but it never got that far here.
+      this.lineRetry = setTimeout(() => void this.retryLine(epoch), this.d.timing?.lineRetryMs ?? LINE_RETRY_MS);
+      this.lineRetry.unref?.();
+      throw e;
+    }
+  }
+
+  private async retryLine(epoch: number) {
+    if (epoch !== this.lineEpoch || !this.cfg.enabled) return;
+    await this.startDesk().catch(() => {});
+    if (epoch === this.lineEpoch) await this.reconnect();
   }
 
   private async disconnect() {
+    this.lineEpoch++;
+    await this.stopLine();
+  }
+
+  private async stopLine() {
     this.pendingReconnect = false;
+    if (this.lineRetry) clearTimeout(this.lineRetry);
+    this.lineRetry = null;
     for (const t of this.notifyTimers.values()) clearTimeout(t);
     this.notifyTimers.clear();
     const ua = this.ua;
     this.ua = null;
     if (ua) await ua.stop().catch(() => {});
+    // A newer connect set up its own line while this one signed off.
+    if (this.ua) return;
     this.registration = "off";
     this.message = null;
     this.emitState();
@@ -1589,10 +1623,10 @@ export class PhoneService {
      * A project by name. Worktrees (agents) are named "<project> · <branch>"; one only counts when the
      * caller names its branch part, so "shop" means the project and not every agent of it.
      */
-    const findProject = (name: string) => {
+    const findProject = (name: string, withMissing = false) => {
       const m = tr().phone.common;
       const q = name.trim().toLowerCase();
-      const all = this.d.projects.all().filter((p) => p.exists);
+      const all = this.d.projects.all().filter((p) => p.exists || withMissing);
       const roots = all.filter((p) => !p.parentId);
       // Before the PIN no project names: like session titles they can be confidential.
       const known = () => (locked() ? "" : m.known(roots.map((x) => x.name).join(", ")));
@@ -1614,12 +1648,15 @@ export class PhoneService {
       if (hits.length > 1) throw new Error(m.manyProjects(name, locked() ? null : hits.map((x) => x.name).join(", ")));
       throw new Error(m.noProject(name, known()));
     };
-    /** The project of a session (also an agent's worktree) when one is named, else the project by name. */
-    const target = (projectName: string, o?: { session?: string }) => {
-      if (!o?.session?.trim()) return findProject(projectName);
+    /**
+     * The project of a session (also an agent's worktree) when one is named, else the project by name.
+     * `withMissing`: also one whose folder is gone, for what is done about just that.
+     */
+    const target = (projectName: string, o?: { session?: string }, withMissing = false) => {
+      if (!o?.session?.trim()) return findProject(projectName, withMissing);
       const s = resolve(o.session);
       const p = this.d.projects.get(s.projectId);
-      if (!p.exists) throw new Error(tr().phone.common.folderGone(refFor(s.id)));
+      if (!p.exists && !withMissing) throw new Error(tr().phone.common.folderGone(refFor(s.id)));
       return p;
     };
     const minutesSince = (iso: string) => {
@@ -2743,7 +2780,7 @@ export class PhoneService {
             await call("projects.hideFolder", { path: f.path, hidden: action === "hide_folder" });
             return action === "hide_folder" ? pj.folderHidden(asData(f.name)) : pj.folderShown(asData(f.name));
           }
-          const p = target(projectName, o);
+          const p = target(projectName, o, action === "relocate" || action === "remove" || action === "info");
           if (action === "relocate") {
             let dir = o?.path?.trim();
             if (!dir) {
@@ -3212,6 +3249,10 @@ export class PhoneService {
             update.updateChannel = patch.updateChannel;
             changed.push("updateChannel");
           }
+          if (patch.language) {
+            update.language = patch.language;
+            changed.push("language");
+          }
           if (patch.defaultProfile) {
             update.defaultProfile = patch.defaultProfile;
             changed.push("defaultProfile");
@@ -3239,7 +3280,7 @@ export class PhoneService {
             update.disabledPolicyRules = patch.policyRuleOn ? off : [...off, rule];
             changed.push("policyRule");
           }
-          if (!changed.length) return `${(["defaultModel", "defaultEffort", "defaultProfile", "defaultProjectDir", ...flags, "updateChannel", "subagentEffort", "idleCloseMinutes", "bashBackgroundMinutes", "longSessionTokens", "alwaysOnTop", "colorScheme", "transparency", "policyRule"] as const).map((k) => settingText(cur, k)).join(", ")}.`;
+          if (!changed.length) return `${(["defaultModel", "defaultEffort", "defaultProfile", "defaultProjectDir", ...flags, "updateChannel", "subagentEffort", "idleCloseMinutes", "bashBackgroundMinutes", "longSessionTokens", "language", "alwaysOnTop", "colorScheme", "transparency", "policyRule"] as const).map((k) => settingText(cur, k)).join(", ")}.`;
           const next = await call("settings.update", update);
           return tr().phone.settings.saved(changed.map((k) => settingText(next, k)).join(", "));
         }),
@@ -3500,7 +3541,7 @@ export class PhoneService {
             const words = [...new Set(question.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [])].slice(0, ASK_WORDS);
             for (const w of words) {
               // Word by word: a spoken question rarely has all its words in one place. A word found in many sessions says little.
-              const ids = new Set(db.searchEvents(w, 100, { projectId: p?.id }).map((h) => h.sessionId));
+              const ids = new Set(db.recentSessionsWith(w, 100, p?.id));
               for (const id of ids) add(id, 1 / ids.size);
               for (const s of candidates) add(s.id, nameScore(w, s.title ?? ""));
             }

@@ -6,6 +6,7 @@ import { call, keys, useGitStatus } from "@/lib/queries";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
+import { cardKey, useCardState } from "@/stores/card-state";
 import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
@@ -49,7 +50,8 @@ export function GitPanel({
   const focusPath = embedded ? (outerFocus ?? null) : ownFocus;
   const setFocusPath = onFocus ?? setOwnFocus;
   const focus = focusPath ? (files.find((f) => f.path === focusPath) ?? null) : null;
-  const [message, setMessage] = useState("");
+  // Kept per project, also while another project is shown.
+  const [message, setMessage] = useCardState(cardKey(project.id, "git", "message"), "");
   const [review, setReview] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [flagged, setFlagged] = useState<Array<{ path: string; reason: string }> | null>(null);

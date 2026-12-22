@@ -723,6 +723,23 @@ describe("SessionService", () => {
     expect(() => svc.respondApproval(s.id, "r1", "allow", "once")).toThrow(/nicht mehr offen/);
   });
 
+  it("keeps an approval of a background subagent open beyond the end of the turn", async () => {
+    const s = await svc.start({ projectId, prompt: "x" });
+    const ask = (requestId: string) =>
+      rt.sinks[0]!.onApproval({ requestId, toolUseId: requestId, toolName: "Bash", input: { command: "ls" }, title: "Run ls", description: null, reason: null, suppressAlwaysAllow: false }, new AbortController().signal);
+    const first = ask("r1");
+    success(rt.sinks[0]!);
+    expect(svc.get(s.id).status).toBe("waiting_approval");
+    svc.respondApproval(s.id, "r1", "allow", "once");
+    await expect(first).resolves.toMatchObject({ behavior: "allow" });
+    expect(svc.get(s.id).status).toBe("idle");
+    // Stop also answers an approval that no turn waits for.
+    const second = ask("r2");
+    await svc.stop(s.id);
+    await expect(second).resolves.toMatchObject({ behavior: "deny" });
+    expect(svc.get(s.id).status).toBe("idle");
+  });
+
   it("lets Claude manage projects; removing one asks the user even in Autonomous", async () => {
     mkdirSync(path.join(t.dir, "alt"), { recursive: true });
     const other = await projects.import(path.join(t.dir, "alt"));
@@ -2270,6 +2287,21 @@ describe("messages too large for one turn", () => {
     expect(svc.get(s.id).status).toBe("idle");
   });
 
+  it("does not send the old message again when the process ended before /compact was through", async () => {
+    const s = await svc.start({ projectId, prompt: "erste Aufgabe" });
+    success(rt.sinks[0]!);
+    await svc.drain();
+    await svc.send(s.id, "große Aufgabe");
+    tooLong(rt.sinks[0]!);
+    await svc.drain();
+    db.updateSession(s.id, { claudeSessionId: "d69118dc-ef0c-4925-9945-3091ab75cb15" });
+    svc.close(s.id);
+    await svc.send(s.id, "etwas anderes");
+    success(rt.sinks.at(-1)!);
+    await svc.drain();
+    expect(rt.sent.filter((t) => t === "große Aufgabe")).toHaveLength(1);
+  });
+
   it("leaves other failed turns alone", async () => {
     const s = await svc.start({ projectId, prompt: "x" });
     rt.sinks[0]!.onMessage({ type: "result", subtype: "error_during_execution", is_error: true, errors: ["API Error: 500"] });
@@ -2546,6 +2578,52 @@ describe("auto-test runs only when needed", () => {
     await turn(s.id, "Danke", () => {});
     expect(runs(s.id)).toBe(3);
     expect(db.listEvents(s.id).filter((e) => e.body.type === "check.result").at(-1)?.body).toMatchObject({ ok: true });
+  }, 30_000);
+
+  const filesOf = async (repo: string, commit = "HEAD") => (await git(repo, "show", "--format=", "--name-only", commit)).trim().split("\n").sort();
+
+  it("commits the files of a turn with red tests together with the fix", async () => {
+    const repo = await repoWith(["auto-test", "auto-commit"], RED);
+    writeFileSync(path.join(repo, "fremd.ts"), "// vom Nutzer\n");
+    const s = await svc.start({ projectId, prompt: "x" });
+    await svc.drain();
+    writeFileSync(path.join(repo, "feature.ts"), "export {};\n");
+    success(rt.sinks[0]!);
+    await svc.drain();
+    projects.update(projectId, { testCommand: GREEN });
+    await turn(s.id, "Repariere die Tests", () => writeFileSync(path.join(repo, "ok.txt"), "ok\n"));
+    expect(await filesOf(repo)).toEqual(["feature.ts", "ok.txt"]);
+    expect(await git(repo, "status", "--porcelain")).toContain("?? fremd.ts");
+  }, 30_000);
+
+  it("commits the files of a stopped turn once the session went on", async () => {
+    const repo = await repoWith(["auto-commit"], GREEN);
+    const s = await svc.start({ projectId, prompt: "x" });
+    await svc.drain();
+    writeFileSync(path.join(repo, "feature.ts"), "export {};\n");
+    await svc.stop(s.id);
+    rt.sinks[0]!.onMessage({ type: "result", subtype: "error_during_execution", is_error: true, errors: ["stopped"] });
+    await turn(s.id, "mach weiter", () => writeFileSync(path.join(repo, "other.ts"), 'import "./feature";\n'));
+    expect(await filesOf(repo)).toEqual(["feature.ts", "other.ts"]);
+  }, 30_000);
+
+  it("takes a held message back when Stop comes while it is being delivered", async () => {
+    await repoWith(["auto-test", "auto-commit"], GREEN);
+    const s = await svc.start({ projectId, prompt: "x" });
+    await svc.drain();
+    success(rt.sinks[0]!);
+    await svc.send(s.id, "danach");
+    // The delivery reads git status once more after the follow-up work; Stop falls into that moment.
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const { automation } = svc as unknown as { automation: { captureBaseline(id: string, cwd: string): Promise<void> } };
+    const reading = vi.spyOn(automation, "captureBaseline").mockImplementation(() => gate);
+    await vi.waitFor(() => expect(reading).toHaveBeenCalled(), 10_000);
+    await svc.stop(s.id);
+    release();
+    await svc.drain();
+    expect(rt.sent).not.toContain("danach");
+    expect(svc.get(s.id).status).toBe("idle");
   }, 30_000);
 
   it("tells Claude to test selectively and that FORGE tests at the end", async () => {

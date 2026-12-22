@@ -15,7 +15,10 @@ import { t } from "@/i18n";
 
 const td = t.settings.design;
 
-type Save = (patch: Partial<Settings>) => Promise<void>;
+/** false when saving failed (the caller has shown the error) */
+type Save = (patch: Partial<Settings>) => Promise<boolean>;
+/** CustomScheme.name in the protocol */
+const MAX_NAME = 40;
 
 /** What the editor works on: a new scheme (from a template) or one of the user's own. */
 interface Draft {
@@ -39,7 +42,7 @@ export function DesignSettings({ s, save }: { s: Settings; save: Save }) {
   const transparent = useTransparencySupported();
   const full = s.customSchemes.length >= MAX_CUSTOM_SCHEMES;
 
-  const copyOf = (scheme: ColorScheme): Draft => ({ id: null, name: scheme.custom || scheme.id !== DEFAULT_SCHEME_ID ? td.editor.copyName(scheme.name) : "", colors: { ...scheme.colors } });
+  const copyOf = (scheme: ColorScheme): Draft => ({ id: null, name: scheme.custom || scheme.id !== DEFAULT_SCHEME_ID ? td.editor.copyName(scheme.name.slice(0, MAX_NAME - td.editor.copyName("").length)) : "", colors: { ...scheme.colors } });
 
   // The palette asks for the editor ("Eigenes Farbschema anlegen").
   useEffect(() => {
@@ -53,8 +56,7 @@ export function DesignSettings({ s, save }: { s: Settings; save: Save }) {
     const id = d.id ?? newId();
     const scheme: CustomScheme = { id, name: d.name.trim(), colors: d.colors };
     const customSchemes = d.id ? s.customSchemes.map((x) => (x.id === d.id ? scheme : x)) : [...s.customSchemes, scheme];
-    await save({ customSchemes, colorScheme: id });
-    setDraft(null);
+    if (await save({ customSchemes, colorScheme: id })) setDraft(null);
   };
 
   return (

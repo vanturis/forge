@@ -1,6 +1,6 @@
 import type { EffortLevel, ModelInfo } from "@forge/protocol";
 import type { SelectOption } from "@/components/ui/select";
-import { EFFORT_LEVELS } from "@/lib/models";
+import { EFFORT_LEVELS, modelChoices } from "@/lib/models";
 
 /** Select value for "no own choice" (Claude Code default or the inherited setting); stored as null. */
 export const NO_CHOICE = "__default";
@@ -17,9 +17,7 @@ export function toChoice(v: string | null | undefined): string {
 export function modelOptions(models: ModelInfo[], noChoiceLabel: string, { descriptions = true }: { descriptions?: boolean } = {}): SelectOption<string>[] {
   return [
     { value: NO_CHOICE, label: noChoiceLabel },
-    ...models
-      .filter((m) => m.value !== "default")
-      .map((m) => ({ value: m.value, label: m.displayName || m.value, description: descriptions ? m.description : undefined })),
+    ...modelChoices(models).map((m) => ({ ...m, description: descriptions ? m.description : undefined })),
   ];
 }
 

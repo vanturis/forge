@@ -923,14 +923,17 @@ export class Db {
     return this.getSettings();
   }
 
-  /** Model values Claude Code offered so far; null before the first look. Not a setting, so not in getSettings. */
+  /**
+   * Models Claude Code offered so far, by their full name (claude-opus-5-6); null before the first look.
+   * Not a setting, so not in getSettings. ('knownModels' of earlier versions held the values of the list.)
+   */
   getKnownModels(): string[] | null {
-    const r = this.stmt("SELECT value FROM settings WHERE key = 'knownModels'").get() as { value: string } | undefined;
+    const r = this.stmt("SELECT value FROM settings WHERE key = 'knownModelIds'").get() as { value: string } | undefined;
     return r ? (JSON.parse(r.value) as string[]) : null;
   }
 
   setKnownModels(values: string[]) {
-    this.stmt("INSERT INTO settings(key, value) VALUES('knownModels', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(values));
+    this.stmt("INSERT INTO settings(key, value) VALUES('knownModelIds', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(values));
   }
 
   /** When the stored claude.ai sign-in ends (ISO), as the CLI last reported it; null when it never did. Not a setting. */
@@ -955,19 +958,30 @@ export class Db {
     this.stmt("INSERT INTO settings(key, value) VALUES('templateLearning', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(state));
   }
 
-  /** The newest user messages of all sessions with their session's project, newest first. */
+  /**
+   * The newest user messages of all sessions with their session's project, newest first. Walks the
+   * events back from the last one (rowids grow with time) and stops at the limit: there is no index on
+   * type, and reading the whole table takes minutes on a large history.
+   */
   recentUserMessages(limit: number): Array<{ projectId: string; ts: string; body: Extract<SessionEventBody, { type: "user.message" }> }> {
     const rows = this.stmt(
-      `SELECT e.body AS body, e.ts AS ts, s.project_id AS project_id FROM events e JOIN sessions s ON s.id = e.session_id
-       WHERE e.type = 'user.message' ORDER BY e.ts DESC LIMIT ?`,
+      `SELECT e.body AS body, e.ts AS ts, s.project_id AS project_id FROM events e CROSS JOIN sessions s ON s.id = e.session_id
+       WHERE e.type = 'user.message' ORDER BY e.rowid DESC LIMIT ?`,
     ).all(limit) as Array<{ body: string; ts: string; project_id: string }>;
     return rows.map((r) => ({ projectId: r.project_id, ts: r.ts, body: JSON.parse(r.body) as Extract<SessionEventBody, { type: "user.message" }> }));
   }
 
-  countUserMessagesSince(ts: string | null): number {
+  /**
+   * User messages after `ts` (null: at all), counted up to `max`. A session with a message after `ts` was
+   * updated after it too, which narrows the events to look at without an index on ts.
+   */
+  countUserMessagesSince(ts: string | null, max: number): number {
     const r = (ts === null
-      ? this.stmt("SELECT COUNT(*) AS n FROM events WHERE type = 'user.message'").get()
-      : this.stmt("SELECT COUNT(*) AS n FROM events WHERE type = 'user.message' AND ts > ?").get(ts)) as { n: number };
+      ? this.stmt("SELECT COUNT(*) AS n FROM (SELECT 1 FROM events WHERE type = 'user.message' ORDER BY rowid DESC LIMIT ?)").get(max)
+      : this.stmt(
+          `SELECT COUNT(*) AS n FROM (SELECT 1 FROM sessions s CROSS JOIN events e ON e.session_id = s.id
+           WHERE s.updated_at >= ? AND e.type = 'user.message' AND e.ts > ? LIMIT ?)`,
+        ).get(ts, ts, max)) as { n: number };
     return Number(r.n);
   }
 
@@ -1672,6 +1686,23 @@ export class Db {
       role: r.type === "user.message" ? "user" : r.type === "assistant.text" ? "assistant" : "tool",
       snippet: r.snippet,
     }));
+  }
+
+  /**
+   * Sessions of the newest `limit` hits for one word (prefix match). Without the ranking and the text
+   * excerpts of searchEvents, which read every hit: on a long history that blocks for seconds.
+   */
+  recentSessionsWith(word: string, limit: number, projectId?: string): string[] {
+    const w = word.match(/[\p{L}\p{N}_]+/u)?.[0];
+    if (!w) return [];
+    const rows = this.stmt(
+      `SELECT e.session_id AS id FROM events_fts f
+       CROSS JOIN events e ON e.rowid = f.rowid
+       ${projectId ? "CROSS JOIN sessions s ON s.id = e.session_id CROSS JOIN projects p ON p.id = s.project_id" : ""}
+       WHERE events_fts MATCH ? ${projectId ? "AND (s.project_id = ? OR p.parent_id = ?)" : ""}
+       ORDER BY f.rowid DESC LIMIT ?`,
+    ).all(`"${w}"*`, ...(projectId ? [projectId, projectId] : []), limit) as Array<{ id: string }>;
+    return [...new Set(rows.map((r) => r.id))];
   }
 
   // ---- phone

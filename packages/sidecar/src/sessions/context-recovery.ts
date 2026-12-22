@@ -28,6 +28,12 @@ export class ContextRecovery {
     private readonly track: (p: Promise<unknown>) => void,
   ) {}
 
+  /** The process ended before /compact was through: a later, unrelated turn must not send the old messages again. */
+  forget(id: string) {
+    this.waiting.delete(id);
+    this.turns.takeTurnMessages(id);
+  }
+
   onTurnResult(id: string, body: TurnResult, interrupted: boolean) {
     let sent = this.turns.takeTurnMessages(id);
     const waiting = this.waiting.get(id);

@@ -389,7 +389,7 @@ function SettingsLink({ onClick }: { onClick: () => void }) {
       className="text-accent underline"
       onClick={() => {
         onClick();
-        useUi.getState().openSettings("general");
+        useUi.getState().openSettings("github");
       }}
     >
       {t.projects.newProject.settingsLink}

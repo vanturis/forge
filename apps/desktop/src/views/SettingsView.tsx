@@ -49,6 +49,7 @@ import { GitHubVersions } from "@/components/settings/BackupSettings";
 import { PolicySettings } from "@/components/settings/PolicySettings";
 import { TemplatesSettings } from "@/components/templates/TemplatesSettings";
 import { GitHubSettings } from "@/components/settings/GitHubSettings";
+import { GitIdentitySettings } from "@/components/settings/GitIdentitySettings";
 import { AppUpdateSettings } from "@/components/layout/AppUpdate";
 import { DevChannelSettings } from "@/components/settings/DevChannelSettings";
 import { InstallRepairSettings } from "@/components/layout/InstallRepair";
@@ -60,7 +61,8 @@ import { t } from "@/i18n";
 
 const sv = t.views.settings;
 
-type Save = (patch: Partial<Settings>) => Promise<void>;
+/** false when saving failed; the error was shown then */
+type Save = (patch: Partial<Settings>) => Promise<boolean>;
 
 export const SECTIONS: ReadonlyArray<SettingsSectionDef<SettingsSection>> = [
   { id: "general", label: sv.sections.general.label, hint: sv.sections.general.hint, Icon: SlidersHorizontal },
@@ -87,8 +89,10 @@ export function SettingsView() {
       qc.setQueryData(keys.settings, next);
       void qc.invalidateQueries({ queryKey: keys.diagnostics });
       toast.saved();
+      return true;
     } catch (e) {
       toast.error(sv.saveFailed, errorMessage(e));
+      return false;
     }
   };
 
@@ -413,6 +417,7 @@ function GitHubSection({ s, save }: { s: Settings; save: Save }) {
   return (
     <>
       <GitHubSettings />
+      <GitIdentitySettings />
       <SyncSettings s={s} save={save} />
       {s.syncEnabled && (
         <Group title={sv.versionsTitle} description={sv.versionsDescription}>

@@ -1,16 +1,17 @@
 ---
-title: "Entwickeln unter Windows: Bash-Heredocs verlieren Backslashes, Sidecar-Tests mit Zeitüberschreitung"
-summary: "Stolperfallen der Windows-Entwicklungsumgebung: Backslashes gehen in Bash-Heredocs verloren (Code mit Edit/Write ändern), und Git-lastige Sidecar-Tests (removal, worktrees) überschreiten im Gesamtlauf gelegentlich die 5-Sekunden-Grenze."
-tags: ["windows","bash","tests","sidecar","stolperfalle"]
-updated: "2026-10-15T06:42:38.529Z"
+title: "Sidecar-Tests: richtig und schnell starten, Zeitüberschreitungen, Bash-Heredocs unter Windows"
+summary: "Sidecar-Tests nie mit nacktem vitest run starten (nimmt die E2E-Tests mit echtem Claude mit), lange Testdateien über Zeilenfilter aufteilen, Fehlschläge mit 5 s einzeln wiederholen; Backslashes in Bash-Heredocs."
+tags: ["windows","tests","sidecar","stolperfalle"]
+updated: "2026-12-22T07:43:26.999Z"
 ---
 
+## Sidecar-Tests starten
+- `pnpm test` in `packages/sidecar` schließt `test/e2e/**` aus. **`pnpm exec vitest run` ohne Dateien nicht verwenden**: Es nimmt die E2E-Tests mit der echten CLI mit, ohne deren Build-Schritt. Ergebnis am 2026-12-22: über 6 Minuten, viele rote Tests, Verbrauch im Abo. Mit Dateinamen ist der Aufruf in Ordnung.
+- Den Gesamtlauf bremsen zwei Dateien, weil ihre Tests nacheinander laufen: `phone-call.test.ts` (knapp 2 min) und `session-service.test.ts`. Aufteilen geht über Zeilenfilter: `pnpm exec vitest run --maxWorkers=1 test/phone-call.test.ts:612 test/phone-call.test.ts:640 …` (Zeilen der `it(`), je vier Teile gleichzeitig, der Rest der Dateien daneben. So dauert alles ca. 80 s statt mehrerer Minuten.
+
+## Zeitüberschreitungen im Gesamtlauf
+Git-lastige Tests (removal, worktrees, full-install, preview) brauchen unter Last über 5 s (Vitest-Standard). Ursache sind viele echte Git-Prozesse unter Windows, nicht die Änderung. Erst einzeln wiederholen. Tritt es öfter auf: dem `describe` ein `{ timeout: 30_000 }` geben (so bei restoreTo, FullInstallService, removeProject).
+EPERM beim Aufräumen eines Temp-Ordners: Ein gerade beendeter Prozess hält ihn noch. `tempDir().cleanup` in `test/helpers.ts` wiederholt das Löschen deshalb.
+
 ## Bash-Heredocs verlieren Backslashes
-In Bash-Heredocs gehen hier Backslashes verloren (`\n`, `\``). Wer Code mit Escapes oder mehrzeiligen Strings per `cat <<EOF > datei` schreibt, bekommt kaputte Strings, ohne dass ein Fehler erscheint. Solche Änderungen mit den Werkzeugen Edit/Write machen.
-
-## Sidecar-Tests: Zeitüberschreitungen im Gesamtlauf
-Beobachtet 2026-10-13: Bei `pnpm -r test` schlugen `test/removal.test.ts` und `test/worktrees.test.ts` (Worktree entfernen, Branch löschen, Dev-Server stoppen) mit Laufzeiten knapp über 5 s fehl. Einzeln (`pnpm exec vitest run test/removal.test.ts test/worktrees.test.ts` in `packages/sidecar`) liefen alle grün.
-
-Ursache: viele echte git-Aufrufe unter Windows, im parallelen Lauf mit allen Paketen zu langsam für das Vitest-Standardlimit von 5 s. Kein Zusammenhang mit der jeweiligen Änderung.
-
-Vorgehen: Fehlschläge in diesen Dateien mit ~5 s Laufzeit erst einzeln wiederholen, bevor man den Code verdächtigt. Wenn es häufiger stört: den betroffenen Tests ein höheres Timeout geben (drittes Argument von `it`).
+In Bash-Heredocs gehen hier Backslashes verloren (`\n`, `\``), ohne Fehlermeldung. Code mit Escapes oder mehrzeiligen Strings mit Edit oder Write ändern.

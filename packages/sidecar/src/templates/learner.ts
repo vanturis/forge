@@ -142,7 +142,7 @@ export class TemplateLearner {
   maybeRun() {
     if (!this.auto || this.running || !this.d.db.getSettings().learnTemplates) return;
     const state = this.d.db.getTemplateLearning();
-    this.pending ??= this.d.db.countUserMessagesSince(state.lastRunAt);
+    this.pending ??= this.d.db.countUserMessagesSince(state.lastRunAt, Math.max(LEARN_MIN_HISTORY, LEARN_AFTER_MESSAGES));
     const first = state.lastRunAt === null;
     if (this.pending < (first ? LEARN_MIN_HISTORY : LEARN_AFTER_MESSAGES)) return;
     if (!first && this.now() - Date.parse(state.lastRunAt!) < LEARN_MIN_GAP_MS) return;

@@ -1,6 +1,7 @@
 import { lstat, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { TMP_CHAT_TAG, type Project } from "@forge/protocol";
+import { isInside } from "../util/paths.js";
 import { TMP_CHAT_DIR } from "./project-manager.js";
 
 export const TMP_CHAT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
@@ -78,9 +79,12 @@ export class TmpChatCleanup {
     if (removed) this.d.changed(p.id);
     // A running chat may be working on an old file.
     if (sessions.some((s) => this.d.isLive(s.id))) return;
+    const others = this.d.projects().filter((x) => x.id !== p.id);
     for (const name of await readdir(p.path)) {
       if (name.startsWith(".") || kept.has(name)) continue;
       const target = path.join(p.path, name);
+      // Something built in a chat and added as a project since is no leftover.
+      if (others.some((x) => isInside(x.path, target))) continue;
       if ((await newestChange(target, cutoff)) < cutoff) await rm(target, { recursive: true, force: true });
     }
   }

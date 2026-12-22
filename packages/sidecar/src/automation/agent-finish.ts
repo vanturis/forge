@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { ForgeError, type AgentFinishResult, type AgentReview, type Project } from "@forge/protocol";
-import { isArtifactPath, isSensitiveFile, type GitEngine } from "../git/git.js";
+import { isArtifactPath, isGoneAgain, isSensitiveFile, pathList, PATHS_FROM_STDIN, type GitEngine } from "../git/git.js";
 import type { AgentLogEntry, Db, SessionRecord } from "../persistence/db.js";
 import { lastAnswer } from "../phone/session-info.js";
 import { removeWorktree, type RemovalDeps } from "../projects/removal.js";
@@ -138,7 +138,14 @@ export class AgentFinisher {
     return null;
   }
 
+  /** One agent of a repository at a time: the next one sees the branch the one before it left behind. */
   async finish(projectId: string, action: "merge" | "discard"): Promise<AgentFinishResult> {
+    const worktree = this.d.projects.get(projectId);
+    const root = this.d.projects.all().find((p) => p.id === worktree.parentId);
+    return this.d.worktrees.exclusive(root?.exists ? root.path : worktree.path, () => this.finishNow(projectId, action));
+  }
+
+  private async finishNow(projectId: string, action: "merge" | "discard"): Promise<AgentFinishResult> {
     // Read before: a merge or discard takes the worktree project and its sessions with it.
     const before = this.snapshot(projectId);
     const taken: AgentLogEntry["commits"] = [];
@@ -231,8 +238,10 @@ export class AgentFinisher {
     if (review.uncommitted) {
       // From the top of the checkout: in a monorepo project the agent may have changed files beside it too.
       const top = worktreeRoot(wt);
-      const files = (await git.status(top)).files.map((f) => f.path);
+      const changed = (await git.status(top)).files;
+      const files = changed.map((f) => f.path);
       if (await this.midMerge(top)) await this.concludeMerge(top, files);
+      else if (changed.every(isGoneAgain)) await git.stage(top, files);
       else await git.commit(top, tr().core.automation.remainingCommit(branch), files, false);
     }
 
@@ -357,8 +366,13 @@ export class AgentFinisher {
    * The target branch is checked out nowhere: it moves to the agent's work without a working tree to
    * update. Only forward, and only from the tip it had a moment ago.
    */
-  private async moveBranch(dir: string, branch: string, targetBranch: string, to: string): Promise<null> {
+  private async moveBranch(dir: string, branch: string, targetBranch: string, to: string): Promise<{ message: string; files: string[] } | null> {
     const git = this.d.git;
+    // A rebase puts its result on the branch at the end and fails when the branch moved meanwhile;
+    // the agent's work would then be on neither side.
+    if (await this.d.worktrees.rebasing(dir, targetBranch)) {
+      return { message: tr().core.automation.notMergedYet(tr().core.automation.waitRebase(targetBranch)), files: [] };
+    }
     const ref = `refs/heads/${targetBranch}`;
     const rev = async (name: string) => {
       const r = await git.exec(dir, ["rev-parse", "--verify", "-q", `${name}^{commit}`]);
@@ -392,7 +406,7 @@ export class AgentFinisher {
       .filter((f) => isSensitiveFile(f) || isArtifactPath(f))
       .map((f) => ({ path: f, reason: isSensitiveFile(f) ? tr().system.git.sensitiveFile : "Build-Artefakt" }));
     if (flagged.length) throw new ForgeError("POLICY_DENIED", tr().system.git.sensitiveSelected, { flagged });
-    const add = await git.exec(dir, ["add", "-A", "--", ...files]);
+    const add = await git.exec(dir, ["add", "-A", ...PATHS_FROM_STDIN], pathList(files));
     if (add.code !== 0) throw new ForgeError("GIT_FAILED", (add.stderr || add.stdout).trim());
     const done = await git.exec(dir, ["commit", "-q", "--no-edit"]);
     if (done.code !== 0) throw new ForgeError("GIT_FAILED", (done.stderr || done.stdout).trim());
@@ -400,7 +414,12 @@ export class AgentFinisher {
 
   /** A worktree entry with nothing left to merge: its folder lost its `.git` (a removal broke off half way) or is gone. */
   isRemains(p: Project): boolean {
-    return !!p.parentId && !this.finishing.has(p.id) && !existsSync(path.join(worktreeRoot(p.path), ".git"));
+    if (!p.parentId || this.finishing.has(p.id)) return false;
+    const folder = worktreeRoot(p.path);
+    if (existsSync(path.join(folder, ".git"))) return false;
+    // A drive that is not there (unplugged, offline, still locked) says nothing about the agent on it.
+    const root = this.d.projects.all().find((x) => x.id === p.parentId);
+    return existsSync(root ? root.path : path.dirname(folder));
   }
 
   /**

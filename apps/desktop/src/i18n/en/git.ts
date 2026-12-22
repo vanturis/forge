@@ -168,7 +168,7 @@ export const git: typeof De = {
     failed: (label) => `${label} failed`,
     loadingSync: "Loading sync state",
     publishOnGitHub: "Publish on GitHub",
-    signInFirst: "Sign in to GitHub under Settings → General first",
+    signInFirst: "Sign in under Settings → GitHub first",
     fetch: "Fetch",
     fetched: "Remote fetched",
     fetchTitle: (upstream) => `Fetch${upstream ? ` from ${upstream}` : ""}`,

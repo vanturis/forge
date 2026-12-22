@@ -369,7 +369,9 @@ export function composerText(kind: TaskView["kind"], sent: boolean): { placehold
  */
 function TaskComposer({ task }: { task: TaskView }) {
   const draftKey = `task:${task.sessionId}:${task.kind === "agent" ? task.toolUseId : task.taskId}`;
-  const [text, setText] = useState("");
+  // In the draft like the attachments: closing the dialog must not lose it.
+  const text = useDrafts((s) => s.drafts[draftKey]?.text ?? "");
+  const setText = (next: string) => useDrafts.getState().setText(draftKey, next);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const qc = useQueryClient();
@@ -390,6 +392,7 @@ function TaskComposer({ task }: { task: TaskView }) {
     setBusy(true);
     try {
       const files = await attachments.settled();
+      if (!files) return;
       const next = typed || t.chat.task.attachmentsOnly;
       const target = task.kind === "agent" ? { toolUseId: task.toolUseId } : { taskId: task.taskId };
       qc.setQueryData(keys.session(task.sessionId), await call("sessions.messageTask", { sessionId: task.sessionId, ...target, text: next, attachments: files.map((f) => f.attachment) }));

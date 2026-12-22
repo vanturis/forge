@@ -52,6 +52,8 @@ export class TurnDispatch {
   private readonly sinceResult = new Map<string, BuiltTurn[]>();
   /** sends in progress per session */
   private readonly sending = new Map<string, number>();
+  /** held messages on their way to the CLI (reading git status first); Stop takes them back */
+  private readonly delivering = new Map<string, Set<{ cancelled: boolean }>>();
 
   constructor(
     private readonly core: SessionCore,
@@ -196,9 +198,28 @@ export class TurnDispatch {
     });
   }
 
+  /** Takes back held messages that are just being delivered; returns how many there were. */
+  cancelDeliveries(id: string): number {
+    const open = [...(this.delivering.get(id) ?? [])].filter((d) => !d.cancelled);
+    for (const d of open) d.cancelled = true;
+    return open.length;
+  }
+
   private async deliverHeld(id: string, live: LiveSession, msg: OutgoingMessage) {
     const rec = this.core.db.getSession(id);
-    if (rec) await this.automation.captureBaseline(id, rec.cwd);
+    const delivery = { cancelled: false };
+    const open = this.delivering.get(id) ?? new Set();
+    this.delivering.set(id, open.add(delivery));
+    try {
+      if (rec) await this.automation.captureBaseline(id, rec.cwd);
+    } finally {
+      open.delete(delivery);
+      if (!open.size) this.delivering.delete(id);
+    }
+    if (delivery.cancelled) {
+      this.core.record(id, { type: "error", message: tr().core.sessions.messageDropped("Gestoppt"), retryable: true });
+      return;
+    }
     if (this.core.live.get(id) !== live || live.closing) {
       this.core.record(id, { type: "error", message: tr().core.sessions.messageDroppedEnded, retryable: true });
       return;

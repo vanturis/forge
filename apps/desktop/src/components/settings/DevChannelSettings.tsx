@@ -20,7 +20,7 @@ const LISTED = 8;
  * push to the repository, checked on its own (GitHub login and logout check again); the sidecar checks that
  * again when the setting is saved. Someone already on dev keeps the row to switch back.
  */
-export function DevChannelSettings({ s, save }: { s: Settings; save: (patch: Partial<Settings>) => Promise<void> }) {
+export function DevChannelSettings({ s, save }: { s: Settings; save: (patch: Partial<Settings>) => Promise<unknown> }) {
   const qc = useQueryClient();
   const dev = useDevChannel(!!useGitHubAccount().data);
   const [confirm, setConfirm] = useState(false);

@@ -10,7 +10,7 @@ import { NO_OPTIONS, useDrafts, type PendingFile } from "@/stores/drafts";
 import { usePendingMessages } from "@/stores/pending-messages";
 import { useSessionEvents } from "@/stores/session-events";
 import { isClearCommand } from "./SlashCommandMenu";
-import { focusComposer, MAIN_SLOT, type ChatSlot } from "./chat-slot";
+import { composerFocused, focusComposer, handFocusTo, MAIN_SLOT, type ChatSlot } from "./chat-slot";
 import { t } from "@/i18n";
 
 export const PROFILE_MODE: Record<Project["profile"], PermissionMode> = { safe: "default", balanced: "acceptEdits", auto: "auto", autonomous: "bypassPermissions" };
@@ -128,6 +128,19 @@ export function useSendMessage({
         useDrafts.getState().setOptions(draftKey, { planOnly: undefined, model: undefined, effort: undefined });
         usePendingMessages.getState().move(draftKey, s.id);
         sessionId = s.id;
+        // The session's chat has a composer of its own: what was typed or attached meanwhile goes along, and so does the cursor.
+        const rest = useDrafts.getState().drafts[draftKey];
+        const sent = new Set(files.map((f) => f.id));
+        if (rest?.text) {
+          useDrafts.getState().setText(s.id, rest.text);
+          useDrafts.getState().setText(draftKey, "");
+        }
+        const unsent = rest?.files.filter((f) => !sent.has(f.id)) ?? [];
+        if (unsent.length) {
+          useDrafts.getState().updateFiles(s.id, () => unsent);
+          useDrafts.getState().updateFiles(draftKey, (cur) => cur.filter((f) => sent.has(f.id)));
+        }
+        if (composerFocused(slot)) handFocusTo(s.id);
         slot.select(project.id, s.id);
       } else {
         const s = await call("sessions.send", { sessionId: session.id, text: prompt, attachments });
