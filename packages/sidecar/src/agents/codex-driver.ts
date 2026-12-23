@@ -19,9 +19,11 @@ const LIMIT_ERROR = "usageLimitExceeded";
 const LIMIT_TEXT = /usage limit/i;
 
 /** Only for this conversation: nothing is written to the user's config.toml. */
-function forgeServerConfig(mcp: DriverExtras["mcp"]) {
-  if (!mcp) return {};
-  return { config: { mcp_servers: { [FORGE_MCP]: { url: mcp.url, http_headers: { Authorization: `Bearer ${mcp.token}` }, tool_timeout_sec: TOOL_TIMEOUT_S, default_tools_approval_mode: "approve" } } } };
+function forgeConfig(mcp: DriverExtras["mcp"]) {
+  // A project written for Claude Code has its rules in CLAUDE.md, often more of them than Codex reads by default.
+  const rules = { project_doc_fallback_filenames: ["CLAUDE.md"], project_doc_max_bytes: 128 * 1024 };
+  if (!mcp) return { config: rules };
+  return { config: { ...rules, mcp_servers: { [FORGE_MCP]: { url: mcp.url, http_headers: { Authorization: `Bearer ${mcp.token}` }, tool_timeout_sec: TOOL_TIMEOUT_S, default_tools_approval_mode: "approve" } } } };
 }
 
 /**
@@ -74,6 +76,7 @@ const NOTHING: TurnUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0
 
 /** Codex over `codex app-server`, the interface of OpenAI's own editor extensions. */
 export class CodexDriver implements AgentDriver {
+  readonly readsClaudeMd = true;
   private readonly rpc: JsonRpc;
   private threadId = "";
   private turnId: string | null = null;
@@ -115,7 +118,7 @@ export class CodexDriver implements AgentDriver {
   async open({ mcp, instructions, before }: DriverExtras) {
     await greetCodex(this.rpc);
     const { sandbox, approvalPolicy } = codexAccess(this.o.mode, this.o.platform);
-    const params = { cwd: this.o.cwd, sandbox, approvalPolicy, ...forgeServerConfig(mcp), ...(instructions ? { developerInstructions: instructions } : {}), ...(this.o.model ? { model: this.o.model } : {}) };
+    const params = { cwd: this.o.cwd, sandbox, approvalPolicy, ...forgeConfig(mcp), ...(instructions ? { developerInstructions: instructions } : {}), ...(this.o.model ? { model: this.o.model } : {}) };
     let r: Json;
     if (this.o.resume && before) {
       const beforeTurnId = await codexTurnOf(this.rpc, this.o.resume, before);

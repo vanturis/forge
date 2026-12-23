@@ -389,6 +389,15 @@ export const system = {
     canceled: "abgebrochen",
     failed: "fehlgeschlagen",
   },
+  providerConfig: {
+    unavailable: "Das bietet dieser Anbieter nicht.",
+    memoryProject: "Projekt (AGENTS.md, wird committet)",
+    noAgents: "Eigene Subagenten verwaltet FORGE nur für Claude Code.",
+    noLocalHooks: (name: string) => `${name} kennt keine Hooks, die nur für dich in einem Projekt gelten.`,
+    noSse: (name: string) => `${name} unterstützt SSE nicht. Nimm die HTTP-Adresse des Servers, sie endet oft auf /mcp.`,
+    hookNamed: (name: string) => `${name}: Bei Antigravity hat jeder Hook einen Namen, darunter stehen seine Ereignisse als Objekt.`,
+    hookEnabled: (name: string) => `${name}: "enabled" muss true oder false sein.`,
+  },
   claudeConfig: {
     needsProjectFile: "Für diese Datei wird ein Projekt benötigt.",
     needsProjectArea: "Für diesen Bereich wird ein Projekt benötigt.",

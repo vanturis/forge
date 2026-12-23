@@ -1,16 +1,20 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ContextUsage, PermissionMode, Project, Session } from "@forge/protocol";
-import { call, keys, useDiagnostics, useRuntimeInfo, useUsage } from "@/lib/queries";
+import { AGENT_NAMES, providerOf, type AgentId, type ContextUsage, type PermissionMode, type Project, type ProviderId, type Session } from "@forge/protocol";
+import { errorMessage } from "@/lib/rpc";
+import { call, keys, useDiagnostics, useProviders, useRuntimeInfo, useUsage } from "@/lib/queries";
 import { useModelLabel } from "@/lib/models";
 import { formatTokens, planLabel } from "@/lib/utils";
 import { Dialog } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Meter, MeterSkeleton } from "@/components/ui/meter";
+import { Meter, MeterSkeleton, usageTone } from "@/components/ui/meter";
+import { McpTab } from "@/components/extensions/McpTab";
+import { extensionKeys } from "@/components/extensions/sections";
+import { providerPlan, useProviderUsage } from "@/components/usage/ProviderUsage";
 import { McpLoginButton } from "@/components/extensions/McpLogin";
-import { UsageWindows, UsageWindowsSkeleton, usageUnavailableText } from "@/components/usage/UsageWindows";
+import { resetText, UsageWindows, UsageWindowsSkeleton, usageUnavailableText } from "@/components/usage/UsageWindows";
 import { SessionUsageDetails } from "@/components/usage/SessionUsage";
 import { ProfileBadge } from "@/components/projects/ProfileBadge";
 import { contextTone } from "./ContextMeter";
@@ -21,6 +25,8 @@ import { t } from "@/i18n";
 interface InfoProps {
   project: Project;
   session: Session | null;
+  /** who leads the chat: usage, status and servers are those of that program */
+  agent: AgentId;
   onClose: () => void;
 }
 
@@ -54,7 +60,7 @@ export function infoCommand(text: string, custom?: string | null): InfoCommand |
 }
 
 /** Opens over the chat and blurs it; closing hands the focus back to the composer (Radix does that). */
-export function InfoCommandDialog({ command, project, session, onClose }: { command: InfoCommand | null } & InfoProps) {
+export function InfoCommandDialog({ command, project, session, agent, onClose }: { command: InfoCommand | null } & InfoProps) {
   const surface = useChatSurface();
   // The last command stays rendered while the dialog fades out.
   const [shown, setShown] = useState(command);
@@ -70,7 +76,7 @@ export function InfoCommandDialog({ command, project, session, onClose }: { comm
       overlayClassName="chat-dialog-overlay bg-overlay/40"
       className="w-140"
     >
-      {Body && <Body project={project} session={session} onClose={onClose} />}
+      {Body && <Body project={project} session={session} agent={agent} onClose={onClose} />}
     </Dialog>
   );
 }
@@ -88,7 +94,37 @@ function Rows({ rows }: { rows: Array<[string, ReactNode]> }) {
   );
 }
 
-function UsageBody({ session }: InfoProps) {
+function UsageBody(p: InfoProps) {
+  const id = providerOf(p.agent);
+  return id ? <ProviderUsageBody id={id} session={p.session} /> : <ClaudeUsageBody {...p} />;
+}
+
+/** The plan of the provider that leads the session, and what the session used. */
+function ProviderUsageBody({ id, session }: { id: ProviderId; session: Session | null }) {
+  const usage = useProviderUsage();
+  const own = usage.data?.find((u) => u.provider === id);
+  const problem = own?.error ?? (usage.isError ? errorMessage(usage.error) : null);
+  if (!own && !problem && usage.isPending) return <UsageWindowsSkeleton plan />;
+  const plan = providerPlan(own);
+  return (
+    <div className="space-y-4">
+      {plan && <div className="text-body text-muted">{plan}</div>}
+      {problem || !own?.windows.length ? (
+        <div className="text-body text-muted">{problem ? t.providers.usage.failed(problem) : t.providers.usage.none}</div>
+      ) : (
+        own.windows.map((w) => <Meter key={w.key} label={w.label} value={w.utilization} detail={resetText(w.resetsAt)} toneOf={usageTone} precise />)
+      )}
+      {session && (
+        <div className="space-y-3 border-t border-border pt-4">
+          <div className="text-body font-semibold">{t.usage.session.sectionTitle}</div>
+          <SessionUsageDetails sessionId={session.id} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ClaudeUsageBody({ session }: InfoProps) {
   const qc = useQueryClient();
   const usage = useUsage();
   const diag = useDiagnostics();
@@ -198,7 +234,42 @@ function ContextBody({ session, onClose }: InfoProps) {
 
 const MODE_LABEL: Record<PermissionMode, string> = t.chat.info.status.modes;
 
-function StatusBody({ project, session }: InfoProps) {
+function StatusBody(p: InfoProps) {
+  const id = providerOf(p.agent);
+  return id ? <ProviderStatusBody {...p} id={id} /> : <ClaudeStatusBody {...p} />;
+}
+
+function ProviderStatusBody({ id, project, session }: InfoProps & { id: ProviderId }) {
+  const s = t.chat.info.status;
+  const state = useProviders().data?.find((x) => x.id === id);
+  const servers = useQuery({ queryKey: [...extensionKeys.mcp(id, project.id), "known"], queryFn: () => call("mcp.list", { projectId: project.id, agent: id, known: true }) });
+  if (!state)
+    return (
+      <SkeletonRegion label={s.loading} className="space-y-3">
+        {[45, 60, 35, 70, 50].map((w) => (
+          <Skeleton key={w} className="h-3" style={{ width: `${w}%` }} />
+        ))}
+      </SkeletonRegion>
+    );
+  const rows: Array<[string, ReactNode]> = [
+    [AGENT_NAMES[id], state.path ? (state.version ?? s.unknownVersion) : s.notFound],
+    [s.account, state.loggedIn ? s.loggedIn : s.loggedOut],
+    [s.project, project.name],
+    [s.folder, <span className="font-mono text-small">{session?.cwd ?? project.path}</span>],
+    [s.profile, <ProfileBadge profile={session?.profile ?? project.profile} />],
+  ];
+  if (session)
+    rows.push(
+      [s.model, session.model ? (state.models.find((m) => m.value === session.model)?.label ?? session.model) : s.defaultValue],
+      [s.effort, session.effort ?? s.defaultValue],
+      [s.mode, MODE_LABEL[session.permissionMode]],
+      [s.sessionId, <span className="font-mono text-small">{session.claudeSessionId ?? s.noSessionId}</span>],
+    );
+  rows.push([t.chat.info.mcp.title, servers.data?.length ? servers.data.map((x) => x.name).join(", ") : servers.isLoading ? <Skeleton className="h-3 w-32" /> : s.mcpNone]);
+  return <Rows rows={rows} />;
+}
+
+function ClaudeStatusBody({ project, session }: InfoProps) {
   const diag = useDiagnostics();
   const runtime = useRuntimeInfo();
   const modelLabel = useModelLabel();
@@ -258,7 +329,12 @@ const MCP_STATUS: Record<string, { label: string; tone: "success" | "warning" | 
   disabled: { label: t.chat.info.mcp.disabled, tone: "neutral" },
 };
 
-function McpBody({ project }: InfoProps) {
+function McpBody(p: InfoProps) {
+  // The same list as under Extensions, with everything one can do there.
+  return providerOf(p.agent) ? <McpTab agent={p.agent} projectId={p.project.id} /> : <ClaudeMcpBody {...p} />;
+}
+
+function ClaudeMcpBody({ project }: InfoProps) {
   const runtime = useRuntimeInfo();
   if (runtime.isLoading)
     return (

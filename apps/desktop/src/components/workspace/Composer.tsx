@@ -581,7 +581,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
           }}
         />
       )}
-      <InfoCommandDialog command={info} project={project} session={session} onClose={() => setInfo(null)} />
+      <InfoCommandDialog command={info} project={project} session={session} agent={options.agent} onClose={() => setInfo(null)} />
       {session && <LongSessionHint session={session} draftKey={key} disabled={waiting || sending} />}
       {side.side && (
         <SideAnswerCard

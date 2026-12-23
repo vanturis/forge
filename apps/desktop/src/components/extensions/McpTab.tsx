@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, KeyRound, LogIn, LogOut, Pencil, Plus, RefreshCw, Server, ShieldCheck, Trash2 } from "lucide-react";
-import type { McpServer } from "@forge/protocol";
+import { Copy, KeyRound, LogIn, LogOut, Pencil, Plus, Power, RefreshCw, Server, ShieldCheck, Trash2 } from "lucide-react";
+import type { AgentId, McpServer } from "@forge/protocol";
 import { call } from "@/lib/queries";
 import { contextItems, copyText } from "@/lib/context-menu";
 import { errorMessage } from "@/lib/rpc";
@@ -13,9 +13,12 @@ import { Field } from "@/components/ui/input";
 import { Badge, EmptyState, ErrorBanner, SectionTitle, Tooltip } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { agentText } from "@/lib/agents";
 import { McpLoginButton, startMcpLogin } from "./McpLogin";
 import { McpServerDialog } from "./McpServerDialog";
 import { authSummary, MCP_STATUS, MCP_STATUS_TONE, mcpScopeLabel, mcpScopeOptions, mcpStatusText, type McpScope } from "./mcp";
+import { extensionKeys } from "./sections";
 import { t } from "@/i18n";
 
 const m = t.extensions.mcpTab;
@@ -27,11 +30,12 @@ export function shownName(s: Pick<McpServer, "name" | "origin">): string {
   return s.name;
 }
 
-export function McpTab({ projectId }: { projectId?: string }) {
+export function McpTab({ agent = "claude", projectId }: { agent?: AgentId; projectId?: string }) {
+  const say = (text: string) => agentText(text, agent);
   const qc = useQueryClient();
   // Claude Code asks every server for its state (8 to 10 seconds with ten of them). The servers themselves show at once.
-  const list = useQuery({ queryKey: ["mcp", projectId ?? "global"], queryFn: () => call("mcp.list", { projectId }), staleTime: 60_000, gcTime: Infinity, refetchOnMount: "always" });
-  const known = useQuery({ queryKey: ["mcp", projectId ?? "global", "known"], queryFn: () => call("mcp.list", { projectId, known: true }), enabled: !list.data });
+  const list = useQuery({ queryKey: extensionKeys.mcp(agent, projectId), queryFn: () => call("mcp.list", { projectId, agent }), staleTime: 60_000, gcTime: Infinity, refetchOnMount: "always" });
+  const known = useQuery({ queryKey: [...extensionKeys.mcp(agent, projectId), "known"], queryFn: () => call("mcp.list", { projectId, known: true, agent }), enabled: !list.data });
   const servers = list.data ?? (known.data?.length ? known.data : undefined);
   const [dialog, setDialog] = useState<{ edit: string | null } | null>(null);
   const [removing, setRemoving] = useState<McpServer | null>(null);
@@ -49,6 +53,19 @@ export function McpTab({ projectId }: { projectId?: string }) {
       toast.error(m.notApproved, errorMessage(e));
     }
   };
+  const setEnabled = async (s: McpServer, enabled: boolean) => {
+    // At once in the list: asking all servers again takes seconds.
+    const key = extensionKeys.mcp(agent, projectId);
+    const before = qc.getQueryData<McpServer[]>(key);
+    qc.setQueryData<McpServer[]>(key, (l) => l?.map((x) => (x.name === s.name ? { ...x, enabled, status: enabled ? "unknown" : "disabled" } : x)));
+    try {
+      await call("mcp.setEnabled", { agent, projectId, name: s.name, enabled });
+      refresh();
+    } catch (e) {
+      qc.setQueryData(key, before);
+      toast.error(enabled ? m.notSwitchedOn(s.name) : m.notSwitchedOff(s.name), errorMessage(e));
+    }
+  };
   const canApprove = (s: McpServer) => s.status === "pending" && s.scope === "project" && !!projectId;
   const askRemove = (s: McpServer) => {
     setScope(s.scope ?? "user");
@@ -56,15 +73,16 @@ export function McpTab({ projectId }: { projectId?: string }) {
   };
   const signOut = async (s: McpServer) => {
     try {
-      await call("mcp.logout", { projectId, name: s.name });
+      await call("mcp.logout", { projectId, name: s.name, agent });
       toast.success(m.signedOut(shownName(s)));
     } catch (e) {
       toast.error(m.notSignedOut(shownName(s)), errorMessage(e));
     }
   };
   const menu = (s: McpServer) => [
-    ...(s.status === "needs_auth" ? [{ label: m.login.signIn, icon: <LogIn className="h-3.5 w-3.5" />, onSelect: () => void startMcpLogin(s.name, projectId) }] : []),
-    ...(s.remote && s.status === "connected" && !s.headerNames?.length ? [{ label: m.signOut, icon: <LogOut className="h-3.5 w-3.5" />, onSelect: () => void signOut(s) }] : []),
+    ...(s.status === "needs_auth" ? [{ label: m.login.signIn, icon: <LogIn className="h-3.5 w-3.5" />, onSelect: () => void startMcpLogin(s.name, projectId, agent) }] : []),
+    ...(s.enabled !== undefined ? [{ label: s.enabled ? m.switchOff : m.switchOn, icon: <Power className="h-3.5 w-3.5" />, onSelect: () => void setEnabled(s, !s.enabled) }] : []),
+    ...(agent !== "antigravity" && s.remote && s.origin !== "builtin" && s.status === "connected" && !s.headerNames?.length ? [{ label: m.signOut, icon: <LogOut className="h-3.5 w-3.5" />, onSelect: () => void signOut(s) }] : []),
     ...(canApprove(s) ? [{ label: m.approve, icon: <ShieldCheck className="h-3.5 w-3.5" />, onSelect: () => void approve(s) }] : []),
     ...(s.scope ? [{ label: m.editLabel, icon: <Pencil className="h-3.5 w-3.5" />, onSelect: () => setDialog({ edit: s.name }) }] : []),
     { label: m.copyName, icon: <Copy className="h-3.5 w-3.5" />, onSelect: () => copyText(s.name) },
@@ -87,7 +105,7 @@ export function McpTab({ projectId }: { projectId?: string }) {
       >
         {m.title}
       </SectionTitle>
-      <p className="mb-3 text-small text-muted">{m.intro}</p>
+      <p className="mb-3 text-small text-muted">{agent === "antigravity" ? m.introProbe : say(m.intro)}</p>
       {!servers && list.isLoading && (
         <SkeletonRegion label={m.loading} className="divide-y divide-border rounded-lg border border-border">
           {[30, 45, 25].map((w, i) => (
@@ -115,7 +133,7 @@ export function McpTab({ projectId }: { projectId?: string }) {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="truncate">{shownName(s)}</span>
-                  {s.origin && <Badge>{s.origin === "plugin" ? m.fromPlugin : m.fromClaudeAi}</Badge>}
+                  {s.origin && <Badge>{m.from[s.origin]}</Badge>}
                   {s.scope && <Badge>{mcpScopeLabel(s.scope)}</Badge>}
                   {auth && (
                     <Tooltip content={m.authSet(auth)}>
@@ -132,7 +150,7 @@ export function McpTab({ projectId }: { projectId?: string }) {
                   </Button>
                 </Tooltip>
               )}
-              {s.status === "needs_auth" && <McpLoginButton name={s.name} projectId={projectId} />}
+              {s.status === "needs_auth" && agent !== "antigravity" && <McpLoginButton name={s.name} projectId={projectId} agent={agent} />}
               {!list.data && !list.isError && s.status === "unknown" ? (
                 <SkeletonRegion label={m.checking}>
                   <Skeleton className="h-5 w-20 rounded-full" />
@@ -142,13 +160,14 @@ export function McpTab({ projectId }: { projectId?: string }) {
                   <span title={mcpStatusText(s.statusText)}>{MCP_STATUS[s.status]}</span>
                 </Badge>
               )}
+              {s.enabled !== undefined && <Switch checked={s.enabled} onChange={(v) => void setEnabled(s, v)} label={s.enabled ? m.switchOffName(s.name) : m.switchOnName(s.name)} />}
               {!s.origin && (
                 <>
                   <Button
                     size="icon-sm"
                     variant="ghost"
                     aria-label={m.edit(s.name)}
-                    title={s.scope ? m.edit(s.name) : m.readOnly}
+                    title={s.scope ? m.edit(s.name) : say(m.readOnly)}
                     disabled={!s.scope}
                     onClick={() => setDialog({ edit: s.name })}
                   >
@@ -163,18 +182,18 @@ export function McpTab({ projectId }: { projectId?: string }) {
           );
         })}
       </div>
-      <McpServerDialog open={!!dialog} onOpenChange={(o) => !o && setDialog(null)} projectId={projectId} editName={dialog?.edit ?? null} onSaved={refresh} />
+      <McpServerDialog open={!!dialog} onOpenChange={(o) => !o && setDialog(null)} agent={agent} projectId={projectId} editName={dialog?.edit ?? null} onSaved={refresh} />
       <ConfirmDialog
         open={!!removing}
         onOpenChange={(o) => !o && setRemoving(null)}
         title={m.removeTitle(removing?.name ?? "")}
-        description={removing?.scope ? m.removeFrom(mcpScopeLabel(removing.scope)) : m.removeDescription}
+        description={say(removing?.scope ? m.removeFrom(mcpScopeLabel(removing.scope)) : m.removeDescription)}
         confirmLabel={m.removeConfirm}
         danger
         onConfirm={async () => {
           if (!removing) return;
           try {
-            await call("mcp.remove", { projectId, name: removing.name, scope: removing.scope ?? scope });
+            await call("mcp.remove", { projectId, name: removing.name, scope: removing.scope ?? scope, agent });
             toast.success(m.removed, removing.name);
             refresh();
           } catch (e) {

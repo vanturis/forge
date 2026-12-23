@@ -25,7 +25,7 @@ describe("McpLoginService", () => {
     expect(t.states()).toEqual(["waiting"]);
     t.finish(true);
     await vi.waitFor(() => expect(t.states()).toEqual(["waiting", "done"]));
-    expect(t.connected).toHaveBeenCalledWith("crm");
+    expect(t.connected).toHaveBeenCalledWith("crm", undefined);
   });
 
   it("reports when the time ran out", async () => {

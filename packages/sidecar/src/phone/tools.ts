@@ -209,10 +209,12 @@ export const CLAUDE_MD_ACTIONS = ["list", "read", "append"] as const;
 
 export const EXTENSION_KINDS = ["mcp", "skill", "agent", "command", "hook", "plugin", "marketplace"] as const;
 export type ExtensionKind = (typeof EXTENSION_KINDS)[number];
-export const EXTENSION_ACTIONS = ["list", "read", "add", "remove", "enable", "disable", "login", "logout", "configure", "update"] as const;
+export const EXTENSION_ACTIONS = ["list", "read", "add", "remove", "enable", "disable", "login", "logout", "configure", "update", "import"] as const;
 export type ExtensionAction = (typeof EXTENSION_ACTIONS)[number];
 
 export interface ExtensionOptions extends TargetOptions {
+  /** whose extensions; without it Claude Code's */
+  provider?: AgentId;
   project?: string;
   /** server, skill or agent name, plugin name or id */
   name?: string;
@@ -418,7 +420,7 @@ export interface PhoneToolset {
   /** lists a folder of a project or reads one of its files */
   files(project: string, action: (typeof FILES_ACTIONS)[number], o?: TargetOptions & { path?: string }): Promise<string>;
   /** Claude's instructions (CLAUDE.md): global or of a project */
-  claudeMd(project: string, action: (typeof CLAUDE_MD_ACTIONS)[number], o?: TargetOptions & { scope?: MemoryScope; text?: string }): Promise<string>;
+  claudeMd(project: string, action: (typeof CLAUDE_MD_ACTIONS)[number], o?: TargetOptions & { provider?: AgentId; scope?: MemoryScope; text?: string }): Promise<string>;
   /** all sessions including older ones: list, delete, fork, rewind */
   sessions(action: SessionsAction, o?: SessionsOptions): Promise<string>;
   /** MCP servers, skills, subagents, commands, hooks and plugins of Claude Code */
@@ -868,13 +870,14 @@ const TOOL_DEFS: readonly ToolDef[] = [
     name: "claude_md",
     params: {
       action: { type: "string", enum: CLAUDE_MD_ACTIONS },
+      provider: { type: "string", optional: true, enum: AGENT_IDS },
       project: { type: "string", optional: true },
       session: targetSession,
       scope: { type: "string", optional: true, enum: MemoryScope.options },
       text: { type: "string", optional: true },
     },
     run: (t, a) =>
-      t.claudeMd(str(a.project), pick(a.action, CLAUDE_MD_ACTIONS, "read"), { session: opt(a.session), scope: MemoryScope.options.find((x) => x === a.scope), text: opt(a.text) }),
+      t.claudeMd(str(a.project), pick(a.action, CLAUDE_MD_ACTIONS, "read"), { session: opt(a.session), provider: AGENT_IDS.find((x) => x === a.provider), scope: MemoryScope.options.find((x) => x === a.scope), text: opt(a.text) }),
   },
   {
     name: "sessions",
@@ -929,6 +932,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
     params: {
       kind: { type: "string", enum: EXTENSION_KINDS },
       action: { type: "string", enum: EXTENSION_ACTIONS },
+      provider: { type: "string", optional: true, enum: AGENT_IDS },
       project: { type: "string", optional: true },
       session: targetSession,
       name: { type: "string", optional: true },
@@ -944,6 +948,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
     run: (t, a) =>
       t.extensions(pick(a.kind, EXTENSION_KINDS, "mcp"), pick(a.action, EXTENSION_ACTIONS, "list"), {
         ...(Array.isArray(a.values) ? { values: Object.fromEntries((a.values as Array<{ key?: unknown; value?: unknown }>).flatMap((v) => (typeof v?.key === "string" ? [[v.key, String(v.value ?? "")]] : []))) } : {}),
+        provider: AGENT_IDS.find((x) => x === a.provider),
         project: opt(a.project),
         session: opt(a.session),
         name: opt(a.name),

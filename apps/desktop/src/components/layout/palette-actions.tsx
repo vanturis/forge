@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { agentOf, type asModelInfo } from "@/lib/agents";
+import { agentOf, leadingAgents, type asModelInfo } from "@/lib/agents";
 import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, ImagePlus, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, RotateCw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
-import { isTmpChat, mentionable } from "@forge/protocol";
+import { AGENT_NAMES, isTmpChat, mentionable, type AgentId } from "@forge/protocol";
 import { openTempChat } from "@/lib/temp-chat";
 import { insertMentionSoon } from "@/lib/project-mention";
 import type {
@@ -70,7 +70,7 @@ import { revealInProject } from "@/components/workspace/file-links";
 import { taskViewOf } from "@/components/workspace/WorkingIndicator";
 import { recheckKnowledgeRefs } from "@/components/knowledge/knowledge-actions";
 import { SECTIONS as SETTINGS_SECTION_DEFS } from "@/components/settings/sections";
-import { EXTENSION_TAB_DEFS, SKILLS_TAB_DEFS } from "@/components/extensions/sections";
+import { AGENT_KEYWORDS, EXTENSION_TAB_DEFS, SKILLS_TAB_DEFS, skillsTabLabel } from "@/components/extensions/sections";
 import { goTo, NAV } from "./nav";
 
 export type PaletteGroup = "Aktionen" | "Einstellungen" | "Projekte" | "Sessions" | "Erweiterungen" | "Wissen" | "Dateien" | "Commits" | "In Verläufen";
@@ -98,7 +98,7 @@ export type PaletteDialog =
   /** the newest before/after comparison of the session, else of the project */
   | { kind: "ui-compare"; sessionId: string | null; projectId: string }
   /** add an MCP server; the open project is preselected for the project and local scopes */
-  | { kind: "mcp-server"; projectId?: string };
+  | { kind: "mcp-server"; projectId?: string; agent?: AgentId };
 
 export interface ActionContext {
   qc: QueryClient;
@@ -693,23 +693,30 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
     keywords: "offene anfragen freigaben fragen erlauben ablehnen wartet braucht dich approvals questions pending requests allow deny waiting",
   });
 
-  for (const id of EXTENSIONS_TABS) {
-    const def = EXTENSION_TAB_DEFS.find((d) => d.value === id)!;
-    add("Erweiterungen", `ext-${id}`, t.layout.actions.extensions(def.label), icon(def.Icon), () => ui.openExtensions(id), { keywords: "erweiterungen plugins extensions" });
+  // Whose extensions: Claude Code's first, then those of the providers switched on, each under its name.
+  const owners = leadingAgents(ctx.settings);
+  for (const agent of owners) {
+    const own = agent === "claude" ? "" : `${agent}-`;
+    const of = (label: string) => (owners.length > 1 ? `${label} (${AGENT_NAMES[agent]})` : label);
+    const words = `erweiterungen plugins extensions ${AGENT_KEYWORDS[agent]}`;
+    for (const id of EXTENSIONS_TABS) {
+      const def = EXTENSION_TAB_DEFS.find((d) => d.value === id)!;
+      add("Erweiterungen", `ext-${own}${id}`, of(t.layout.actions.extensions(def.label)), icon(def.Icon), () => ui.openExtensions(id, undefined, agent), { keywords: words });
+    }
+    add("Erweiterungen", `mcp-login${own && `-${agent}`}`, of(t.layout.actions.mcpLogin), icon(Server), () => ui.openExtensions("mcp", undefined, agent), {
+      keywords: `mcp server anmelden login oauth abmelden logout authentifizieren sign in sign out authenticate ${words}`,
+    });
+    add("Erweiterungen", `mcp-add${own && `-${agent}`}`, of(t.layout.actions.addMcp), icon(Server), () => ctx.openDialog({ kind: "mcp-server", projectId: project?.id, agent }), {
+      keywords: `mcp server hinzufügen anlegen token bearer header oauth add new ${words}`,
+    });
+    for (const id of SKILLS_TABS) {
+      const def = SKILLS_TAB_DEFS.find((d) => d.value === id)!;
+      add("Erweiterungen", `skills-${own}${id}`, of(t.layout.actions.skills(skillsTabLabel(id, agent))), icon(def.Icon), () => ui.openExtensions("skills", id, agent), { keywords: `skills ${words}` });
+    }
   }
-  add("Erweiterungen", "mcp-login", t.layout.actions.mcpLogin, icon(Server), () => ui.openExtensions("mcp"), {
-    keywords: "mcp server anmelden login oauth abmelden logout authentifizieren sign in sign out authenticate",
-  });
-  add("Erweiterungen", "plugin-settings", t.layout.actions.pluginSettings, icon(Server), () => ui.openExtensions("skills", "marketplace"), {
+  add("Erweiterungen", "plugin-settings", t.layout.actions.pluginSettings, icon(Server), () => ui.openExtensions("skills", "marketplace", "claude"), {
     keywords: "plugin einstellungen konfigurieren api key marketplace hinzufügen quelle settings configure source add",
   });
-  add("Erweiterungen", "mcp-add", t.layout.actions.addMcp, icon(Server), () => ctx.openDialog({ kind: "mcp-server", projectId: project?.id }), {
-    keywords: "mcp server hinzufügen anlegen token bearer header oauth add new",
-  });
-  for (const id of SKILLS_TABS) {
-    const def = SKILLS_TAB_DEFS.find((d) => d.value === id)!;
-    add("Erweiterungen", `skills-${id}`, t.layout.actions.skills(def.label), icon(def.Icon), () => ui.openExtensions("skills", id), { keywords: "skills erweiterungen plugins extensions" });
-  }
 
   for (const id of SETTINGS_SECTIONS) {
     const def = byId(SETTINGS_SECTION_DEFS, id);

@@ -155,6 +155,7 @@ export const views: typeof De = {
     tabSkills: "Skills",
     tabHooks: "Hooks",
     tabMarketplace: "Marketplace",
+    tabPlugins: "Plugins",
     tabOwnSkills: "Own skills",
   },
   chatWindow: {
@@ -173,7 +174,7 @@ export const views: typeof De = {
       sessions: { label: "Sessions", hint: "Model, profile, context, background" },
       usage: { label: "Usage", hint: "Plans and limits of Claude, Antigravity and Codex" },
       templates: { label: "Templates", hint: "Recurring tasks" },
-      rules: { label: "Global rules", hint: "CLAUDE.md for all projects" },
+      rules: { label: "Global rules", hint: "Rules for Claude, Codex and Antigravity in all projects" },
       policy: { label: "Blocklist", hint: "What FORGE always blocks" },
       backup: { label: "Backup", hint: "Save and restore" },
       github: { label: "GitHub", hint: "Account, sync, versions" },
@@ -197,8 +198,8 @@ export const views: typeof De = {
     backupTitle: "Backup",
     backupDescription:
       "A backup contains your settings, the project list, the phone, the Claude Code configuration, your templates, and your Git name. It does not contain chat transcripts, project files, or the sign-ins to Claude and GitHub.",
-    rulesTitle: "Global rules for Claude",
-    rulesDescription: "Stored in ~/.claude/CLAUDE.md and apply in every project, in addition to the project's CLAUDE.md. Claude Code in the terminal reads them too.",
+    rulesTitle: "Global rules",
+    rulesDescription: "Apply in every project, in addition to the project's rules. Each provider reads its own file, in the terminal too.",
     newSessionsTitle: "New sessions",
     newSessionsDescription: "Applies unless a project sets something else. Everything can be changed per session in the chat.",
     effortLabel: "Effort",

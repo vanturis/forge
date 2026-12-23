@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ConfigDoc, ConfigDocKind, ConfigScope } from "@forge/protocol";
+import type { AgentId, ConfigDoc, ConfigDocKind, ConfigScope } from "@forge/protocol";
 import { call } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { toast } from "@/stores/toast";
@@ -7,18 +7,21 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { agentText } from "@/lib/agents";
 import { t } from "@/i18n";
 
 const m = t.extensions.createDoc;
 
 export function CreateDocDialog({
   kind,
+  agent = "claude",
   open,
   onOpenChange,
   projectId,
   onCreated,
 }: {
   kind: ConfigDocKind;
+  agent?: AgentId;
   open: boolean;
   onOpenChange: (o: boolean) => void;
   projectId?: string;
@@ -53,7 +56,7 @@ export function CreateDocDialog({
             onClick={async () => {
               setBusy(true);
               try {
-                const r = await call("config.docCreate", { kind, scope, name, description, projectId });
+                const r = await call("config.docCreate", { kind, scope, name, description, projectId, agent });
                 onCreated({ kind, scope, name, description, path: r.path });
                 onOpenChange(false);
               } catch (e) {
@@ -72,7 +75,7 @@ export function CreateDocDialog({
         <Field label={m.name} hint={m.nameHint}>
           <Input value={name} onChange={(e) => setName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))} placeholder="release-notes" autoFocus />
         </Field>
-        <Field label={m.description} hint={m.descriptionHint}>
+        <Field label={m.description} hint={agentText(m.descriptionHint, agent)}>
           <Input value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
         <Field label={m.scope}>
@@ -81,8 +84,8 @@ export function CreateDocDialog({
             onChange={setScope}
             className="w-full"
             options={[
-              { value: "user", label: m.global, description: m.globalDescription },
-              ...(projectId ? [{ value: "project" as const, label: m.project, description: m.projectDescription }] : []),
+              { value: "user", label: m.global, description: m.places[agent].global },
+              ...(projectId ? [{ value: "project" as const, label: m.project, description: m.places[agent].project }] : []),
             ]}
           />
         </Field>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, FilePlus2, Pencil } from "lucide-react";
-import type { MemoryScope } from "@forge/protocol";
+import { Eye, FileDown, FilePlus2, Pencil } from "lucide-react";
+import { AGENT_NAMES, type AgentId, type MemoryScope } from "@forge/protocol";
 import { call } from "@/lib/queries";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
 import { cn } from "@/lib/utils";
@@ -17,21 +17,23 @@ import { t } from "@/i18n";
 const AUTOSAVE_MS = 1000;
 
 const EMPTY_HINT: Record<MemoryScope, string> = t.settings.memory.emptyHint;
+/** Codex stops reading rules at 32 KiB, Antigravity at 24,000 bytes a file. */
+const MAX_BYTES: Partial<Record<AgentId, number>> = { codex: 32 * 1024, antigravity: 24_000 };
 
 /**
- * Edit CLAUDE.md files. `scopes` decides which files are offered (global only in the app settings,
+ * Edit the rules files of a program (CLAUDE.md, AGENTS.md). `scopes` decides which files are offered (global only in the app settings,
  * project + local + global inside a project).
  */
-export function MemoryEditor({ projectId, scopes, height = "h-105" }: { projectId?: string; scopes: MemoryScope[]; height?: string }) {
+export function MemoryEditor({ agent = "claude", projectId, scopes, height = "h-105" }: { agent?: AgentId; projectId?: string; scopes: MemoryScope[]; height?: string }) {
   const qc = useQueryClient();
-  const list = useQuery({ queryKey: ["memory", projectId ?? "global"], queryFn: () => call("config.memoryList", { projectId }) });
+  const list = useQuery({ queryKey: ["memory", agent, projectId ?? "global"], queryFn: () => call("config.memoryList", { projectId, agent }) });
   const files = (list.data ?? []).filter((f) => scopes.includes(f.scope));
   const [scope, setScope] = useState<MemoryScope>(scopes[0]!);
   const current = files.find((f) => f.scope === scope) ?? files[0];
 
   const doc = useQuery({
-    queryKey: ["memoryDoc", projectId ?? "global", current?.scope],
-    queryFn: () => call("config.memoryRead", { projectId, scope: current!.scope }),
+    queryKey: ["memoryDoc", agent, projectId ?? "global", current?.scope],
+    queryFn: () => call("config.memoryRead", { projectId, scope: current!.scope, agent }),
     enabled: !!current,
   });
   const [preview, setPreview] = useState(false);
@@ -45,12 +47,12 @@ export function MemoryEditor({ projectId, scopes, height = "h-105" }: { projectI
     if (!current || draft === null || externalChange || saving) return false;
     setSaving(true);
     try {
-      const written = await call("config.memoryWrite", { projectId, scope: current.scope, content: draft, expectedMtimeMs: expectedVersion });
+      const written = await call("config.memoryWrite", { projectId, agent, scope: current.scope, content: draft, expectedMtimeMs: expectedVersion });
       // The file now holds the draft; typing on meanwhile stays a draft on top of it, not an outside change.
       markSaved(written.mtimeMs);
-      if (doc.data) qc.setQueryData(["memoryDoc", projectId ?? "global", current.scope], { ...doc.data, content: draft, mtimeMs: written.mtimeMs });
+      if (doc.data) qc.setQueryData(["memoryDoc", agent, projectId ?? "global", current.scope], { ...doc.data, content: draft, mtimeMs: written.mtimeMs });
       toast.saved();
-      void qc.invalidateQueries({ queryKey: ["memory", projectId ?? "global"] });
+      void qc.invalidateQueries({ queryKey: ["memory", agent, projectId ?? "global"] });
       return true;
     } catch (e) {
       toast.error(t.settings.memory.notSaved, errorMessage(e));
@@ -59,7 +61,21 @@ export function MemoryEditor({ projectId, scopes, height = "h-105" }: { projectI
     } finally {
       setSaving(false);
     }
-  }, [current, draft, externalChange, saving, expectedVersion, projectId, qc, doc, markSaved]);
+  }, [current, draft, externalChange, saving, expectedVersion, agent, projectId, qc, doc, markSaved]);
+
+  // Whoever comes from Claude Code has rules already; they start as a draft, so nothing is written unseen.
+  const takeOver = async () => {
+    if (!current) return;
+    try {
+      const { content } = await call("config.memoryRead", { projectId, scope: current.scope });
+      if (content.trim()) setDraft(content);
+      else toast.info(t.settings.memory.nothingToTake);
+    } catch (e) {
+      toast.error(t.settings.memory.notTaken, errorMessage(e));
+    }
+  };
+  const limit = MAX_BYTES[agent];
+  const tooLong = limit !== undefined && new TextEncoder().encode(text).length > limit;
 
   // Saves a second after the last key; leaving the editor saves what is still pending.
   const latestSave = useRef(save);
@@ -129,14 +145,22 @@ export function MemoryEditor({ projectId, scopes, height = "h-105" }: { projectI
       </div>
       <div className="truncate font-mono text-caption text-subtle" title={current.path}>{current.path}</div>
       {externalChange && <ExternalChangeBanner onReload={reload} onKeep={keepEditing} />}
+      {tooLong && <p className="text-small text-warning">{t.settings.memory.tooLong(AGENT_NAMES[agent], Math.floor(limit / 1024))}</p>}
       {doc.isLoading ? (
         <EditorSkeleton className={height} />
       ) : !current.exists && draft === null ? (
         <div className={cn("flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border", height)}>
           <p className="text-body text-muted">{t.settings.memory.missing}</p>
-          <Button onClick={() => setDraft(EMPTY_HINT[current.scope])}>
-            <FilePlus2 className="h-3.5 w-3.5" /> {t.settings.memory.create}
-          </Button>
+          <div className="flex gap-2">
+            <Button onClick={() => setDraft(EMPTY_HINT[current.scope])}>
+              <FilePlus2 className="h-3.5 w-3.5" /> {t.settings.memory.create}
+            </Button>
+            {agent !== "claude" && (
+              <Button variant="ghost" onClick={() => void takeOver()}>
+                <FileDown className="h-3.5 w-3.5" /> {t.settings.memory.takeFromClaude}
+              </Button>
+            )}
+          </div>
         </div>
       ) : preview ? (
         <div className={cn("overflow-y-auto rounded-lg border border-border bg-bg p-4", height)}>

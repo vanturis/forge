@@ -247,8 +247,9 @@ export const phoneTools: typeof De = {
   },
   claude_md: {
     description:
-      "Instructions for Claude Code in the CLAUDE.md. list: which there are. read: read it out. append: add text at the end. scope global applies to all projects, project is the CLAUDE.md in the project (gets committed), local applies only to the owner (CLAUDE.local.md), project-dir is .claude/CLAUDE.md.",
+      "Instructions for Claude Code in the CLAUDE.md, with provider for Codex or Antigravity in the AGENTS.md (only scope global and project). list: which there are. read: read it out. append: add text at the end. scope global applies to all projects, project is the CLAUDE.md in the project (gets committed), local applies only to the owner (CLAUDE.local.md), project-dir is .claude/CLAUDE.md.",
     params: {
+      provider: "who the instructions are for: claude (default), codex or antigravity",
       project: "Project name; leave out for the global CLAUDE.md",
       scope: "if not given: project when a project is named, otherwise global",
       text: "only with append: the new instruction, fully written out",
@@ -279,8 +280,9 @@ export const phoneTools: typeof De = {
   },
   extensions: {
     description:
-      "Extensions of Claude Code, global (scope user) or for a project. kind mcp: list MCP servers, tell the settings of one with read (without secret values), add one with add (target is a command or URL, token for a bearer token), remove one with remove, approve a server from the project's .mcp.json with enable. kind skill or agent: list skills and subagents, read one out with read, create one with add and description, delete one with remove. kind command: list own slash commands. kind hook: read hooks out (change them only in FORGE). kind plugin: list installed plugins or search the catalog with query, install with add, uninstall with remove, switch with enable and disable. With kind mcp, login signs in to a server (opens the browser on the computer), logout signs out. kind plugin: update updates, configure reads settings or sets them with values (key, value; secret ones only at the computer). kind marketplace: list, add (target is a GitHub repository, URL or path), remove.",
+      "Extensions of Claude Code or, with provider, of Codex and Antigravity, global (scope user) or for a project. kind mcp: list MCP servers, tell the settings of one with read (without secret values), add one with add (target is a command or URL, token for a bearer token), remove one with remove, approve a server from the project's .mcp.json with enable. kind skill or agent: list skills and subagents, read one out with read, create one with add and description, delete one with remove. kind command: list own slash commands. kind hook: read hooks out (change them only in FORGE). kind plugin: list installed plugins or search the catalog with query, install with add, uninstall with remove, switch with enable and disable. With kind mcp, login signs in to a server (opens the browser on the computer), logout signs out. kind plugin: update updates, configure reads settings or sets them with values (key, value; secret ones only at the computer). kind marketplace: list, add (target is a GitHub repository, URL or path), remove. With codex and antigravity, enable and disable also switch MCP servers. antigravity installs plugins with target (GitHub address or folder), import takes over those of Claude Code. Subagents, update and configure exist only for claude.",
     params: {
+      provider: "whose extensions: claude (default), codex (ChatGPT) or antigravity (Gemini)",
       values: "only for plugin configure: the new values",
       "values.key": "Name of the setting",
       "values.value": "New value",

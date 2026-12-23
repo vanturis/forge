@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
-import { AGENT_NAMES, SUBAGENT_EFFORT_PROVIDERS, type AgentId,
+import { AGENT_NAMES, providerOf, SUBAGENT_EFFORT_PROVIDERS, type AgentId,
   ForgeError,
   GIT_TAGS,
   matchingFiles,
@@ -2996,19 +2996,19 @@ export class PhoneService {
           const p = optionalTarget(projectName, o);
           const cm = tr().phone.claudeMd;
           if (action === "list") {
-            const files = await call("config.memoryList", { projectId: p?.id });
+            const files = await call("config.memoryList", { projectId: p?.id, agent: o?.provider });
             return files.map((f) => `${f.label}: ${f.exists ? cm.exists : cm.missing}`).join("\n");
           }
           const scope = o?.scope ?? (p ? "project" : "global");
           if (scope !== "global" && !p) return tr().phone.common.whichFor;
           const projectId = scope === "global" ? undefined : p?.id;
           const where = scope === "global" ? cm.global : scope === "local" ? cm.local(p!.name) : cm.project(p!.name);
-          const doc = await call("config.memoryRead", { projectId, scope });
+          const doc = await call("config.memoryRead", { projectId, scope, agent: o?.provider });
           if (action === "read") return doc.content.trim() ? cm.read(where, excerptData(doc.content, 4000)) : cm.empty(where);
           const text = o?.text?.trim();
           if (!text) return cm.whatToAdd;
           const content = doc.content.trim() ? `${doc.content.trimEnd()}\n\n${text}\n` : `${text}\n`;
-          await call("config.memoryWrite", { projectId, scope, content, expectedMtimeMs: doc.mtimeMs });
+          await call("config.memoryWrite", { projectId, scope, agent: o?.provider, content, expectedMtimeMs: doc.mtimeMs });
           return cm.added(where);
         }),
       sessions: (action, o) =>
@@ -3152,9 +3152,11 @@ export class PhoneService {
             return n;
           };
           const only = (actions: string) => xm.only(actions);
+          const agent = providerOf(o?.provider);
+          const who = agent ? { agent } : {};
           if (kind === "mcp") {
             if (action === "list") {
-              const list = await call("mcp.list", { projectId });
+              const list = await call("mcp.list", { ...who, projectId });
               const state = xm.mcpState;
               return list.length
                 ? xm.mcpList(asData(list.map((m) => `${m.name} ${state[m.status]}${m.scope ? ` (${xm.mcpScope[m.scope]})` : ""}`).join(", ")))
@@ -3162,18 +3164,18 @@ export class PhoneService {
             }
             if (action === "login") {
               const server = name();
-              const r = await call("mcp.login", { projectId, name: server });
+              const r = await call("mcp.login", { ...who, projectId, name: server });
               return r.url ? xm.mcpLoginStarted(server) : xm.mcpLoginNotNeeded(server);
             }
             if (action === "logout") {
-              await call("mcp.logout", { projectId, name: name() });
+              await call("mcp.logout", { ...who, projectId, name: name() });
               return xm.mcpLoggedOut(name());
             }
-            if (action !== "add" && action !== "remove" && action !== "read" && action !== "enable") return only(xm.mcpOnly);
+            if (action !== "add" && action !== "remove" && action !== "read" && action !== "enable" && !(agent && action === "disable")) return only(xm.mcpOnly);
             const whereOf = (scope: "user" | "project" | "local") =>
               !p || scope === "user" ? xm.mcpScope[scope] : scope === "project" ? xm.inProject(p.name) : xm.localIn(p.name);
             if (action === "read") {
-              const c = await call("mcp.get", { projectId, name: name() });
+              const c = await call("mcp.get", { ...who, projectId, name: name() });
               const auth = [
                 Object.keys(c.headers).length ? xm.mcpHeaders(Object.keys(c.headers).join(", ")) : "",
                 Object.keys(c.env).length ? xm.mcpEnv(Object.keys(c.env).join(", ")) : "",
@@ -3182,15 +3184,19 @@ export class PhoneService {
               const target = [c.target, ...c.args].join(" ");
               return xm.mcpRead(c.name, c.transport, asData(target), whereOf(c.scope), auth);
             }
+            if (agent && (action === "enable" || action === "disable")) {
+              await call("mcp.setEnabled", { agent, projectId, name: name(), enabled: action === "enable" });
+              return xm.pluginSwitched(name(), action === "enable");
+            }
             if (action === "enable") {
               if (!p) return tr().phone.common.whichFor;
-              const c = await call("mcp.get", { projectId, name: name() });
+              const c = await call("mcp.get", { ...who, projectId, name: name() });
               if (c.scope !== "project") return xm.mcpApproveProject;
               await call("mcp.approve", { projectId: p.id, name: c.name });
               return xm.mcpApproved(c.name, p.name);
             }
             if (action === "add") {
-              const scope = o?.scope ?? (p ? "local" : "user");
+              const scope = agent ? "user" : (o?.scope ?? (p ? "local" : "user"));
               if (scope !== "user" && !p) return tr().phone.common.whichFor;
               const serverTarget = o?.target?.trim();
               if (!serverTarget) return xm.whichTarget;
@@ -3199,18 +3205,18 @@ export class PhoneService {
               if (token && transport === "stdio") return xm.mcpTokenStdio;
               const args = o?.args?.trim() ? o.args.trim().split(/\s+/) : [];
               const headers: Record<string, string> = token ? { Authorization: `Bearer ${token.replace(/^bearer\s+/i, "")}` } : {};
-              const r = await call("mcp.add", { projectId, name: name(), scope, transport, target: serverTarget, args, env: {}, headers });
+              const r = await call("mcp.add", { ...who, projectId, name: name(), scope, transport, target: serverTarget, args, env: {}, headers });
               return r.ok ? xm.mcpAdded(name(), whereOf(scope)) : tr().phone.error(excerptData(r.output, 400));
             }
-            const scope = o?.scope ?? (await call("mcp.get", { projectId, name: name() })).scope;
+            const scope = o?.scope ?? (await call("mcp.get", { ...who, projectId, name: name() })).scope;
             if (scope !== "user" && !p) return tr().phone.common.whichFor;
             const where = whereOf(scope);
-            const r = await call("mcp.remove", { projectId, name: name(), scope });
+            const r = await call("mcp.remove", { ...who, projectId, name: name(), scope });
             return r.ok ? xm.mcpRemoved(name(), where) : tr().phone.error(excerptData(r.output, 400));
           }
           if (kind === "skill" || kind === "agent") {
             const [one, many] = kind === "skill" ? [xm.skill, xm.skills] : [xm.agent, xm.agents];
-            const docs = await call("config.docs", { kind, projectId });
+            const docs = await call("config.docs", { ...who, kind, projectId });
             if (action === "list") {
               if (!docs.length) return xm.none(many);
               return xm.docList(many, asData(docs.map((d) => `${d.name}${d.scope === "project" ? xm.projectMark : ""}${d.description ? `: ${d.description.slice(0, 160)}` : ""}`).join("\n")));
@@ -3219,28 +3225,28 @@ export class PhoneService {
               const scope = o?.scope === "user" || !p ? "user" : "project";
               const docName = slugify(name(), 64);
               if (!docName) return xm.nameNeedsLetters;
-              await call("config.docCreate", { kind, scope, name: docName, description: o?.description?.trim() ?? "", projectId });
+              await call("config.docCreate", { ...who, kind, scope, name: docName, description: o?.description?.trim() ?? "", projectId });
               return xm.docCreated(one, docName, scope === "project" ? xm.inProject(p!.name) : xm.global);
             }
             if (action !== "read" && action !== "remove") return only(xm.docOnly(many));
             const doc = pickOne(docs, name(), (d) => [d.name, d.name.replace(/-/g, " ")], { none: xm.docNone(one), many });
             if (action === "read") {
-              const d = await call("config.docRead", { kind, scope: doc.scope, name: doc.name, projectId });
+              const d = await call("config.docRead", { ...who, kind, scope: doc.scope, name: doc.name, projectId });
               return xm.docRead(one, doc.name, excerptData(d.content, 3000));
             }
-            await call("config.docDelete", { kind, scope: doc.scope, name: doc.name, projectId });
+            await call("config.docDelete", { ...who, kind, scope: doc.scope, name: doc.name, projectId });
             return xm.docDeleted(one, doc.name);
           }
           if (kind === "command") {
             if (action !== "list") return only(xm.commandOnly);
-            const own = (await call("system.commands", { projectId })).filter((c) => !c.builtin);
+            const own = (await call("system.commands", { ...who, projectId })).filter((c) => !c.builtin);
             return own.length ? xm.commands(asData(own.map((c) => `${c.name}${c.description ? `: ${c.description.slice(0, 120)}` : ""}`).join("\n"))) : xm.noCommands;
           }
           if (kind === "hook") {
             if (action !== "list" && action !== "read") return only(xm.hookOnly);
             const scope = o?.scope ?? (p ? "project" : "user");
             if (scope !== "user" && !p) return tr().phone.common.whichFor;
-            const r = await call("config.hooksRead", { scope, projectId });
+            const r = await call("config.hooksRead", { ...who, scope, projectId });
             let events: Record<string, unknown> = {};
             try {
               const parsed: unknown = JSON.parse(r.hooks || "{}");
@@ -3255,21 +3261,34 @@ export class PhoneService {
           }
           if (kind === "marketplace") {
             if (action === "list" || action === "read") {
-              const list = await call("plugins.marketplaces", {});
+              const list = await call("plugins.marketplaces", { ...who });
               return list.length ? xm.marketplaces(asData(list.map((x) => `${x.name} (${x.location})`).join(", "))) : xm.noMarketplaces;
             }
             if (action === "add") {
               const source = o?.target?.trim() || name();
-              await call("plugins.addMarketplace", { source });
+              await call("plugins.addMarketplace", { ...who, source });
               return xm.marketplaceAdded(asData(source));
             }
             if (action === "remove") {
-              await call("plugins.removeMarketplace", { name: name() });
+              await call("plugins.removeMarketplace", { ...who, name: name() });
               return xm.marketplaceRemoved(name());
             }
             return only(xm.marketplaceOnly);
           }
-          const catalog = await call("plugins.catalog", {});
+          if (action === "import") {
+            if (agent !== "antigravity") return xm.importOnly;
+            const list = await call("plugins.import", { agent });
+            return xm.plugins(asData(list.map((x) => x.name).join(", ")));
+          }
+          if (agent === "antigravity" && action === "add") {
+            const target = o?.target?.trim() || name();
+            await call("plugins.installFrom", { agent, target });
+            return xm.pluginInstalled(target);
+          }
+          const listed = await call("plugins.catalog", { ...who });
+          // Codex' catalog is too large to list; what is asked for is looked up there.
+          const wanted = (o?.query ?? o?.name ?? "").trim();
+          const catalog = agent === "codex" && wanted.length >= 2 && (action === "list" || action === "read" || action === "add") ? [...listed, ...(await call("plugins.search", { agent, query: wanted })).filter((x) => !listed.some((l) => l.id === x.id))] : listed;
           const pluginState = (x: (typeof catalog)[number]) => (!x.installed ? xm.notInstalled : x.enabled === false ? xm.installedOff : xm.installed);
           if (action === "list" || action === "read") {
             const q = (o?.query ?? o?.name ?? "").trim().toLowerCase();
@@ -3283,10 +3302,11 @@ export class PhoneService {
           const plugin = pickOne(catalog, name(), (x) => [x.name, x.id], { none: tr().phone.common.what.pluginNone, many: tr().phone.common.what.pluginMany });
           if (action === "add") {
             if (plugin.installed) return xm.alreadyInstalled(plugin.name);
-            await call("plugins.install", { id: plugin.id });
+            await call("plugins.install", { ...who, id: plugin.id });
             return xm.pluginInstalled(plugin.name);
           }
           if (!plugin.installed) return xm.pluginNotInstalled(plugin.name);
+          if (agent && (action === "update" || action === "configure")) return xm.claudeOnly;
           if (action === "update") {
             await call("plugins.update", { id: plugin.id });
             return xm.pluginUpdated(plugin.name);
@@ -3307,10 +3327,10 @@ export class PhoneService {
             return xm.pluginConfigured(plugin.name);
           }
           if (action === "remove") {
-            await call("plugins.uninstall", { id: plugin.id });
+            await call("plugins.uninstall", { ...who, id: plugin.id });
             return xm.pluginRemoved(plugin.name);
           }
-          await call("plugins.setEnabled", { id: plugin.id, enabled: action === "enable" });
+          await call("plugins.setEnabled", { ...who, id: plugin.id, enabled: action === "enable" });
           return xm.pluginSwitched(plugin.name, action === "enable");
         }),
       forgeSettings: (patch) =>

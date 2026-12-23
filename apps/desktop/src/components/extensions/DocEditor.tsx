@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Save, Trash2 } from "lucide-react";
-import type { ConfigDoc } from "@forge/protocol";
+import type { AgentId, ConfigDoc } from "@forge/protocol";
 import { call } from "@/lib/queries";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
 import { toast } from "@/stores/toast";
@@ -14,10 +14,10 @@ import { t } from "@/i18n";
 
 const m = t.extensions.docEditor;
 
-export function DocEditor({ doc, projectId, onDelete, onDirty }: { doc: ConfigDoc; projectId?: string; onDelete: () => void; onDirty?: (dirty: boolean) => void }) {
+export function DocEditor({ doc, agent = "claude", projectId, onDelete, onDirty }: { doc: ConfigDoc; agent?: AgentId; projectId?: string; onDelete: () => void; onDirty?: (dirty: boolean) => void }) {
   const q = useQuery({
-    queryKey: ["doc", doc.kind, doc.scope, doc.name, projectId],
-    queryFn: () => call("config.docRead", { kind: doc.kind, scope: doc.scope, name: doc.name, projectId }),
+    queryKey: ["doc", agent, doc.kind, doc.scope, doc.name, projectId],
+    queryFn: () => call("config.docRead", { kind: doc.kind, scope: doc.scope, name: doc.name, projectId, agent }),
   });
   const [saving, setSaving] = useState(false);
   const { draft, setDraft, dirty, externalChange, expectedVersion, reload, keepEditing } = useFileDraft(q.data?.content, q.data?.mtimeMs);
@@ -29,7 +29,7 @@ export function DocEditor({ doc, projectId, onDelete, onDirty }: { doc: ConfigDo
     if (draft === null || externalChange) return;
     setSaving(true);
     try {
-      await call("config.docWrite", { kind: doc.kind, scope: doc.scope, name: doc.name, projectId, content: draft, expectedMtimeMs: expectedVersion });
+      await call("config.docWrite", { kind: doc.kind, scope: doc.scope, name: doc.name, projectId, agent, content: draft, expectedMtimeMs: expectedVersion });
       toast.success(m.saved, doc.path);
       await q.refetch();
     } catch (e) {
@@ -38,7 +38,7 @@ export function DocEditor({ doc, projectId, onDelete, onDirty }: { doc: ConfigDo
     } finally {
       setSaving(false);
     }
-  }, [draft, externalChange, doc, projectId, expectedVersion, q]);
+  }, [draft, externalChange, doc, agent, projectId, expectedVersion, q]);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">

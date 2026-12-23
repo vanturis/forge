@@ -1145,7 +1145,7 @@ export const McpServer = z.object({
   name: z.string(),
   target: z.string(),
   /** pending: a server from .mcp.json that nobody has approved for this project yet */
-  status: z.enum(["connected", "failed", "needs_auth", "pending", "unknown"]),
+  status: z.enum(["connected", "failed", "needs_auth", "pending", "disabled", "unknown"]),
   statusText: z.string(),
   /** where the server is configured; missing for servers from plugins or claude.ai */
   scope: McpScope.optional(),
@@ -1154,8 +1154,13 @@ export const McpServer = z.object({
   headerNames: z.array(z.string()).optional(),
   envNames: z.array(z.string()).optional(),
   oauthClientId: z.boolean().optional(),
-  /** brought along by a plugin or by claude.ai: FORGE can sign in to it, but not edit or remove it */
-  origin: z.enum(["plugin", "claude.ai"]).optional(),
+  /**
+   * brought along by a plugin, by claude.ai, by the program itself (builtin) or by a project file only its
+   * program writes: FORGE can sign in to it, but not edit or remove it
+   */
+  origin: z.enum(["plugin", "claude.ai", "builtin", "project"]).optional(),
+  /** only for programs that can switch a server off without removing it */
+  enabled: z.boolean().optional(),
   /** reached over the network, so it may ask for a sign-in */
   remote: z.boolean().optional(),
 });

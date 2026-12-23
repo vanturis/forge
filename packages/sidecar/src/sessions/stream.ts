@@ -171,7 +171,7 @@ export class SessionStream {
     void live.rt.reloadPlugins(false).then(
       (servers) => {
         if (servers === "busy") live.reloadPending = true;
-        else this.catalog.extensionsChanged(servers);
+        else if (live.agent === "claude") this.catalog.extensionsChanged(servers);
       },
       () => {},
     );
@@ -188,7 +188,7 @@ export class SessionStream {
     void live.rt.reloadPlugins("idle").then(
       (servers) => {
         if (servers === "busy") live.pluginsMissing = true;
-        else this.catalog.extensionsChanged(servers);
+        else if (live.agent === "claude") this.catalog.extensionsChanged(servers);
       },
       () => {},
     );

@@ -11,7 +11,7 @@ import { BackupSettings } from "./BackupSettings";
 import { DesignSettings } from "./DesignSettings";
 import { Group } from "./layout";
 import { MenuDialog, type MenuGroup } from "./MenuDialog";
-import { MemoryEditor } from "./MemoryEditor";
+import { RulesEditor } from "./RulesEditor";
 import { AboutPage } from "./pages/AboutPage";
 import { DiagnosticsPage } from "./pages/DiagnosticsPage";
 import { GeneralPage } from "./pages/GeneralPage";
@@ -107,7 +107,7 @@ function Page({ id, s, save }: PageProps & { id: SettingsSection }) {
       return (
         <Group title={sv.rulesTitle} description={sv.rulesDescription}>
           <div className="p-4">
-            <MemoryEditor scopes={["global"]} />
+            <RulesEditor scopes={["global"]} />
           </div>
         </Group>
       );

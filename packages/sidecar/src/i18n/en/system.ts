@@ -387,6 +387,15 @@ export const system: typeof De = {
     canceled: "canceled",
     failed: "failed",
   },
+  providerConfig: {
+    unavailable: "This provider does not offer that.",
+    memoryProject: "Project (AGENTS.md, gets committed)",
+    noAgents: "FORGE manages custom subagents for Claude Code only.",
+    noLocalHooks: (name) => `${name} has no hooks that apply only to you in a project.`,
+    noSse: (name) => `${name} does not support SSE. Use the server's HTTP address, it often ends in /mcp.`,
+    hookNamed: (name) => `${name}: with Antigravity every hook has a name, and its events are an object below it.`,
+    hookEnabled: (name) => `${name}: "enabled" must be true or false.`,
+  },
   claudeConfig: {
     needsProjectFile: "This file needs a project.",
     needsProjectArea: "This section needs a project.",

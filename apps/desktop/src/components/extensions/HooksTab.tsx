@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Save } from "lucide-react";
+import { Save, ShieldAlert } from "lucide-react";
+import type { AgentId } from "@forge/protocol";
 import { call } from "@/lib/queries";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
 import { toast } from "@/stores/toast";
@@ -11,23 +12,59 @@ import { ErrorBanner, LabelWithInfo, SectionTitle } from "@/components/ui/misc";
 import { EditorSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { Select } from "@/components/ui/select";
 import { DiscardDialog } from "./DiscardDialog";
+import { agentText } from "@/lib/agents";
 import { t } from "@/i18n";
 
 const m = t.extensions.hooks;
 
 type HookScope = "user" | "project" | "local";
 
-export function HooksTab({ projectId }: { projectId?: string }) {
+const EXAMPLES: Record<AgentId, string> = {
+  claude: `{
+  "PostToolUse": [
+    { "matcher": "Write|Edit", "hooks": [{ "type": "command", "command": "pnpm lint --fix" }] }
+  ]
+}`,
+  codex: `{
+  "PostToolUse": [
+    { "matcher": "apply_patch", "hooks": [{ "type": "command", "command": "pnpm lint --fix" }] }
+  ]
+}`,
+  antigravity: `{
+  "lint": {
+    "PostToolUse": [
+      { "matcher": "write_file", "hooks": [{ "type": "command", "command": "pnpm lint --fix" }] }
+    ]
+  }
+}`,
+};
+
+/** Hooks that apply only to the user in one project exist in Claude Code alone. */
+export function HooksTab({ agent = "claude", projectId }: { agent?: AgentId; projectId?: string }) {
+  const labels = m.scopes[agent];
   const [scope, setScope] = useState<HookScope>("user");
   const [leaveTo, setLeaveTo] = useState<HookScope | null>(null);
-  const q = useQuery({ queryKey: ["hooks", scope, projectId], queryFn: () => call("config.hooksRead", { scope, projectId }) });
+  const q = useQuery({ queryKey: ["hooks", agent, scope, projectId], queryFn: () => call("config.hooksRead", { scope, projectId, agent }) });
+  const [trusting, setTrusting] = useState(false);
+  const trust = async () => {
+    setTrusting(true);
+    try {
+      await call("config.hooksTrust", { agent, scope, projectId });
+      toast.success(m.trusted);
+      await q.refetch();
+    } catch (e) {
+      toast.error(m.notTrusted, errorMessage(e));
+    } finally {
+      setTrusting(false);
+    }
+  };
   const [saving, setSaving] = useState(false);
-  const { draft, setDraft, dirty, externalChange, expectedVersion, reload, keepEditing } = useFileDraft(q.data?.hooks, q.data?.mtimeMs, scope);
+  const { draft, setDraft, dirty, externalChange, expectedVersion, reload, keepEditing } = useFileDraft(q.data?.hooks, q.data?.mtimeMs, `${agent}/${scope}`);
   const save = useCallback(async () => {
     if (draft === null || externalChange) return;
     setSaving(true);
     try {
-      await call("config.hooksWrite", { scope, projectId, hooks: draft, expectedMtimeMs: expectedVersion });
+      await call("config.hooksWrite", { agent, scope, projectId, hooks: draft, expectedMtimeMs: expectedVersion });
       toast.success(m.saved, q.data?.path);
       await q.refetch();
     } catch (e) {
@@ -36,11 +73,11 @@ export function HooksTab({ projectId }: { projectId?: string }) {
     } finally {
       setSaving(false);
     }
-  }, [draft, externalChange, scope, projectId, expectedVersion, q]);
+  }, [draft, externalChange, agent, scope, projectId, expectedVersion, q]);
   return (
     <section className="rounded-xl border border-border bg-surface shadow-sm p-4">
       <SectionTitle>
-        <LabelWithInfo info={m.info}>{m.title}</LabelWithInfo>
+        <LabelWithInfo info={agent === "claude" ? m.info : agentText(m.infoOther[agent], agent)}>{m.title}</LabelWithInfo>
       </SectionTitle>
       <div className="mb-2 flex items-center gap-2">
         <Select
@@ -49,11 +86,11 @@ export function HooksTab({ projectId }: { projectId?: string }) {
           className="w-64"
           aria-label={m.scope}
           options={[
-            { value: "user", label: m.scopeUser },
+            { value: "user", label: labels.user },
             ...(projectId
               ? [
-                  { value: "project" as const, label: m.scopeProject },
-                  { value: "local" as const, label: m.scopeLocal },
+                  { value: "project" as const, label: labels.project },
+                  ...(agent === "claude" ? [{ value: "local" as const, label: m.scopes.claude.local }] : []),
                 ]
               : []),
           ]}
@@ -74,6 +111,15 @@ export function HooksTab({ projectId }: { projectId?: string }) {
           <ExternalChangeBanner onReload={reload} onKeep={keepEditing} />
         </div>
       )}
+      {!!q.data?.untrusted && !dirty && (
+        <div className="mb-2 flex items-center gap-3 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-small" role="note">
+          <ShieldAlert className="h-4 w-4 shrink-0 text-warning" />
+          <span className="min-w-0 flex-1">{m.untrusted(q.data.untrusted)}</span>
+          <Button size="sm" onClick={() => void trust()} loading={trusting}>
+            {m.trust}
+          </Button>
+        </div>
+      )}
       {q.isError && <ErrorBanner>{errorMessage(q.error)}</ErrorBanner>}
       {q.isLoading ? (
         <EditorSkeleton className="h-105" />
@@ -85,11 +131,7 @@ export function HooksTab({ projectId }: { projectId?: string }) {
       <DiscardDialog open={!!leaveTo} onClose={() => setLeaveTo(null)} onDiscard={() => leaveTo && setScope(leaveTo)} />
       <details className="mt-3 text-small text-muted">
         <summary className="cursor-pointer">{m.example}</summary>
-        <pre className="mt-2 rounded-md bg-bg p-2 font-mono">{`{
-  "PostToolUse": [
-    { "matcher": "Write|Edit", "hooks": [{ "type": "command", "command": "pnpm lint --fix" }] }
-  ]
-}`}</pre>
+        <pre className="mt-2 rounded-md bg-bg p-2 font-mono">{EXAMPLES[agent]}</pre>
       </details>
     </section>
   );

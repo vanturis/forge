@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Store, Trash2 } from "lucide-react";
-import type { PluginMarketplaceSource } from "@forge/protocol";
+import type { AgentId, PluginMarketplaceSource } from "@forge/protocol";
 import { call } from "@/lib/queries";
 import { contextItems, copyText } from "@/lib/context-menu";
 import { errorMessage } from "@/lib/rpc";
@@ -12,15 +12,16 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ErrorBanner } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
+import { extensionKeys } from "./sections";
 import { t } from "@/i18n";
 
 const m = t.extensions.marketplace.sources;
-const KEY = ["pluginMarketplaces"] as const;
 
 /** Which marketplaces plugins come from; otherwise only `claude plugin marketplace` in the terminal. */
-export function MarketplacesDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function MarketplacesDialog({ agent = "claude", open, onClose }: { agent?: AgentId; open: boolean; onClose: () => void }) {
+  const KEY = extensionKeys.marketplaces(agent);
   const qc = useQueryClient();
-  const list = useQuery({ queryKey: KEY, queryFn: () => call("plugins.marketplaces", {}), enabled: open, staleTime: 0 });
+  const list = useQuery({ queryKey: KEY, queryFn: () => call("plugins.marketplaces", { agent }), enabled: open, staleTime: 0 });
   const [source, setSource] = useState("");
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<PluginMarketplaceSource | null>(null);
@@ -29,7 +30,7 @@ export function MarketplacesDialog({ open, onClose }: { open: boolean; onClose: 
     if (!s) return;
     setAdding(true);
     try {
-      qc.setQueryData(KEY, await call("plugins.addMarketplace", { source: s }));
+      qc.setQueryData(KEY, await call("plugins.addMarketplace", { source: s, agent }));
       setSource("");
       toast.success(m.added(s));
     } catch (e) {
@@ -95,7 +96,7 @@ export function MarketplacesDialog({ open, onClose }: { open: boolean; onClose: 
         onConfirm={async () => {
           if (!removing) return;
           try {
-            qc.setQueryData(KEY, await call("plugins.removeMarketplace", { name: removing.name }));
+            qc.setQueryData(KEY, await call("plugins.removeMarketplace", { name: removing.name, agent }));
           } catch (e) {
             toast.error(m.notRemoved(removing.name), errorMessage(e));
             throw e;

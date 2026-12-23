@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { isTmpChat, PROVIDER_IDS, type ProviderId } from "@forge/protocol";
+import { isTmpChat, PROVIDER_IDS, type AgentId, type ProviderId } from "@forge/protocol";
 import { isChatWindow } from "@/lib/chat-windows";
 
 /** Whose plan the card at the bottom of the sidebar shows. */
@@ -253,7 +253,9 @@ interface UiState {
   skillsTab: SkillsTab;
   setSkillsTab: (tab: SkillsTab) => void;
   /** opens the extensions at one tab (for Skills also at one sub-tab) */
-  openExtensions: (tab: ExtensionsTab, skillsTab?: SkillsTab) => void;
+  openExtensions: (tab: ExtensionsTab, skillsTab?: SkillsTab, agent?: AgentId) => void;
+  /** whose extensions show; stays as it was when nothing else is asked for */
+  extensionsAgent: AgentId;
   openProject: (projectId: string, sessionId?: string | null) => void;
   closeProject: () => void;
   setActiveSession: (projectId: string, sessionId: string | null) => void;
@@ -462,7 +464,8 @@ export const useUi = create<UiState>((set, get) => ({
   setExtensionsTab: (extensionsTab) => set({ extensionsTab }),
   skillsTab: "marketplace",
   setSkillsTab: (skillsTab) => set({ skillsTab }),
-  openExtensions: (extensionsTab, skillsTab) => set((s) => ({ extensionsOpen: true, settingsOpen: false, extensionsTab, skillsTab: skillsTab ?? s.skillsTab })),
+  extensionsAgent: "claude",
+  openExtensions: (extensionsTab, skillsTab, agent) => set((s) => ({ extensionsOpen: true, settingsOpen: false, extensionsTab, skillsTab: skillsTab ?? s.skillsTab, extensionsAgent: agent ?? s.extensionsAgent })),
   openProject: (projectId, sessionId) => {
     set(WINDOWS_CLOSED);
     set((s) => {

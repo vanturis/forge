@@ -1,4 +1,5 @@
-import { ForgeError, methods, type MethodName, type ParamsOf, type ParsedParamsOf, type ResultOf, type Settings } from "@forge/protocol";
+import { ForgeError, methods, providerOf, type AgentId, type MethodName, type ParamsOf, type ParsedParamsOf, type ProviderId, type ResultOf, type ServerEvent, type Settings } from "@forge/protocol";
+import type { ProviderConfig } from "../config/providers/types.js";
 import { startIntegrationSession } from "../git/integration-prompt.js";
 import { PushAll } from "../git/push-all.js";
 import { collectDiagnostics } from "../claude/diagnostics.js";
@@ -64,7 +65,9 @@ export interface Services {
   mcp: McpService;
   plugins: PluginService;
   mcpLogins: McpLoginService;
-  extensions: { changed(): void; watch(dir: string | null): void };
+  /** configuration of the other providers' programs */
+  providerConfigs: Record<ProviderId, ProviderConfig>;
+  extensions: { changed(agent?: AgentId): void; watch(dir: string | null): void };
   worktrees: WorktreeService;
   worktreeSetup: WorktreeSetup;
   agentFinish: AgentFinisher;
@@ -87,6 +90,7 @@ export interface Services {
   templates: TemplateService;
   templateLearner: Pick<TemplateLearner, "learn">;
   notifyProject: (projectId: string) => void;
+  emit: (e: ServerEvent) => void;
   /** every window takes the new settings, not only the one that saved them */
   notifySettings: (settings: Settings) => void;
 }
@@ -103,9 +107,32 @@ export async function invokeHandler<M extends MethodName>(handlers: Handlers, me
 
 export function createHandlers(s: Services): Handlers {
   /** The user changed something: everything that shows extensions, and running sessions, get it right away. */
-  const extensionsChanged = <T,>(result: T): T => {
-    s.extensions.changed();
+  const extensionsChanged = <T,>(result: T, agent?: AgentId): T => {
+    s.extensions.changed(agent);
     return result;
+  };
+  /** another provider's own configuration; null: Claude Code's */
+  const configOf = (agent: AgentId | undefined): ProviderConfig | null => {
+    const id = providerOf(agent);
+    return id && s.providerConfigs[id];
+  };
+  const rootOf = (agent: AgentId | undefined): cfg.DocRoot | undefined => {
+    const c = configOf(agent);
+    return c ? (...a) => c.docRoot(...a) : undefined;
+  };
+  const pathOf = (agent: AgentId | undefined): cfg.MemoryPath | undefined => {
+    const c = configOf(agent);
+    return c ? (...a) => c.memoryPath(...a) : undefined;
+  };
+  const unavailable = <T,>(result: T | undefined): T => {
+    if (result === undefined) throw new ForgeError("VALIDATION", tr().system.providerConfig.unavailable);
+    return result;
+  };
+  const installed = async (c: ProviderConfig, agent: AgentId | undefined, target: string) => {
+    const { url } = await c.plugins.install(target);
+    const list = await c.plugins.catalog(false);
+    if (url) s.emit({ event: "plugin.signIn", payload: { name: list.find((p) => p.id === target)?.name ?? target, url } });
+    return extensionsChanged(list, agent);
   };
   let diagCache: ResultOf<"system.diagnostics"> | null = null;
 
@@ -191,46 +218,99 @@ export function createHandlers(s: Services): Handlers {
       return s.git.identity();
     },
 
-    "config.memoryList": ({ projectId }) => cfg.listMemory(dirOf(projectId)),
-    "config.memoryRead": ({ projectId, scope }) => cfg.readMemory(scope, dirOf(projectId)),
-    "config.memoryWrite": ({ projectId, scope, content, expectedMtimeMs }) => cfg.writeMemory(scope, dirOf(projectId), content, expectedMtimeMs),
-    "config.docs": ({ kind, projectId }) => cfg.listDocs(kind, dirOf(projectId)),
-    "config.docRead": ({ kind, scope, name, projectId }) => cfg.readDoc(kind, scope, dirOf(projectId), name),
-    "config.docWrite": ({ kind, scope, name, projectId, content, expectedMtimeMs }) => cfg.writeDoc(kind, scope, dirOf(projectId), name, content, expectedMtimeMs),
-    "config.docCreate": ({ kind, scope, name, description, projectId }) =>
-      cfg.writeDoc(kind, scope, dirOf(projectId), name, cfg.docTemplate(kind, name, description), null),
-    "config.docDelete": async ({ kind, scope, name, projectId }) => {
-      await cfg.deleteDoc(kind, scope, dirOf(projectId), name);
+    "config.memoryList": ({ projectId, agent }) => cfg.listMemory(dirOf(projectId), pathOf(agent)),
+    "config.memoryRead": ({ projectId, scope, agent }) => cfg.readMemory(scope, dirOf(projectId), pathOf(agent)),
+    "config.memoryWrite": ({ projectId, scope, content, expectedMtimeMs, agent }) => cfg.writeMemory(scope, dirOf(projectId), content, expectedMtimeMs, pathOf(agent)),
+    "config.docs": ({ kind, projectId, agent }) => cfg.listDocs(kind, dirOf(projectId), rootOf(agent)),
+    "config.docRead": ({ kind, scope, name, projectId, agent }) => cfg.readDoc(kind, scope, dirOf(projectId), name, rootOf(agent)),
+    "config.docWrite": ({ kind, scope, name, projectId, content, expectedMtimeMs, agent }) => cfg.writeDoc(kind, scope, dirOf(projectId), name, content, expectedMtimeMs, rootOf(agent)),
+    "config.docCreate": ({ kind, scope, name, description, projectId, agent }) =>
+      cfg.writeDoc(kind, scope, dirOf(projectId), name, cfg.docTemplate(kind, name, description), null, rootOf(agent)),
+    "config.docDelete": async ({ kind, scope, name, projectId, agent }) => {
+      await cfg.deleteDoc(kind, scope, dirOf(projectId), name, rootOf(agent));
       return { ok: true };
     },
-    "config.hooksRead": ({ scope, projectId }) => cfg.readHooks(scope, dirOf(projectId)),
-    "config.hooksWrite": ({ scope, projectId, hooks, expectedMtimeMs }) => cfg.writeHooks(scope, dirOf(projectId), hooks, expectedMtimeMs),
-    "mcp.list": ({ projectId, known }) => {
+    "config.hooksRead": ({ scope, projectId, agent }) => configOf(agent)?.hooksRead(scope, dirOf(projectId)) ?? cfg.readHooks(scope, dirOf(projectId)),
+    "config.hooksWrite": ({ scope, projectId, hooks, expectedMtimeMs, agent }) =>
+      configOf(agent)?.hooksWrite(scope, dirOf(projectId), hooks, expectedMtimeMs) ?? cfg.writeHooks(scope, dirOf(projectId), hooks, expectedMtimeMs),
+    "config.hooksTrust": async ({ scope, projectId, agent }) => {
+      await configOf(agent)?.hooksTrust?.(scope, dirOf(projectId));
+      return { ok: true };
+    },
+    "mcp.list": ({ projectId, known, agent }) => {
       s.extensions.watch(dirOf(projectId));
       const dir = dirOf(projectId) ?? os.homedir();
+      const other = configOf(agent);
+      if (other) return known ? other.mcpKnown(dir) : other.mcpList(dir);
       return known ? s.mcp.known(dir) : s.mcp.list(dir);
     },
-    "mcp.login": ({ projectId, name }) => s.mcpLogins.start(dirOf(projectId) ?? os.homedir(), name),
+    "mcp.login": ({ projectId, name, agent }) => s.mcpLogins.start(dirOf(projectId) ?? os.homedir(), name, agent),
     "mcp.loginCancel": ({ name }) => s.mcpLogins.cancel(name),
-    "mcp.logout": async ({ projectId, name }) => {
-      const r = await s.mcp.logout(dirOf(projectId) ?? os.homedir(), name);
+    "mcp.logout": async ({ projectId, name, agent }) => {
+      const dir = dirOf(projectId) ?? os.homedir();
+      const other = configOf(agent);
+      if (other) return extensionsChanged(await unavailable(other.mcpLogout?.(dir, name)), agent);
+      const r = await s.mcp.logout(dir, name);
       s.sessions.reconnectMcp(name);
       return extensionsChanged(r);
     },
-    "mcp.get": ({ projectId, name }) => s.mcp.get(dirOf(projectId) ?? os.homedir(), name),
-    "mcp.add": async ({ projectId, ...input }) => extensionsChanged(await s.mcp.add(dirOf(projectId) ?? os.homedir(), input)),
-    "mcp.remove": async ({ projectId, name, scope }) => extensionsChanged(await s.mcp.remove(dirOf(projectId) ?? os.homedir(), name, scope)),
+    "mcp.get": ({ projectId, name, agent }) => (configOf(agent)?.mcpGet ?? s.mcp.get).call(configOf(agent) ?? s.mcp, dirOf(projectId) ?? os.homedir(), name),
+    "mcp.add": async ({ projectId, agent, ...input }) => {
+      const dir = dirOf(projectId) ?? os.homedir();
+      return extensionsChanged(await (configOf(agent)?.mcpAdd(dir, input) ?? s.mcp.add(dir, input)), agent);
+    },
+    "mcp.remove": async ({ projectId, name, scope, agent }) => {
+      const dir = dirOf(projectId) ?? os.homedir();
+      return extensionsChanged(await (configOf(agent)?.mcpRemove(dir, name, scope) ?? s.mcp.remove(dir, name, scope)), agent);
+    },
+    "mcp.setEnabled": async ({ projectId, name, enabled, agent }) => {
+      await unavailable(configOf(agent)?.mcpSetEnabled(dirOf(projectId) ?? os.homedir(), name, enabled));
+      return extensionsChanged({ ok: true }, agent);
+    },
     "mcp.approve": async ({ projectId, name }) => extensionsChanged(await s.mcp.approve(dirOf(projectId) ?? os.homedir(), name)),
-    "plugins.catalog": ({ refresh }) => s.plugins.catalog(refresh),
-    "plugins.install": async ({ id }) => extensionsChanged(await s.plugins.install(id)),
-    "plugins.uninstall": async ({ id }) => extensionsChanged(await s.plugins.uninstall(id)),
-    "plugins.setEnabled": async ({ id, enabled }) => extensionsChanged(await s.plugins.setEnabled(id, enabled)),
+    "plugins.catalog": ({ refresh, agent }) => configOf(agent)?.plugins.catalog(refresh === true) ?? s.plugins.catalog(refresh),
+    "plugins.search": ({ query, agent }) => configOf(agent)?.plugins.search?.(query) ?? [],
+    "plugins.install": async ({ id, agent }) => {
+      const other = configOf(agent);
+      return other ? installed(other, agent, id) : extensionsChanged(await s.plugins.install(id));
+    },
+    "plugins.installFrom": async ({ target, agent }) => {
+      const other = configOf(agent);
+      return other ? installed(other, agent, target) : extensionsChanged(await s.plugins.install(target));
+    },
+    "plugins.import": async ({ agent }) => {
+      const other = configOf(agent);
+      await unavailable(other?.plugins.importFromClaude?.());
+      return extensionsChanged(await other!.plugins.catalog(false), agent);
+    },
+    "plugins.uninstall": async ({ id, agent }) => {
+      const other = configOf(agent);
+      if (!other) return extensionsChanged(await s.plugins.uninstall(id));
+      await other.plugins.uninstall(id);
+      return extensionsChanged(await other.plugins.catalog(false), agent);
+    },
+    "plugins.setEnabled": async ({ id, enabled, agent }) => {
+      const other = configOf(agent);
+      if (!other) return extensionsChanged(await s.plugins.setEnabled(id, enabled));
+      await other.plugins.setEnabled(id, enabled);
+      return extensionsChanged(await other.plugins.catalog(false), agent);
+    },
     "plugins.options": ({ id }) => s.plugins.options(id),
     "plugins.configure": async ({ id, values }) => extensionsChanged(await s.plugins.configure(id, values)),
     "plugins.update": async ({ id }) => extensionsChanged(await s.plugins.update(id)),
-    "plugins.marketplaces": () => s.plugins.marketplaces(),
-    "plugins.addMarketplace": async ({ source }) => extensionsChanged(await s.plugins.addMarketplace(source)),
-    "plugins.removeMarketplace": async ({ name }) => extensionsChanged(await s.plugins.removeMarketplace(name)),
+    "plugins.marketplaces": ({ agent }) => (configOf(agent) ? (configOf(agent)!.plugins.marketplaces?.() ?? []) : s.plugins.marketplaces()),
+    "plugins.addMarketplace": async ({ source, agent }) => {
+      const other = configOf(agent);
+      if (!other) return extensionsChanged(await s.plugins.addMarketplace(source));
+      await unavailable(other.plugins.addMarketplace?.(source));
+      return extensionsChanged(await other.plugins.marketplaces!(), agent);
+    },
+    "plugins.removeMarketplace": async ({ name, agent }) => {
+      const other = configOf(agent);
+      if (!other) return extensionsChanged(await s.plugins.removeMarketplace(name));
+      await unavailable(other.plugins.removeMarketplace?.(name));
+      return extensionsChanged(await other.plugins.marketplaces!(), agent);
+    },
 
     "worktrees.create": ({ projectId, branch }) => s.worktrees.create(s.projects.requireAgents(projectId), branch),
     "worktrees.remove": async ({ projectId, force, deleteBranch }) => {

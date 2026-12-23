@@ -1,6 +1,7 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { ForgeUsagePurpose, type ServerEvent } from "@forge/protocol";
+import { ForgeError, ForgeUsagePurpose, PROVIDER_IDS, providerOf, type AgentId, type ServerEvent } from "@forge/protocol";
+import { providerConfigs } from "./config/providers/index.js";
 import { AgentSdkRuntime, type ClaudeRuntime } from "./claude/runtime.js";
 import { UploadStore } from "./claude/uploads.js";
 import { GitEngine } from "./git/git.js";
@@ -169,20 +170,42 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     () => locateClaude(db.getSettings().claudePath),
     () => sessionEnv(),
   );
+  const providers = new ProviderService({
+    settings: () => db.getSettings().providers,
+    saveSettings: (next) => emit({ event: "settings.updated", payload: db.updateSettings({ providers: next }) }),
+    emit: (payload) => emit({ event: "provider.updated", payload }),
+    claude: () => {
+      const s = db.getSettings();
+      const models = async () => ((await sessions.runtimeInfo().catch(() => null))?.models ?? []).filter((m) => m.value !== "default").map((m) => ({ value: m.value, label: m.displayName, efforts: m.supportedEffortLevels ?? [], defaultEffort: null }));
+      return { path: locateClaude(s.claudePath), model: s.defaultModel, effort: s.defaultEffort, models };
+    },
+    modelsFile: path.join(opts.dataDir, "provider-models.json"),
+    usageFile: path.join(opts.dataDir, "provider-usage.json"),
+  });
+  const configs = providerConfigs(providers);
   const mcpLogins = new McpLoginService({
-    start: (cwd, name) => sessions.mcpLogin(cwd, name),
+    start: (cwd, name, agent) => {
+      const other = providerOf(agent);
+      if (!other) return sessions.mcpLogin(cwd, name);
+      const login = configs[other].mcpLogin?.(cwd, name);
+      if (!login) throw new ForgeError("VALIDATION", tr().system.providerConfig.unavailable);
+      return login;
+    },
     emit,
-    connected: (name) => {
-      sessions.reconnectMcp(name);
-      extensionsChanged(true);
+    connected: (name, agent) => {
+      if (!providerOf(agent)) sessions.reconnectMcp(name);
+      extensionsChanged(true, agent);
     },
   });
-  const extensionsChanged = (apply: boolean) => {
-    plugins.invalidate();
-    sessions.extensionsChanged(apply);
+  const extensionsChanged = (apply: boolean, agent: AgentId = "claude") => {
+    if (agent === "claude") plugins.invalidate();
+    sessions.extensionsChanged(apply, agent);
     emit({ event: "extensions.changed", payload: {} });
   };
-  const extensionWatch = new ExtensionWatch({ liveDirs: () => sessions.liveDirs(), claudeJson: claudeJsonPath, onChange: () => extensionsChanged(false), present: () => presence.isPresent() });
+  const extensionWatch = new ExtensionWatch({ liveDirs: () => sessions.liveDirs(), claudeJson: claudeJsonPath, onChange: () => extensionsChanged(false), present: () => presence.isPresent(),
+    others: (dirs) => PROVIDER_IDS.filter((id) => db.getSettings().providers[id].enabled).flatMap((id) => configs[id].watched(dirs).map((w) => ({ agent: id, ...w }))),
+    onOtherChange: (agent) => extensionsChanged(false, agent),
+  });
   extensionWatch.start();
   const worktrees = new WorktreeService(git, projects);
   const devTools = new DevToolsService(db, projects);
@@ -214,18 +237,6 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     changedPixels: (projectId, a, b) => preview.changedPixels(projectId, a, b),
   });
   void uiCompare.prune().catch(() => null);
-  const providers = new ProviderService({
-    settings: () => db.getSettings().providers,
-    saveSettings: (next) => emit({ event: "settings.updated", payload: db.updateSettings({ providers: next }) }),
-    emit: (payload) => emit({ event: "provider.updated", payload }),
-    claude: () => {
-      const s = db.getSettings();
-      const models = async () => ((await sessions.runtimeInfo().catch(() => null))?.models ?? []).filter((m) => m.value !== "default").map((m) => ({ value: m.value, label: m.displayName, efforts: m.supportedEffortLevels ?? [], defaultEffort: null }));
-      return { path: locateClaude(s.claudePath), model: s.defaultModel, effort: s.defaultEffort, models };
-    },
-    modelsFile: path.join(opts.dataDir, "provider-models.json"),
-    usageFile: path.join(opts.dataDir, "provider-usage.json"),
-  });
   const providerRuns = new ProviderRuns({
     dir: path.join(opts.dataDir, "provider-runs"),
     service: providers,
@@ -514,11 +525,12 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     mcp,
     plugins,
     mcpLogins,
+    providerConfigs: configs,
     extensions: {
-      changed: () => {
+      changed: (agent) => {
         // Otherwise its next look reports the same change once more.
         void extensionWatch.sync().catch(() => {});
-        extensionsChanged(true);
+        extensionsChanged(true, agent);
       },
       watch: (dir) => extensionWatch.watch(dir),
     },
@@ -545,6 +557,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     providerRuns,
     dataDir: opts.dataDir,
     notifyProject,
+    emit,
     notifySettings: (settings) => emit({ event: "settings.updated", payload: settings }),
   });
   server = new RpcServer(handlers, opts.write, opts.log);

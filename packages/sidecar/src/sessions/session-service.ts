@@ -1061,16 +1061,17 @@ export class SessionService {
    * Plugins, skills or MCP servers changed. `apply`: the user just did it, running sessions load it even
    * though that costs them the prompt cache. Noticed in the background, they only load it where it costs nothing.
    */
-  extensionsChanged(apply: boolean) {
-    this.catalog.extensionsChanged();
-    this.lifecycle.agents?.extensionsChanged();
+  extensionsChanged(apply: boolean, agent: AgentId = "claude") {
+    if (agent === "claude") this.catalog.extensionsChanged();
+    else this.lifecycle.agents?.extensionsChanged();
     for (const live of this.core.live.values()) {
-      if (live.closing) continue;
+      // Everybody has a configuration of their own, and loading one again costs Claude Code its prompt cache.
+      if (live.closing || live.agent !== agent) continue;
       void live.rt.reloadPlugins(apply).then(
         (servers) => {
           // The stream loads it when the session's turn has ended.
           if (servers === "busy") live.reloadPending = true;
-          else this.catalog.extensionsChanged(servers);
+          else if (agent === "claude") this.catalog.extensionsChanged(servers);
         },
         () => {},
       );
@@ -1078,7 +1079,7 @@ export class SessionService {
   }
 
   reconnectMcp(name: string) {
-    for (const live of this.core.live.values()) if (!live.closing) void live.rt.reconnectMcp(name).catch(() => {});
+    for (const live of this.core.live.values()) if (!live.closing && live.agent === "claude") void live.rt.reconnectMcp(name).catch(() => {});
   }
 
   mcpLogin(dir: string, name: string) {

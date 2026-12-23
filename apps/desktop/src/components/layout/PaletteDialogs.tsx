@@ -46,7 +46,7 @@ export function PaletteDialogs({ dialog, onClose }: { dialog: PaletteDialog | nu
       );
     }
     case "mcp-server":
-      return <McpServerDialog open onOpenChange={close} projectId={dialog.projectId} onSaved={() => void qc.invalidateQueries({ queryKey: ["mcp"] })} />;
+      return <McpServerDialog agent={dialog.agent} open onOpenChange={close} projectId={dialog.projectId} onSaved={() => void qc.invalidateQueries({ queryKey: ["mcp"] })} />;
     case "ui-compare":
       return <LatestUiCompare sessionId={dialog.sessionId} projectId={dialog.projectId} onClose={onClose} />;
   }

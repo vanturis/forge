@@ -21,6 +21,9 @@ export const claudeHome = () => process.env.CLAUDE_CONFIG_DIR ?? path.join(os.ho
 const MAX_DOC_BYTES = 1024 * 1024;
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
+/** Where the rules of a scope lie; null: the program knows no such file. */
+export type MemoryPath = (scope: MemoryScope, projectDir: string | null) => string | null;
+
 export function memoryPath(scope: MemoryScope, projectDir: string | null): string {
   if (scope === "global") return path.join(claudeHome(), "CLAUDE.md");
   if (!projectDir) throw new ForgeError("VALIDATION", tr().system.claudeConfig.needsProjectFile);
@@ -37,7 +40,7 @@ function memoryLabel(scope: MemoryScope): string {
   return c.memoryLocal;
 }
 
-async function fileInfo(p: string) {
+export async function fileInfo(p: string) {
   try {
     const s = await stat(p);
     return { exists: true, size: s.size, mtimeMs: Math.round(s.mtimeMs) };
@@ -46,20 +49,21 @@ async function fileInfo(p: string) {
   }
 }
 
-export async function listMemory(projectDir: string | null): Promise<MemoryFile[]> {
+export async function listMemory(projectDir: string | null, where: MemoryPath = memoryPath): Promise<MemoryFile[]> {
   const scopes: MemoryScope[] = projectDir ? ["global", "project", "project-dir", "local"] : ["global"];
   const out: MemoryFile[] = [];
   for (const scope of scopes) {
-    const p = memoryPath(scope, projectDir);
+    const p = where(scope, projectDir);
+    if (!p) continue;
     const info = await fileInfo(p);
     // .claude/CLAUDE.md is an alternative location; only show it when it is actually used.
     if (scope === "project-dir" && !info.exists) continue;
-    out.push({ scope, label: memoryLabel(scope), path: p, ...info });
+    out.push({ scope, label: where === memoryPath || scope === "global" ? memoryLabel(scope) : tr().system.providerConfig.memoryProject, path: p, ...info });
   }
   return out;
 }
 
-async function readText(p: string): Promise<{ content: string; mtimeMs: number | null }> {
+export async function readText(p: string): Promise<{ content: string; mtimeMs: number | null }> {
   const info = await fileInfo(p);
   if (!info.exists) return { content: "", mtimeMs: null };
   if (info.size > MAX_DOC_BYTES) throw new ForgeError("VALIDATION", tr().system.claudeConfig.fileTooLarge);
@@ -92,7 +96,7 @@ export async function writeAtomic(p: string, content: string) {
   }
 }
 
-async function writeText(p: string, content: string, expectedMtimeMs: number | null): Promise<number> {
+export async function writeText(p: string, content: string, expectedMtimeMs: number | null): Promise<number> {
   if (Buffer.byteLength(content) > MAX_DOC_BYTES) throw new ForgeError("VALIDATION", tr().system.claudeConfig.contentTooLarge);
   const info = await fileInfo(p);
   if (info.exists && expectedMtimeMs !== null && info.mtimeMs !== expectedMtimeMs) {
@@ -123,13 +127,19 @@ async function ensureLocalExcluded(projectDir: string) {
   await appendFile(exclude, `${cur.endsWith("\n") || !cur ? "" : "\n"}CLAUDE.local.md\n`);
 }
 
-export async function readMemory(scope: MemoryScope, projectDir: string | null) {
-  const p = memoryPath(scope, projectDir);
+function memoryFile(scope: MemoryScope, projectDir: string | null, where: MemoryPath): string {
+  const p = where(scope, projectDir);
+  if (!p) throw new ForgeError("VALIDATION", tr().system.claudeConfig.needsProjectFile);
+  return p;
+}
+
+export async function readMemory(scope: MemoryScope, projectDir: string | null, where: MemoryPath = memoryPath) {
+  const p = memoryFile(scope, projectDir, where);
   return { path: p, ...(await readText(p)) };
 }
 
-export async function writeMemory(scope: MemoryScope, projectDir: string | null, content: string, expectedMtimeMs: number | null) {
-  const p = memoryPath(scope, projectDir);
+export async function writeMemory(scope: MemoryScope, projectDir: string | null, content: string, expectedMtimeMs: number | null, where: MemoryPath = memoryPath) {
+  const p = memoryFile(scope, projectDir, where);
   // Before the write: the private file must not show up as committable, even for a moment.
   if (scope === "local" && projectDir) await ensureLocalExcluded(projectDir).catch(() => {});
   const mtimeMs = await writeText(p, content, expectedMtimeMs);
@@ -138,13 +148,16 @@ export async function writeMemory(scope: MemoryScope, projectDir: string | null,
 
 // ---------- skills and subagents
 
-function docRoot(kind: ConfigDocKind, scope: ConfigScope, projectDir: string | null): string {
+/** Where a program keeps skills and subagents. */
+export type DocRoot = (kind: ConfigDocKind, scope: ConfigScope, projectDir: string | null) => string;
+
+function claudeDocRoot(kind: ConfigDocKind, scope: ConfigScope, projectDir: string | null): string {
   const base = scope === "user" ? claudeHome() : projectDir ? path.join(projectDir, ".claude") : null;
   if (!base) throw new ForgeError("VALIDATION", tr().system.claudeConfig.needsProjectArea);
   return path.join(base, kind === "skill" ? "skills" : "agents");
 }
 
-function docPath(kind: ConfigDocKind, scope: ConfigScope, projectDir: string | null, name: string): string {
+function docPath(docRoot: DocRoot, kind: ConfigDocKind, scope: ConfigScope, projectDir: string | null, name: string): string {
   if (!NAME_RE.test(name)) throw new ForgeError("VALIDATION", tr().system.claudeConfig.nameRule);
   const root = docRoot(kind, scope, projectDir);
   return kind === "skill" ? path.join(root, name, "SKILL.md") : path.join(root, `${name}.md`);
@@ -158,7 +171,7 @@ export function frontMatter(text: string): { name: string | null; description: s
   return { name: get("name"), description: get("description") };
 }
 
-export async function listDocs(kind: ConfigDocKind, projectDir: string | null): Promise<ConfigDoc[]> {
+export async function listDocs(kind: ConfigDocKind, projectDir: string | null, docRoot: DocRoot = claudeDocRoot): Promise<ConfigDoc[]> {
   const scopes: ConfigScope[] = projectDir ? ["user", "project"] : ["user"];
   const out: ConfigDoc[] = [];
   for (const scope of scopes) {
@@ -173,7 +186,7 @@ export async function listDocs(kind: ConfigDocKind, projectDir: string | null): 
       const name = kind === "skill" ? e : e.replace(/\.md$/, "");
       if (kind === "agent" && !e.endsWith(".md")) continue;
       if (!NAME_RE.test(name)) continue;
-      const p = docPath(kind, scope, projectDir, name);
+      const p = docPath(docRoot, kind, scope, projectDir, name);
       if (!existsSync(p)) continue;
       const head = (await readFile(p, "utf8")).slice(0, 4000);
       const fm = frontMatter(head);
@@ -183,13 +196,13 @@ export async function listDocs(kind: ConfigDocKind, projectDir: string | null): 
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export async function readDoc(kind: ConfigDocKind, scope: ConfigScope, projectDir: string | null, name: string) {
-  const p = docPath(kind, scope, projectDir, name);
+export async function readDoc(kind: ConfigDocKind, scope: ConfigScope, projectDir: string | null, name: string, docRoot: DocRoot = claudeDocRoot) {
+  const p = docPath(docRoot, kind, scope, projectDir, name);
   return { path: p, ...(await readText(p)) };
 }
 
-export async function writeDoc(kind: ConfigDocKind, scope: ConfigScope, projectDir: string | null, name: string, content: string, expectedMtimeMs: number | null) {
-  const p = docPath(kind, scope, projectDir, name);
+export async function writeDoc(kind: ConfigDocKind, scope: ConfigScope, projectDir: string | null, name: string, content: string, expectedMtimeMs: number | null, docRoot: DocRoot = claudeDocRoot) {
+  const p = docPath(docRoot, kind, scope, projectDir, name);
   return { path: p, mtimeMs: await writeText(p, content, expectedMtimeMs) };
 }
 
@@ -211,8 +224,8 @@ export function skillTrashDir(): string {
  * optional resources) and move as a whole to skillTrashDir(); subagents keep `<name>.md.bak` next
  * to the file. The trash is not inside .claude/ because project skills are usually committed.
  */
-export async function deleteDoc(kind: ConfigDocKind, scope: ConfigScope, projectDir: string | null, name: string): Promise<{ backupPath: string | null }> {
-  const p = docPath(kind, scope, projectDir, name);
+export async function deleteDoc(kind: ConfigDocKind, scope: ConfigScope, projectDir: string | null, name: string, docRoot: DocRoot = claudeDocRoot): Promise<{ backupPath: string | null }> {
+  const p = docPath(docRoot, kind, scope, projectDir, name);
   if (!existsSync(p)) return { backupPath: null };
   if (kind === "agent") {
     await renameWithRetry(p, p + ".bak");
@@ -247,11 +260,11 @@ export function settingsPath(scope: SettingsScope, projectDir: string | null): s
 const HOOK_EVENTS = new Set<string>(SDK_HOOK_EVENTS);
 
 /** Structural check of a hooks object: { Event: [{ matcher?, hooks: [{ type, command|... }] }] }. */
-export function validateHooks(value: unknown): string | null {
+export function validateHooks(value: unknown, events: ReadonlySet<string> = HOOK_EVENTS): string | null {
   const c = tr().system.claudeConfig;
   if (!value || typeof value !== "object" || Array.isArray(value)) return c.hooksObject;
   for (const [event, matchers] of Object.entries(value)) {
-    if (!HOOK_EVENTS.has(event)) return c.unknownHook(event);
+    if (!events.has(event)) return c.unknownHook(event);
     if (!Array.isArray(matchers)) return c.hooksListExpected(event);
     for (const m of matchers) {
       if (!m || typeof m !== "object") return c.hookEntryObject(event);
@@ -267,7 +280,7 @@ export function validateHooks(value: unknown): string | null {
   return null;
 }
 
-async function readSettings(p: string): Promise<{ data: Record<string, unknown>; mtimeMs: number | null }> {
+export async function readSettings(p: string): Promise<{ data: Record<string, unknown>; mtimeMs: number | null }> {
   const { content, mtimeMs } = await readText(p);
   if (!content.trim()) return { data: {}, mtimeMs };
   try {
@@ -286,27 +299,35 @@ export async function updateSettings(scope: SettingsScope, projectDir: string | 
   await writeText(p, JSON.stringify(change({ ...data }), null, 2) + "\n", mtimeMs);
 }
 
-export async function readHooks(scope: SettingsScope, projectDir: string | null) {
-  const p = settingsPath(scope, projectDir);
+export const readHooks = (scope: SettingsScope, projectDir: string | null) => readHooksAt(settingsPath(scope, projectDir));
+
+export async function readHooksAt(p: string) {
   const { data, mtimeMs } = await readSettings(p);
   return { path: p, hooks: JSON.stringify(data.hooks ?? {}, null, 2), mtimeMs };
 }
 
-/** Replaces only the `hooks` key; every other setting in the file stays untouched. */
-export async function writeHooks(scope: SettingsScope, projectDir: string | null, hooksJson: string, expectedMtimeMs: number | null) {
+export const writeHooks = (scope: SettingsScope, projectDir: string | null, hooksJson: string, expectedMtimeMs: number | null) => writeHooksAt(settingsPath(scope, projectDir), hooksJson, expectedMtimeMs, validateHooks);
+
+/** The JSON a hooks page sends, checked; a problem becomes the message the page shows. */
+export function parseHooks(hooksJson: string, validate: (hooks: unknown) => string | null): Record<string, unknown> {
   let hooks: unknown;
   try {
     hooks = JSON.parse(hooksJson);
   } catch (e) {
     throw new ForgeError("VALIDATION", tr().system.claudeConfig.invalidJson(e instanceof Error ? e.message : String(e)));
   }
-  const err = validateHooks(hooks);
+  const err = validate(hooks);
   if (err) throw new ForgeError("VALIDATION", err);
-  const p = settingsPath(scope, projectDir);
+  return hooks as Record<string, unknown>;
+}
+
+/** Replaces only the `hooks` key; every other setting in the file stays untouched. */
+export async function writeHooksAt(p: string, hooksJson: string, expectedMtimeMs: number | null, validate: (hooks: unknown) => string | null) {
+  const hooks = parseHooks(hooksJson, validate);
   const { data, mtimeMs } = await readSettings(p);
   if (mtimeMs !== expectedMtimeMs) throw new ForgeError("CONFLICT", tr().system.claudeConfig.settingsChanged);
   const next = { ...data };
-  if (Object.keys(hooks as object).length === 0) delete next.hooks;
+  if (Object.keys(hooks).length === 0) delete next.hooks;
   else next.hooks = hooks;
   const written = await writeText(p, JSON.stringify(next, null, 2) + "\n", mtimeMs);
   return { path: p, mtimeMs: written };

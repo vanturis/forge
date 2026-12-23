@@ -228,8 +228,9 @@ export const phoneTools = {
     },
   },
   claude_md: {
-    description: "Anweisungen an Claude Code in der CLAUDE.md. list: welche es gibt. read: vorlesen. append: text unten anhängen. scope global gilt für alle Projekte, project ist die CLAUDE.md im Projekt (wird committet), local gilt nur für ihn (CLAUDE.local.md), project-dir ist .claude/CLAUDE.md.",
+    description: "Anweisungen an Claude Code in der CLAUDE.md, mit provider an Codex oder Antigravity in der AGENTS.md (nur scope global und project). list: welche es gibt. read: vorlesen. append: text unten anhängen. scope global gilt für alle Projekte, project ist die CLAUDE.md im Projekt (wird committet), local gilt nur für ihn (CLAUDE.local.md), project-dir ist .claude/CLAUDE.md.",
     params: {
+      provider: "für wen die Anweisungen sind: claude (Standard), codex oder antigravity",
       project: "Projektname; weglassen für die globale CLAUDE.md",
       scope: "ohne Angabe: project, wenn ein Projekt genannt ist, sonst global",
       text: "nur bei append: die neue Anweisung, vollständig ausformuliert",
@@ -258,8 +259,9 @@ export const phoneTools = {
     },
   },
   extensions: {
-    description: "Erweiterungen von Claude Code, global (scope user) oder für ein Projekt. kind mcp: MCP-Server auflisten, mit read Einstellungen ansagen (ohne geheime Werte), mit add (target ist Befehl oder URL, token für Bearer-Token) hinzufügen, mit remove entfernen, mit enable einen Server aus .mcp.json im Projekt freigeben. kind skill oder agent: Skills und Subagenten auflisten, mit read vorlesen, mit add und description anlegen, mit remove löschen. kind command: eigene Slash-Befehle auflisten. kind hook: Hooks vorlesen (ändern nur in FORGE). kind plugin: installierte Plugins auflisten oder mit query im Katalog suchen, mit add installieren, remove deinstallieren, enable und disable schalten. Bei kind mcp meldet login an einem Server an (öffnet den Browser am Computer), logout meldet ab. kind plugin: update aktualisiert, configure liest Einstellungen oder setzt sie mit values (key, value; geheime nur am Computer). kind marketplace: list, add (target ist GitHub-Repository, URL oder Pfad), remove.",
+    description: "Erweiterungen von Claude Code oder mit provider von Codex und Antigravity, global (scope user) oder für ein Projekt. kind mcp: MCP-Server auflisten, mit read Einstellungen ansagen (ohne geheime Werte), mit add (target ist Befehl oder URL, token für Bearer-Token) hinzufügen, mit remove entfernen, mit enable einen Server aus .mcp.json im Projekt freigeben. kind skill oder agent: Skills und Subagenten auflisten, mit read vorlesen, mit add und description anlegen, mit remove löschen. kind command: eigene Slash-Befehle auflisten. kind hook: Hooks vorlesen (ändern nur in FORGE). kind plugin: installierte Plugins auflisten oder mit query im Katalog suchen, mit add installieren, remove deinstallieren, enable und disable schalten. Bei kind mcp meldet login an einem Server an (öffnet den Browser am Computer), logout meldet ab. kind plugin: update aktualisiert, configure liest Einstellungen oder setzt sie mit values (key, value; geheime nur am Computer). kind marketplace: list, add (target ist GitHub-Repository, URL oder Pfad), remove. Bei codex und antigravity schalten enable und disable auch MCP-Server. antigravity installiert Plugins mit target (GitHub-Adresse oder Ordner), import übernimmt die von Claude Code. Subagenten, update und configure gibt es nur bei claude.",
     params: {
+      provider: "wessen Erweiterungen: claude (Standard), codex (ChatGPT) oder antigravity (Gemini)",
       values: "nur bei plugin configure: die neuen Werte",
       "values.key": "Name der Einstellung",
       "values.value": "neuer Wert",

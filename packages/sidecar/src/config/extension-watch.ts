@@ -1,6 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import type { ProviderId } from "@forge/protocol";
 
 /** Files and folders whose change means Claude Code offers something else: plugins, skills, commands, agents, MCP servers. */
 export function watchedPaths(dirs: Iterable<string>, configDir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude")): string[] {
@@ -35,6 +36,7 @@ const AWAY_INTERVAL_MS = 60_000;
  */
 export class ExtensionWatch {
   private readonly stamps = new Map<string, number>();
+  private readonly parts = new Map<string, string>();
   private readonly dirs = new Set<string>();
   private claudeJsonStamp = -1;
   private servers: string | null = null;
@@ -48,6 +50,9 @@ export class ExtensionWatch {
       claudeJson: () => string;
       onChange: () => void;
       configDir?: string;
+      /** files of the other providers' programs; `content` picks the part of a file that counts */
+      others?: (dirs: string[]) => Array<{ agent: ProviderId; path: string; content?: (text: string) => string }>;
+      onOtherChange?: (agent: ProviderId) => void;
       /** whether somebody uses FORGE right now; without it always */
       present?: () => boolean;
     },
@@ -75,17 +80,17 @@ export class ExtensionWatch {
   /** Tells about changes since the last look. */
   async check(): Promise<boolean> {
     this.lastCheck = Date.now();
-    const changed = await this.scan();
+    const changed = await this.scan(true);
     if (changed) this.deps.onChange();
     return changed;
   }
 
   /** Takes the current state as known, for a change the caller reports itself. */
   async sync(): Promise<void> {
-    await this.scan();
+    await this.scan(false);
   }
 
-  private async scan(): Promise<boolean> {
+  private async scan(tell: boolean): Promise<boolean> {
     const paths = watchedPaths([...this.dirs, ...this.deps.liveDirs()], this.deps.configDir);
     const seen = await Promise.all(paths.map(async (p) => [p, await stat(p).then((s) => s.mtimeMs, () => 0)] as const));
     let changed = false;
@@ -95,7 +100,27 @@ export class ExtensionWatch {
       this.stamps.set(p, stamp);
     }
     if (await this.serversChanged()) changed = true;
+    const others = await this.othersChanged();
+    if (tell) for (const agent of others) this.deps.onOtherChange?.(agent);
     return changed;
+  }
+
+  private async othersChanged(): Promise<Set<ProviderId>> {
+    const out = new Set<ProviderId>();
+    const list = this.deps.others?.([...new Set([...this.dirs, ...this.deps.liveDirs()])]) ?? [];
+    await Promise.all(
+      list.map(async ({ agent, path: p, content }) => {
+        const stamp = await stat(p).then((s) => s.mtimeMs, () => 0);
+        const old = this.stamps.get(p);
+        this.stamps.set(p, stamp);
+        if (old === stamp) return;
+        const part = content ? content(await readFile(p, "utf8").catch(() => "")) : null;
+        const before = this.parts.get(p);
+        if (part !== null) this.parts.set(p, part);
+        if (old !== undefined && (part === null || part !== before)) out.add(agent);
+      }),
+    );
+    return out;
   }
 
   private async serversChanged(): Promise<boolean> {

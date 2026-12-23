@@ -1,8 +1,10 @@
 import { useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, BookOpen, Blocks, CheckCheck, FileText, Folder, FolderInput, FolderMinus, FolderPlus, Folders, GitBranch, GitCommitHorizontal, History, ListPlus, PackageSearch, Pencil, PenLine, Server, Sparkles } from "lucide-react";
-import type { ProjectWithStatus } from "@forge/protocol";
-import { call, keys, useArchivedSessions, useKnowledgeStale, useProjects } from "@/lib/queries";
+import { AGENT_NAMES, type AgentId, type ProjectWithStatus } from "@forge/protocol";
+import { AGENT_KEYWORDS, extensionKeys } from "@/components/extensions/sections";
+import { leadingAgents } from "@/lib/agents";
+import { call, keys, useArchivedSessions, useKnowledgeStale, useProjects, useSettings } from "@/lib/queries";
 import { relativeTime } from "@/lib/utils";
 import { knowledgeFixRequest, useUi } from "@/stores/ui";
 import { useProjectGroupDialogs } from "@/stores/project-groups";
@@ -61,10 +63,19 @@ export function usePaletteSources(query: string, project: ProjectWithStatus | nu
   });
   const stale = useKnowledgeStale(owner ?? "", typed && !!knowledge.data?.length);
   const files = useQuery({ ...projectFilesQuery(project?.id ?? ""), enabled: typed && !!project?.exists });
-  // Same keys as the Erweiterungen view, so both share what is loaded.
-  const mcp = useQuery({ queryKey: ["mcp", extProjectId ?? "global"], queryFn: () => call("mcp.list", { projectId: extProjectId }), enabled: typed, staleTime: 60_000 });
-  const skills = useQuery({ queryKey: ["docs", "skill", extProjectId ?? "global"], queryFn: () => call("config.docs", { kind: "skill", projectId: extProjectId }), enabled: typed });
-  const plugins = useQuery({ queryKey: ["plugins"], queryFn: () => call("plugins.catalog", {}), enabled: typed, staleTime: 10 * 60_000 });
+  // Same keys as the Erweiterungen view, so both share what is loaded. Of the other providers only what is
+  // configured: asking their servers starts their programs.
+  const others = leadingAgents(useSettings().data);
+  const mcp = useQueries({
+    queries: others.map((agent) => {
+      const known = agent !== "claude";
+      const key = extensionKeys.mcp(agent, extProjectId);
+      return { queryKey: known ? [...key, "known"] : [...key], queryFn: () => call("mcp.list", { projectId: extProjectId, agent, ...(known ? { known } : {}) }), enabled: typed, staleTime: 60_000 };
+    }),
+    combine: owned(others),
+  });
+  const skills = useQueries({ queries: others.map((agent) => ({ queryKey: extensionKeys.docs("skill", agent, extProjectId), queryFn: () => call("config.docs", { kind: "skill", projectId: extProjectId, agent }), enabled: typed })), combine: owned(others) });
+  const plugins = useQueries({ queries: others.map((agent) => ({ queryKey: extensionKeys.plugins(agent), queryFn: () => call("plugins.catalog", { agent }), enabled: typed, staleTime: 10 * 60_000 })), combine: owned(others) });
   const untracked = useUntracked(typed);
 
   const entries = useMemo(() => {
@@ -239,37 +250,38 @@ export function usePaletteSources(query: string, project: ProjectWithStatus | nu
         });
       }
     }
-    for (const m of mcp.data ?? []) {
+    const of = (agent: AgentId, hint: string) => (agent === "claude" ? hint : `${AGENT_NAMES[agent]}: ${hint}`);
+    for (const { agent, item: m } of mcp.data) {
       list.push({
-        id: `mcp-${m.name}`,
+        id: `mcp-${agent}-${m.name}`,
         group: "Erweiterungen",
         label: m.name,
-        keywords: `mcp server ${m.target}`,
-        hint: t.layout.sources.mcpServer(m.statusText),
+        keywords: `mcp server ${m.target} ${AGENT_KEYWORDS[agent]}`,
+        hint: of(agent, t.layout.sources.mcpServer(m.statusText)),
         icon: <Server className="h-4 w-4" />,
-        run: () => ui.openExtensions("mcp"),
+        run: () => ui.openExtensions("mcp", undefined, agent),
       });
     }
-    for (const s of skills.data ?? []) {
+    for (const { agent, item: s } of skills.data) {
       list.push({
-        id: `skill-${s.scope}-${s.name}`,
+        id: `skill-${agent}-${s.scope}-${s.name}`,
         group: "Erweiterungen",
         label: s.name,
-        keywords: `skill ${s.description ?? ""}`,
-        hint: s.scope === "project" ? t.layout.sources.ownSkillProject : t.layout.sources.ownSkill,
+        keywords: `skill ${s.description ?? ""} ${AGENT_KEYWORDS[agent]}`,
+        hint: of(agent, s.scope === "project" ? t.layout.sources.ownSkillProject : t.layout.sources.ownSkill),
         icon: <PenLine className="h-4 w-4" />,
-        run: () => ui.openExtensions("skills", "own"),
+        run: () => ui.openExtensions("skills", "own", agent),
       });
     }
-    for (const p of plugins.data ?? []) {
+    for (const { agent, item: p } of plugins.data) {
       list.push({
-        id: `plugin-${p.id}`,
+        id: `plugin-${agent}-${p.id}`,
         group: "Erweiterungen",
         label: p.name,
-        keywords: `skill plugin marketplace ${p.marketplace} ${p.description}`,
-        hint: p.installed ? t.layout.sources.installed : t.layout.sources.marketplace(p.marketplace),
+        keywords: `skill plugin marketplace ${p.marketplace} ${p.description} ${AGENT_KEYWORDS[agent]}`,
+        hint: of(agent, p.installed ? t.layout.sources.installed : t.layout.sources.marketplace(p.marketplace)),
         icon: p.installed ? <Blocks className="h-4 w-4" /> : <PackageSearch className="h-4 w-4" />,
-        run: () => ui.openExtensions("skills", "marketplace"),
+        run: () => ui.openExtensions("skills", "marketplace", agent),
       });
     }
     return list;
@@ -277,4 +289,12 @@ export function usePaletteSources(query: string, project: ProjectWithStatus | nu
 
   const pending = [archived, branches, commits, knowledge, files, mcp, skills, plugins].some((q) => q.isLoading);
   return { entries, loading: typed && pending };
+}
+
+/** The lists of all owners as one, each entry with whose it is. */
+function owned(agents: AgentId[]) {
+  return <T,>(results: Array<{ data: T[] | undefined; isLoading: boolean }>) => ({
+    data: results.flatMap((r, i) => (r.data ?? []).map((item) => ({ agent: agents[i]!, item }))),
+    isLoading: results.some((r) => r.isLoading),
+  });
 }

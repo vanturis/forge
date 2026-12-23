@@ -98,6 +98,8 @@ export interface DriverHost {
 
 /** One conversation with another provider's program. FORGE asks for one turn at a time. */
 export interface AgentDriver {
+  /** the program takes CLAUDE.md as its rules where there is no AGENTS.md */
+  readonly readsClaudeMd?: boolean;
   /** connects and opens the conversation */
   open(extras: DriverExtras): Promise<{ conversationId: string; model: string | null }>;
   prompt(p: DriverPrompt): Promise<TurnEnd>;

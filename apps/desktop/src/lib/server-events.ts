@@ -245,6 +245,13 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
     case "extensions.changed":
       for (const queryKey of [["mcp"], ["plugins"], ["pluginMarketplaces"], ["docs"], ["hooks"], ["commands"], keys.runtimeInfo]) void qc.invalidateQueries({ queryKey });
       break;
+    case "plugin.signIn": {
+      if (isChatWindow()) break;
+      const { name, url } = e.payload;
+      const m = t.extensions.marketplace;
+      toast.notify({ tone: "info", title: m.signInNeeded(name), body: m.signInHint, action: { label: m.signIn, onClick: () => void openExternal(url) } });
+      break;
+    }
     case "mcp.login": {
       const { name, state, url } = e.payload;
       useMcpLogin.getState().setWaiting(name, state === "waiting" ? url : null);

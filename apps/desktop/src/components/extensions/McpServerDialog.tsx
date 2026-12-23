@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Eye, EyeOff, TriangleAlert } from "lucide-react";
-import type { McpScope, McpTransport } from "@forge/protocol";
+import type { AgentId, McpScope, McpTransport } from "@forge/protocol";
 import { call, useProjects } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { toast } from "@/stores/toast";
@@ -23,12 +23,14 @@ const m = t.extensions.addMcp;
  * the old entry and adds the new one; the sidecar puts the old one back if that fails.
  */
 export function McpServerDialog({
+  agent = "claude",
   open,
   onOpenChange,
   projectId,
   editName,
   onSaved,
 }: {
+  agent?: AgentId;
   open: boolean;
   onOpenChange: (o: boolean) => void;
   /** the open project: lists and edits are read from its folder */
@@ -36,11 +38,13 @@ export function McpServerDialog({
   editName?: string | null;
   onSaved: () => void;
 }) {
+  // The other programs keep servers for the whole computer only, speak no SSE and register at a server by themselves.
+  const claude = agent === "claude";
   const projects = useProjects();
   const mainProjects = (projects.data ?? []).filter((p) => !p.parentId && p.exists);
   const existing = useQuery({
-    queryKey: ["mcp-config", projectId ?? "global", editName],
-    queryFn: () => call("mcp.get", { projectId, name: editName! }),
+    queryKey: ["mcp-config", agent, projectId ?? "global", editName],
+    queryFn: () => call("mcp.get", { projectId, name: editName!, agent }),
     enabled: open && !!editName,
     staleTime: 0,
     gcTime: 0,
@@ -50,7 +54,7 @@ export function McpServerDialog({
   const [target, setTarget] = useState("");
   const [args, setArgs] = useState("");
   const [env, setEnv] = useState("");
-  const [scope, setScope] = useState<McpScope>(projectId ? "local" : "user");
+  const [scope, setScope] = useState<McpScope>(projectId && claude ? "local" : "user");
   const [forProject, setForProject] = useState<string | undefined>(projectId);
   const [auth, setAuth] = useState<McpAuthForm>(EMPTY_AUTH);
   const [busy, setBusy] = useState(false);
@@ -63,10 +67,10 @@ export function McpServerDialog({
     setTarget("");
     setArgs("");
     setEnv("");
-    setScope(projectId ? "local" : "user");
+    setScope(projectId && claude ? "local" : "user");
     setForProject(projectId);
     setAuth(EMPTY_AUTH);
-  }, [open, projectId, editName]);
+  }, [open, projectId, editName, claude]);
 
   const cfg = existing.data;
   useEffect(() => {
@@ -104,6 +108,7 @@ export function McpServerDialog({
     try {
       const { headers, oauth } = remote ? authPayload(auth, parsedHeaders.headers) : { headers: {}, oauth: undefined };
       await call("mcp.add", {
+        agent,
         projectId: writeProject,
         name,
         scope,
@@ -126,10 +131,10 @@ export function McpServerDialog({
   };
 
   const authKinds: Array<{ value: McpAuthKind; label: string; description: string }> = [
-    { value: "none", ...m.authKinds.none },
+    { value: "none", label: m.authKinds.none.label, description: claude ? m.authKinds.none.description : agent === "codex" ? m.noneCodex : m.noneOther },
     { value: "bearer", ...m.authKinds.bearer },
     { value: "apiKey", ...m.authKinds.apiKey },
-    { value: "oauth", ...m.authKinds.oauth },
+    ...(claude ? [{ value: "oauth" as const, ...m.authKinds.oauth }] : []),
   ];
 
   return (
@@ -177,12 +182,12 @@ export function McpServerDialog({
                 options={[
                   { value: "stdio", label: m.stdio },
                   { value: "http", label: "HTTP" },
-                  { value: "sse", label: "SSE" },
+                  ...(claude ? [{ value: "sse" as const, label: "SSE" }] : []),
                 ]}
               />
             </Field>
             <Field label={m.scope}>
-              <Select value={scope} onChange={setScope} className="w-full" options={mcpScopeOptions(mainProjects.length > 0 || !!projectId)} />
+              <Select value={scope} onChange={setScope} className="w-full" options={mcpScopeOptions(claude && (mainProjects.length > 0 || !!projectId))} />
             </Field>
           </div>
           {needsProject && !(folderLocked && !projectId) && (

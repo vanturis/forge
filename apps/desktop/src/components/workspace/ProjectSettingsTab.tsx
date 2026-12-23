@@ -19,7 +19,7 @@ import { Select } from "@/components/ui/select";
 import { PROFILE_IDS, PROFILE_INFO, useAutoModeOffered } from "@/components/projects/ProfileBadge";
 import { RemoveProjectDialog } from "@/components/projects/RemoveProjectDialog";
 import { switchProjectAgents } from "@/components/projects/AgentsSwitch";
-import { MemoryEditor } from "@/components/settings/MemoryEditor";
+import { RulesEditor } from "@/components/settings/RulesEditor";
 import { Group, Row, SettingsLayout, SwitchRow, type SettingsSectionDef } from "@/components/settings/layout";
 import { effortOptions, fromChoice, modelOptions, toChoice } from "@/components/settings/model-options";
 import { t } from "@/i18n";
@@ -101,7 +101,7 @@ export function ProjectSettingsTab({ project }: { project: Project }) {
         ) : section === "rules" ? (
           <Group title={m.rulesTitle} description={m.rulesDescription}>
             <div className="p-4">
-              <MemoryEditor projectId={project.id} scopes={["project", "project-dir", "local", "global"]} />
+              <RulesEditor projectId={project.id} scopes={["project", "project-dir", "local", "global"]} />
             </div>
           </Group>
         ) : (

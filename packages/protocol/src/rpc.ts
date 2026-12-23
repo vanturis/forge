@@ -173,16 +173,17 @@ export const methods = {
     result: z.object({ name: z.string().nullable(), email: z.string().nullable() }),
   },
 
-  "config.memoryList": { params: z.object({ projectId: id.optional() }), result: z.array(MemoryFile) },
-  "config.memoryRead": { params: z.object({ projectId: id.optional(), scope: MemoryScope }), result: TextDoc },
+  // `agent`: whose configuration; without it Claude Code's
+  "config.memoryList": { params: z.object({ agent: AgentId.optional(), projectId: id.optional() }), result: z.array(MemoryFile) },
+  "config.memoryRead": { params: z.object({ agent: AgentId.optional(), projectId: id.optional(), scope: MemoryScope }), result: TextDoc },
   "config.memoryWrite": {
-    params: z.object({ projectId: id.optional(), scope: MemoryScope, content: z.string().max(1_000_000), expectedMtimeMs: z.number().nullable() }),
+    params: z.object({ agent: AgentId.optional(), projectId: id.optional(), scope: MemoryScope, content: z.string().max(1_000_000), expectedMtimeMs: z.number().nullable() }),
     result: z.object({ path: z.string(), mtimeMs: z.number() }),
   },
-  "config.docs": { params: z.object({ kind: ConfigDocKind, projectId: id.optional() }), result: z.array(ConfigDoc) },
-  "config.docRead": { params: z.object({ kind: ConfigDocKind, scope: ConfigScope, name: z.string().max(64), projectId: id.optional() }), result: TextDoc },
+  "config.docs": { params: z.object({ agent: AgentId.optional(), kind: ConfigDocKind, projectId: id.optional() }), result: z.array(ConfigDoc) },
+  "config.docRead": { params: z.object({ agent: AgentId.optional(), kind: ConfigDocKind, scope: ConfigScope, name: z.string().max(64), projectId: id.optional() }), result: TextDoc },
   "config.docWrite": {
-    params: z.object({
+    params: z.object({ agent: AgentId.optional(),
       kind: ConfigDocKind,
       scope: ConfigScope,
       name: z.string().max(64),
@@ -193,23 +194,26 @@ export const methods = {
     result: z.object({ path: z.string(), mtimeMs: z.number() }),
   },
   "config.docCreate": {
-    params: z.object({ kind: ConfigDocKind, scope: ConfigScope, name: z.string().max(64), description: z.string().max(500), projectId: id.optional() }),
+    params: z.object({ agent: AgentId.optional(), kind: ConfigDocKind, scope: ConfigScope, name: z.string().max(64), description: z.string().max(500), projectId: id.optional() }),
     result: z.object({ path: z.string(), mtimeMs: z.number() }),
   },
-  "config.docDelete": { params: z.object({ kind: ConfigDocKind, scope: ConfigScope, name: z.string().max(64), projectId: id.optional() }), result: z.object({ ok: z.boolean() }) },
+  "config.docDelete": { params: z.object({ agent: AgentId.optional(), kind: ConfigDocKind, scope: ConfigScope, name: z.string().max(64), projectId: id.optional() }), result: z.object({ ok: z.boolean() }) },
   "config.hooksRead": {
-    params: z.object({ scope: z.enum(["user", "project", "local"]), projectId: id.optional() }),
-    result: z.object({ path: z.string(), hooks: z.string(), mtimeMs: z.number().nullable() }),
+    params: z.object({ agent: AgentId.optional(), scope: z.enum(["user", "project", "local"]), projectId: id.optional() }),
+    /** untrusted: hooks the program leaves out until the user agrees to them (Codex) */
+    result: z.object({ path: z.string(), hooks: z.string(), mtimeMs: z.number().nullable(), untrusted: z.number().int().optional() }),
   },
   "config.hooksWrite": {
-    params: z.object({ scope: z.enum(["user", "project", "local"]), projectId: id.optional(), hooks: z.string().max(200_000), expectedMtimeMs: z.number().nullable() }),
+    params: z.object({ agent: AgentId.optional(), scope: z.enum(["user", "project", "local"]), projectId: id.optional(), hooks: z.string().max(200_000), expectedMtimeMs: z.number().nullable() }),
     result: z.object({ path: z.string(), mtimeMs: z.number() }),
   },
+  /** the user agrees to hooks that were written or changed outside FORGE */
+  "config.hooksTrust": { params: z.object({ agent: AgentId, scope: z.enum(["user", "project", "local"]), projectId: id.optional() }), result: z.object({ ok: z.boolean() }) },
   /** Claude Code asks every server, which takes seconds; known: what is configured, with the state of the last look */
-  "mcp.list": { params: z.object({ projectId: id.optional(), known: z.boolean().optional() }), result: z.array(McpServer) },
-  "mcp.get": { params: z.object({ projectId: id.optional(), name: mcpName }), result: McpServerConfig },
+  "mcp.list": { params: z.object({ agent: AgentId.optional(), projectId: id.optional(), known: z.boolean().optional() }), result: z.array(McpServer) },
+  "mcp.get": { params: z.object({ agent: AgentId.optional(), projectId: id.optional(), name: mcpName }), result: McpServerConfig },
   "mcp.add": {
-    params: z.object({
+    params: z.object({ agent: AgentId.optional(),
       projectId: id.optional(),
       name: mcpName,
       scope: McpScope,
@@ -230,32 +234,40 @@ export const methods = {
   },
   /** scope missing: the one the server is configured in */
   "mcp.remove": {
-    params: z.object({ projectId: id.optional(), name: mcpName, scope: McpScope.optional() }),
+    params: z.object({ agent: AgentId.optional(), projectId: id.optional(), name: mcpName, scope: McpScope.optional() }),
     result: z.object({ ok: z.boolean(), output: z.string() }),
   },
+  /** switches a server off without removing it; Claude Code has nothing like it */
+  "mcp.setEnabled": { params: z.object({ agent: AgentId, projectId: id.optional(), name: mcpName, enabled: z.boolean() }), result: z.object({ ok: z.boolean() }) },
   /** approves a server from the project's .mcp.json for this computer (enabledMcpjsonServers) */
   "mcp.approve": { params: z.object({ projectId: id, name: mcpName }), result: z.object({ ok: z.boolean() }) },
 
   /** starts the sign-in at a server; the browser opens through the event mcp.login. url null: nothing to do */
-  "mcp.login": { params: z.object({ projectId: id.optional(), name: mcpAnyName }), result: z.object({ url: z.string().nullable() }) },
-  "mcp.loginCancel": { params: z.object({ name: mcpAnyName }), result: z.object({ ok: z.boolean() }) },
-  "mcp.logout": { params: z.object({ projectId: id.optional(), name: mcpAnyName }), result: z.object({ ok: z.boolean(), output: z.string() }) },
+  "mcp.login": { params: z.object({ agent: AgentId.optional(), projectId: id.optional(), name: mcpAnyName }), result: z.object({ url: z.string().nullable() }) },
+  "mcp.loginCancel": { params: z.object({ agent: AgentId.optional(), name: mcpAnyName }), result: z.object({ ok: z.boolean() }) },
+  "mcp.logout": { params: z.object({ agent: AgentId.optional(), projectId: id.optional(), name: mcpAnyName }), result: z.object({ ok: z.boolean(), output: z.string() }) },
 
   /** the settings of an installed plugin */
   "plugins.options": { params: z.object({ id: pluginId }), result: z.array(PluginOption) },
   /** saves single-line values; options left out keep theirs */
   "plugins.configure": { params: z.object({ id: pluginId, values: z.record(z.string(), z.string().max(8000).regex(/^[^\r\n]*$/)) }), result: z.array(PluginOption) },
   "plugins.update": { params: z.object({ id: pluginId }), result: z.array(MarketplacePlugin) },
-  "plugins.marketplaces": { params: empty, result: z.array(PluginMarketplaceSource) },
+  "plugins.marketplaces": { params: z.object({ agent: AgentId.optional() }), result: z.array(PluginMarketplaceSource) },
   /** source: GitHub repository (owner/name), URL or local path */
-  "plugins.addMarketplace": { params: z.object({ source: z.string().regex(/^[^\r\n-][^\r\n]{0,499}$/) }), result: z.array(PluginMarketplaceSource) },
+  "plugins.addMarketplace": { params: z.object({ agent: AgentId.optional(), source: z.string().regex(/^[^\r\n-][^\r\n]{0,499}$/) }), result: z.array(PluginMarketplaceSource) },
   /** also removes the plugins installed from it */
-  "plugins.removeMarketplace": { params: z.object({ name: z.string().regex(/^[A-Za-z0-9._-]{1,128}$/) }), result: z.array(PluginMarketplaceSource) },
+  "plugins.removeMarketplace": { params: z.object({ agent: AgentId.optional(), name: z.string().regex(/^[A-Za-z0-9._-]{1,128}$/) }), result: z.array(PluginMarketplaceSource) },
   /** all plugins of the added marketplaces plus the installed ones (user scope) */
-  "plugins.catalog": { params: z.object({ refresh: z.boolean().optional() }), result: z.array(MarketplacePlugin) },
-  "plugins.install": { params: z.object({ id: pluginId }), result: z.array(MarketplacePlugin) },
-  "plugins.uninstall": { params: z.object({ id: pluginId }), result: z.array(MarketplacePlugin) },
-  "plugins.setEnabled": { params: z.object({ id: pluginId, enabled: z.boolean() }), result: z.array(MarketplacePlugin) },
+  "plugins.catalog": { params: z.object({ agent: AgentId.optional(), refresh: z.boolean().optional() }), result: z.array(MarketplacePlugin) },
+  "plugins.install": { params: z.object({ agent: AgentId.optional(), id: pluginId }), result: z.array(MarketplacePlugin) },
+  "plugins.uninstall": { params: z.object({ agent: AgentId.optional(), id: pluginId }), result: z.array(MarketplacePlugin) },
+  "plugins.setEnabled": { params: z.object({ agent: AgentId.optional(), id: pluginId, enabled: z.boolean() }), result: z.array(MarketplacePlugin) },
+  /** asks the vendor's catalog, for providers whose catalog is too large to list */
+  "plugins.search": { params: z.object({ agent: AgentId, query: z.string().trim().min(2).max(100) }), result: z.array(MarketplacePlugin) },
+  /** from a folder, an address or plugin@marketplace */
+  "plugins.installFrom": { params: z.object({ agent: AgentId, target: z.string().regex(/^[^\r\n-][^\r\n]{0,999}$/) }), result: z.array(MarketplacePlugin) },
+  /** takes over what is installed in Claude Code */
+  "plugins.import": { params: z.object({ agent: AgentId }), result: z.array(MarketplacePlugin) },
 
   "worktrees.create": { params: projectRef.extend({ branch: z.string().min(1).max(200) }), result: Project },
   "worktrees.remove": {
@@ -1026,6 +1038,8 @@ export type ServerEvent =
   /** Claude Code's model list changed; `added`: models FORGE has not seen before (empty on the first run) */
   /** plugins, skills, commands, agents or MCP servers changed, also outside FORGE */
   | { event: "extensions.changed"; payload: Record<string, never> }
+  /** an installed plugin works only after a sign-in on this page */
+  | { event: "plugin.signIn"; payload: { name: string; url: string } }
   | { event: "mcp.login"; payload: { name: string; state: "waiting" | "done" | "expired" | "cancelled"; url: string | null } }
   | { event: "runtime.models"; payload: { added: Array<{ value: string; displayName: string }> } }
   | { event: "log"; payload: { level: "info" | "warn" | "error"; message: string } };

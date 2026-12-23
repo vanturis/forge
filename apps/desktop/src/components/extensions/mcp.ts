@@ -9,7 +9,7 @@ export type { McpScope };
 
 export const MCP_STATUS: Record<McpServer["status"], string> = m.status;
 
-export const MCP_STATUS_TONE = { connected: "success", failed: "danger", needs_auth: "warning", pending: "warning", unknown: "neutral" } as const satisfies Record<
+export const MCP_STATUS_TONE = { connected: "success", failed: "danger", needs_auth: "warning", pending: "warning", disabled: "neutral", unknown: "neutral" } as const satisfies Record<
   McpServer["status"],
   string
 >;

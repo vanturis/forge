@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Search, X } from "lucide-react";
+import { ChevronRight, Search, X } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { FormSkeleton, Skeleton } from "@/components/ui/skeleton";
@@ -10,6 +10,8 @@ import { t } from "@/i18n";
 export interface MenuGroup<Id extends string> {
   label: string | null;
   sections: ReadonlyArray<SettingsSectionDef<Id>>;
+  /** makes the group a submenu with a heading to click: only the open one shows its sections */
+  submenu?: { icon: ReactNode; open: boolean; onOpen: () => void };
 }
 
 const SIZE = "h-[min(56rem,92vh)] max-h-none w-[min(78rem,95vw)] max-w-none";
@@ -136,14 +138,29 @@ function Menu<Id extends string>({ groups, current, onSelect, label }: { groups:
     const row = nav.current?.querySelector<HTMLElement>("[aria-current=page]");
     setMark(row ? { top: row.offsetTop, height: row.offsetHeight } : null);
     row?.scrollIntoView?.({ block: "nearest" });
-  }, [current]);
+  }, [current, groups]);
   return (
-    <nav ref={nav} className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pb-4" aria-label={label}>
+    <nav ref={nav} className={cn("relative flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-4", groups.some((g) => g.submenu) ? "gap-1" : "gap-4")} aria-label={label}>
       {mark && <span aria-hidden className="pointer-events-none absolute inset-x-3 top-0 rounded-md bg-surface-3 shadow-xs transition-transform duration-200 ease-snappy" style={{ height: mark.height, transform: `translateY(${mark.top}px)` }} />}
       {groups.map((g, i) => (
         <div key={g.label ?? i} role="group" aria-label={g.label ?? undefined}>
-          {g.label && <div className="px-2.5 pb-1 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{g.label}</div>}
-          {g.sections.map((x) => {
+          {g.submenu && (
+            <button
+              type="button"
+              onClick={g.submenu.onOpen}
+              aria-expanded={g.submenu.open}
+              className={cn(
+                "flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-body font-semibold transition-[color,background-color,transform] duration-120 active:scale-[0.98]",
+                g.submenu.open ? "text-fg" : "text-muted hover:bg-surface-2 hover:text-fg",
+              )}
+            >
+              <span className="grid h-5 w-5 shrink-0 place-items-center">{g.submenu.icon}</span>
+              <span className="min-w-0 flex-1 truncate">{g.label}</span>
+              <ChevronRight aria-hidden className={cn("h-3.5 w-3.5 shrink-0 text-subtle transition-transform duration-200 ease-snappy", g.submenu.open && "rotate-90")} />
+            </button>
+          )}
+          {g.label && !g.submenu && <div className="px-2.5 pb-1 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{g.label}</div>}
+          {(!g.submenu || g.submenu.open) && g.sections.map((x) => {
             const active = x.id === current;
             return (
               <button
@@ -153,7 +170,8 @@ function Menu<Id extends string>({ groups, current, onSelect, label }: { groups:
                 aria-current={active ? "page" : undefined}
                 title={x.hint}
                 className={cn(
-                  "relative flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-body font-medium transition-[color,background-color,transform] duration-120 active:scale-[0.98]",
+                  "relative flex h-8 w-full items-center gap-2.5 rounded-md text-left text-body font-medium transition-[color,background-color,transform] duration-120 active:scale-[0.98]",
+                  g.submenu ? "animate-fade-in pl-5 pr-2.5" : "px-2.5",
                   active ? "text-fg [&>svg]:text-accent" : "text-muted hover:bg-surface-2 hover:text-fg",
                 )}
               >

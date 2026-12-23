@@ -43,7 +43,7 @@ export interface AgentSessionDeps {
  * so timeline, cards, policy, approvals, tests and commits work the same whoever leads.
  */
 export class AgentSession implements RuntimeSession, DriverHost {
-  private readonly driver: AgentDriver;
+  private driver: AgentDriver;
   private readonly options: DriverOptions;
   private readonly ready: Promise<void>;
   private readonly queue: OutgoingMessage[] = [];
@@ -74,6 +74,11 @@ export class AgentSession implements RuntimeSession, DriverHost {
   private planAccepted = false;
   /** read once before the first message: the conversation the program does not know */
   private replay: string | null = null;
+  private instructions = "";
+  /** servers or skills changed, and the program only notices when it starts */
+  private stale = false;
+  /** it had a turn, so its program has stored it */
+  private spoken: boolean;
   /** the files as they were before this turn; nothing changes them until they are noted */
   private noted: Promise<void> = Promise.resolve();
 
@@ -84,12 +89,13 @@ export class AgentSession implements RuntimeSession, DriverHost {
   ) {
     this.mode = o.permissionMode;
     this.model = o.model;
+    this.spoken = !!o.resume;
     if (o.firstMessage) {
       this.queue.push(o.firstMessage);
       this.busy = true;
     }
     this.options = { program: o.claudePath, cwd: o.cwd, env: o.env, home: d.home, platform: d.platform, model: o.model, effort: o.effort, subagentEffort: d.subagentEffort ?? null, mode: o.permissionMode, fast: o.fastMode === true, resume: o.resume };
-    this.driver = d.driver(this.options, this);
+    this.driver = this.newDriver();
     this.ready = this.open();
     this.ready.then(
       () => void this.work(),
@@ -101,16 +107,50 @@ export class AgentSession implements RuntimeSession, DriverHost {
     );
   }
 
+  /** A replaced program may still say something, above all that it is gone; only the current one ends the session. */
+  private newDriver(): AgentDriver {
+    let mine: AgentDriver | null = null;
+    const host = new Proxy(this as DriverHost, {
+      get: (target, key) => {
+        const value = Reflect.get(target, key) as unknown;
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) => (key === "exit" && mine && mine !== this.driver ? undefined : (value as (...a: unknown[]) => unknown).apply(target, args));
+      },
+    });
+    mine = this.d.driver(this.options, host);
+    return mine;
+  }
+
+  /** Starts the program again on the same conversation: some read servers and skills only then. */
+  private async restart() {
+    this.stale = false;
+    const old = this.driver;
+    const before = this.options.resume;
+    // A conversation without a turn is stored nowhere, so there is nothing to go on with.
+    if (!this.spoken) this.options.resume = null;
+    this.driver = this.newDriver();
+    old.kill();
+    const { conversationId } = await this.driver.open({ mcp: this.access, instructions: this.instructions, before: null });
+    this.options.resume = conversationId;
+    if (conversationId !== before) this.announce(conversationId);
+  }
+
+  private announce(conversationId: string) {
+    this.emit({ type: "system", subtype: "init", session_id: conversationId, model: this.model ?? "", permissionMode: this.mode, cwd: this.o.cwd, tools: [], claude_code_version: null, apiKeySource: null });
+  }
+
   private async open() {
     const m = tr().core.providers;
     const tools = this.d.mcp ? [...(this.o.tools ?? []), ...(this.o.denyPrompts ? [] : leadTools({ ask: (q) => this.ask(q), planning: () => this.mode === "plan", plan: (p) => this.present(p) }))] : [];
     if (this.d.mcp && tools.length) this.access = await this.d.mcp.offer(tools, (c) => this.callTool(c));
     if (this.closed) return this.release();
     const has = (...p: string[]) => existsSync(path.join(this.o.cwd, ...p));
-    const instructions = [m.leadNote(has("CLAUDE.md") && !has("AGENTS.md"), !tools.length && has(".forge", "knowledge")), this.o.context, tools.length && !this.o.denyPrompts ? m.leadToolsNote : ""].filter(Boolean).join("\n\n");
+    const instructions = [m.leadNote(!this.driver.readsClaudeMd && has("CLAUDE.md") && !has("AGENTS.md"), !tools.length && has(".forge", "knowledge")), this.o.context, tools.length && !this.o.denyPrompts ? m.leadToolsNote : ""].filter(Boolean).join("\n\n");
+    this.instructions = instructions;
     const { conversationId, model } = await this.connect(instructions);
+    this.options.resume = conversationId;
     this.model = model ?? this.model;
-    this.emit({ type: "system", subtype: "init", session_id: conversationId, model: this.model ?? "", permissionMode: this.mode, cwd: this.o.cwd, tools: [], claude_code_version: null, apiKeySource: null });
+    this.announce(conversationId);
   }
 
   private async connect(instructions: string) {
@@ -176,6 +216,14 @@ export class AgentSession implements RuntimeSession, DriverHost {
 
   private async turn(msg: OutgoingMessage) {
     this.busy = true;
+    if (this.stale) {
+      try {
+        await this.restart();
+      } catch (e) {
+        return this.end(e instanceof Error ? e : new Error(String(e)));
+      }
+    }
+    this.spoken = true;
     this.stopping = false;
     this.aborter = new AbortController();
     this.lastText = "";
@@ -492,7 +540,7 @@ export class AgentSession implements RuntimeSession, DriverHost {
   async reloadPlugins(apply: boolean | "idle") {
     if (this.busy && apply !== true) return "busy" as const;
     await this.ready;
-    await this.driver.reload();
+    if (!(await this.driver.reload())) this.stale = true;
     return [];
   }
 

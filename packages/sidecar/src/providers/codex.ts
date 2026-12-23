@@ -4,7 +4,7 @@ import type { ProviderStepKind } from "@forge/protocol";
 import { askCodexServer } from "./codex-server.js";
 import { obj, text, type LineReader, type ProviderAccount, type ProviderAdapter, type ProviderEvent } from "./types.js";
 
-const codexHome = (home: string, env: NodeJS.ProcessEnv) => env.CODEX_HOME || path.join(home, ".codex");
+export const codexHome = (home: string, env: NodeJS.ProcessEnv) => env.CODEX_HOME || path.join(home, ".codex");
 
 /** The user chose a Windows sandbox in config.toml (e.g. the elevated one); FORGE leaves that choice alone. */
 function choseSandbox(home: string, env: NodeJS.ProcessEnv): boolean {

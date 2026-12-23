@@ -1,11 +1,11 @@
-import type { ServerEvent } from "@forge/protocol";
+import type { AgentId, ServerEvent } from "@forge/protocol";
 import type { McpLogin } from "../claude/runtime.js";
 
 interface Deps {
-  start: (cwd: string, name: string) => Promise<McpLogin>;
+  start: (cwd: string, name: string, agent?: AgentId) => Promise<McpLogin>;
   emit: (e: ServerEvent) => void;
   /** the login went through: running sessions connect the server */
-  connected: (name: string) => void;
+  connected: (name: string, agent?: AgentId) => void;
 }
 
 /**
@@ -17,12 +17,12 @@ export class McpLoginService {
 
   constructor(private readonly deps: Deps) {}
 
-  async start(cwd: string, name: string): Promise<{ url: string | null }> {
+  async start(cwd: string, name: string, agent?: AgentId): Promise<{ url: string | null }> {
     this.cancel(name);
-    const login = await this.deps.start(cwd, name);
+    const login = await this.deps.start(cwd, name, agent);
     if (!login.url) {
       login.cancel();
-      this.deps.connected(name);
+      this.deps.connected(name, agent);
       this.deps.emit({ event: "mcp.login", payload: { name, state: "done", url: null } });
       return { url: null };
     }
@@ -31,7 +31,7 @@ export class McpLoginService {
     void login.finished.then((ok) => {
       if (this.active.get(name) !== login) return;
       this.active.delete(name);
-      if (ok) this.deps.connected(name);
+      if (ok) this.deps.connected(name, agent);
       this.deps.emit({ event: "mcp.login", payload: { name, state: ok ? "done" : "expired", url: null } });
     });
     return { url: login.url };

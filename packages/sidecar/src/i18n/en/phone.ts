@@ -896,7 +896,9 @@ Security:
   extensions: {
     whichName: "Which name?",
     only: (actions: string) => `Error: Only ${actions} work here.`,
-    mcpState: { connected: "connected", failed: "error", needs_auth: "needs sign-in", pending: "waiting for approval", unknown: "state unknown" },
+    importOnly: "Only Antigravity can take over the plugins of Claude Code.",
+    claudeOnly: "That only works for plugins of Claude Code.",
+    mcpState: { connected: "connected", failed: "error", needs_auth: "needs sign-in", pending: "waiting for approval", disabled: "switched off", unknown: "state unknown" },
     mcpScope: { user: "global", project: "in the project", local: "local" },
     mcpList: (list: string) => `MCP servers: ${list}`,
     mcpNone: "No MCP servers set up.",

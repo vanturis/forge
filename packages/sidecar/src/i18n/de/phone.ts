@@ -898,7 +898,9 @@ Sicherheit:
   extensions: {
     whichName: "Welcher Name?",
     only: (actions: string) => `Fehler: Hier geht ${actions}.`,
-    mcpState: { connected: "verbunden", failed: "Fehler", needs_auth: "braucht Anmeldung", pending: "wartet auf Freigabe", unknown: "Zustand unbekannt" },
+    importOnly: "Aus Claude Code übernehmen kann nur Antigravity seine Plugins.",
+    claudeOnly: "Das geht nur bei Plugins von Claude Code.",
+    mcpState: { connected: "verbunden", failed: "Fehler", needs_auth: "braucht Anmeldung", pending: "wartet auf Freigabe", disabled: "ausgeschaltet", unknown: "Zustand unbekannt" },
     mcpScope: { user: "global", project: "im Projekt", local: "lokal" },
     mcpList: (list: string) => `MCP-Server: ${list}`,
     mcpNone: "Keine MCP-Server eingerichtet.",
