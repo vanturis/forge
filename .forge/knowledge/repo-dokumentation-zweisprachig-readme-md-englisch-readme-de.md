@@ -1,8 +1,8 @@
 ---
 title: "Repo-Dokumentation zweisprachig (README.md englisch, README.de.md deutsch, Gebaut mit Claude Code, Screenshots, GIF)"
-summary: "Wie README und Doku auf Englisch und Deutsch gepflegt werden, was in der README stehen muss und wie Screenshots, tour.gif und Linkvorschau ohne Tauri neu aufgenommen werden."
+summary: "Wie README und Doku auf Englisch und Deutsch gepflegt werden, was in der README stehen muss und wie Screenshots, tour.gif, Banner und Linkvorschau ohne Tauri neu entstehen."
 tags: ["konvention","i18n","release","github","preview"]
-updated: "2026-12-23T19:42:16.281Z"
+updated: "2026-12-23T19:51:59.191Z"
 ---
 
 # Repo-Dokumentation zweisprachig
@@ -18,9 +18,13 @@ Englisch ist Standard.
 
 ## README
 - **Offen sagen, dass FORGE mit Claude Code gebaut wurde** (Vorgabe des Besitzers, 2026-12-23): Badge, Einleitung, eigener Abschnitt, Fußzeile. Nicht entfernen.
-- **FORGE ist nicht mehr „für Claude Code“** (Vorgabe vom selben Tag): README, Website, Installer und App-Beschreibung nennen Claude Code, Codex und Antigravity. „Claude“ steht nur noch, wo es wirklich nur Claude betrifft (Remote-Steuerung, Diktat, Klassifikator von Auto).
-- Das Banner (`.github/assets/banner.webp`, Social Preview) ist ein Bild des Besitzers und trägt noch „A desktop app for Claude Code“. Nicht selbst umgestalten.
+- **FORGE ist nicht mehr „für Claude Code“** (Vorgabe vom selben Tag): README, Banner, Website, Installer, App- und Repo-Beschreibung nennen Claude Code, Codex und Antigravity. „Claude“ steht nur noch, wo es wirklich nur Claude betrifft (Remote-Steuerung, Diktat, Klassifikator von Auto).
 - Nur nachprüfbare Aussagen. Nicht „Safe by default“ schreiben: `defaultProfile` ist `autonomous`. Die Nutzungsstatistik ist standardmäßig an.
+
+## Banner
+- `.github/assets/banner.webp` (1774x887) ist die Pixel-Art des Besitzers. Am 2026-12-23 wurden auf seinen Wunsch nur die Texte ersetzt. Die Szene nicht umgestalten.
+- `banner.mjs <quelle> <ziel.png>` im Hilfsordner unten zeichnet die Texte in Chrome (Rubik 600 im 3-Pixel-Raster, Chip in Bahnschrift). Quelle ist die Fassung aus Commit `0f556fb`. Daraus `social-preview.png` (1280x640).
+- Das Vorschaubild auf GitHub lädt nur der Besitzer hoch (Settings, General, Social preview), dafür gibt es keine API.
 
 ## Bilder
 - Je Sprache `start`, `session`, `split`, `git`, `design`, `providers` als `.webp` (2880x1800, Qualität 88): Deutsch in `.github/assets/screenshots/`, Englisch in `screenshots/en/`. `tour.gif` (1280x800, 32 s, 1,3 MB, englische Oberfläche) nutzen beide.
