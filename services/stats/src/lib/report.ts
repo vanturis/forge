@@ -18,6 +18,8 @@ export const COUNTER_KEYS = [
   "toolCalls",
   "commits",
   "phoneMs",
+  "codexTurns",
+  "antigravityTurns",
 ] as const;
 
 export type CounterKey = (typeof COUNTER_KEYS)[number];
@@ -41,6 +43,8 @@ export const COUNTER_LIMITS: Counters = {
   toolCalls: 1e9,
   commits: 1e7,
   phoneMs: 1e11,
+  codexTurns: 1e7,
+  antigravityTurns: 1e7,
 };
 
 export const MAX_MODELS = 20;

@@ -42,6 +42,7 @@ const FORGE_USAGE_LABELS: Record<"en" | "de", Record<ForgeUsagePurpose, string>>
     changelog: "What's new",
     phone: "Phone",
     templates: "Learned templates",
+    job: "Work handed on",
     other: "Other",
   },
   de: {
@@ -55,6 +56,7 @@ const FORGE_USAGE_LABELS: Record<"en" | "de", Record<ForgeUsagePurpose, string>>
     changelog: "Neuerungen",
     phone: "Telefon",
     templates: "Gelernte Vorlagen",
+    job: "Weitergegebene Arbeit",
     other: "Sonstiges",
   },
 };

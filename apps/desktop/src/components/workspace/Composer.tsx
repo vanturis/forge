@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowUp, ImagePlus, ListTodo, Paperclip, Square } from "lucide-react";
-import { findProjectMentions, findTemplates, matchMentionTargets, matchModels, modelQueryAt, AGENT_NAMES, mentionQueryAt, mentionText, suggestTemplates, templatePlaceholders, type Project, type ProjectWithStatus, type PromptTemplate, type AgentId, type Session } from "@forge/protocol";
+import { findProjectMentions, findTemplates, matchMentionTargets, matchModels, modelQueryAt, AGENT_NAMES, mentionQueryAt, mentionText, suggestTemplates, templatePlaceholders, type Project, type ProjectWithStatus, type PromptTemplate, type AgentId, type Session, takesMessagesWhileWorking } from "@forge/protocol";
 import { useSettings, useTemplates } from "@/lib/queries";
 import { isWorking } from "@/lib/working";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,7 @@ import { InfoCommandDialog, infoCommand, INFO_COMMANDS, type InfoCommand } from 
 import { useAttachments } from "./useAttachments";
 import { DictationButton, DictationToggleBar } from "./DictationButton";
 import { DICTATION_TOGGLE_EVENT } from "@/stores/dictation";
+import { toast } from "@/stores/toast";
 import { useDictation } from "./useDictation";
 import { compactSession, stopSession, useComposerOptions, useSendMessage } from "./useSendMessage";
 import { takesFocus, composerInputId, useChatSlot } from "./chat-slot";
@@ -139,6 +140,9 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
 
   const working = isWorking(session?.status);
   const waiting = session?.status === "waiting_approval";
+  /** the leading program takes nothing until its turn is over */
+  const blocked = working && !takesMessagesWhileWorking(options.agent);
+  const refuseBlocked = () => toast.notify({ tone: "warning", title: say(t.chat.composer.blockedTitle), body: say(t.chat.composer.blockedBody) });
 
   const matches = useSlashCommands(project.id, text, options.agent);
   useEffect(() => setCmdIndex(0), [text]);
@@ -496,6 +500,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
       return;
     }
     if ((waiting && !clearTyped) || sending || delivering.current) return;
+    if (blocked && !clearTyped) return refuseBlocked();
     setSentTick((n) => n + 1);
     rememberSent(project.id, text);
     recall.current = null;
@@ -556,7 +561,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
       : waiting
     ? t.chat.composer.placeholder.answerFirst
     : working
-      ? say(options.agent === "antigravity" ? t.chat.composer.placeholder.workingQueue : t.chat.composer.placeholder.working)
+      ? say(blocked ? t.chat.composer.placeholder.workingBlocked : t.chat.composer.placeholder.working)
       : session && !session.live
         ? t.chat.composer.placeholder.resume
         : say(t.chat.composer.placeholder.idle);
@@ -575,7 +580,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
           onOpenChange={(o) => !o && setFilling(null)}
           projectId={project.id}
           template={filling}
-          canSend={!waiting && !dictating && !sending}
+          canSend={!waiting && !dictating && !sending && !blocked}
           onSubmit={(filled, o) => {
             setText(filled);
             if (o.send) void deliver(filled);
@@ -943,12 +948,14 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
               size="icon"
               variant="primary"
               // Disabled it turns grey instead of a faded orange; the glow echoes the logo's rim.
-              className="h-8 w-8 shrink-0 shadow-[0_0_12px_-2px_var(--color-accent)] disabled:bg-surface-3 disabled:text-subtle disabled:opacity-100 disabled:shadow-none"
+              className="h-8 w-8 shrink-0 shadow-[0_0_12px_-2px_var(--color-accent)] disabled:bg-surface-3 disabled:text-subtle disabled:opacity-100 disabled:shadow-none aria-disabled:bg-surface-3 aria-disabled:text-subtle aria-disabled:shadow-none"
               onClick={submit}
               // The message shows in the chat at once ("wird gesendet"), so no spinner here: the arrow flies off.
               disabled={(!text.trim() && !files.length) || (waiting && !localTyped) || sending || dictating}
-              aria-label={working ? t.chat.composer.sendBetween : t.chat.composer.sendLabel}
-              title={working ? t.chat.composer.sendBetweenTitle : undefined}
+              // Not disabled: a click says why nothing goes out.
+              aria-disabled={(blocked && !localTyped) || undefined}
+              aria-label={working && !blocked ? t.chat.composer.sendBetween : t.chat.composer.sendLabel}
+              title={blocked && !localTyped ? say(t.chat.composer.blockedBody) : working && !blocked ? t.chat.composer.sendBetweenTitle : undefined}
             >
               <ArrowUp key={sentTick} className={cn("h-4 w-4", sentTick > 0 && "animate-send")} />
             </Button>

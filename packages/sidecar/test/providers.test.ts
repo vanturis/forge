@@ -34,14 +34,14 @@ describe("recorded output of the providers' tools", () => {
     expect(of(e, "file")).toEqual([]);
     expect(of(e, "step").map((s) => s.kind)).toEqual(expect.arrayContaining(["read", "edit", "command"]));
     expect(of(e, "denied").length).toBeGreaterThan(0);
-    expect(of(e, "end")).toEqual([{ type: "end", ok: true, answer: expect.stringMatching(/denied/) }]);
+    expect(of(e, "end")).toMatchObject([{ type: "end", ok: true, answer: expect.stringMatching(/denied/) }]);
   });
 
   it("names the file Antigravity changed and what it was not allowed to write", () => {
     const e = replay(antigravity, "antigravity-write-denied");
     expect(of(e, "file").map((f) => f.path)).toEqual([expect.stringMatching(/a\.ts$/)]);
     expect(of(e, "denied")[0]!.what).toMatch(/outside-ag-rw\.txt$/);
-    expect(of(e, "end")).toEqual([{ type: "end", ok: true, answer: null }]);
+    expect(of(e, "end")).toMatchObject([{ type: "end", ok: true, answer: null }]);
   });
 
   it("shows Antigravity's image subagent as an image step, and what it said before the answer", () => {
@@ -56,7 +56,7 @@ describe("recorded output of the providers' tools", () => {
     expect(of(e, "text").at(-1)!.text).toMatch(/access denied/);
     expect(of(e, "step").some((s) => s.kind === "say")).toBe(true);
     expect(of(e, "step").some((s) => s.kind === "command" && /powershell/i.test(s.detail))).toBe(false);
-    expect(of(e, "end")).toEqual([{ type: "end", ok: true, answer: null }]);
+    expect(of(e, "end")).toMatchObject([{ type: "end", ok: true, answer: null }]);
   });
 
   it("shows the image tool of Codex and reports a failed turn", () => {
@@ -186,6 +186,7 @@ describe("runs", () => {
   let settings: ProvidersSettings;
   let fake: Record<string, unknown>;
   let emitted: ProviderRun[];
+  let used: Array<[string, unknown]>;
   let service: ProviderService;
   let runs: ProviderRuns;
   let cwd: string;
@@ -200,6 +201,7 @@ describe("runs", () => {
     settings = { antigravity: { enabled: true, path: process.execPath, model: null }, codex: { enabled: false, path: null, model: null } };
     fake = { argsFile: path.join(tmp.dir, "args.jsonl"), inputFile: path.join(tmp.dir, "input.txt") };
     emitted = [];
+    used = [];
     const cli = path.join(FIXTURES, "fake-cli.mjs");
     const viaNode = (a: ProviderAdapter): ProviderAdapter => ({
       ...a,
@@ -218,7 +220,7 @@ describe("runs", () => {
       home,
       env: () => ({ ...(process.env as Record<string, string>), FAKE_CLI: JSON.stringify(fake) }),
     });
-    runs = new ProviderRuns({ dir: path.join(tmp.dir, "runs"), service, git: new GitEngine(), emit: (r) => emitted.push(r) });
+    runs = new ProviderRuns({ dir: path.join(tmp.dir, "runs"), service, git: new GitEngine(), emit: (r) => emitted.push(r), record: (r, u) => used.push([r.provider, u]) });
   });
   afterEach(() => tmp.cleanup());
 
@@ -461,6 +463,7 @@ describe("runs", () => {
       const out = await tool("delegate_task").run({ task: "Ändere a.ts auf 42" }, { toolUseId: "t9" });
       expect(out).toContain("succeeded");
       expect((await runs.byToolUse("s1", "t9"))?.prompt).toBe("Ändere a.ts auf 42");
+      expect(used).toEqual([["antigravity", { inputTokens: 16635, outputTokens: 837, cacheReadTokens: 19477, cacheWriteTokens: 0 }]]);
       // The list of terminal conversations leaves out what FORGE ordered itself.
       expect(await runs.ownThreads()).toContain((await runs.byToolUse("s1", "t9"))?.threadId);
     });

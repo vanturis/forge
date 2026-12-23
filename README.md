@@ -13,9 +13,9 @@
 </p>
 
 <p align="center">
-  <b>FORGE</b> runs real Claude Code sessions in your projects, streams the answers, asks for approvals<br>
+  <b>FORGE</b> runs Claude Code, Codex and Antigravity in your projects, streams the answers, asks for approvals<br>
   and puts Git, agents, preview and project knowledge into one window.<br>
-  With your own Claude subscription, no API key. Made for Claude Code and <a href="#built-with-claude-code">built with Claude Code</a>.
+  With your own Claude, ChatGPT or Google account, no API key. <a href="#built-with-claude-code">Built with Claude Code</a>.
 </p>
 
 <p align="center">
@@ -71,9 +71,9 @@
   </tr>
 </table>
 
-### Working with Claude
+### Working with the AI
 
-- **Sessions:** streaming, tool cards, approvals, plan mode and questions from Claude. Type `@projectname` to refer to another project: Claude gets its folder and reads there.
+- **Sessions:** streaming, tool cards, approvals, plan mode and questions. Type `@projectname` to refer to another project: the AI gets its folder and reads there.
 - **Parallel agents:** each agent works in its own Git worktree on its own branch. If you want, FORGE merges finished work automatically.
 - **Prompt templates:** templates for recurring tasks with fields to fill in, suggested while you type `#`. FORGE can learn templates from messages you repeat.
 - **Dictation and images:** dictate into the input field with Claude's own speech input. Paste a screenshot with Ctrl+V and it goes along with the message.
@@ -84,7 +84,7 @@
 ### Code and projects
 
 - **Git:** diffs, commits of only the selected files, branches, push and pull, pull requests.
-- **Preview and dev tools:** dev server, local PostgreSQL test database and screenshots of the web app that Claude can look at itself.
+- **Preview and dev tools:** dev server, local PostgreSQL test database and screenshots of the web app that the AI can look at itself.
 - **Project knowledge:** workflows, decisions and pitfalls that every session gets at start. They are stored as Markdown in the repository. FORGE detects outdated entries on its own.
 - **Extensions:** MCP servers, skills, plugins and hooks, with a menu of its own for Claude Code, Codex and Antigravity.
 
@@ -109,22 +109,23 @@
 
 ## How it works
 
-FORGE does not replace Claude Code, it runs it. The official Claude Code from Anthropic does the work on your computer,
-with your login. FORGE adds the window, the approvals, the blocklist and the tools around it.
+FORGE does not replace Claude Code, Codex or Antigravity, it runs them. The official programs do the work on your
+computer, with your login. FORGE adds the window, the approvals, the blocklist and the tools around it.
 
 ```mermaid
 flowchart LR
   UI["FORGE window<br>Tauri, React"] <--> SC["Sidecar<br>Node.js"]
   SC <-->|Claude Agent SDK| CC["Claude Code<br>your subscription"]
+  SC <-->|app-server, ACP| CX["Codex, Antigravity<br>your account"]
   SC <--> GIT["Git and GitHub CLI<br>worktrees for agents"]
   SC <--> DB[("SQLite<br>on your computer")]
 ```
 
-`CLAUDE.md` and the project settings in `.claude/` apply as usual. More in the [architecture](docs/ARCHITECTURE.md).
+`CLAUDE.md`, `AGENTS.md` and the settings of each program apply as usual. More in the [architecture](docs/ARCHITECTURE.md).
 
 ## Built with Claude Code
 
-FORGE is not only made for Claude Code, it was also built with it. Claude Code writes code, tests and documentation,
+FORGE was built with Claude Code. It writes code, tests and documentation,
 including this README. Vanturis decides what gets built and is responsible for the result. We say this openly, and you
 can check it in the repository:
 
@@ -153,12 +154,13 @@ installers stay the same for every version: they fetch the newest FORGE from Git
 2. Run it. FORGE Setup looks up the newest version on GitHub, downloads it (about 110 MB), checks its signature and
    installs it. While FORGE is new, Windows may show a SmartScreen warning: click **More info** and then
    **Run anyway**.
-3. On first start you pick the language. Then an assistant walks you through signing in to Claude and, if you
-   want, to GitHub.
+3. On first start you pick the language. Then an assistant walks you through signing in to your provider and, if
+   you want, to GitHub.
 
-**Requirements:** Windows 10 or 11 (x64) and a Claude subscription with access to Claude Code, for example Pro
-or Max. The installer includes Node.js, Git, the GitHub CLI and Python. If Claude Code is missing, FORGE installs
-it on first start with the official installer from Anthropic.
+**Requirements:** Windows 10 or 11 (x64) and an account with at least one provider: a Claude subscription with
+access to Claude Code (for example Pro or Max), a ChatGPT account for Codex or a Google account for Antigravity. The
+installer includes Node.js, Git, the GitHub CLI and Python. If the program of your provider is missing, FORGE installs it
+with the official installer.
 
 ### macOS
 
@@ -240,7 +242,7 @@ Projects, chat histories and settings stay on your computer: `%APPDATA%\forge` o
   them off. The totals show us how FORGE is used. When on, FORGE sends totals to
   [forge.vanturis.de](https://forge.vanturis.de) every 5 minutes: a random ID for the installation,
   the versions of FORGE and of the operating system, the interface language, the type of Claude subscription (for example Pro or Ultra) and counters such
-  as tokens per Claude model, estimated API cost, sessions, tool calls, commits made by FORGE, projects, agents and
+  as runs per provider, tokens per model, estimated API cost of Claude, sessions, tool calls, commits made by FORGE, projects, agents and
   the duration of phone calls. No content, no project names, no paths, no IP addresses. Turn them on or off under Settings > About FORGE > Privacy; when you turn them off,
   FORGE deletes the data already sent from the service.
 - **Anthropic:** Claude Code sends your prompts and the project context to Anthropic with your own account.

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { ForgeError, type AgentReturnRef, type Attachment, type Session, type ProviderMessageRef, type TaskMessageRef } from "@forge/protocol";
+import { AGENT_NAMES, ForgeError, takesMessagesWhileWorking, type AgentReturnRef, type Attachment, type Session, type ProviderMessageRef, type TaskMessageRef } from "@forge/protocol";
 import { buildAttachmentBlocks, fitMessageText, type Spill } from "../claude/attachments.js";
 import type { OutgoingMessage } from "../claude/runtime.js";
 import { BUSY, endLive, isRemotePlaceholderTitle, titleFrom, type LiveSession } from "./live-session.js";
@@ -173,7 +173,10 @@ export class TurnDispatch {
     }
     if (!live) return this.host.resume(sessionId, text, attachments, source, task);
     if (live.pending.size > 0) throw new ForgeError("SESSION_BUSY", tr().core.sessions.answerApprovalFirst);
-    const status = this.core.db.getSession(sessionId)?.status;
+    const rec = this.core.db.getSession(sessionId);
+    const status = rec?.status;
+    // What FORGE sends itself may wait for the end of the turn; the user is told instead.
+    if (!source && live.turnActive && !takesMessagesWhileWorking(rec?.agent)) throw new ForgeError("SESSION_BUSY", tr().core.providers.waitsForTurn(AGENT_NAMES[rec!.agent!]));
     const turn = await this.build(sessionId, text, attachments, !this.automation.isBusy(sessionId) && !(status && BUSY.includes(status)), source, task);
     return this.deliver(sessionId, live, turn);
   }

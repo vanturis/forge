@@ -30,6 +30,7 @@ import type { TestDbService } from "../src/devtools/test-db.js";
 import { KnowledgeStore } from "../src/knowledge/knowledge.js";
 
 interface FakeSession {
+  agent?: "codex" | "antigravity";
   id: string;
   projectId: string;
   title: string;
@@ -493,6 +494,7 @@ describe("PhoneService end to end with a test PBX", () => {
         return sessionList[0];
       },
       remoteState: () => ({ enabled: remoteOn, sessions: remoteOn ? [{ sessionId: "s1", state: "connected", message: null }] : [] }),
+      remoteCandidates: () => sessionList.filter((s) => !s.agent).map((s) => s.id),
       remoteStart: async () => {
         remoteOn = true;
         return { enabled: true, sessions: [{ sessionId: "s1", state: "connected", message: null }] };
@@ -1025,6 +1027,10 @@ describe("PhoneService end to end with a test PBX", () => {
     await sleep(200);
     await phoneEnd.digits("4711#");
     await until(() => svc.state().call?.unlocked, 5000, "unlocked");
+    sessionList[0]!.agent = "codex";
+    expect(await conv.tools.remote("on", "Warenkorb")).toMatch(/führt Codex.*nichts eingeschaltet/);
+    expect(await conv.tools.remote("on")).toMatch(/nur mit Sessions von Claude Code.*bleibt aus/);
+    delete sessionList[0]!.agent;
     expect(await conv.tools.remote("on")).toBe("Remote Control ist an, 1 Session ist mit der Claude-App verbunden.");
     expect(remoteOn).toBe(true);
     expect(await conv.tools.alwaysOnTop("on")).toBe("FORGE bleibt im Vordergrund.");

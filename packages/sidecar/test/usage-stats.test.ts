@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { USAGE_STATS_URL } from "@forge/protocol";
 import { readPlan, readPlanOrAuth } from "../src/claude/diagnostics.js";
 import { GitEngine } from "../src/git/git.js";
-import { Db, type UsageTotals } from "../src/persistence/db.js";
+import { Db, MIGRATIONS, type UsageTotals } from "../src/persistence/db.js";
+import { agentTokens } from "../src/providers/types.js";
 import { UsageStatsService } from "../src/stats/usage-stats.js";
 import { initRepo, tempDir } from "./helpers.js";
 
@@ -15,6 +16,8 @@ const TOTALS: UsageTotals = {
   tokensCacheRead: 30,
   tokensCacheWrite: 40,
   claudeTurns: 3,
+  codexTurns: 1,
+  antigravityTurns: 0,
   claudeWorkMs: 5000,
   sessions: 2,
   projectsCreated: 1,
@@ -214,6 +217,40 @@ describe("usage statistics", () => {
       t.cleanup();
     }
   }, 30_000);
+
+  it("counts the sessions of the other providers with their models, also those from before it did", () => {
+    const t = tempDir();
+    mkdirSync(t.dir, { recursive: true });
+    const file = path.join(t.dir, "forge.db");
+    const now = new Date().toISOString();
+    const turn = (db: Db, id: string) => db.appendEvent(id, { type: "turn.result", subtype: "success", isError: false, durationMs: 1000, numTurns: 1, inputTokens: 3, outputTokens: 5, cacheReadTokens: 7, cacheWriteTokens: 0, text: null });
+    const session = { projectId: "a", claudeSessionId: null, cwd: t.dir, title: null, effort: null, profile: "balanced", permissionMode: "default", status: "idle", apiKeySource: null, createdAt: now, updatedAt: now, lastError: null } as const;
+    try {
+      let db = new Db(file);
+      db.insertProject({ id: "a", name: "a", path: t.dir, favorite: false, group: null, tags: [], technologies: [], profile: "balanced", defaultModel: null, defaultEffort: null, createdAt: now, lastOpenedAt: null, testCommand: null, devCommand: null, parentId: null, gitEnabled: true, agentsEnabled: true }, t.dir);
+      db.insertSession({ ...session, id: "c", agent: "codex", model: "gpt-6-luna" });
+      db.insertSession({ ...session, id: "g", agent: "antigravity", model: null });
+      turn(db, "c");
+      turn(db, "g");
+      const counted = () => db.usageTotals(new Date(Date.now() - 60_000).toISOString());
+      const both = { claudeTurns: 2, codexTurns: 1, antigravityTurns: 1, sessions: 2, tokensInput: 6, tokensCacheRead: 14, costUsdCents: 0, models: { "gpt-6-luna": { tokens: 15, costUsdCents: 0 }, antigravity: { tokens: 15, costUsdCents: 0 } } };
+      expect(counted()).toMatchObject(both);
+      // Claude's plan has nothing to do with them.
+      expect(db.claudeCallsSince("2026-01-01T00:00:00.000Z")).toEqual([]);
+      expect(db.claudeUsageBetween("2026-01-01T00:00:00.000Z", "2099-01-01T00:00:00.000Z", null)).toHaveLength(2);
+      // An install from before: the turns are only in the events.
+      db.sql.exec("DELETE FROM claude_usage; ALTER TABLE claude_usage DROP COLUMN agent");
+      db.sql.exec(`PRAGMA user_version = ${MIGRATIONS.findIndex((m) => m.includes("claude_usage ADD COLUMN agent"))}`);
+      db.close();
+      db = new Db(file);
+      expect(counted()).toMatchObject(both);
+      db.recordClaudeUsage({ kind: "assist", purpose: "job", durationMs: 1, apiCalls: 1, isError: false, ...agentTokens("codex", "gpt-6-luna", { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 }) });
+      expect(counted()).toMatchObject({ codexTurns: 1, models: { "gpt-6-luna": { tokens: 17 } } });
+      db.close();
+    } finally {
+      t.cleanup();
+    }
+  });
 
   it("adds up the time of answered phone calls since the release", () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "forge-stats-db-"));

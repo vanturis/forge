@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Smartphone } from "lucide-react";
-import type { Project, RemoteSession, RemoteState } from "@forge/protocol";
-import { call, keys } from "@/lib/queries";
+import { hasRemoteControl, type Project, type RemoteSession, type RemoteState } from "@forge/protocol";
+import { defaultAgent } from "@/lib/agents";
+import { call, keys, useSession, useSessions, useSettings } from "@/lib/queries";
+import { draftKey, useDrafts } from "@/stores/drafts";
 import { errorMessage } from "@/lib/rpc";
 import { openExternal } from "@/lib/native";
 import { cn } from "@/lib/utils";
-import { useUi } from "@/stores/ui";
+import { splitActive, useUi } from "@/stores/ui";
 import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -14,11 +16,24 @@ import { ErrorBanner, LabelWithInfo, Spinner } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
 
+/** Remote Control belongs to Claude Code: the button only shows where it leads the chat, or will lead the new one. */
+function useClaudeLeads(projectId: string): boolean {
+  const { sessionId, externalId } = splitActive(useUi((s) => s.activeSession[projectId]));
+  const session = useSession(sessionId).data;
+  const drafted = useDrafts((s) => s.drafts[draftKey(projectId, null)]?.options?.agent);
+  const settings = useSettings().data;
+  const external = useSessions(externalId ? projectId : null).data?.external;
+  if (externalId) return hasRemoteControl(external?.find((e) => e.claudeSessionId === externalId)?.agent);
+  if (sessionId) return session ? hasRemoteControl(session.agent) : false;
+  return hasRemoteControl(drafted ?? defaultAgent(settings));
+}
+
 /**
  * Button + dialog to continue all running FORGE sessions in the Claude app (Remote Control is global).
  * `compact`: only the icon, in the size of the other buttons of the title bar.
  */
 export function RemoteControlButton({ project, compact = false }: { project: Project; compact?: boolean }) {
+  const claude = useClaudeLeads(project.id);
   const [open, setOpen] = useState(false);
   const state = useQuery({ queryKey: keys.remote, queryFn: () => call("remote.state", {}) });
   const enabled = state.data?.enabled ?? false;
@@ -33,6 +48,7 @@ export function RemoteControlButton({ project, compact = false }: { project: Pro
         : sessions.length
           ? "bg-warning animate-soft-pulse"
           : "bg-muted";
+  if (!claude) return null;
   return (
     <>
       <button

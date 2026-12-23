@@ -10,7 +10,7 @@ import type { GitEngine } from "../git/git.js";
 import { GROUP_SPAWN, killTree, onFinished } from "../util/proc.js";
 import { tr } from "../i18n/index.js";
 import type { ProviderService } from "./provider-service.js";
-import type { ProviderEvent } from "./types.js";
+import type { ProviderEvent, RunUsage } from "./types.js";
 
 const LIMIT_MS: Record<ProviderRunKind, number> = { ask: 20 * 60_000, task: 45 * 60_000, image: 10 * 60_000 };
 /** Nothing from the tool for this long: the vendor's service hangs (seen with Antigravity). A task may run a slow command. */
@@ -54,6 +54,8 @@ export interface ProviderRunsDeps {
   service: ProviderService;
   git: Pick<GitEngine, "worktreeTree" | "treeStats" | "treeDiff">;
   emit(run: ProviderRun): void;
+  /** counts the tokens of a finished run */
+  record?(run: ProviderRun, usage: RunUsage): void;
   silenceMs?: number;
   now?: () => number;
 }
@@ -188,7 +190,7 @@ export class ProviderRuns {
     );
     const m = tr().core.providers;
     let stderr = "";
-    let ended: { ok: boolean } | null = null;
+    let ended: { ok: boolean; usage?: RunUsage } | null = null;
     let timedOut = false;
     let silent = false;
     const silenceMs = this.d.silenceMs ?? SILENCE_MS[req.kind];
@@ -238,7 +240,7 @@ export class ProviderRuns {
           if (e.message) run.error = e.message.slice(0, 2000);
           break;
         case "end":
-          ended = { ok: e.ok };
+          ended = { ok: e.ok, usage: e.usage };
           if (e.answer) run.answer = e.answer.slice(0, MAX_ANSWER);
           // The last thing it said is the answer, which the card shows on its own.
           if (run.steps.at(-1)?.kind === "say" && run.answer.startsWith(run.steps.at(-1)!.detail)) {
@@ -317,7 +319,7 @@ export class ProviderRuns {
     });
     if (pending) clearTimeout(pending);
 
-    const end = ended as { ok: boolean } | null;
+    const end = ended as { ok: boolean; usage?: RunUsage } | null;
     const reason = silent || timedOut || !end?.ok ? (adapter.reason?.(await readFile(logFile, "utf8").catch(() => "")) ?? null) : null;
     // It names the account and is of no use later.
     await rm(logFile, { force: true }).catch(() => null);
@@ -347,6 +349,7 @@ export class ProviderRuns {
     }
     run.endedAt = new Date(this.now()).toISOString();
     await this.write(run).catch(() => null);
+    if (end?.usage) this.d.record?.(run, end.usage);
     this.d.emit({ ...run });
     void this.prune().catch(() => null);
     return { ...run };

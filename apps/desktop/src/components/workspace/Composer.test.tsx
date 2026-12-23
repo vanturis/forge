@@ -7,6 +7,7 @@ import type * as RpcModuleNs from "@/lib/rpc";
 import { rememberSent } from "@/stores/composer-history";
 import { draftKey, useDrafts } from "@/stores/drafts";
 import { MENTION_INSERT_EVENT } from "@/lib/project-mention";
+import { useToasts } from "@/stores/toast";
 import { useUi } from "@/stores/ui";
 
 type RpcModule = typeof RpcModuleNs;
@@ -185,6 +186,17 @@ describe("Composer", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Senden" })));
     expect(callMock).toHaveBeenCalledWith("sessions.send", { sessionId: "s1", text: "Bitte testen", attachments: [] });
     await waitFor(() => expect(useDrafts.getState().drafts.s1?.text).toBe(""));
+  });
+
+  it("sends nothing while Antigravity works, says why and keeps the text", async () => {
+    useDrafts.getState().setText("s1", "Und noch das");
+    setup(<Composer project={project("p1")} session={{ ...session, status: "running", agent: "antigravity" }} />);
+    const button = screen.getByRole("button", { name: "Senden" });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => fireEvent.click(button));
+    expect(callMock).not.toHaveBeenCalledWith("sessions.send", expect.anything());
+    expect(useDrafts.getState().drafts.s1?.text).toBe("Und noch das");
+    expect(useToasts.getState().toasts.at(-1)).toMatchObject({ title: "Antigravity arbeitet noch", body: expect.stringContaining("Antigravity nimmt während der Arbeit keine Nachrichten an") });
   });
 
   it("uploads a pasted image, shows a placeholder meanwhile and sends it by path once it is there", async () => {

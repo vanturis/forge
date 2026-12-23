@@ -95,7 +95,10 @@ export const phoneTools: typeof De = {
     },
   },
   remote_control: {
-    description: "Remote Control: connects all running sessions to the Claude app (on), disconnects them (off) or tells the state (status).",
+    description: "Remote Control: connects all running sessions of Claude Code to the Claude app (on), disconnects them (off) or tells the state (status). Sessions of Codex and Antigravity cannot be connected; switching on needs a running Claude session.",
+    params: {
+      session: "Short name like S1 or part of the title, when the user means a certain session",
+    },
   },
   always_on_top: {
     description:

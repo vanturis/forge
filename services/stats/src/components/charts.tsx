@@ -12,7 +12,7 @@ import { useI18n } from "./locale";
 import { AnimatedNumber, Reveal } from "./motion";
 
 // The live stats, from the whole to the detail: one panel with the six main figures, of which the chosen one is drawn
-// per day; below it four groups of panels: who uses FORGE, what Claude works with, when, and the rest as lists.
+// per day; below it four groups of panels: who uses FORGE, what the AI works with, when, and the rest as lists.
 
 /** Height of the plot area; the x-axis band comes below. The history across the page is taller. */
 const PLOT_H = 150;
@@ -217,6 +217,18 @@ function TopModels({ totals }: { totals: Totals }) {
   return <ShareList rows={topRows(rows, TOP_MODELS, (value) => ({ key: "other", label: m.otherModels, value, title: m.tokens(f.count(value)) }))} />;
 }
 
+/** Who led the turns; versions before FORGE counted Codex and Antigravity only send the sum, which was all Claude Code. */
+function Providers({ totals }: { totals: Totals }) {
+  const { t, f } = useI18n();
+  const c = totals.counters;
+  const rows = [
+    { key: "claude", label: "Claude Code", value: Math.max(0, c.claudeTurns - c.codexTurns - c.antigravityTurns) },
+    { key: "codex", label: "Codex", value: c.codexTurns },
+    { key: "antigravity", label: "Antigravity", value: c.antigravityTurns },
+  ];
+  return <ShareList fine rows={rows.sort((a, b) => b.value - a.value).map((r) => ({ ...r, title: t.stats.charts.turns(r.value, f.count(r.value)) }))} />;
+}
+
 /** The four token kinds, most first: reading the cache is nearly all of it, which the plain sum hides. */
 function TokenKinds({ totals }: { totals: Totals }) {
   const { t, f } = useI18n();
@@ -365,7 +377,7 @@ function Averages({ totals }: { totals: Totals }) {
     <FigureList
       items={[
         { key: "tokens", value: f.count(Math.round(per(tokenSum(c), c.claudeTurns))), label: m.tokensPerTurn, sub: m.tokensPerTurnSub },
-        { key: "cost", value: f.usd(per(c.costUsdCents, c.claudeTurns)), label: m.costPerTurn, sub: m.costPerTurnSub },
+        { key: "cost", value: f.usd(per(c.costUsdCents, c.claudeTurns - c.codexTurns - c.antigravityTurns)), label: m.costPerTurn, sub: m.costPerTurnSub },
         { key: "time", value: `${f.minutes(per(c.claudeWorkMs, c.claudeTurns))} ${m.minutesUnit}`, label: m.timePerTurn, sub: m.timePerTurnSub },
         { key: "turns", value: f.decimal(per(c.claudeTurns, c.sessions)), label: m.turnsPerSession, sub: m.turnsPerSessionSub },
         { key: "merged", value: f.percent(c.agentsMerged, c.agentsStarted), label: m.merged, sub: m.mergedSub(f.count(c.agentsStarted)) },
@@ -474,7 +486,7 @@ export function Overview({ totals }: { totals: Totals }) {
   const points = usePoints(totals.history);
   // The sum with its format, what a column is worth (dollars and hours for the axis) and what its tooltip says.
   const mains: Record<Main, { sum: number; format: (n: number) => string; unit?: string; value: (d: HistoryDay) => number; tip: (d: HistoryDay) => string }> = {
-    // every token Claude processed through FORGE, whatever started it, cache included
+    // every token processed through FORGE, whatever started it, cache included
     tokens: { sum: tokenSum(c), format: f.count, value: (d) => d.tokens, tip: (d) => m.tokens(f.count(d.tokens)) },
     sessions: { sum: c.sessions, format: f.count, value: (d) => d.sessions, tip: (d) => m.units.sessions(d.sessions, f.count(d.sessions)) },
     turns: { sum: c.claudeTurns, format: f.count, value: (d) => d.claudeTurns, tip: (d) => m.turns(d.claudeTurns, f.count(d.claudeTurns)) },
@@ -563,10 +575,13 @@ export function StatsCharts({ totals }: { totals: Totals }) {
         </Panel>
       </Group>
       <Group title={g.claude}>
-        <Panel title={m.topModels}>
+        <Panel title={m.providers}>
+          <Providers totals={totals} />
+        </Panel>
+        <Panel title={m.topModels} wide>
           <TopModels totals={totals} />
         </Panel>
-        <Panel title={m.tokenKinds}>
+        <Panel title={m.tokenKinds} wide>
           <TokenKinds totals={totals} />
         </Panel>
         <Panel title={m.plans}>
@@ -691,7 +706,16 @@ export function StatsSkeleton() {
         </Panel>
         {lists([m.platforms, m.versions, m.languages, m.downloads], () => rows(4))}
       </Group>
-      <Group title={g.claude}>{lists([m.topModels, m.tokenKinds, m.plans], () => rows(4))}</Group>
+      <Group title={g.claude}>
+        <Panel title={m.providers}>{rows(3)}</Panel>
+        <Panel title={m.topModels} wide>
+          {rows(4)}
+        </Panel>
+        <Panel title={m.tokenKinds} wide>
+          {rows(4)}
+        </Panel>
+        <Panel title={m.plans}>{rows(4)}</Panel>
+      </Group>
       <Group title={g.time} band>
         <Panel title={m.hours} sub={m.hoursSub} wide>
           <SkeletonPlot seed={2} columns={24} />

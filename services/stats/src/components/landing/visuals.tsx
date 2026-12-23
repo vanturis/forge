@@ -26,6 +26,8 @@ function useLoop(times: readonly number[], rest: number) {
 
 interface Branch {
   name: string;
+  /** the program that works on it */
+  program: string;
   path: string;
   dots: [number, number][];
   label: [number, number];
@@ -34,16 +36,16 @@ interface Branch {
 }
 
 const WIDE: Branch[] = [
-  { name: "agent/testimonials", path: "M120 200 C190 200 190 70 270 70 H700 C780 70 780 200 850 200", dots: [[350, 70], [470, 70], [600, 70]], label: [270, 42], range: [0.05, 0.75] },
-  { name: "agent/faq", path: "M210 200 C270 200 270 135 340 135 H560 C630 135 630 200 690 200", dots: [[400, 135], [500, 135]], label: [340, 112], range: [0.15, 0.6] },
-  { name: "agent/trusted-by", path: "M260 200 C340 200 340 330 430 330 H830 C920 330 920 200 1000 200", dots: [[520, 330], [650, 330], [760, 330]], label: [430, 370], range: [0.2, 0.92] },
+  { name: "agent/testimonials", program: "Claude Code", path: "M120 200 C190 200 190 70 270 70 H700 C780 70 780 200 850 200", dots: [[350, 70], [470, 70], [600, 70]], label: [270, 42], range: [0.05, 0.75] },
+  { name: "agent/faq", program: "Codex", path: "M210 200 C270 200 270 135 340 135 H560 C630 135 630 200 690 200", dots: [[400, 135], [500, 135]], label: [340, 112], range: [0.15, 0.6] },
+  { name: "agent/trusted-by", program: "Antigravity", path: "M260 200 C340 200 340 330 430 330 H830 C920 330 920 200 1000 200", dots: [[520, 330], [650, 330], [760, 330]], label: [430, 370], range: [0.2, 0.92] },
 ];
 
 /** Phones: from top to bottom, staggered so each name stands beside its own line. */
 const NARROW: Branch[] = [
-  { name: "agent/testimonials", path: "M60 30 C60 75 130 65 130 110 V170 C130 215 60 205 60 250", dots: [[130, 112], [130, 165]], label: [150, 117], range: [0.05, 0.5] },
-  { name: "agent/faq", path: "M60 120 C60 190 190 180 190 240 V300 C190 350 60 340 60 390", dots: [[190, 242], [190, 298]], label: [210, 275], range: [0.2, 0.72] },
-  { name: "agent/trusted-by", path: "M60 270 C60 325 130 325 130 375 V435 C130 480 60 470 60 515", dots: [[130, 377], [130, 432]], label: [150, 410], range: [0.45, 0.93] },
+  { name: "agent/testimonials", program: "Claude Code", path: "M60 30 C60 75 130 65 130 110 V170 C130 215 60 205 60 250", dots: [[130, 112], [130, 165]], label: [150, 117], range: [0.05, 0.5] },
+  { name: "agent/faq", program: "Codex", path: "M60 120 C60 190 190 180 190 240 V300 C190 350 60 340 60 390", dots: [[190, 242], [190, 298]], label: [210, 275], range: [0.2, 0.72] },
+  { name: "agent/trusted-by", program: "Antigravity", path: "M60 270 C60 325 130 325 130 375 V435 C130 480 60 470 60 515", dots: [[130, 377], [130, 432]], label: [150, 410], range: [0.45, 0.93] },
 ];
 
 function BranchLine({ branch, progress, narrow }: { branch: Branch; progress: MotionValue<number>; narrow: boolean }) {
@@ -60,6 +62,9 @@ function BranchLine({ branch, progress, narrow }: { branch: Branch; progress: Mo
       ))}
       <motion.text x={branch.label[0]} y={branch.label[1]} className="graph-label" style={{ opacity: label }}>
         {branch.name}
+      </motion.text>
+      <motion.text x={branch.label[0]} y={branch.label[1] + (narrow ? 18 : -20)} className="graph-program" style={{ opacity: label }}>
+        {branch.program}
       </motion.text>
       {!narrow && (
         <motion.text x={branch.label[0] + branch.name.length * 8.6 + 18} y={branch.label[1]} className="graph-merged" style={{ opacity: done }}>

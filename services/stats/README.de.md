@@ -14,7 +14,7 @@ Die Seite übernimmt das Design der Desktop-App: Die Farb-, Schrift- und Radius-
 
 ## Was gespeichert wird
 
-Eine Zeile pro Installation in der Tabelle `installs`: zufällige Installations-ID, erste und letzte Meldung, FORGE-Version, Betriebssystem, die kumulativen Zähler als JSON, die Tokens und Kosten je Claude-Modell (`models`, JSON) und die Art des Claude-Abos (`plan`). Die App schickt immer den Gesamtstand seit dem 17.10.2026 (Start der Statistik, `USAGE_STATS_SINCE` in `packages/sidecar/src/persistence/db.ts`), der Dienst überschreibt den letzten Stand. App-Versionen vor diesem Stichtag schicken den Stand seit Installation; mit dem Update sinken ihre Zähler einmal.
+Eine Zeile pro Installation in der Tabelle `installs`: zufällige Installations-ID, erste und letzte Meldung, FORGE-Version, Betriebssystem, die kumulativen Zähler als JSON, die Tokens und Kosten je Modell (`models`, JSON; Kosten nur für Claude) und die Art des Claude-Abos (`plan`). Die App schickt immer den Gesamtstand seit dem 17.10.2026 (Start der Statistik, `USAGE_STATS_SINCE` in `packages/sidecar/src/persistence/db.ts`), der Dienst überschreibt den letzten Stand. App-Versionen vor diesem Stichtag schicken den Stand seit Installation; mit dem Update sinken ihre Zähler einmal.
 
 Dazu in `install_days` der Stand jeder Installation am Ende jedes UTC-Tages (eine Zeile pro Installation und Tag, jede Meldung überschreibt die des laufenden Tages). Daraus entsteht der Verlauf: Der Zuwachs eines Tages ist der Stand minus dem letzten früheren Stand derselben Installation. Am ersten Tag einer Installation ist der frühere Stand ihre allererste Meldung (`installs.first_counters`): Eine neue Installation meldet eine Minute nach dem Start, ihr erster Tag zählt also ab dort. Installationen von vor dieser Spalte haben keine; ihr erster Stand zählt nicht als Zuwachs. Ebenso wenig ein Zähler, der im früheren Stand fehlt (neue App-Version, die ihren Gesamtstand seit Installation schickt). Negative Differenzen (Neuinstallation mit leerer Datenbank, Update auf den Stichtag) zählen als 0. Aktive Installationen eines Tages sind die mit einem Stand an diesem Tag. Wer die Statistik abschaltet, löscht mit der Installation auch ihre Tagesstände (`ON DELETE CASCADE`).
 
@@ -53,7 +53,8 @@ Body der Meldung:
     "claudeTurns": 0, "claudeWorkMs": 0, "sessions": 0, "projectsCreated": 0,
     "agentsStarted": 0, "agentsMerged": 0, "phoneCalls": 0,
     "userTurns": 0, "costUsdCents": 0,
-    "toolCalls": 0, "commits": 0, "phoneMs": 0
+    "toolCalls": 0, "commits": 0, "phoneMs": 0,
+    "codexTurns": 0, "antigravityTurns": 0
   },
   "models": {
     "claude-opus-4-7": { "tokens": 123, "costUsdCents": 45 }
@@ -62,7 +63,7 @@ Body der Meldung:
 }
 ```
 
-`userTurns` sind die Durchläufe, die Nutzer selbst gestartet haben, `costUsdCents` die geschätzten API-Kosten aller Claude-Aufrufe in US-Cent. `toolCalls` sind Claudes Werkzeugaufrufe in Sessions, `commits` die Commits, die FORGE selbst angelegt hat (Auto-Commit, Commit-Dialog, Telefon), `phoneMs` die Dauer aller angenommenen Telefonate; die ersten beiden zählen ab der App-Version, die sie mitbringt. `models` enthält je Modell-ID alle vier Token-Arten zusammen und die geschätzten Kosten, kumulativ seit dem Stichtag. `plan` ist das Abo des in Claude Code angemeldeten Kontos (`ultra`, `max`, `pro`, `team`, `enterprise` ...), gelesen aus `organizationType` und dem Rate-Limit-Tier in `.claude.json`; `null` ohne claude.ai-Anmeldung. Ältere App-Versionen schicken `max_20x` und `max_5x`; die Gesamtzahlen zählen sie als `ultra` und `max`. Ältere App-Versionen schicken diese Felder nicht; dann gelten 0, `{}` und `null`.
+`claudeTurns` sind die Durchläufe aller Anbieter (der Name stammt aus der Zeit, als nur Claude Code Sessions führte), `codexTurns` und `antigravityTurns` der Teil, den diese führten. `userTurns` sind die Durchläufe, die Nutzer selbst gestartet haben, `costUsdCents` die geschätzten API-Kosten aller Claude-Aufrufe in US-Cent. `toolCalls` sind Claudes Werkzeugaufrufe in Sessions, `commits` die Commits, die FORGE selbst angelegt hat (Auto-Commit, Commit-Dialog, Telefon), `phoneMs` die Dauer aller angenommenen Telefonate; die ersten beiden zählen ab der App-Version, die sie mitbringt. `models` enthält je Modell-ID alle vier Token-Arten zusammen und die geschätzten Kosten, kumulativ seit dem Stichtag. `plan` ist das Abo des in Claude Code angemeldeten Kontos (`ultra`, `max`, `pro`, `team`, `enterprise` ...), gelesen aus `organizationType` und dem Rate-Limit-Tier in `.claude.json`; `null` ohne claude.ai-Anmeldung. Ältere App-Versionen schicken `max_20x` und `max_5x`; die Gesamtzahlen zählen sie als `ultra` und `max`. Ältere App-Versionen schicken diese Felder nicht; dann gelten 0, `{}` und `null`.
 
 Regeln (siehe `src/lib/report.ts`):
 

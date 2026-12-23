@@ -441,6 +441,20 @@ export const MIGRATIONS: string[] = [
     UNIQUE (session_id, uuid)
   );
   `,
+  // Whose tokens a row counts: Claude Code's or those of another provider, which had no rows until now.
+  `
+  ALTER TABLE claude_usage ADD COLUMN agent TEXT NOT NULL DEFAULT 'claude';
+  INSERT INTO claude_usage(ts, kind, session_id, project_id, root_id, root_name, duration_ms, api_calls, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, is_error, purpose, models, agent)
+    SELECT ts, 'session', session_id, project_id, root_id, root_name, ms, calls, i, o, cr, cw, err, purpose,
+      json_object(model, json_object('inputTokens', i, 'outputTokens', o, 'cacheReadTokens', cr, 'cacheWriteTokens', cw, 'costUsd', 0)), agent
+    FROM (SELECT e.ts, e.session_id, s.project_id, COALESCE(p.parent_id, s.project_id) AS root_id, COALESCE(r.name, p.name) AS root_name, s.agent, COALESCE(s.model, s.agent) AS model,
+        COALESCE(json_extract(e.body, '$.durationMs'), 0) AS ms, COALESCE(json_extract(e.body, '$.numTurns'), 0) AS calls, COALESCE(json_extract(e.body, '$.isError'), 0) AS err,
+        COALESCE(json_extract(e.body, '$.inputTokens'), 0) AS i, COALESCE(json_extract(e.body, '$.outputTokens'), 0) AS o,
+        COALESCE(json_extract(e.body, '$.cacheReadTokens'), 0) AS cr, COALESCE(json_extract(e.body, '$.cacheWriteTokens'), 0) AS cw,
+        CASE (SELECT json_extract(u.body, '$.source') FROM events u WHERE u.session_id = e.session_id AND u.type = 'user.message' AND u.seq < e.seq ORDER BY u.seq DESC LIMIT 1) WHEN 'auto' THEN 'auto' END AS purpose
+      FROM events e JOIN sessions s ON s.id = e.session_id JOIN projects p ON p.id = s.project_id LEFT JOIN projects r ON r.id = p.parent_id
+      WHERE e.type = 'turn.result' AND s.agent <> 'claude');
+  `,
 ];
 
 /** user_version once the agents_enabled migration ran */
@@ -501,8 +515,11 @@ export interface UsageTotals {
   tokensOutput: number;
   tokensCacheRead: number;
   tokensCacheWrite: number;
-  /** turns of sessions (not titles, commit messages and the like) */
+  /** turns of sessions (not titles, commit messages and the like), whoever leads them; the name is from when only Claude did */
   claudeTurns: number;
+  /** the part of claudeTurns led by these providers */
+  codexTurns: number;
+  antigravityTurns: number;
   claudeWorkMs: number;
   sessions: number;
   projectsCreated: number;
@@ -1110,11 +1127,13 @@ export class Db {
         `SELECT COALESCE(SUM(input_tokens), 0) AS tokensInput, COALESCE(SUM(output_tokens), 0) AS tokensOutput,
                 COALESCE(SUM(cache_read_tokens), 0) AS tokensCacheRead, COALESCE(SUM(cache_write_tokens), 0) AS tokensCacheWrite,
                 COALESCE(SUM(CASE WHEN kind = 'session' THEN 1 ELSE 0 END), 0) AS claudeTurns,
+                COALESCE(SUM(CASE WHEN kind = 'session' AND agent = 'codex' THEN 1 ELSE 0 END), 0) AS codexTurns,
+                COALESCE(SUM(CASE WHEN kind = 'session' AND agent = 'antigravity' THEN 1 ELSE 0 END), 0) AS antigravityTurns,
                 COALESCE(SUM(duration_ms), 0) AS claudeWorkMs,
                 COUNT(DISTINCT CASE WHEN kind = 'session' THEN session_id END) AS sessions
          FROM claude_usage WHERE ts >= ?`,
       )
-      .get(since) as Pick<UsageTotals, "tokensInput" | "tokensOutput" | "tokensCacheRead" | "tokensCacheWrite" | "claudeTurns" | "claudeWorkMs" | "sessions">;
+      .get(since) as Pick<UsageTotals, "tokensInput" | "tokensOutput" | "tokensCacheRead" | "tokensCacheWrite" | "claudeTurns" | "codexTurns" | "antigravityTurns" | "claudeWorkMs" | "sessions">;
     // An agent is in agent_log once it finished; one still running is only its worktree project (same id).
     const a = this.sql
       .prepare(
@@ -1530,12 +1549,19 @@ export class Db {
       const before = body.models ? this.lastModelTotals(sessionId, ev.seq) : "unknown";
       const turn = body.models && before !== "unknown" ? modelDelta(body.models, before) : null;
       const t = turn ? sumModels(turn) : null;
+      const lead = this.stmt("SELECT agent, model FROM sessions WHERE id = ?").get(sessionId) as { agent: string; model: string | null } | undefined;
+      // Other programs report the turn, not the model: it is the session's.
+      const models =
+        turn ??
+        (lead && lead.agent !== "claude"
+          ? { [lead.model ?? lead.agent]: { inputTokens: body.inputTokens ?? 0, outputTokens: body.outputTokens ?? 0, cacheReadTokens: body.cacheReadTokens ?? 0, cacheWriteTokens: body.cacheWriteTokens ?? 0, costUsd: 0 } }
+          : null);
       this.stmt(
-        `INSERT INTO claude_usage(ts, kind, session_id, project_id, root_id, root_name, duration_ms, api_calls, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, is_error, purpose, models, cost_usd)
+        `INSERT INTO claude_usage(ts, kind, session_id, project_id, root_id, root_name, duration_ms, api_calls, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, is_error, purpose, models, cost_usd, agent)
          SELECT ?, 'session', s.id, s.project_id, COALESCE(p.parent_id, s.project_id), COALESCE(r.name, p.name), ?, ?, ?, ?, ?, ?, ?,
            CASE (SELECT json_extract(e.body, '$.source') FROM events e WHERE e.session_id = s.id AND e.type = 'user.message' ORDER BY e.seq DESC LIMIT 1)
-             WHEN 'auto' THEN 'auto' END, ?, ?
-         FROM sessions s JOIN projects p ON p.id = s.project_id LEFT JOIN projects r ON r.id = p.parent_id WHERE s.id = ? AND s.agent = 'claude'`,
+             WHEN 'auto' THEN 'auto' END, ?, ?, s.agent
+         FROM sessions s JOIN projects p ON p.id = s.project_id LEFT JOIN projects r ON r.id = p.parent_id WHERE s.id = ?`,
       ).run(
         ev.ts,
         body.durationMs ?? 0,
@@ -1545,7 +1571,7 @@ export class Db {
         t?.cacheReadTokens ?? body.cacheReadTokens ?? 0,
         t?.cacheWriteTokens ?? body.cacheWriteTokens ?? 0,
         body.isError ? 1 : 0,
-        turn ? JSON.stringify(turn) : null,
+        models ? JSON.stringify(models) : null,
         t?.costUsd ?? null,
         sessionId,
       );
@@ -1565,13 +1591,13 @@ export class Db {
   }
 
   /**
-   * A Claude call outside a session (titles, commit messages, summaries, the phone). With `models` (modelUsage of
+   * A call outside a session (titles, commit messages, summaries, jobs handed on, the phone). With `models` (modelUsage of
    * the one-shot query, which is its total) the tokens come from there, subagents and all.
    */
-  recordClaudeUsage(u: { kind: "assist" | "phone"; purpose: ForgeUsagePurpose; durationMs: number; apiCalls: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number; isError: boolean; models?: Record<string, ModelTokens> }) {
+  recordClaudeUsage(u: { kind: "assist" | "phone"; purpose: ForgeUsagePurpose; durationMs: number; apiCalls: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number; isError: boolean; models?: Record<string, ModelTokens>; agent?: AgentId }) {
     const t = u.models ? sumModels(u.models) : null;
     this.stmt(
-      `INSERT INTO claude_usage(ts, kind, purpose, duration_ms, api_calls, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, is_error, models, cost_usd) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO claude_usage(ts, kind, purpose, duration_ms, api_calls, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, is_error, models, cost_usd, agent) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       now(),
       u.kind,
@@ -1585,6 +1611,7 @@ export class Db {
       u.isError ? 1 : 0,
       u.models ? JSON.stringify(u.models) : null,
       t?.costUsd ?? null,
+      u.agent ?? "claude",
     );
   }
 
@@ -1597,7 +1624,7 @@ export class Db {
     return { inputTokens: r.i, outputTokens: r.o, cacheReadTokens: r.cr, cacheWriteTokens: r.cw, costUsd: r.cost, turns: r.turns };
   }
 
-  /** Tokens of a session another provider leads, from its turns: claude_usage only counts Claude's calls. */
+  /** Tokens of a session another provider leads, from its turns. */
   agentUsageTotals(sessionId: string): SessionTotals {
     const r = this.stmt(
       `SELECT COUNT(*) AS turns, COALESCE(SUM(json_extract(body, '$.inputTokens')), 0) AS i, COALESCE(SUM(json_extract(body, '$.outputTokens')), 0) AS o,
@@ -1610,7 +1637,7 @@ export class Db {
   /** All Claude calls since `since` (ISO), sessions and the rest, for sharing out the plan's usage windows. */
   claudeCallsSince(since: string): UsageCall[] {
     const rows = this.stmt(
-      "SELECT ts, session_id, duration_ms, models, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens FROM claude_usage WHERE ts >= ? ORDER BY ts",
+      "SELECT ts, session_id, duration_ms, models, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens FROM claude_usage WHERE ts >= ? AND agent = 'claude' ORDER BY ts",
     ).all(since) as Array<{ ts: string; session_id: string | null; duration_ms: number; models: string | null; input_tokens: number; output_tokens: number; cache_read_tokens: number; cache_write_tokens: number }>;
     return rows.map((r) => ({
       at: Date.parse(r.ts),
@@ -1629,13 +1656,8 @@ export class Db {
     const rows = this.stmt(
       `SELECT ts, kind, purpose, project_id, root_id, root_name, duration_ms, api_calls, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens FROM claude_usage
        WHERE ts >= ? AND ts < ?
-       UNION ALL
-       SELECT e.ts, 'session', NULL, s.project_id, COALESCE(p.parent_id, s.project_id), COALESCE(r.name, p.name), COALESCE(json_extract(e.body, '$.durationMs'), 0), COALESCE(json_extract(e.body, '$.numTurns'), 0),
-         COALESCE(json_extract(e.body, '$.inputTokens'), 0), COALESCE(json_extract(e.body, '$.outputTokens'), 0), COALESCE(json_extract(e.body, '$.cacheReadTokens'), 0), COALESCE(json_extract(e.body, '$.cacheWriteTokens'), 0)
-       FROM sessions s JOIN events e ON e.session_id = s.id AND e.type = 'turn.result' JOIN projects p ON p.id = s.project_id LEFT JOIN projects r ON r.id = p.parent_id
-       WHERE s.agent <> 'claude' AND e.ts >= ? AND e.ts < ?
        ORDER BY ts`,
-    ).all(from, to, from, to) as Array<{ ts: string; kind: string; purpose: string | null; project_id: string | null; root_id: string | null; root_name: string | null; duration_ms: number; api_calls: number; input_tokens: number; output_tokens: number; cache_read_tokens: number; cache_write_tokens: number }>;
+    ).all(from, to) as Array<{ ts: string; kind: string; purpose: string | null; project_id: string | null; root_id: string | null; root_name: string | null; duration_ms: number; api_calls: number; input_tokens: number; output_tokens: number; cache_read_tokens: number; cache_write_tokens: number }>;
     return rows
       .filter((r) => !rootIds || (r.root_id !== null && rootIds.has(r.root_id)))
       .map((r) => ({

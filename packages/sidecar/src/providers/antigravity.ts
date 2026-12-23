@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { ProviderModel, ProviderStepKind } from "@forge/protocol";
-import { obj, text, type LineReader, type ProviderAccount, type ProviderAdapter, type ProviderEvent } from "./types.js";
+import { runUsage, obj, text, type LineReader, type ProviderAccount, type ProviderAdapter, type ProviderEvent } from "./types.js";
 
 /**
  * Session-only rules (never saved). Deny rules are the only thing that holds: `--mode plan` still
@@ -77,7 +77,7 @@ function reader(): LineReader {
       if (denied.length) out.push(...denied.map((d): ProviderEvent => ({ type: "denied", what: text(obj(d).display_name) || text(obj(d).action) })));
       const error = text(result.error) || text(obj(result.error).message);
       if (error) out.push({ type: "error", message: error });
-      out.push({ type: "end", ok: result.status === "SUCCESS", answer: ([...answers.values()].at(-1) ?? text(result.response)).trim() || null });
+      out.push({ type: "end", ok: result.status === "SUCCESS", answer: ([...answers.values()].at(-1) ?? text(result.response)).trim() || null, usage: runUsage(result.usage, { cacheRead: "cache_read_tokens" }, false) });
     }
     return out;
   };

@@ -11,7 +11,10 @@ import { ProjectManager } from "../src/projects/project-manager.js";
 import { ApprovalGate, denyPending } from "../src/sessions/approvals.js";
 import type { LiveSession } from "../src/sessions/live-session.js";
 import { PermissionModes } from "../src/sessions/permission-mode.js";
+import { RemoteBridge } from "../src/sessions/remote-bridge.js";
 import { SessionCore } from "../src/sessions/session-core.js";
+import type { TurnAutomation } from "../src/sessions/turn-automation.js";
+import { TurnDispatch, type TurnHost } from "../src/sessions/turns.js";
 import { buildTitlePrompt, cleanTitle, isTitleWorthy } from "../src/sessions/titles.js";
 import { RuntimeCatalog } from "../src/sessions/runtime-catalog.js";
 import { toolActivity } from "../src/sessions/task-activity.js";
@@ -206,6 +209,35 @@ describe("ApprovalGate", () => {
     expect((await gate.guard(SID, live, "WebSearch", { query: "x" }, "t3"))?.rule).toBe("no-network");
     expect(await gate.guard(SID, live, "Read", { file_path: "a.txt" }, "t4")).toBeNull();
     tags = [];
+  });
+});
+
+describe("sessions other providers lead", () => {
+  it("refuses a message while Antigravity works, but lets FORGE's own wait", async () => {
+    const live = liveSession({ sendMessage: vi.fn() });
+    core.live.set(SID, live);
+    const automation = { isBusy: () => false, noteTurnStart: () => {}, takeNote: () => null, captureBaseline: async () => {} } as unknown as TurnAutomation;
+    const turns = new TurnDispatch(core, automation, {} as RemoteBridge, { userMessage: () => {} } as unknown as TurnHost);
+    db.sql.exec("UPDATE sessions SET agent = 'antigravity'");
+    await expect(turns.send(SID, "noch was")).rejects.toThrow(/Antigravity/);
+    expect(db.listEvents(SID)).toEqual([]);
+    db.sql.exec("UPDATE sessions SET agent = 'codex'");
+    await turns.send(SID, "noch was");
+    db.sql.exec("UPDATE sessions SET agent = 'antigravity'");
+    await turns.send(SID, "von FORGE", [], "auto");
+    expect(live.rt.sendMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it("connects only sessions of Claude Code to the Claude app", async () => {
+    const setRemoteControl = vi.fn(async () => "https://claude.ai/code/x");
+    const live = liveSession({ setRemoteControl });
+    const bridge = new RemoteBridge(db, new ProjectManager(db, new GitEngine(), () => "balanced"), {} as ClaudeRuntime, { live: () => live, liveIds: () => [SID], record: () => {}, emit: () => {}, turnStarted: () => {}, userMessage: () => {} });
+    db.sql.exec("UPDATE sessions SET agent = 'codex'");
+    expect(await bridge.start()).toEqual({ enabled: true, sessions: [] });
+    await bridge.bridge(SID);
+    expect(setRemoteControl).not.toHaveBeenCalled();
+    db.sql.exec("UPDATE sessions SET agent = 'claude'");
+    expect((await bridge.start()).sessions).toHaveLength(1);
   });
 });
 

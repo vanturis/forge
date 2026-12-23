@@ -1,11 +1,11 @@
 import { spawn } from "node:child_process";
 import os from "node:os";
-import { AGENT_NAMES, ForgeError, type AgentId } from "@forge/protocol";
+import { AGENT_NAMES, ForgeError, ForgeUsagePurpose, type AgentId } from "@forge/protocol";
 import { locateClaude, sessionEnv } from "../claude/environment.js";
 import type { ClaudeRuntime, CompleteOptions } from "../claude/runtime.js";
 import type { Db } from "../persistence/db.js";
 import type { ProviderService } from "../providers/provider-service.js";
-import type { ProviderEvent } from "../providers/types.js";
+import { agentTokens, type ProviderEvent, type RunUsage } from "../providers/types.js";
 import { GROUP_SPAWN, killTree, onFinished } from "../util/proc.js";
 import { tr } from "../i18n/index.js";
 import { isAuthFailure } from "./live-session.js";
@@ -24,7 +24,7 @@ export class SmallTasks {
   private providers: Pick<ProviderService, "offered" | "helper" | "modelsOf" | "platform" | "home"> | null = null;
 
   constructor(
-    private readonly db: Pick<Db, "getSettings">,
+    private readonly db: Pick<Db, "getSettings"> & Partial<Pick<Db, "recordClaudeUsage">>,
     private readonly runtime: Pick<ClaudeRuntime, "complete" | "completeJson">,
     private readonly scratch = os.tmpdir(),
   ) {}
@@ -100,12 +100,15 @@ export class SmallTasks {
     let error = "";
     let ok = false;
     let stderr = "";
+    let usage: RunUsage | undefined;
+    const startedAt = Date.now();
     const apply = (e: ProviderEvent) => {
       if (e.type === "text") answer = e.text;
       else if (e.type === "error") error = e.message;
       else if (e.type === "end") {
         ok = e.ok;
         if (e.answer) answer = e.answer;
+        usage = e.usage;
       }
     };
     await new Promise<void>((resolve) => {
@@ -137,6 +140,7 @@ export class SmallTasks {
       });
       child.stdin.end(input, "utf8");
     });
+    if (usage) this.db.recordClaudeUsage?.({ ...agentTokens(agent, h.model, usage), kind: "assist", purpose: ForgeUsagePurpose.safeParse(o.purpose).data ?? "other", durationMs: Date.now() - startedAt, apiCalls: 1, isError: !ok });
     if (h.adapter.needsLogin(stderr)) throw new ForgeError("CONFLICT", tr().core.providers.notSignedIn(AGENT_NAMES[agent]));
     if (!ok || !answer.trim()) throw new ForgeError("CLAUDE_RUNTIME", `${AGENT_NAMES[agent]}: ${error || stderr.trim().split(/\r?\n/).at(-1) || tr().core.providers.noAnswer}`);
     return { text: answer, model: `${agent}:${h.model ?? ""}` };

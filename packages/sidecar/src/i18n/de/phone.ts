@@ -498,7 +498,9 @@ Sicherheit:
     on: (ok: number) => `Remote Control ist an, ${ok} ${ok === 1 ? "Session ist" : "Sessions sind"} mit der Claude-App verbunden.`,
     failed: (list: string) => `Nicht verbunden: ${list}.`,
     error: "Fehler",
-    noneRunning: "Gerade läuft keine Session. Neue Sessions werden automatisch verbunden.",
+    noneRunning: "Gerade läuft keine Session von Claude Code. Neue werden automatisch verbunden.",
+    needsClaude: "Remote Control geht nur mit Sessions von Claude Code, und davon läuft gerade keine. Es bleibt aus.",
+    otherAgent: (ref: string, name: string) => `${ref} führt ${name}. Remote Control geht nur mit Sessions von Claude Code, ich habe nichts eingeschaltet.`,
   },
 
   dev: {

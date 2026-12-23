@@ -18,7 +18,7 @@ import type {
   SlashCommand,
   PendingRequest,
 } from "@forge/protocol";
-import { AGENT_NAMES, EffortLevel, ForgeError, idleClosedDetail, providerOf } from "@forge/protocol";
+import { AGENT_NAMES, EffortLevel, ForgeError, hasFastMode, idleClosedDetail, providerOf } from "@forge/protocol";
 import { transcriptImages, transcriptToolImages } from "../claude/attachments.js";
 import type { ClaudeRuntime } from "../claude/runtime.js";
 import { UploadStore } from "../claude/uploads.js";
@@ -1051,6 +1051,7 @@ export class SessionService {
   }
 
   async setFastMode(sessionId: string, on: boolean): Promise<Session> {
+    if (on && !hasFastMode(this.get(sessionId).agent)) throw new ForgeError("VALIDATION", tr().core.providers.noFastMode);
     const live = this.core.live.get(sessionId);
     if (live) await live.rt.setFastMode(on);
     this.core.publish(this.db.updateSession(sessionId, { fastMode: on }));
@@ -1127,6 +1128,11 @@ export class SessionService {
 
   remoteState(): RemoteState {
     return this.remote.state();
+  }
+
+  /** Running sessions of Claude Code, the only ones Remote Control works for. */
+  remoteCandidates(): string[] {
+    return this.remote.candidates();
   }
 
   remoteStart(): Promise<RemoteState> {

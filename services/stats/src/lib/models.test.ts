@@ -19,8 +19,15 @@ describe("modelLabel", () => {
     expect(modelLabel("us.anthropic.claude-opus-4-1-20250805-v1:0")).toBe("Opus 4.1");
   });
 
+  it("names the models of the other providers", () => {
+    expect(modelLabel("gpt-6-luna")).toBe("GPT-6 Luna");
+    expect(modelLabel("gpt-5.1-codex")).toBe("GPT-5.1 Codex");
+    expect(modelLabel("gemini-helium")).toBe("Gemini Helium");
+    expect(modelLabel("gemini-3.5-flash")).toBe("Gemini 3.5 Flash");
+    expect(modelLabel("codex")).toBe("Codex");
+  });
+
   it("keeps unknown IDs as they are", () => {
-    expect(modelLabel("gpt-5")).toBe("gpt-5");
     expect(modelLabel("claude-opusx-4")).toBe("claude-opusx-4");
     expect(modelLabel("<synthetic>")).toBe("<synthetic>");
   });

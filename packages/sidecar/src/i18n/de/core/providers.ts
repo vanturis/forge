@@ -122,7 +122,7 @@ export const providers = {
   commandReviewHint: "[worauf achten]",
   // agents/capabilities.ts
   capabilities: {
-    waitsForTurn: "Nachrichten während der Arbeit kommen nach dem Durchlauf dran",
+    waitsForTurn: "Neue Nachrichten gehen erst nach dem Durchlauf",
     modes: "Freigaben, Planmodus und Profile setzt FORGE durch",
     policy: "FORGE prüft jeden Schritt vor der Freigabe",
     attachments: "Bilder direkt, PDFs und Textdateien als Pfad",
@@ -135,6 +135,7 @@ export const providers = {
   },
   jsonOnly: (schema: string) => `Antworte nur mit einem JSON-Objekt nach diesem Schema, ohne weiteren Text:\n${schema}`,
   notCopied: (name: string) => `${name} hat keine Kopie des Gesprächs angelegt. Versuche es noch einmal.`,
+  waitsForTurn: (name: string) => `${name} nimmt keine Nachrichten an, während es arbeitet. Warte auf das Ende des Durchlaufs oder stopp ihn.`,
   noFastMode: "Antigravity hat keinen Fast Mode.",
   sideNote: (question: string) => `[FORGE] Nebenfrage des Nutzers. Beantworte sie kurz aus dem, was du aus diesem Gespräch weißt. Benutze keine Werkzeuge und arbeite an nichts weiter.\n\n${question}`,
   titlePrompt: (description: string) => `[FORGE] Nenne einen Titel für dieses Gespräch: höchstens sechs Wörter, in der Sprache des Nutzers, ohne Anführungszeichen und Punkt. Antworte nur mit dem Titel. Benutze keine Werkzeuge.\n\n${description}`,

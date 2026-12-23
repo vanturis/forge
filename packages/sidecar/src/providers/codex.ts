@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { ProviderStepKind } from "@forge/protocol";
 import { askCodexServer } from "./codex-server.js";
-import { obj, text, type LineReader, type ProviderAccount, type ProviderAdapter, type ProviderEvent } from "./types.js";
+import { runUsage, obj, text, type LineReader, type ProviderAccount, type ProviderAdapter, type ProviderEvent } from "./types.js";
 
 export const codexHome = (home: string, env: NodeJS.ProcessEnv) => env.CODEX_HOME || path.join(home, ".codex");
 
@@ -35,7 +35,7 @@ function reader(): LineReader {
       case "thread.started":
         return [{ type: "thread", id: text(line.thread_id) }];
       case "turn.completed":
-        return [{ type: "end", ok: true, answer: null }];
+        return [{ type: "end", ok: true, answer: null, usage: runUsage(line.usage, { cacheRead: "cached_input_tokens", cacheWrite: "cache_write_input_tokens" }, true) }];
       case "turn.failed":
         return [
           { type: "error", message: text(obj(line.error).message) },

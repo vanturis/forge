@@ -2098,7 +2098,7 @@ export type DailyReportCall = z.infer<typeof DailyReportCall>;
  * What FORGE itself had Claude do: "auto" are session turns FORGE sent (continuing after the usage limit,
  * restart after an update, compacting, conflicts of an agent), the rest one-shot calls and the phone.
  */
-export const ForgeUsagePurpose = z.enum(["auto", "commit", "title", "summary", "report", "knowledge", "pr", "changelog", "phone", "templates", "other"]);
+export const ForgeUsagePurpose = z.enum(["auto", "commit", "title", "summary", "report", "knowledge", "pr", "changelog", "phone", "templates", "job", "other"]);
 export type ForgeUsagePurpose = z.infer<typeof ForgeUsagePurpose>;
 
 const UsageTokens = {

@@ -26,6 +26,12 @@ export const providerOf = (agent: AgentId | null | undefined): ProviderId | null
 export const ProviderModel = z.object({ value: z.string(), label: z.string(), efforts: z.array(z.string()), defaultEffort: z.string().nullable(), /** it has a faster tier for more usage */ fast: z.boolean().optional() });
 export type ProviderModel = z.infer<typeof ProviderModel>;
 
+/** Takes a message into a running turn. Antigravity 1.6.3 has no way for it: FORGE refuses the message until the turn is over. */
+export const takesMessagesWhileWorking = (agent: AgentId | null | undefined): boolean => agent !== "antigravity";
+export const hasFastMode = (agent: AgentId | null | undefined): boolean => agent !== "antigravity";
+/** Remote Control in the Claude app: only Claude Code connects to it. */
+export const hasRemoteControl = (agent: AgentId | null | undefined): boolean => providerOf(agent) === null;
+
 /** A level in the words of the vendor. Letters only: it ends up in the program's configuration. */
 const EffortName = z.string().regex(/^[a-z]{1,30}$/);
 /** Programs that let the effort of their helpers be set; Antigravity 1.6.3 has nothing for it. */

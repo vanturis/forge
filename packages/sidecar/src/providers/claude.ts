@@ -1,4 +1,5 @@
-import { obj, text, type ProviderEvent, type RunAdapter } from "./types.js";
+import { modelTokens } from "../claude/normalize.js";
+import { runUsage, type RunUsage, obj, text, type ProviderEvent, type RunAdapter } from "./types.js";
 
 const READING = "Read,Grep,Glob,WebSearch,WebFetch";
 /** What a task may run without anyone to ask; the rest is refused and named, as with the other providers. */
@@ -30,6 +31,12 @@ function step(name: string, input: Record<string, unknown>): Pick<Extract<Provid
     default:
       return { kind: "tool", detail: name };
   }
+}
+
+function usageOf(line: Record<string, unknown>): RunUsage | undefined {
+  const usage = runUsage(line.usage, { cacheRead: "cache_read_input_tokens", cacheWrite: "cache_creation_input_tokens" }, false);
+  const models = modelTokens(line.modelUsage);
+  return usage && (models ? { ...usage, models } : usage);
 }
 
 function reader() {
@@ -67,7 +74,7 @@ function reader() {
       });
       const ok = line.is_error !== true;
       const errors = Array.isArray(line.errors) ? line.errors.map(String).join("\n") : "";
-      return [...denied, ...(ok ? [] : [{ type: "error" as const, message: text(line.result) || errors || text(line.subtype) }]), { type: "end", ok, answer: ok ? text(line.result) || null : null }];
+      return [...denied, ...(ok ? [] : [{ type: "error" as const, message: text(line.result) || errors || text(line.subtype) }]), { type: "end", ok, answer: ok ? text(line.result) || null : null, usage: usageOf(line) }];
     }
     return [];
   };

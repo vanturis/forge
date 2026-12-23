@@ -1,4 +1,4 @@
-import type { RemoteSession, RemoteState, ServerEvent, SessionEventBody } from "@forge/protocol";
+import { hasRemoteControl, type RemoteSession, type RemoteState, type ServerEvent, type SessionEventBody } from "@forge/protocol";
 import type { ClaudeRuntime } from "../claude/runtime.js";
 import type { Db } from "../persistence/db.js";
 import type { ProjectManager } from "../projects/project-manager.js";
@@ -26,7 +26,7 @@ const NAME_MAX = 110;
 
 /**
  * Remote Control (Claude app / claude.ai): while switched on, every FORGE session with a running CLI
- * process (all projects, the same set as the session tabs) is its own entry in the Claude app.
+ * process of Claude Code (all projects, the same set as the session tabs) is its own entry in the Claude app.
  * Sessions that start or resume later are connected automatically; FORGE never opens a session for it.
  * The wire messages used here (bridge_state, command_lifecycle, replayed user messages) are not typed
  * in the SDK, so every field is checked before use and unknown shapes are ignored.
@@ -48,6 +48,11 @@ export class RemoteBridge {
 
   state(): RemoteState {
     return { enabled: this.enabled(), sessions: [...(this.sessions?.values() ?? [])] };
+  }
+
+  /** Running sessions the Claude app can show; those of other providers are none. */
+  candidates(): string[] {
+    return this.host.liveIds().filter((id) => hasRemoteControl(this.db.getSession(id)?.agent));
   }
 
   private emitState() {
@@ -74,7 +79,7 @@ export class RemoteBridge {
    */
   async start(): Promise<RemoteState> {
     const map = (this.sessions ??= new Map());
-    const todo = this.host.liveIds().filter((id) => (map.get(id)?.state ?? "error") === "error");
+    const todo = this.candidates().filter((id) => (map.get(id)?.state ?? "error") === "error");
     await Promise.all(todo.map((id) => this.bridge(id)));
     this.emitState();
     return this.state();
@@ -92,7 +97,7 @@ export class RemoteBridge {
     const map = this.sessions;
     const live = this.host.live(sessionId);
     const rec = this.db.getSession(sessionId);
-    if (!map || !live || !rec) return;
+    if (!map || !live || !rec || !hasRemoteControl(rec.agent)) return;
     const project = this.projects.get(rec.projectId);
     const title = rec.title ?? "";
     const name = this.uniqueName(sessionId, remoteName(project.name, title));

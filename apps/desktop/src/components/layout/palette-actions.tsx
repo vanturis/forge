@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { agentOf, leadingAgents, type asModelInfo } from "@/lib/agents";
 import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, ImagePlus, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, RotateCw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
-import { AGENT_NAMES, isTmpChat, mentionable, type AgentId } from "@forge/protocol";
+import { AGENT_NAMES, hasRemoteControl, isTmpChat, mentionable, type AgentId } from "@forge/protocol";
 import { openTempChat } from "@/lib/temp-chat";
 import { insertMentionSoon } from "@/lib/project-mention";
 import type {
@@ -610,7 +610,8 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
   });
 
   const remoteOn = ctx.remote?.enabled ?? false;
-  act("remote", remoteOn ? t.layout.actions.remoteOff : t.layout.actions.remoteOn, icon(MonitorSmartphone), () => {
+  // Only Claude Code connects to the Claude app; what is on can always be switched off.
+  if (remoteOn || !ctx.session || hasRemoteControl(ctx.session.agent)) act("remote", remoteOn ? t.layout.actions.remoteOff : t.layout.actions.remoteOn, icon(MonitorSmartphone), () => {
     call(remoteOn ? "remote.stop" : "remote.start", {})
       .then((st) => qc.setQueryData(keys.remote, st))
       .catch((e: unknown) => toast.error(t.layout.actions.remoteError, errorMessage(e)));

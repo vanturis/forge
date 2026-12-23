@@ -52,6 +52,7 @@ import { TemplateLearner } from "./templates/learner.js";
 import { AgentRuntime } from "./agents/index.js";
 import { ToolImageStore } from "./agents/tool-images.js";
 import { ProviderService } from "./providers/provider-service.js";
+import { agentTokens } from "./providers/types.js";
 import { ProviderRuns } from "./providers/provider-runs.js";
 
 /** The key from the sync password, in the secret store (DPAPI) next to the phone's secrets. */
@@ -246,6 +247,15 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     service: providers,
     git,
     emit: (payload) => emit({ event: "provider.run", payload }),
+    record: (run, usage) =>
+      db.recordClaudeUsage({
+        ...agentTokens(run.provider, run.model, usage),
+        kind: "assist",
+        purpose: "job",
+        durationMs: run.endedAt ? Math.max(0, Date.parse(run.endedAt) - Date.parse(run.startedAt)) : 0,
+        apiCalls: 1,
+        isError: run.status === "failed",
+      }),
   });
   void providerRuns.prune().catch(() => null);
   const toolImages = new ToolImageStore(path.join(opts.dataDir, "tool-images"));

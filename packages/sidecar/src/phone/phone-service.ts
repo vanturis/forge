@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
-import { AGENT_NAMES, providerOf, SUBAGENT_EFFORT_PROVIDERS, type AgentId,
+import { AGENT_NAMES, hasRemoteControl, providerOf, SUBAGENT_EFFORT_PROVIDERS, type AgentId,
   ForgeError,
   GIT_TAGS,
   matchingFiles,
@@ -2222,8 +2222,13 @@ export class PhoneService {
           windows.request("unpin", target);
           return m.unpinned(r);
         }),
-      remote: (action) =>
+      remote: (action, ref) =>
         run(action !== "status", async () => {
+          if (action === "on") {
+            const s = ref ? resolve(ref) : null;
+            if (s && !hasRemoteControl(s.agent)) return tr().phone.remote.otherAgent(refFor(s.id), AGENT_NAMES[s.agent!]);
+            if (!sessions.remoteState().enabled && !sessions.remoteCandidates().length) return tr().phone.remote.needsClaude;
+          }
           const st = action === "on" ? await sessions.remoteStart() : action === "off" ? await sessions.remoteStop() : sessions.remoteState();
           const m = tr().phone.remote;
           if (!st.enabled) return m.off;

@@ -14,7 +14,7 @@ The page uses the design of the desktop app: the color, font and radius tokens f
 
 ## What is stored
 
-One row per installation in the table `installs`: random installation ID, first and last report, FORGE version, operating system, the cumulative counters as JSON, the tokens and costs per Claude model (`models`, JSON) the type of Claude subscription (`plan`) and the language of the FORGE interface (`language`). The app always sends the total since 2026-10-17 (start of the statistics, `USAGE_STATS_SINCE` in `packages/sidecar/src/persistence/db.ts`), and the service overwrites the last state. App versions before this cutoff date send the total since installation; with the update their counters drop once.
+One row per installation in the table `installs`: random installation ID, first and last report, FORGE version, operating system, the cumulative counters as JSON, the tokens and costs per model (`models`, JSON; costs only for Claude), the type of Claude subscription (`plan`) and the language of the FORGE interface (`language`). The app always sends the total since 2026-10-17 (start of the statistics, `USAGE_STATS_SINCE` in `packages/sidecar/src/persistence/db.ts`), and the service overwrites the last state. App versions before this cutoff date send the total since installation; with the update their counters drop once.
 
 In addition, `install_days` holds the state of each installation at the end of each UTC day (one row per installation and day, each report overwrites the one for the current day). The history is derived from this: the increase for a day is the state minus the last earlier state of the same installation. On an installation's first day the earlier state is its very first report (`installs.first_counters`): a new installation reports a minute after its start, so its first day counts from there. Installations from before that column have none; their first state does not count as an increase. Nor does a counter missing from the earlier state (a new app version that sends its total since installation). Negative differences (reinstallation with an empty database, update to the cutoff date) count as 0. Active installations on a day are those with a state on that day. Turning off the statistics deletes the installation together with its daily states (`ON DELETE CASCADE`).
 
@@ -53,7 +53,8 @@ Body of the report:
     "claudeTurns": 0, "claudeWorkMs": 0, "sessions": 0, "projectsCreated": 0,
     "agentsStarted": 0, "agentsMerged": 0, "phoneCalls": 0,
     "userTurns": 0, "costUsdCents": 0,
-    "toolCalls": 0, "commits": 0, "phoneMs": 0
+    "toolCalls": 0, "commits": 0, "phoneMs": 0,
+    "codexTurns": 0, "antigravityTurns": 0
   },
   "models": {
     "claude-opus-4-7": { "tokens": 123, "costUsdCents": 45 }
@@ -63,7 +64,7 @@ Body of the report:
 }
 ```
 
-`userTurns` are the runs that users started themselves, `costUsdCents` the estimated API cost of all Claude calls in US cents. `toolCalls` are Claude's tool calls in sessions, `commits` the commits FORGE itself created (auto-commit, commit dialog, phone), `phoneMs` the duration of all answered phone calls; the first two count from the app version that brought them. `models` contains, per model ID, all four token types combined and the estimated cost, cumulative since the cutoff date. `plan` is the subscription of the account logged in to Claude Code (`ultra`, `max`, `pro`, `team`, `enterprise` ...), read from `organizationType` and the rate limit tier in `.claude.json`; `null` without a claude.ai login. Older app versions send `max_20x` and `max_5x`; the totals count them as `ultra` and `max`. `language` is the language of the FORGE interface (`de`, `en`). Older app versions do not send these fields; then 0, `{}` and `null` apply.
+`claudeTurns` are the runs of all providers (the name is from when only Claude Code led sessions), `codexTurns` and `antigravityTurns` the part of them led by those. `userTurns` are the runs that users started themselves, `costUsdCents` the estimated API cost of all Claude calls in US cents. `toolCalls` are Claude's tool calls in sessions, `commits` the commits FORGE itself created (auto-commit, commit dialog, phone), `phoneMs` the duration of all answered phone calls; the first two count from the app version that brought them. `models` contains, per model ID, all four token types combined and the estimated cost, cumulative since the cutoff date. `plan` is the subscription of the account logged in to Claude Code (`ultra`, `max`, `pro`, `team`, `enterprise` ...), read from `organizationType` and the rate limit tier in `.claude.json`; `null` without a claude.ai login. Older app versions send `max_20x` and `max_5x`; the totals count them as `ultra` and `max`. `language` is the language of the FORGE interface (`de`, `en`). Older app versions do not send these fields; then 0, `{}` and `null` apply.
 
 Rules (see `src/lib/report.ts`):
 

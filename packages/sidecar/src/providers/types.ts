@@ -1,4 +1,4 @@
-import type { AgentId, ProviderId, ProviderModel, ProviderStepKind } from "@forge/protocol";
+import type { AgentId, ModelTokens, ProviderId, ProviderModel, ProviderStepKind } from "@forge/protocol";
 
 export interface Command {
   command: string;
@@ -22,6 +22,28 @@ export interface ProviderJob {
   references: string[];
 }
 
+/** Tokens of a whole run, as the program reports them at its end. */
+export interface RunUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  /** Claude Code splits them by model and knows the cost */
+  models?: Record<string, ModelTokens>;
+}
+
+const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
+
+/** From the program's own field names. `cachedInside`: its input tokens include those read from the cache. */
+export function runUsage(raw: unknown, names: { cacheRead: string; cacheWrite?: string }, cachedInside: boolean): RunUsage | undefined {
+  const u = obj(raw);
+  if (!Object.keys(u).length) return undefined;
+  const cacheReadTokens = count(u[names.cacheRead]);
+  const cacheWriteTokens = names.cacheWrite ? count(u[names.cacheWrite]) : 0;
+  const input = count(u.input_tokens);
+  return { inputTokens: cachedInside ? Math.max(0, input - cacheReadTokens - cacheWriteTokens) : input, outputTokens: count(u.output_tokens), cacheReadTokens, cacheWriteTokens };
+}
+
 /** What a provider's output says, in words of FORGE; later sessions with other providers build on the same. */
 export type ProviderEvent =
   | { type: "thread"; id: string }
@@ -33,7 +55,7 @@ export type ProviderEvent =
   | { type: "denied"; what: string }
   | { type: "error"; message: string }
   /** the turn ended; answer null keeps the text collected so far */
-  | { type: "end"; ok: boolean; answer: string | null };
+  | { type: "end"; ok: boolean; answer: string | null; usage?: RunUsage };
 
 /** Plan and limits as the tool reports them; the service words the windows. */
 export interface ProviderAccount {
@@ -89,3 +111,6 @@ export interface ProviderAdapter extends RunAdapter {
 
 export const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 export const text = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/** The same for the usage table; where the program names no model, the one it was asked for counts. */
+export const agentTokens = (agent: AgentId, model: string | null, { models, ...tokens }: RunUsage) => ({ ...tokens, agent, models: models ?? { [model ?? agent]: { ...tokens, costUsd: 0 } } });

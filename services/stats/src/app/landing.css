@@ -249,6 +249,11 @@
   fill: var(--color-success);
 }
 
+.graph-program {
+  fill: var(--color-muted);
+  font-size: 13px;
+}
+
 /* ---- four parts to look at, of different width */
 
 .lits {

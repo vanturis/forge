@@ -120,7 +120,7 @@ export const providers: typeof de = {
   commandReviewHint: "[what to look for]",
   // agents/capabilities.ts
   capabilities: {
-    waitsForTurn: "Messages sent while it works wait for the end of the turn",
+    waitsForTurn: "New messages only go through after the turn",
     modes: "FORGE enforces approvals, plan mode and profiles",
     policy: "FORGE checks every step before it is approved",
     attachments: "Images directly, PDFs and text files as a path",
@@ -133,6 +133,7 @@ export const providers: typeof de = {
   },
   jsonOnly: (schema) => `Answer only with a JSON object following this schema, without any other text:\n${schema}`,
   notCopied: (name) => `${name} did not make a copy of the conversation. Try again.`,
+  waitsForTurn: (name) => `${name} takes no messages while it works. Wait for the end of the turn or stop it.`,
   noFastMode: "Antigravity has no fast mode.",
   sideNote: (question) => `[FORGE] A side question from the user. Answer it briefly from what you know from this conversation. Use no tools and don't work on anything else.\n\n${question}`,
   titlePrompt: (description) => `[FORGE] Give this conversation a title: six words at most, in the user's language, without quotes or a period. Answer with the title only. Use no tools.\n\n${description}`,
