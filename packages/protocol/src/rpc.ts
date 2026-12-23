@@ -999,7 +999,7 @@ export type ServerEvent =
   | { event: "settings.updated"; payload: Settings }
   | { event: "ratelimit.updated"; payload: RateLimitState }
   /** output tokens per second of all Claude processes together (sessions, subagents, agents, phone); sent while it changes */
-  | { event: "tokens.rate"; payload: { perSecond: number } }
+  | { event: "tokens.rate"; payload: { agent: AgentId; perSecond: number } }
   | { event: "devserver.updated"; payload: DevServerState }
   | { event: "devserver.output"; payload: { projectId: string; text: string } }
   | { event: "testdb.updated"; payload: TestDbState }

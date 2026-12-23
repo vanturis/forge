@@ -1766,6 +1766,10 @@ describe("PhoneService end to end with a test PBX", () => {
         claude: tool("2.1.300 (Claude Code)", false),
         auth: { checked: true, loggedIn: true, subscriptionType: "max", error: null },
         apiKeyEnvPresent: false,
+        agents: [
+          { agent: "codex", enabled: true, check: tool("0.180.0", false), loggedIn: true, capabilities: [] },
+          { agent: "antigravity", enabled: false, check: tool(null, false), loggedIn: null, capabilities: [] },
+        ],
         git: tool("git version 2.56.0.windows.2"),
         gh: { ...tool("gh version 2.102.0"), authenticated: true },
         python,
@@ -1774,7 +1778,7 @@ describe("PhoneService end to end with a test PBX", () => {
     };
     const { conv, end } = await openCall("c-diag");
     expect(await conv.tools.forgeSystem("diagnostics")).toBe(
-      "Claude Code 2.1.300 (Claude Code) ist da, angemeldet mit Abo Max, Git git version 2.56.0.windows.2 ist da, die GitHub-CLI ist da, Python 3.14.8 ist da (mitgeliefert).",
+      "Claude Code 2.1.300 (Claude Code) ist da, angemeldet mit Abo Max, Codex ist angemeldet und eingeschaltet, Git git version 2.56.0.windows.2 ist da, die GitHub-CLI ist da, Python 3.14.8 ist da (mitgeliefert).",
     );
     python = tool(null, false);
     expect(await conv.tools.forgeSystem("diagnostics")).toMatch(/, Python fehlt\.$/);

@@ -6,6 +6,7 @@ import { StringDecoder } from "node:string_decoder";
 import { AGENT_NAMES, ForgeError, providerOf, type AgentId, type FileDiff, type GeneratedImage, type ProviderFile, type ProviderId, type ProviderRun, type ProviderRunKind } from "@forge/protocol";
 import { imageSize } from "../claude/attachments.js";
 import { stripAnsi } from "../claude/setup.js";
+import { meterKey, tokenMeters } from "../claude/token-meter.js";
 import type { GitEngine } from "../git/git.js";
 import { GROUP_SPAWN, killTree, onFinished } from "../util/proc.js";
 import { tr } from "../i18n/index.js";
@@ -206,6 +207,13 @@ export class ProviderRuns {
       }, wait);
     };
     const stepIds: string[] = [];
+    const meter = tokenMeters[run.provider];
+    const meterId = meterKey("run");
+    const heardOf = new Map<string, number>();
+    const said = (id: string, chars: number) => {
+      meter.wrote(meterId, Math.max(0, chars - (heardOf.get(id) ?? 0)));
+      heardOf.set(id, chars);
+    };
     const apply = (e: ProviderEvent) => {
       switch (e.type) {
         case "thread":
@@ -214,10 +222,13 @@ export class ProviderRuns {
           break;
         case "text":
           run.answer = e.text.slice(0, MAX_ANSWER);
+          said("answer", e.text.length);
           break;
         case "step": {
           const step = { kind: e.kind, detail: e.kind === "say" ? e.detail.slice(0, MAX_SAID) : this.shorten(e.detail, cwd, e.kind === "edit"), failed: e.failed === true };
           const at = stepIds.indexOf(e.id);
+          if (e.kind === "say" || at < 0) said(e.id, e.detail.length);
+          else meter.resume(meterId);
           if (at >= 0) run.steps[at] = step;
           else {
             stepIds.push(e.id);
@@ -241,6 +252,7 @@ export class ProviderRuns {
           break;
         case "end":
           ended = { ok: e.ok, usage: e.usage };
+          meter.finish(meterId, e.usage?.outputTokens ?? null);
           if (e.answer) run.answer = e.answer.slice(0, MAX_ANSWER);
           // The last thing it said is the answer, which the card shows on its own.
           if (run.steps.at(-1)?.kind === "say" && run.answer.startsWith(run.steps.at(-1)!.detail)) {
@@ -253,6 +265,7 @@ export class ProviderRuns {
     };
 
     const startedAt = this.now();
+    meter.resume(meterId);
     const code = await new Promise<number | null>((resolve) => {
       const child = spawn(program, args, { cwd, env, shell: false, windowsHide: true, stdio: ["pipe", "pipe", "pipe"], ...GROUP_SPAWN });
       a.child = child;
@@ -318,6 +331,8 @@ export class ProviderRuns {
       if (req.signal?.aborted || a.stopped) stop();
     });
     if (pending) clearTimeout(pending);
+    // Killed or crashed, it never reported an end.
+    meter.finish(meterId, null);
 
     const end = ended as { ok: boolean; usage?: RunUsage } | null;
     const reason = silent || timedOut || !end?.ok ? (adapter.reason?.(await readFile(logFile, "utf8").catch(() => "")) ?? null) : null;

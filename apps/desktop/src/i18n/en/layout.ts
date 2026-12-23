@@ -405,7 +405,7 @@ export const layout: typeof De = {
     close: "Close message",
   },
   tokenRate: {
-    title: "Output tokens per second, across all sessions, subagents, agents and the phone",
+    title: (name) => `${name}: output tokens per second, across all sessions, subagents, agents and the phone`,
     output: "Output",
     perSecond: (n) => `${n} tokens/s`,
     rateShort: (n) => `${n}/s`,

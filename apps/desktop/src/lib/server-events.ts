@@ -202,7 +202,7 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
       qc.setQueryData(keys.rateLimit, e.payload);
       break;
     case "tokens.rate":
-      useTokenRate.getState().set(e.payload.perSecond);
+      useTokenRate.getState().set(e.payload.agent, e.payload.perSecond);
       break;
     case "devserver.updated":
       qc.setQueryData(keys.devServer(e.payload.projectId), e.payload);

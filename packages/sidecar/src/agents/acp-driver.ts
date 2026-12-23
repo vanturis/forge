@@ -233,7 +233,7 @@ export class AcpDriver implements AgentDriver {
         break;
       }
       case "agent_thought_chunk":
-        this.host.thinking(text(u.messageId) || `t${++this.thoughts}`);
+        this.host.thinking(text(u.messageId) || `t${++this.thoughts}`, text(obj(u.content).text));
         break;
       case "tool_call":
       case "tool_call_update":

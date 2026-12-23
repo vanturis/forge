@@ -200,7 +200,7 @@ function Card({ owner, owners, rail, line, windows, loadingLine, loadingUsage, n
       ) : (
         top && (
           <div key={owner} className="flex w-full animate-fade-in flex-col gap-3.5" aria-label={ts.usageLabel}>
-            <UsageHero w={top} claude={owner === "claude"} />
+            <UsageHero w={top} owner={owner} />
             {others.length > 0 && (
               <div className="flex flex-col gap-2 border-t border-border pt-3">
                 {others.map((w) => (
@@ -295,13 +295,13 @@ export function primaryWindow(windows: UsageWindow[]): UsageWindow | undefined {
  * The main window, large: name and share, a segmented meter, and below it when it
  * resets (or, near the limit, the forecast) with the live output beside it.
  */
-function UsageHero({ w, claude }: { w: UsageWindow; claude: boolean }) {
+function UsageHero({ w, owner }: { w: UsageWindow; owner: UsageCardOwner }) {
   const value = Math.min(100, Math.max(0, w.utilization));
   const tone = usageTone(w.utilization);
   const warn = useSettings().data?.limitWarnings ?? true;
   const forecast = warn ? forecastLabel(w) : null;
   return (
-    <div title={usageTitle(w, claude)} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={w.label}>
+    <div title={usageTitle(w, owner === "claude")} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={w.label}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="min-w-0 truncate text-small text-muted">{w.label}</span>
         <Figure value={formatPercent(w.utilization)} tone={tone} />
@@ -313,8 +313,7 @@ function UsageHero({ w, claude }: { w: UsageWindow; claude: boolean }) {
         ) : (
           <span className="min-w-0 truncate text-caption text-subtle">{w.resetsAt ? resetShort(w.resetsAt) : ""}</span>
         )}
-        {/* counts Claude's output only */}
-        {claude && <TokenRateChip />}
+        <TokenRateChip agent={owner} />
       </div>
     </div>
   );

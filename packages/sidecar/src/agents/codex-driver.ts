@@ -68,6 +68,8 @@ const usageOf = (u: Json): TurnUsage => ({
   cacheReadTokens: Number(u.cachedInputTokens ?? 0),
   cacheWriteTokens: Number(u.cacheWriteInputTokens ?? 0),
 });
+/** Tokens of the answer just reported. Codex repeats a report when only its limits changed; `before` is the conversation's output so far. */
+const newOutput = (u: Json, before: number) => Math.min(usageOf(obj(u.last)).outputTokens, Math.max(0, usageOf(obj(u.total)).outputTokens - before));
 const minus = (a: TurnUsage, b: TurnUsage): TurnUsage => ({
   inputTokens: Math.max(0, a.inputTokens - b.inputTokens),
   outputTokens: Math.max(0, a.outputTokens - b.outputTokens),
@@ -92,7 +94,7 @@ export class CodexDriver implements AgentDriver {
   private compacting = false;
   private readonly shell: string;
   /** helpers Codex started: their thread, and the call their steps belong to */
-  private readonly children = new Map<string, { call: string; said: string }>();
+  private readonly children = new Map<string, { call: string; said: string; written: number }>();
   /** messages FORGE sent; every other one comes from the phone */
   private readonly own = new Set<string>();
   private heardOwn = false;
@@ -277,6 +279,10 @@ export class CodexDriver implements AgentDriver {
       case "item/agentMessage/delta":
         this.host.textDelta(text(p.itemId), text(p.delta));
         break;
+      case "item/reasoning/textDelta":
+      case "item/reasoning/summaryTextDelta":
+        this.host.thinking(text(p.itemId), text(p.delta));
+        break;
       case "item/started":
         if (obj(p.item).type === "userMessage") this.heard(obj(p.item));
         else this.started(obj(p.item));
@@ -295,7 +301,10 @@ export class CodexDriver implements AgentDriver {
         break;
       case "thread/tokenUsage/updated": {
         const u = obj(p.tokenUsage);
+        const before = this.total.outputTokens;
         this.total = usageOf(obj(u.total));
+        // Opening an old conversation reports its last answer again.
+        if (this.endTurn || this.outside) this.host.output(newOutput(u, before));
         if (typeof u.modelContextWindow === "number") this.host.context(Number(obj(u.last).totalTokens ?? 0), u.modelContextWindow);
         break;
       }
@@ -360,6 +369,11 @@ export class CodexDriver implements AgentDriver {
     const child = this.children.get(threadId);
     if (!child) return;
     if (said) child.said = said;
+    if (method === "thread/tokenUsage/updated") {
+      const u = obj(p.tokenUsage);
+      this.host.output(newOutput(u, child.written), child.call);
+      child.written = usageOf(obj(u.total)).outputTokens;
+    }
     if (method === "item/started") this.started(item, child.call);
     else if (method === "item/completed") this.completed(item, child.call);
   }
@@ -369,7 +383,7 @@ export class CodexDriver implements AgentDriver {
     const thread = text(item.agentThreadId);
     if (item.kind === "started") {
       const call = text(item.id);
-      this.children.set(thread, { call, said: "" });
+      this.children.set(thread, { call, said: "", written: 0 });
       this.host.tool(call, "Agent", { description: text(item.agentPath).split("/").at(-1)!.replaceAll("_", " "), prompt: "", ...(text(item.model) ? { model: text(item.model) } : {}) });
       return;
     }

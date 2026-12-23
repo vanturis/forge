@@ -83,7 +83,10 @@ export interface DriverHost {
   textDelta(id: string, delta: string): void;
   /** `parent`: said or done by a subagent, the call that started it */
   textEnd(id: string, text: string, parent?: string): void;
-  thinking(id: string): void;
+  /** `delta`: another piece of the thought, where the program shows it */
+  thinking(id: string, delta?: string): void;
+  /** what the answer just written really took, thinking included; for programs that say so during the turn */
+  output(tokens: number, parent?: string): void;
   tool(toolUseId: string, name: string, input: Record<string, unknown>, parent?: string): void;
   toolEnd(toolUseId: string, text: string, isError: boolean, images?: ToolImage[], parent?: string): void;
   /** an image the program made, as a file */

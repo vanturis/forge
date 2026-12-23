@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PermissionMode, ProviderId, SessionEvent, SessionEventBody } from "@forge/protocol";
 import { AcpDriver } from "../src/agents/acp-driver.js";
 import { readsOnly } from "../src/agents/read-only.js";
@@ -8,6 +8,7 @@ import { AgentSession, type AgentSessionDeps } from "../src/agents/agent-session
 import { codexAccess, codexChanges, CodexDriver } from "../src/agents/codex-driver.js";
 import { diffSides } from "../src/agents/diff.js";
 import { Normalizer } from "../src/claude/normalize.js";
+import { tokenMeters } from "../src/claude/token-meter.js";
 import type { ApprovalDecision, ApprovalRequest, OutgoingMessage, SessionTool, StartOptions } from "../src/claude/runtime.js";
 import { describeTool, ForgeMcpServer } from "../src/agents/forge-mcp-server.js";
 import { replayText } from "../src/agents/history.js";
@@ -99,6 +100,22 @@ describe("sessions another provider leads", () => {
     expect(asked.map((a) => a.toolName)).toEqual(["Edit", "PowerShell"]);
     expect(results()[0]).toMatchObject({ isError: false, text: "accept accept", inputTokens: 40, cacheReadTokens: 60, outputTokens: 5 });
     expect((await session!.contextUsage()).percentage).toBeCloseTo(10.5);
+  });
+
+  it("counts the output of each program for its own provider", async () => {
+    const codex = vi.spyOn(tokenMeters.codex, "settle");
+    const agy = vi.spyOn(tokenMeters.antigravity, "finish");
+    const claude = vi.spyOn(tokenMeters.claude, "wrote");
+    start("codex");
+    await until(() => results().length === 1);
+    // once from its report, and nothing more at the end of the turn
+    expect(codex.mock.calls.map(([, n]) => n)).toEqual([5, 0]);
+    session!.kill();
+    start("antigravity");
+    await until(() => results().length === 2);
+    expect(agy).toHaveBeenCalledWith(expect.any(String), 3);
+    expect(claude).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 
   it("lets the policy refuse a command before anybody is asked", async () => {

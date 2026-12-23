@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { PROVIDER_NAMES, type ContextUsage, type PermissionMode, type ProviderId, type SlashCommand } from "@forge/protocol";
 import { FORGE_MCP, type OutgoingMessage, type RuntimeSession, type SessionSink, type StartOptions } from "../claude/runtime.js";
+import { meterKey, tokenMeters, type TokenMeter } from "../claude/token-meter.js";
 import { tr } from "../i18n/index.js";
 import { ANTIGRAVITY_REMOTE_URL, type AgyRemote, type AgyRemoteOptions } from "./agy-remote.js";
 import type { CodexHub, HubStatus } from "./codex-hub.js";
@@ -77,6 +78,8 @@ export class AgentSession implements RuntimeSession, DriverHost {
   private lastText = "";
   private steps = 0;
   private usage: ContextUsage | null = null;
+  private readonly meter: TokenMeter;
+  private readonly meterKey = meterKey("session");
   /** texts already begun, so their first piece opens the block */
   private readonly texts = new Set<string>();
   /** what the user allowed for the rest of the session */
@@ -113,6 +116,7 @@ export class AgentSession implements RuntimeSession, DriverHost {
     private readonly o: StartOptions,
     private readonly sink: SessionSink,
   ) {
+    this.meter = tokenMeters[d.agent];
     this.mode = o.permissionMode;
     this.model = o.model;
     this.spoken = !!o.resume;
@@ -205,6 +209,7 @@ export class AgentSession implements RuntimeSession, DriverHost {
   private end(error: Error | null) {
     if (this.closed) return;
     this.closed = true;
+    this.meter.forget(this.meterKey);
     this.aborter.abort();
     this.release();
     this.d.remote?.unregister(this);
@@ -350,6 +355,12 @@ export class AgentSession implements RuntimeSession, DriverHost {
     this.aborter = new AbortController();
     this.lastText = "";
     this.steps = 0;
+    this.meter.resume(this.writer());
+  }
+
+  /** in the token meter: the session, or one of its subagents */
+  private writer(parent = "") {
+    return `${this.meterKey}:${parent}`;
   }
 
   private async turn(msg: OutgoingMessage) {
@@ -386,6 +397,8 @@ export class AgentSession implements RuntimeSession, DriverHost {
     await Promise.all(this.writing);
     void this.d.snapshots?.end(uuid);
     this.busy = false;
+    this.meter.finish(this.writer(), end.usage?.outputTokens ?? null);
+    this.meter.forget(this.meterKey);
     this.texts.clear();
     this.results.clear();
     this.hidden.clear();
@@ -444,26 +457,37 @@ export class AgentSession implements RuntimeSession, DriverHost {
 
   textDelta(id: string, delta: string) {
     this.opened(id, "text");
+    this.meter.wrote(this.writer(), delta.length);
     this.emit({ type: "stream_event", event: { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: delta } } });
   }
 
   textEnd(id: string, text: string, parent?: string) {
     if (!parent) this.lastText = text;
+    // A subagent's text comes whole.
+    else this.meter.wrote(this.writer(parent), text.length);
     this.emit({ type: "assistant", ...within(parent), message: { id, content: [{ type: "text", text }] } });
   }
 
-  thinking(id: string) {
+  thinking(id: string, delta = "") {
     this.opened(id, "thinking");
+    this.meter.wrote(this.writer(), delta.length);
+  }
+
+  output(tokens: number, parent?: string) {
+    this.meter.settle(this.writer(parent), tokens);
   }
 
   tool(toolUseId: string, name: string, input: Record<string, unknown>, parent?: string) {
     if (!parent) this.steps++;
+    this.meter.wrote(this.writer(parent), JSON.stringify(input).length);
+    if (name === "Agent") this.meter.resume(this.writer(toolUseId));
     if (OWN_CARDS.has(name)) return void this.hidden.add(toolUseId);
     if (name === "Read" && IMAGE_TYPES[path.extname(String(input.file_path)).toLowerCase()]) this.imageReads.set(toolUseId, path.resolve(this.o.cwd, String(input.file_path)));
     this.emit({ type: "assistant", ...within(parent), message: { id: `tool-${toolUseId}`, content: [{ type: "tool_use", id: toolUseId, name, input }] } });
   }
 
   toolEnd(toolUseId: string, text: string, isError: boolean, images: ToolImage[] = [], parent?: string) {
+    this.meter.resume(this.writer(parent));
     if (this.hidden.has(toolUseId)) return;
     const own = this.results.get(toolUseId);
     const file = isError ? undefined : this.imageReads.get(toolUseId);

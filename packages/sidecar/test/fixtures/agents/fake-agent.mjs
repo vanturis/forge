@@ -78,7 +78,7 @@ async function codexTurn(id, p) {
   // A helper's thread is none of this chat's business.
   notify("item/completed", { threadId: "t-2", item: { type: "agentMessage", id: "m-9", text: "fremd" } });
   notify("item/completed", { ...base, item: { type: "agentMessage", id: "m-2", text: `${edit.decision} ${run.decision}` } });
-  notify("thread/tokenUsage/updated", { ...base, tokenUsage: { total: { inputTokens: 100, cachedInputTokens: 60, outputTokens: 5 }, last: { totalTokens: 105 }, modelContextWindow: 1000 } });
+  notify("thread/tokenUsage/updated", { ...base, tokenUsage: { total: { inputTokens: 100, cachedInputTokens: 60, outputTokens: 5 }, last: { totalTokens: 105, outputTokens: 5 }, modelContextWindow: 1000 } });
   notify("turn/completed", { threadId: "t-1", turn: { id: "u-1", status: "completed", error: null } });
 }
 

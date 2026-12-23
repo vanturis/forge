@@ -406,7 +406,7 @@ export const layout = {
     close: "Meldung schließen",
   },
   tokenRate: {
-    title: "Ausgegebene Tokens pro Sekunde, über alle Sessions, Subagenten, Agenten und das Telefon",
+    title: (name: string) => `${name}: ausgegebene Tokens pro Sekunde, über alle Sessions, Subagenten, Agenten und das Telefon`,
     output: "Ausgabe",
     perSecond: (n: string) => `${n} Token/s`,
     rateShort: (n: string) => `${n}/s`,

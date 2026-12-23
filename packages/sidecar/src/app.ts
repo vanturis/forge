@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { ForgeError, ForgeUsagePurpose, PROVIDER_IDS, providerOf, type AgentId, type ServerEvent } from "@forge/protocol";
+import { AGENT_IDS, ForgeError, ForgeUsagePurpose, PROVIDER_IDS, providerOf, type AgentId, type ServerEvent } from "@forge/protocol";
 import { providerRoots } from "./config/config-files.js";
 import { providerConfigs } from "./config/providers/index.js";
 import { codexHome } from "./providers/codex.js";
@@ -30,7 +30,7 @@ import { KnowledgeStore } from "./knowledge/knowledge.js";
 import { RefChecker } from "./knowledge/staleness.js";
 import { PhoneService } from "./phone/phone-service.js";
 import { JobWatcher } from "./sessions/job-done.js";
-import { tokenMeter } from "./claude/token-meter.js";
+import { tokenMeter, tokenMeters } from "./claude/token-meter.js";
 import { DictationService } from "./dictation/dictation.js";
 import { Presence } from "./util/presence.js";
 import { ChatWindowState } from "./util/chat-windows.js";
@@ -114,7 +114,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
   const uploads = new UploadStore(path.join(opts.dataDir, "uploads"));
   const runtime = opts.runtime ?? new AgentSdkRuntime({ readDirs: [uploads.dir] });
   const sessions = new SessionService(db, projects, git, runtime, emit, Date.now, uploads);
-  tokenMeter.onRate((perSecond) => emit({ event: "tokens.rate", payload: { perSecond } }));
+  for (const agent of AGENT_IDS) tokenMeters[agent].onRate((perSecond) => emit({ event: "tokens.rate", payload: { agent, perSecond } }));
   // Session turns are recorded with their turn.result event; this catches the calls outside a session.
   tokenMeter.onResult((kind, m) => {
     const [base, purpose] = kind.split(":");
@@ -584,7 +584,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
       sessions.shutdown();
       tmpChatCleanup.stop();
       if (searchCopyTimer) clearTimeout(searchCopyTimer);
-      tokenMeter.stop();
+      for (const agent of AGENT_IDS) tokenMeters[agent].stop();
       updates.stop();
       installs.stop();
       usageStats.stop();

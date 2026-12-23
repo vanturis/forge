@@ -1188,8 +1188,8 @@ Security:
 
   usage: {
     reached: (when: string | null) => `Limit reached${when ? `, free again ${when}` : ""}.`,
-    rate: (n: number) => `Right now ${n} tokens per second across all sessions and agents.`,
-    noRate: "Claude isn't producing any tokens right now.",
+    rate: (list: Array<{ name: string; n: number }>) => `Right now across all sessions and agents: ${list.map((x) => `${x.name} ${x.n} tokens per second`).join(", ")}.`,
+    noRate: "No tokens are being produced right now.",
     unavailable: (error: string | null) => `Usage not available${error ? `: ${error}` : ""}.`,
     loginEnds: (days: number) => `The Claude sign-in ends ${days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}. After that you have to sign in again at the computer.`,
     window: (label: string, percent: string, reset: string | null, forecast: string) => `${label}: ${percent} percent${reset ? `, resets ${reset}` : ""}. ${forecast}`,

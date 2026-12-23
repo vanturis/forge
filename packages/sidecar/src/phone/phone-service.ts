@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
-import { AGENT_NAMES, providerOf, REMOTE_APPS, SUBAGENT_EFFORT_PROVIDERS, type AgentId,
+import { AGENT_IDS, AGENT_NAMES, providerOf, REMOTE_APPS, SUBAGENT_EFFORT_PROVIDERS, type AgentId,
   ForgeError,
   GIT_TAGS,
   matchingFiles,
@@ -82,7 +82,7 @@ import {
 import { tr } from "../i18n/index.js";
 import { AUTO_MERGE_TAG } from "../automation/agent-auto-merge.js";
 import { localDate, reportText } from "../reports/daily-report.js";
-import { tokenMeter } from "../claude/token-meter.js";
+import { tokenMeters } from "../claude/token-meter.js";
 import { toolActivity } from "../sessions/task-activity.js";
 import { DEFAULT_STT_MODEL, DEFAULT_TTS_MODEL, DEFAULT_VOICE, OpenAiVoice, type VoiceProvider } from "./voice.js";
 
@@ -3790,8 +3790,8 @@ export class PhoneService {
           const um = tr().phone.usage;
           const limit = sessions.rateLimit();
           const reached = limit.status === "reached" ? um.reached(limit.resetsAt ? spokenTime(limit.resetsAt) : null) : "";
-          const perSecond = Math.round(tokenMeter.rate());
-          const rate = perSecond ? um.rate(perSecond) : um.noRate;
+          const rates = AGENT_IDS.map((id) => ({ name: AGENT_NAMES[id], n: Math.round(tokenMeters[id].rate()) })).filter((x) => x.n > 0);
+          const rate = rates.length ? um.rate(rates) : um.noRate;
           const loginDays = loginDaysLeft(u);
           const login = loginDays !== null ? um.loginEnds(loginDays) : "";
           if (!u.available || !u.windows.length) return [reached || um.unavailable(u.error ?? null), rate, login].filter(Boolean).join("\n");

@@ -1194,8 +1194,8 @@ Sicherheit:
 
   usage: {
     reached: (when: string | null) => `Limit erreicht${when ? `, wieder frei ${when}` : ""}.`,
-    rate: (n: number) => `Gerade ${n} Tokens pro Sekunde über alle Sessions und Agenten.`,
-    noRate: "Gerade gibt Claude keine Tokens aus.",
+    rate: (list: Array<{ name: string; n: number }>) => `Gerade über alle Sessions und Agenten: ${list.map((x) => `${x.name} ${x.n} Tokens pro Sekunde`).join(", ")}.`,
+    noRate: "Gerade werden keine Tokens ausgegeben.",
     unavailable: (error: string | null) => `Nutzung nicht verfügbar${error ? `: ${error}` : ""}.`,
     loginEnds: (days: number) => `Die Anmeldung bei Claude endet ${days === 0 ? "heute" : days === 1 ? "morgen" : `in ${days} Tagen`}. Danach muss man sich am Computer neu anmelden.`,
     window: (label: string, percent: string, reset: string | null, forecast: string) => `${label}: ${percent} Prozent${reset ? `, zurückgesetzt ${reset}` : ""}. ${forecast}`,

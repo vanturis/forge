@@ -1,3 +1,5 @@
+import { AgentId } from "@forge/protocol";
+
 /** Tokens per second over this window; short enough to follow a burst, long enough not to flicker. */
 export const RATE_WINDOW_MS = 4_000;
 const TICK_MS = 1_000;
@@ -6,13 +8,28 @@ const CHARS_PER_TOKEN = 4;
 
 type Msg = Record<string, unknown>;
 
+/** A program that reports what it wrote only afterwards. */
+interface Writer {
+  /** start of the answer not yet settled; time spent on steps is taken out */
+  since: number;
+  /** when it last wrote something or went on */
+  last: number;
+  /** estimate since the last settling */
+  estimate: number;
+  settled: number;
+}
+
+/** Tokens that took longer than the window count with the part that falls into it, so a late report is no spike. */
+const share = (ms: number) => Math.min(1, RATE_WINDOW_MS / Math.max(ms, 1));
+
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
 /**
- * Output tokens per second of every Claude process of FORGE: sessions, their subagents (also in
+ * Output tokens per second of every process of one provider: sessions, their subagents (also in
  * the background), parallel agents, the phone and one-shot calls (titles, commit messages …).
  * While a message streams, its deltas are estimated by length; its final usage corrects the
- * estimate, so the total is exact and the rate still moves live.
+ * estimate, so the total is exact and the rate still moves live. Claude Code's messages go through
+ * `observe`; what drives Codex and Antigravity says it with `resume`, `wrote`, `settle` and `finish`.
  */
 export class TokenMeter {
   private samples: Array<{ at: number; n: number }> = [];
@@ -22,6 +39,7 @@ export class TokenMeter {
   private readonly partial = new Set<string>();
   /** tokens counted per message id, for processes without partial messages */
   private readonly counted = new Map<string, number>();
+  private readonly writers = new Map<string, Writer>();
   private timer: ReturnType<typeof setInterval> | null = null;
   private last = 0;
   private listener: ((perSecond: number) => void) | null = null;
@@ -80,12 +98,46 @@ export class TokenMeter {
     }
   }
 
+  /** The model is asked, or goes on after a step: the time since its last word was not writing. */
+  resume(key: string, now = Date.now()) {
+    const w = this.writer(key, now);
+    w.since += now - w.last;
+    w.last = now;
+  }
+
+  /** `chars` more; a piece that comes whole (a step, a file) took the time since the last one. */
+  wrote(key: string, chars: number, now = Date.now()) {
+    if (!chars) return;
+    const w = this.writer(key, now);
+    const n = chars / CHARS_PER_TOKEN;
+    w.estimate += n;
+    this.add(n * share(now - w.last), now);
+    w.last = now;
+  }
+
+  /** The program reports `tokens` for what it wrote since the last time. */
+  settle(key: string, tokens: number, now = Date.now()) {
+    const w = this.writer(key, now);
+    this.add((tokens - w.estimate) * share(now - w.since), now);
+    w.settled += tokens;
+    w.estimate = 0;
+    w.since = w.last = now;
+  }
+
+  /** The turn is over; `total` is its whole output, null when the program did not say. */
+  finish(key: string, total: number | null, now = Date.now()) {
+    const w = this.writers.get(key);
+    if (w && total !== null) this.settle(key, Math.max(0, total - w.settled), now);
+    this.writers.delete(key);
+  }
+
   /** The process of `key` ended: its bookkeeping goes, the counted tokens stay in the window. */
   forget(key: string) {
     const prefix = `${key}:`;
     for (const k of [...this.counted.keys()]) if (k.startsWith(prefix)) this.counted.delete(k);
     for (const k of [...this.partial]) if (k.startsWith(prefix)) this.partial.delete(k);
     for (const k of [...this.streaming.keys()]) if (k.startsWith(prefix)) this.streaming.delete(k);
+    for (const k of [...this.writers.keys()]) if (k.startsWith(prefix)) this.writers.delete(k);
   }
 
   rate(now = Date.now()): number {
@@ -97,6 +149,12 @@ export class TokenMeter {
   stop() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+  }
+
+  private writer(key: string, now: number): Writer {
+    let w = this.writers.get(key);
+    if (!w) this.writers.set(key, (w = { since: now, last: now, estimate: 0, settled: 0 }));
+    return w;
   }
 
   private add(n: number, now: number) {
@@ -119,8 +177,10 @@ export class TokenMeter {
   }
 }
 
-/** One meter for the whole sidecar: every Claude process reports into it. */
-export const tokenMeter = new TokenMeter();
+/** One meter per provider for the whole sidecar: every process of its program reports into it. */
+export const tokenMeters = Object.fromEntries(AgentId.options.map((id) => [id, new TokenMeter()])) as Record<AgentId, TokenMeter>;
+/** Claude's */
+export const tokenMeter = tokenMeters.claude;
 
 let nextKey = 0;
 /** A key for one SDK query. */

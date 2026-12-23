@@ -3,7 +3,7 @@ import { z } from "zod";
 /**
  * Other AI providers Claude can hand work to (tools ask_provider, delegate_task, generate_image). Each
  * runs through its own official command-line tool with the user's own sign-in; FORGE never reads the
- * credentials.
+ * credentials. Everything a further one needs: .forge/knowledge/neuen-ki-anbieter-anbinden-*.md
  */
 export const PROVIDER_IDS = ["antigravity", "codex"] as const;
 export const ProviderId = z.enum(PROVIDER_IDS);

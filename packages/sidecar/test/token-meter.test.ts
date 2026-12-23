@@ -36,6 +36,36 @@ describe("TokenMeter", () => {
     expect(m.rate(100)).toBeCloseTo(perWindow(17));
   });
 
+  it("follows a program that reports its usage late, without a spike", () => {
+    const m = new TokenMeter();
+    m.resume("x:", 0);
+    m.wrote("x:", 40, 100);
+    expect(m.rate(100)).toBeCloseTo(perWindow(10));
+    // 20 seconds of thinking and writing, reported at once: 1000 tokens are 50 a second
+    m.settle("x:", 1000, 20_000);
+    expect(m.rate(20_000)).toBeCloseTo((1000 - 10) / 20, 0);
+  });
+
+  it("does not take the time of a step for writing", () => {
+    const m = new TokenMeter();
+    m.resume("x:", 0);
+    m.settle("x:", 100, 2_000);
+    // a command ran for a minute, then two seconds of writing
+    m.resume("x:", 62_000);
+    m.settle("x:", 100, 64_000);
+    expect(m.rate(64_000)).toBeCloseTo(perWindow(100));
+  });
+
+  it("counts the total of a turn only for what was not reported yet", () => {
+    const m = new TokenMeter();
+    m.resume("x:", 0);
+    m.settle("x:", 80, 1_000);
+    m.finish("x:", 100, 1_000);
+    expect(m.rate(1_000)).toBeCloseTo(perWindow(100));
+    m.finish("y:", 50, 1_000);
+    expect(m.rate(1_000)).toBeCloseTo(perWindow(100));
+  });
+
   it("drops tokens older than the window", () => {
     const m = new TokenMeter();
     m.observe("s1", stream(messageDelta(40)), 0);
