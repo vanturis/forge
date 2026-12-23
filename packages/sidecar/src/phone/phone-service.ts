@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
-import { AGENT_NAMES, hasRemoteControl, providerOf, SUBAGENT_EFFORT_PROVIDERS, type AgentId,
+import { AGENT_NAMES, providerOf, REMOTE_APPS, SUBAGENT_EFFORT_PROVIDERS, type AgentId,
   ForgeError,
   GIT_TAGS,
   matchingFiles,
@@ -2222,20 +2222,24 @@ export class PhoneService {
           windows.request("unpin", target);
           return m.unpinned(r);
         }),
-      remote: (action, ref) =>
+      remote: (action) =>
         run(action !== "status", async () => {
-          if (action === "on") {
-            const s = ref ? resolve(ref) : null;
-            if (s && !hasRemoteControl(s.agent)) return tr().phone.remote.otherAgent(refFor(s.id), AGENT_NAMES[s.agent!]);
-            if (!sessions.remoteState().enabled && !sessions.remoteCandidates().length) return tr().phone.remote.needsClaude;
+          if (action === "pair_codex") {
+            const { code } = await sessions.remotePair();
+            return tr().phone.remote.pairCode(code);
           }
+          if (action === "on" && !sessions.remoteState().enabled && !sessions.remoteCandidates().length) return tr().phone.remote.needsSession;
           const st = action === "on" ? await sessions.remoteStart() : action === "off" ? await sessions.remoteStop() : sessions.remoteState();
           const m = tr().phone.remote;
           if (!st.enabled) return m.off;
-          const ok = st.sessions.filter((x) => x.state !== "error").length;
+          const connected = st.sessions.filter((x) => x.state !== "error");
+          const apps = (["claude", "codex", "antigravity"] as const).flatMap((a) => {
+            const n = connected.filter((x) => (x.agent ?? "claude") === a).length;
+            return n ? [m.inApp(n, REMOTE_APPS[a])] : [];
+          });
           const failed = st.sessions.filter((x) => x.state === "error");
           return [
-            m.on(ok),
+            m.on(apps),
             failed.length ? m.failed(failed.map((x) => `${refFor(x.sessionId)} (${x.message ?? m.error})`).join(", ")) : "",
             st.sessions.length === 0 ? m.noneRunning : "",
           ]

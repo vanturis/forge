@@ -365,8 +365,8 @@ export class SessionLifecycle {
     }
     if (first) this.automation.noteTurnStart(rec.id);
     this.core.setStatus(rec.id, first ? "running" : "idle");
-    if (agent !== "claude") return live;
     if (this.remote.enabled()) void this.remote.bridge(rec.id);
+    if (agent !== "claude") return live;
     live.rt
       .initialization()
       .then((init) => this.catalog.noteInitialization(init))

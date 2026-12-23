@@ -51,7 +51,15 @@ Antigravity (Google) und Codex (OpenAI), über die Abos des Nutzers.
 - **Kurze Texte** (Commit-Nachrichten, Titel, Zusammenfassungen) schreibt Claude Code, sonst wer angemeldet ist
   (`sessions/small-tasks.ts`); der Nutzer kann wählen.
 - **Was die Programme nicht haben:** Antigravity nimmt keine Nachricht in einen laufenden Durchlauf und hat keinen Fast Mode.
-  Dateien für Subagenten und die Remote-Steuerung gibt es nur bei Claude Code.
+  Dateien für Subagenten gibt es nur bei Claude Code.
+- **Die Remote-Steuerung** zeigt jede Session in der App ihres Anbieters, über das, was die Programme dafür vorsehen:
+  - Codex: die Methoden `remoteControl/*` von `codex app-server`. ChatGPT sieht einen Computer als einen Ort, deshalb ziehen die Sessions
+    in einen gemeinsamen Prozess um (`agents/codex-hub.ts`). FORGE und das Handy verfolgen dieselben Durchläufe; wer eine Freigabe
+    zuerst beantwortet, entscheidet.
+  - Antigravity: `agy acp` hat keinen Schalter dafür. Eine Session, die nichts zu tun hat, läuft als `agy --remote-control` weiter
+    (`agents/agy-remote.ts`), die nächste Nachricht aus FORGE holt sie zurück zu ACP. Die interne lokale Schnittstelle des Programms,
+    mit der es ohne Wechsel ginge, benutzt FORGE nicht: Sie ist nicht dokumentiert und verlangt ein Token, das nicht für FORGE gedacht ist.
+  - Bei beiden fragt ein Hook vor jedem Aufruf FORGE (`agents/remote-guard.ts`), weil dort das Handy die Rechte setzt.
 - **Modelle und Denkaufwand kommen von den Programmen** und werden einen Tag lang behalten. Eine eigene Liste hat FORGE nicht.
 - **Die Nutzung** kommt von `codex app-server` (`account/rateLimits/read`) und `agy usage --json`. Google nennt dort das Abo nicht.
 - **Tokens anderer Anbieter** zählen nicht in die Statistik von Claude.

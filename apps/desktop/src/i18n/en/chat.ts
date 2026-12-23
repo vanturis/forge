@@ -586,9 +586,9 @@ export const chat: typeof De = {
     files,
     rewindFailed: "Not reset",
     lineStats: (insertions, deletions) => `+${insertions} / -${deletions} lines`,
-    fromPhoneTitle: "Written on the phone in the Claude app",
+    fromPhoneTitle: "Written on the phone",
     fromPhone: "From phone",
-    inClaudeApp: "written in the Claude app",
+    inClaudeApp: "written on the phone",
     editFailed: "Not edited",
     editHint: (running, attachments) =>
       `${running ? "The running turn stops. " : ""}The AI continues with the new text, everything after it is dropped. Files stay unchanged.${attachments ? " Attachments are not sent again." : ""}`,

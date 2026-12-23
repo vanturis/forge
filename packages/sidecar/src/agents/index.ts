@@ -2,11 +2,15 @@ import type { ExternalSession, PlanUsage, ProviderId, RewindResult, SessionEvent
 import type { RuntimeSession, SessionSink, StartOptions } from "../claude/runtime.js";
 import type { ProviderRuns } from "../providers/provider-runs.js";
 import type { ProviderService } from "../providers/provider-service.js";
+import { tr } from "../i18n/index.js";
 import { AcpDriver } from "./acp-driver.js";
-import { AgentSession, type AgentSessionDeps } from "./agent-session.js";
+import { AgyRemote } from "./agy-remote.js";
+import { AgentSession, type AgentSessionDeps, type RemoteAccess } from "./agent-session.js";
+import { CodexHub } from "./codex-hub.js";
 import { CodexDriver } from "./codex-driver.js";
 import { CONVERSATIONS, type ProgramAccess } from "./conversations.js";
 import { ForgeMcpServer } from "./forge-mcp-server.js";
+import { codexHookCalls, RemoteGuard, type GuardedCall } from "./remote-guard.js";
 import type { TurnSnapshots } from "./snapshots.js";
 import type { ToolImageStore } from "./tool-images.js";
 
@@ -32,7 +36,73 @@ export class AgentRuntime {
     private readonly runs: Pick<ProviderRuns, "adoptImage">,
     readonly images: ToolImageStore | null = null,
     private readonly drivers = DRIVERS,
-  ) {}
+    /** where Remote Control keeps its files; null: these providers have none */
+    remoteDir: string | null = null,
+  ) {
+    this.guard = remoteDir ? new RemoteGuard(remoteDir) : null;
+  }
+
+  private readonly guard: RemoteGuard | null;
+  private hub: CodexHub | null = null;
+  /** sessions by the conversation of their program */
+  private readonly live = new Map<string, AgentSession>();
+  /** the policy for calls in conversations FORGE does not lead, set by session-service.ts */
+  checkElsewhere: ((cwd: string, call: GuardedCall) => Promise<string | null>) | null = null;
+
+  // ---------- Remote Control
+
+  private codexHub(): CodexHub {
+    if (this.hub) return this.hub;
+    const guard = this.guard!;
+    guard.listen("codex", "-", async (e) => {
+      const session = this.live.get(String(e.session_id ?? ""));
+      for (const call of codexHookCalls(e, this.service.platform === "win32" ? "PowerShell" : "Bash")) {
+        // A conversation the phone started itself, or a helper of one: checked all the same.
+        const refusal = session ? await session.guard(call, String(e.tool_use_id ?? "")) : this.checkElsewhere ? await this.checkElsewhere(String(e.cwd ?? ""), call) : tr().core.remote.noGuard;
+        if (refusal) return refusal;
+      }
+      return null;
+    });
+    return (this.hub = new CodexHub({
+      program: async () => {
+        await guard.start();
+        return this.service.ready("codex");
+      },
+      env: () => this.service.env(),
+      home: this.service.home,
+      hook: guard.command("codex"),
+      onStatus: (s) => {
+        for (const session of this.live.values()) if (session.agent === "codex") session.hubChanged(s);
+      },
+    }));
+  }
+
+  /** Cuts the phone off from Codex; Antigravity's sessions end theirs one by one. */
+  async remoteOff() {
+    await this.hub?.disable();
+  }
+
+  /** A code that connects the ChatGPT app with this computer. */
+  pairCodex(): Promise<{ code: string; expiresAt: string }> {
+    if (!this.hub?.active) return Promise.reject(new Error(tr().core.remote.codexNotConnected));
+    return this.hub.pair();
+  }
+
+  private remoteFor(agent: ProviderId, cwd: string): RemoteAccess | undefined {
+    const { guard } = this;
+    if (!guard) return undefined;
+    const drop = (session: AgentSession) => {
+      for (const [id, s] of this.live) if (s === session) this.live.delete(id);
+    };
+    return {
+      register: (id, session) => {
+        drop(session);
+        this.live.set(id, session);
+      },
+      unregister: drop,
+      ...(agent === "codex" ? { hub: this.codexHub() } : { agy: (o) => new AgyRemote({ ...o, guard, history: () => this.history(agent, o.conversationId, cwd) }) }),
+    };
+  }
 
   private readonly mcp = new ForgeMcpServer();
   private readonly commandCache = new Map<string, { at: number; value: Promise<SlashCommand[]> }>();
@@ -94,6 +164,8 @@ export class AgentRuntime {
   }
 
   shutdown() {
+    this.hub?.close();
+    this.guard?.close();
     this.mcp.close();
   }
 
@@ -109,6 +181,7 @@ export class AgentRuntime {
   startSession(agent: ProviderId, ids: AgentSessionIds, o: StartOptions, sink: SessionSink): RuntimeSession {
     const snapshots = this.snapshots;
     const { sessionId, projectId } = ids;
+    const remote = this.remoteFor(agent, o.cwd);
     return new AgentSession(
       {
         agent,
@@ -117,6 +190,7 @@ export class AgentRuntime {
         driver: this.drivers[agent],
         subagentEffort: this.service.settings(agent).subagentEffort ?? null,
         mcp: this.mcp,
+        ...(remote ? { remote } : {}),
         ...(this.images ? { keepImages: (id, images) => this.images!.keep(sessionId, id, images) } : {}),
         history: ids.history,
         ...(snapshots ? { snapshots: { begin: (uuid) => snapshots.begin(sessionId, uuid, o.cwd), end: (uuid) => snapshots.end(sessionId, uuid, o.cwd) } } : {}),

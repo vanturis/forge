@@ -588,9 +588,9 @@ export const chat = {
     filesSkipped: (n: number, skipped: number) => `${n} Datei(en). ${skipped} blieb(en), wie sie sind: Claude Code hatte davon keine Sicherung oder sie liegen hinter einer Verknüpfung.`,
     rewindFailed: "Nicht zurückgesetzt",
     lineStats: (insertions: number, deletions: number) => `+${insertions} / -${deletions} Zeilen`,
-    fromPhoneTitle: "Auf dem Handy in der Claude-App geschrieben",
+    fromPhoneTitle: "Auf dem Handy geschrieben",
     fromPhone: "Vom Handy",
-    inClaudeApp: "in der Claude-App geschrieben",
+    inClaudeApp: "auf dem Handy geschrieben",
     editFailed: "Nicht bearbeitet",
     editHint: (running: boolean, attachments: boolean) =>
       `${running ? "Der laufende Durchlauf bricht ab. " : ""}Die KI macht mit dem neuen Text weiter, alles danach fällt weg. Dateien bleiben unverändert.${attachments ? " Anhänge werden nicht erneut gesendet." : ""}`,

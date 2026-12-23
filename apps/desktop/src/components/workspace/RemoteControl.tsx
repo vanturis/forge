@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Smartphone } from "lucide-react";
-import { hasRemoteControl, type Project, type RemoteSession, type RemoteState } from "@forge/protocol";
-import { defaultAgent } from "@/lib/agents";
-import { call, keys, useSession, useSessions, useSettings } from "@/lib/queries";
-import { draftKey, useDrafts } from "@/stores/drafts";
+import { REMOTE_APPS, type Project, type RemoteSession, type RemoteState } from "@forge/protocol";
+import { AgentMark, agentOf } from "@/lib/agents";
+import { call, keys } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { openExternal } from "@/lib/native";
-import { cn } from "@/lib/utils";
-import { splitActive, useUi } from "@/stores/ui";
+import { clockTime, cn } from "@/lib/utils";
+import { useUi } from "@/stores/ui";
 import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -16,24 +15,11 @@ import { ErrorBanner, LabelWithInfo, Spinner } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
 
-/** Remote Control belongs to Claude Code: the button only shows where it leads the chat, or will lead the new one. */
-function useClaudeLeads(projectId: string): boolean {
-  const { sessionId, externalId } = splitActive(useUi((s) => s.activeSession[projectId]));
-  const session = useSession(sessionId).data;
-  const drafted = useDrafts((s) => s.drafts[draftKey(projectId, null)]?.options?.agent);
-  const settings = useSettings().data;
-  const external = useSessions(externalId ? projectId : null).data?.external;
-  if (externalId) return hasRemoteControl(external?.find((e) => e.claudeSessionId === externalId)?.agent);
-  if (sessionId) return session ? hasRemoteControl(session.agent) : false;
-  return hasRemoteControl(drafted ?? defaultAgent(settings));
-}
-
 /**
- * Button + dialog to continue all running FORGE sessions in the Claude app (Remote Control is global).
+ * Button + dialog to continue all running sessions on the phone, each in the app of its provider (Remote Control is global).
  * `compact`: only the icon, in the size of the other buttons of the title bar.
  */
 export function RemoteControlButton({ project, compact = false }: { project: Project; compact?: boolean }) {
-  const claude = useClaudeLeads(project.id);
   const [open, setOpen] = useState(false);
   const state = useQuery({ queryKey: keys.remote, queryFn: () => call("remote.state", {}) });
   const enabled = state.data?.enabled ?? false;
@@ -48,7 +34,6 @@ export function RemoteControlButton({ project, compact = false }: { project: Pro
         : sessions.length
           ? "bg-warning animate-soft-pulse"
           : "bg-muted";
-  if (!claude) return null;
   return (
     <>
       <button
@@ -174,6 +159,7 @@ function RemoteDialog({
                 className={cn("flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-body hover:bg-surface-3", current?.sessionId === s.sessionId && "bg-surface-3")}
               >
                 <StateDot state={s.state} />
+                <AgentMark agent={agentOf(s)} size={14} />
                 <span className="min-w-0 flex-1 truncate">
                   <span className="text-muted">{s.projectName}: </span>
                   {s.title || t.workspace.remote.sessionFallback}
@@ -184,7 +170,7 @@ function RemoteDialog({
           </div>
         )}
 
-        {enabled && current && <SessionLink session={current} />}
+        {enabled && current && <SessionLink key={current.sessionId} session={current} />}
       </div>
     </Dialog>
   );
@@ -194,7 +180,44 @@ function StateDot({ state }: { state: RemoteSession["state"] }) {
   return <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", state === "connected" ? "bg-success" : state === "error" ? "bg-danger" : "bg-warning animate-soft-pulse")} />;
 }
 
+/** ChatGPT finds the computer once a code from here was typed into its app; after that it stays connected. */
+function CodexPairing() {
+  const m = t.workspace.remote.codex;
+  const [code, setCode] = useState<{ code: string; expiresAt: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const pair = async () => {
+    setBusy(true);
+    try {
+      setCode(await call("remote.pair", {}));
+    } catch (e) {
+      toast.error(m.noCode, errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-3 text-body">
+      <p className="text-muted">{m.hint}</p>
+      <div className="flex min-h-12 items-center gap-3 rounded-lg border border-border px-3 py-2">
+        {code ? (
+          <>
+            <span className="select-text font-mono text-title tracking-[0.15em]">{code.code}</span>
+            <span className="min-w-0 flex-1 text-small text-muted">{m.until(clockTime(code.expiresAt))}</span>
+          </>
+        ) : (
+          <span className="min-w-0 flex-1 text-muted">{m.notPaired}</span>
+        )}
+        <Button size="sm" variant={code ? "outline" : "primary"} loading={busy} onClick={() => void pair()}>
+          {code ? m.newCode : m.pair}
+        </Button>
+      </div>
+      <p className="text-small text-subtle">{m.whole}</p>
+    </div>
+  );
+}
+
 function SessionLink({ session }: { session: RemoteSession }) {
+  const agent = agentOf(session);
   const [qr, setQr] = useState<string | null>(null);
   const [shownQr, setShownQr] = useState<string | null>(null);
 
@@ -208,20 +231,21 @@ function SessionLink({ session }: { session: RemoteSession }) {
   }, [session.url]);
 
   if (session.state === "error") return <ErrorBanner title={t.workspace.remote.connectionFailed}>{session.message ?? t.workspace.remote.couldNotStart}</ErrorBanner>;
-  if (!session.url || session.state === "connecting") {
+  if (session.state === "connecting" || (!session.url && agent !== "codex")) {
     return (
       <div className="flex items-center gap-2 text-small text-muted">
-        <Spinner className="h-3.5 w-3.5" /> {t.workspace.remote.connecting}
+        <Spinner className="h-3.5 w-3.5 shrink-0" /> {agent === "antigravity" ? t.workspace.remote.antigravity.waiting : t.workspace.remote.connecting(REMOTE_APPS[agent])}
       </div>
     );
   }
+  if (agent === "codex") return <CodexPairing />;
   return (
     <div className="flex items-start gap-4">
       <div className="relative h-35 w-35 shrink-0">
         {qr && (
           <img
             src={qr}
-            alt={t.workspace.remote.qrAlt}
+            alt={t.workspace.remote.qrAlt(REMOTE_APPS[agent])}
             width={140}
             height={140}
             onLoad={() => setShownQr(qr)}
@@ -236,9 +260,9 @@ function SessionLink({ session }: { session: RemoteSession }) {
       </div>
       <div className="flex min-w-0 flex-col gap-2 text-body">
         <div className="truncate font-semibold" title={session.name}>
-          {session.name}
+          {agent === "antigravity" ? session.title || t.workspace.remote.sessionFallback : session.name}
         </div>
-        <p className="text-muted">{t.workspace.remote.nameHint}</p>
+        <p className="text-muted">{agent === "antigravity" ? t.workspace.remote.antigravity.hint : t.workspace.remote.nameHint}</p>
         <div>
           <Button size="sm" onClick={() => void openExternal(session.url!)}>
             <ExternalLink className="h-3.5 w-3.5" /> {t.workspace.remote.openBrowser}

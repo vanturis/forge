@@ -495,12 +495,13 @@ Sicherheit:
 
   remote: {
     off: "Remote Control ist aus.",
-    on: (ok: number) => `Remote Control ist an, ${ok} ${ok === 1 ? "Session ist" : "Sessions sind"} mit der Claude-App verbunden.`,
+    on: (apps: string[]) => (apps.length ? `Remote Control ist an: ${apps.join(", ")}.` : "Remote Control ist an."),
+    inApp: (n: number, app: string) => `${n} ${n === 1 ? "Session" : "Sessions"} in der ${app}-App`,
+    pairCode: (code: string) => `Der Code für die ChatGPT-App lautet ${code}. Er gilt nur wenige Minuten.`,
     failed: (list: string) => `Nicht verbunden: ${list}.`,
     error: "Fehler",
-    noneRunning: "Gerade läuft keine Session von Claude Code. Neue werden automatisch verbunden.",
-    needsClaude: "Remote Control geht nur mit Sessions von Claude Code, und davon läuft gerade keine. Es bleibt aus.",
-    otherAgent: (ref: string, name: string) => `${ref} führt ${name}. Remote Control geht nur mit Sessions von Claude Code, ich habe nichts eingeschaltet.`,
+    noneRunning: "Gerade läuft keine Session. Neue werden automatisch verbunden.",
+    needsSession: "Gerade läuft keine Session, die sich verbinden ließe. Remote Control bleibt aus.",
   },
 
   dev: {

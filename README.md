@@ -103,7 +103,7 @@
 
 ### On other devices and in your colors
 
-- **Claude app:** with remote control on, every running FORGE session appears in the Claude app and on claude.ai. FORGE's approvals and blocklist apply there too.
+- **Your phone:** with remote control on, every running session appears in the app of its provider: Claude, ChatGPT for Codex, Antigravity. You read along and write from there, and FORGE's blocklist applies there too. ChatGPT asks for two-factor sign-in and a pairing code once.
 - **Phone (optional):** call FORGE and control it by voice (SIP).
 - **Sync (optional):** encrypted across several PCs through a private GitHub repository.
 - **Backup:** saves and restores settings, project list, phone, the configuration of Claude Code, Codex and Antigravity, and templates. Chat histories and logins are not part of it.

@@ -1,4 +1,5 @@
 import type { PermissionMode, SlashCommand } from "@forge/protocol";
+import type { CodexHub } from "./codex-hub.js";
 import type { ForgeMcpAccess } from "./forge-mcp-server.js";
 import type { ToolImage } from "./tool-images.js";
 
@@ -17,6 +18,8 @@ export interface DriverOptions {
   fast: boolean;
   /** the program's own conversation to go on with */
   resume: string | null;
+  /** Remote Control is on: Codex runs together with the other sessions, where the phone finds it */
+  hub?: CodexHub | null;
 }
 
 /** What FORGE adds to the program for a conversation. */
@@ -63,6 +66,8 @@ export interface ToolRequest {
   reason?: string | null;
   /** the program itself found that the command only reads; Claude Code does not ask for these either */
   readOnly?: boolean;
+  /** the phone answered first */
+  signal?: AbortSignal;
 }
 
 export interface DriverQuestion {
@@ -87,6 +92,10 @@ export interface DriverHost {
   context(used: number, size: number): void;
   compacted(trigger?: "manual" | "auto"): void;
   retry(error: string): void;
+  /** a message from the phone; it starts a turn, or goes into the running one */
+  outsideMessage(uuid: string, text: string): void;
+  /** the turn a message from the phone had started is over */
+  outsideEnd(end: TurnEnd): void;
   /** false: refused, by the policy, the mode or the user */
   approve(req: ToolRequest): Promise<boolean>;
   /** the user's answers by question id; null when declined */

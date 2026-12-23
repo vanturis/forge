@@ -51,7 +51,14 @@ Antigravity (Google) and Codex (OpenAI), over the user's subscriptions.
 - **Short texts** (commit messages, titles, summaries) come from Claude Code, else from whoever is signed in
   (`sessions/small-tasks.ts`); the user can choose.
 - **What the programs do not have:** Antigravity takes no message into a running turn and has no fast mode. Subagent files
-  and Remote Control exist for Claude Code only.
+  exist for Claude Code only.
+- **Remote Control** shows each session in its provider's own app, over what the programs offer for it:
+  - Codex: the `remoteControl/*` methods of `codex app-server`. ChatGPT sees a computer as one place, so the sessions move into one
+    shared process (`agents/codex-hub.ts`). FORGE and the phone follow the same turns; whoever answers an approval first decides.
+  - Antigravity: `agy acp` has no switch for it. An idle session continues as `agy --remote-control` (`agents/agy-remote.ts`), and
+    FORGE's next message brings it back to ACP. FORGE does not use the program's internal local interface, which would do it without
+    the change: it is undocumented and needs a token that is not meant for FORGE.
+  - In both, a hook asks FORGE before every call (`agents/remote-guard.ts`), because there the phone sets the rights.
 - **Models and efforts come from the programs** and are kept for a day. FORGE has no list of its own.
 - **Usage** comes from `codex app-server` (`account/rateLimits/read`) and `agy usage --json`. Google does not name the plan there.
 - **Tokens of other providers** do not count towards Claude's statistics.

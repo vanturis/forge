@@ -56,6 +56,22 @@ export class ApprovalGate {
     private readonly host: ApprovalHost,
   ) {}
 
+  /** The blocklist for a call in a conversation that is no session of FORGE (Remote Control, started on the phone). */
+  async guardElsewhere(cwd: string, toolName: string, input: Record<string, unknown>): Promise<string | null> {
+    try {
+      const v = checkToolUse(toolName, input, {
+        projectDir: cwd,
+        confineWritesToProject: false,
+        currentBranch: needsBranch(toolName, input) ? await this.currentBranch(cwd) : null,
+        home: os.homedir(),
+        disabledRules: new Set(this.core.db.getSettings().disabledPolicyRules),
+      });
+      return v?.message ?? null;
+    } catch {
+      return guardError().message;
+    }
+  }
+
   async guard(id: string, live: LiveSession, toolName: string, input: Record<string, unknown>, toolUseId: string | null): Promise<GuardViolation | null> {
     // Decide first; logging comes after and must never turn a deny into an allow.
     let v: GuardViolation | null;

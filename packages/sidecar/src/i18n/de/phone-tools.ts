@@ -92,10 +92,7 @@ export const phoneTools = {
     },
   },
   remote_control: {
-    description: "Remote Control: verbindet alle laufenden Sessions von Claude Code mit der Claude-App (on), trennt sie (off) oder sagt den Stand (status). Sessions von Codex und Antigravity lassen sich nicht verbinden; einschalten geht nur, wenn eine Claude-Session läuft.",
-    params: {
-      session: "Kürzel wie S1 oder ein Teil des Titels, wenn der Nutzer eine bestimmte Session meint",
-    },
+    description: "Remote Control: verbindet alle laufenden Sessions mit der App ihres Anbieters (on), also Claude, ChatGPT für Codex oder Antigravity, trennt sie (off) oder sagt den Stand (status). pair_codex: ein Code, den der Nutzer einmal in der ChatGPT-App eingibt, um diesen Computer dort zu verbinden; Zeichen für Zeichen vorlesen.",
   },
   always_on_top: {
     description: "Hält das FORGE-Hauptfenster am Computer über allen anderen Programmen (on), gibt es wieder frei (off) oder sagt den Stand (status). Ausgekoppelte Chat-Fenster werden am Rechner einzeln angeheftet.",

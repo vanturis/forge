@@ -3,6 +3,10 @@ import { createInterface } from "node:readline";
 import { appendFileSync } from "node:fs";
 
 const [kind, log] = process.argv.slice(2);
+if (kind === "agy-remote") {
+  appendFileSync(log, "I1 [remote-control-1-v2] Connection status: Connected\n");
+  setInterval(() => {}, 1000);
+}
 const send = (m) => process.stdout.write(`${JSON.stringify(m)}\n`);
 const waiting = new Map();
 let nextId = 100;
@@ -32,6 +36,7 @@ async function codexTurn(id, p) {
   const base = { threadId: "t-1", turnId: "u-1" };
   send({ id, result: { turn: { id: "u-1" } } });
   notify("turn/started", { threadId: "t-1", turn: { id: "u-1" } });
+  notify("item/started", { ...base, item: { type: "userMessage", id: "um-1", clientId: p.clientUserMessageId ?? null, content: [{ type: "text", text }] } });
   if (text.includes("HANG")) {
     await new Promise((r) => (cancel = r));
     return notify("turn/completed", { threadId: "t-1", turn: { id: "u-1", status: "interrupted", error: null } });
@@ -136,6 +141,19 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       mcp = s && { url: s.url, headers: s.http_headers };
       return result({ thread: { id: "t-1" }, model: m.params.model ?? "gpt-x" });
     }
+    case "remoteControl/enable": {
+      const status = process.env.FAKE_MFA ? "errored" : "connected";
+      result({ status: "connecting", serverName: "pc", installationId: "i", environmentId: null });
+      notify("remoteControl/status/changed", { status, serverName: "pc", installationId: "i", environmentId: process.env.FAKE_MFA ? null : "e-1" });
+      if (process.env.FAKE_MFA) process.stderr.write('WARN enrollment failed: HTTP 403 Forbidden, body: {"detail":"Multi-factor authentication required"}\n');
+      return;
+    }
+    case "remoteControl/disable":
+    case "thread/settings/update":
+    case "thread/unsubscribe":
+      return result({});
+    case "remoteControl/pairing/start":
+      return result({ pairingCode: "lang", manualPairingCode: "ABCD-1234", environmentId: "e-1", expiresAt: 1798060000 });
     case "thread/turns/list":
       return result({ data: [{ id: "u-2", items: [{ type: "userMessage", clientId: "zwei" }, { type: "userMessage", clientId: "dazu" }] }, { id: "u-1", items: [{ type: "userMessage", clientId: "eins" }] }], nextCursor: null });
     case "thread/fork":

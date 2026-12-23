@@ -104,6 +104,12 @@ email address or org data of the Claude login.
   not have to ask for them.
 - **Hooks of Codex** run only once their exact text is trusted. FORGE stores that trust when you save hooks in FORGE. When a file
   changed elsewhere, the extensions show it and wait for your confirmation.
+- **Remote Control of Codex and Antigravity** opens this computer to orders from the ChatGPT and the Antigravity app, for everybody
+  signed in to your account there. While it is on, a hook of FORGE stands in front of every call and applies the blocklist, also when
+  the phone asks for full rights; if FORGE cannot be reached, the call is refused. Both programs let a call through when a hook itself
+  fails to start. ChatGPT sees all Codex conversations of the computer and can start new ones; the blocklist applies to them, the
+  profile and tags of a project only to FORGE's sessions. Antigravity asks on the phone, by the rights of the session. Address and
+  token of the hook lie in FORGE's data folder.
 - **Project rules:** Codex and Antigravity get the project's `CLAUDE.md` where there is no `AGENTS.md`.
 - **For work a session hands on, FORGE's blocklist does not reach into the other program.** What Antigravity and Codex do is limited by their
   own protection, which FORGE sets for every run: Antigravity by deny rules (`write_file`, `command`, `mcp`,

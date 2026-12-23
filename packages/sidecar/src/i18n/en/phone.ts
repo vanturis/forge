@@ -493,12 +493,13 @@ Security:
 
   remote: {
     off: "Remote Control is off.",
-    on: (ok: number) => `Remote Control is on, ${ok} ${ok === 1 ? "session is" : "sessions are"} connected to the Claude app.`,
+    on: (apps) => (apps.length ? `Remote Control is on: ${apps.join(", ")}.` : "Remote Control is on."),
+    inApp: (n, app) => `${n} ${n === 1 ? "session" : "sessions"} in the ${app} app`,
+    pairCode: (code) => `The code for the ChatGPT app is ${code}. It is only good for a few minutes.`,
     failed: (list: string) => `Not connected: ${list}.`,
     error: "Error",
-    noneRunning: "No session of Claude Code is running right now. New ones are connected automatically.",
-    needsClaude: "Remote Control only works with sessions of Claude Code, and none is running right now. It stays off.",
-    otherAgent: (ref, name) => `${ref} is led by ${name}. Remote Control only works with sessions of Claude Code, I switched nothing on.`,
+    noneRunning: "No session is running right now. New ones are connected automatically.",
+    needsSession: "No session is running that could be connected. Remote Control stays off.",
   },
 
   dev: {

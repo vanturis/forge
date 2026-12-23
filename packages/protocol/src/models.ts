@@ -1412,12 +1412,14 @@ export type ProjectRemovalInfo = z.infer<typeof ProjectRemovalInfo>;
 
 export const RemoteSession = z.object({
   sessionId: z.string(),
+  /** who leads it, and so in which app it shows; missing: Claude Code */
+  agent: AgentId.optional(),
   projectId: z.string(),
   projectName: z.string(),
   title: z.string(),
   /** name of the entry in the Claude app; unique among the connected sessions */
   name: z.string(),
-  /** claude.ai/code link of this session; opens in the Claude app on phones */
+  /** link of this session (Claude Code) or of the page that lists it (Antigravity); Codex has none */
   url: z.string().nullable(),
   state: z.enum(["connecting", "connected", "error"]),
   message: z.string().nullable(),

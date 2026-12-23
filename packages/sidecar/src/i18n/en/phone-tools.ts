@@ -95,10 +95,7 @@ export const phoneTools: typeof De = {
     },
   },
   remote_control: {
-    description: "Remote Control: connects all running sessions of Claude Code to the Claude app (on), disconnects them (off) or tells the state (status). Sessions of Codex and Antigravity cannot be connected; switching on needs a running Claude session.",
-    params: {
-      session: "Short name like S1 or part of the title, when the user means a certain session",
-    },
+    description: "Remote Control: connects all running sessions to the app of their provider (on), which is Claude, ChatGPT for Codex or Antigravity, disconnects them (off) or tells the state (status). pair_codex: a code the user types into the ChatGPT app once to connect this computer there; read it out character by character.",
   },
   always_on_top: {
     description:

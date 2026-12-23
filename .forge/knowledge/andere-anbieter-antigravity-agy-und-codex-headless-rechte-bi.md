@@ -2,12 +2,12 @@
 title: "Andere Anbieter: Codex und Antigravity führen Sessions oder helfen (agents/, AgentSession, SmallTasks, ACP)"
 summary: "Wie FORGE Codex und Antigravity Sessions führen und Arbeit übernehmen lässt, mit denselben Funktionen wie Claude Code; was mit den echten CLIs gemessen wurde und wo die Weichen sitzen. Vor Änderungen an sidecar/src/agents, providers oder config/providers lesen."
 tags: ["agenten","sessions","forge-tools","sidecar","windows","stolperfalle","chat","ui"]
-updated: "2026-12-23T19:42:36.568Z"
+updated: "2026-12-23T20:21:13.289Z"
 ---
 
 # Entscheidungen des Besitzers (2026-12-23)
 - Codex und Antigravity sollen in FORGE **dieselben Funktionen haben wie Claude Code**. Jede neue Funktion für alle Anbieter bauen, Texte neutral („die KI“, „der Anbieter“), Slash-Befehle, Erweiterungen, Diagnose und Regeln je Anbieter.
-- Was ein Programm nicht kann, wird gar nicht erst angeboten oder mit klarer Meldung abgelehnt, nicht still verschoben. Weichen in `packages/protocol/src/providers.ts`: `takesMessagesWhileWorking`, `hasFastMode`, `hasRemoteControl`. Oberfläche, Sidecar und Telefon fragen dieselben.
+- Was ein Programm nicht kann, wird gar nicht erst angeboten oder mit klarer Meldung abgelehnt, nicht still verschoben. Weichen in `packages/protocol/src/providers.ts`: `takesMessagesWhileWorking`, `hasFastMode`. Oberfläche, Sidecar und Telefon fragen dieselben.
 - Alles nur über die Abos: kein API-Key, auch nicht der Gemini-Schlüssel aus den Telefoneinstellungen.
 - Anbieter sind aus, bis der Nutzer sie einschaltet (nur lokal, nicht im Sync). Beim Start von FORGE aktualisiert `providers.updateAll()` alle installierten Programme, bewusst ohne Einstellung.
 - Ein Auftrag erscheint nur als Karte im Chat, keine zweite Zeile über dem Eingabefeld.
@@ -15,6 +15,8 @@ updated: "2026-12-23T19:42:36.568Z"
 # Geführte Sessions (`packages/sidecar/src/agents`)
 - `AgentSession` setzt `RuntimeSession` um und sendet Nachrichten in der Form des Claude-SDK. Verlauf, Karten, Sperrliste, Freigaben, Tests und Auto-Commit laufen dadurch unverändert.
 - Treiber je Protokoll: `codex-driver.ts` (`codex app-server`), `acp-driver.ts` (`agy acp`). Wer führt, steht in `sessions.agent`; `claudeSessionId` ist dann die Gesprächs-Id des anderen Programms.
+- Wechsel des Programms hinter einer Session (Neustart, Handy) laufen nacheinander über `exclusive()` in `agent-session.ts`, sonst trifft eine Nachricht auf einen halben Wechsel.
+- Remote-Steuerung: eigener Eintrag `fernsteuerung-von-codex-und-antigravity-remotecontrol-enable`.
 - FORGE-Werkzeuge: `forge-mcp-server.ts` (HTTP auf 127.0.0.1, Token je Session). FORGE prüft die Aufrufe selbst. `lead-tools.ts` ersetzt AskUserQuestion und ExitPlanMode.
 - `conversations.ts`: verzweigen, löschen, Slash-Befehle, Gespräche aus dem Terminal. Zurückspulen über `snapshots.ts` (Git-Stand je Durchlauf, braucht Git).
 - Oberfläche: `AgentContext` und `agentText()` in `lib/agents.tsx` ersetzen „Claude“ in Texten durch den führenden Anbieter. Texte im Chat dürfen deshalb „Claude“ enthalten, müssen aber durch `say(...)` laufen. Karten außerhalb des Chats (Startseite, `PendingRequests`) brauchen den Provider selbst.
@@ -24,7 +26,7 @@ updated: "2026-12-23T19:42:36.568Z"
 - Die Liste der Terminal-Gespräche lässt eigene Aufträge weg (`ProviderRuns.ownThreads`). Codex listet `codex exec` von sich aus nicht, agy listet auch `agy -p`.
 
 # Was die Programme nicht können
-Antigravity: keine Nachricht in einen laufenden Durchlauf (Nutzer bekommt eine Meldung, FORGEs eigene Nachrichten mit `source` warten), kein Fast Mode, kein Verzweigen bei einer Nachricht (dann neues Gespräch mit Verlauf als Text). Nur Claude Code: Subagenten-Dateien, Remote-Steuerung (Knopf nur in Claude-Sessions).
+Antigravity: keine Nachricht in einen laufenden Durchlauf (Nutzer bekommt eine Meldung, FORGEs eigene Nachrichten mit `source` warten), kein Fast Mode, kein Verzweigen bei einer Nachricht (dann neues Gespräch mit Verlauf als Text). Nur Claude Code: Subagenten-Dateien.
 
 # Gemessen: Codex 0.180.0
 - `approvalPolicy: "untrusted"` fragt vor jeder Änderung und jedem Befehl, der mehr als liest. Nach Updates neu prüfen, daran hängt die Sperrliste.
@@ -51,4 +53,4 @@ Antigravity: keine Nachricht in einen laufenden Durchlauf (Nutzer bekommt eine M
 Google erlaubt das unveränderte `agy` aus einem anderen Harness, auch mit Konto. OpenAI schweigt zum Abo aus fremden Apps und empfiehlt den API-Key. FORGE liest keine Anmeldedaten.
 
 # Testen
-`test/agents.test.ts` mit `fixtures/agents/fake-agent.mjs`, `test/providers.test.ts` mit `fake-cli.mjs`, `test/provider-config.test.ts`, `test/small-tasks.test.ts`, `test/session-modules.test.ts`, alle ohne Konto. Codex-Konfiguration gefahrlos mit eigenem `CODEX_HOME` probieren, agy mit eigenem `USERPROFILE`. `/review` von Codex nicht im FORGE-Repo starten: Es fährt die ganze Testsuite.
+`test/agents.test.ts` mit `fixtures/agents/fake-agent.mjs`, `test/providers.test.ts` mit `fake-cli.mjs`, `test/provider-config.test.ts`, `test/small-tasks.test.ts`, `test/session-modules.test.ts`, `test/remote-agents.test.ts`, alle ohne Konto. Codex-Konfiguration gefahrlos mit eigenem `CODEX_HOME` probieren; ein eigenes `USERPROFILE` für agy verlangt eine neue Anmeldung. `/review` von Codex nicht im FORGE-Repo starten: Es fährt die ganze Testsuite.

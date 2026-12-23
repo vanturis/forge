@@ -383,8 +383,8 @@ export interface PhoneToolset {
   cancelAutoContinue(session: string): Promise<string>;
   /** background tasks and subagents of a session: output of a command, stop one, move foreground work into the background */
   backgroundTask(session: string, action: TaskAction, task?: string, text?: string): Promise<string>;
-  /** session: the one the caller speaks of; only Claude Code's can be connected */
-  remote(action: "on" | "off" | "status", session?: string): Promise<string>;
+  /** pair_codex: a code for the ChatGPT app */
+  remote(action: "on" | "off" | "status" | "pair_codex"): Promise<string>;
   /** FORGE's main window stays above other programs (setting "Im Vordergrund bleiben") */
   alwaysOnTop(action: "on" | "off" | "status"): Promise<string>;
   /** sessions in their own chat windows: which are open and pinned, open, take back, pin one by one */
@@ -635,8 +635,8 @@ const TOOL_DEFS: readonly ToolDef[] = [
   },
   {
     name: "remote_control",
-    params: { action: { type: "string", enum: ["on", "off", "status"] }, session: { type: "string", optional: true } },
-    run: (t, a) => t.remote(a.action === "on" ? "on" : a.action === "off" ? "off" : "status", opt(a.session)),
+    params: { action: { type: "string", enum: ["on", "off", "status", "pair_codex"] } },
+    run: (t, a) => t.remote(pick(a.action, ["on", "off", "status", "pair_codex"], "status")),
   },
   {
     name: "always_on_top",

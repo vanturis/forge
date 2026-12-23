@@ -3,14 +3,17 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { ContextUsage, PermissionMode, ProviderId, SlashCommand } from "@forge/protocol";
+import { PROVIDER_NAMES, type ContextUsage, type PermissionMode, type ProviderId, type SlashCommand } from "@forge/protocol";
 import { FORGE_MCP, type OutgoingMessage, type RuntimeSession, type SessionSink, type StartOptions } from "../claude/runtime.js";
 import { tr } from "../i18n/index.js";
+import { ANTIGRAVITY_REMOTE_URL, type AgyRemote, type AgyRemoteOptions } from "./agy-remote.js";
+import type { CodexHub, HubStatus } from "./codex-hub.js";
 import { CannotGoBack } from "./conversations.js";
-import type { AgentDriver, DriverHost, DriverOptions, DriverPrompt, DriverQuestion, ToolRequest } from "./driver.js";
+import type { AgentDriver, DriverHost, DriverOptions, DriverPrompt, DriverQuestion, ToolRequest, TurnEnd } from "./driver.js";
 import type { ForgeMcpAccess, ForgeMcpCall, ForgeMcpResult, ForgeMcpServer } from "./forge-mcp-server.js";
 import { ASK_USER, leadTools, PRESENT_PLAN } from "./lead-tools.js";
 import { readsOnly } from "./read-only.js";
+import type { GuardedCall } from "./remote-guard.js";
 import type { ToolImage } from "./tool-images.js";
 
 const MAX_RULES_CHARS = 128 * 1024;
@@ -36,8 +39,20 @@ export interface AgentSessionDeps {
   discard?(conversationIds: string[]): void;
   /** where the program reaches FORGE's tools; without it the session has none */
   mcp?: Pick<ForgeMcpServer, "offer">;
+  /** Remote Control: what the phone steers the session with; without it the program has none */
+  remote?: RemoteAccess;
   /** keeps the images of a tool result, so the chat can show them; says how many */
   keepImages?(toolUseId: string, images: ToolImage[]): Promise<number>;
+}
+
+/** How the phone reaches a session: Codex through a process all sessions share, Antigravity through a mode of its own. */
+export interface RemoteAccess {
+  hub?: CodexHub;
+  /** starts the phone's mode for a conversation */
+  agy?(o: Omit<AgyRemoteOptions, "guard" | "history">): AgyRemote;
+  /** the session's conversation, for calls the program's hook asks about */
+  register(conversationId: string, session: AgentSession): void;
+  unregister(session: AgentSession): void;
 }
 
 /**
@@ -45,6 +60,10 @@ export interface AgentSessionDeps {
  * so timeline, cards, policy, approvals, tests and commits work the same whoever leads.
  */
 export class AgentSession implements RuntimeSession, DriverHost {
+  get agent(): ProviderId {
+    return this.d.agent;
+  }
+
   private driver: AgentDriver;
   private readonly options: DriverOptions;
   private readonly ready: Promise<void>;
@@ -81,6 +100,11 @@ export class AgentSession implements RuntimeSession, DriverHost {
   private stale = false;
   /** it had a turn, so its program has stored it */
   private spoken: boolean;
+  private remoteOn = false;
+  /** the phone has the conversation; the program FORGE talks to is gone meanwhile */
+  private parked: AgyRemote | null = null;
+  /** a turn the phone started: since when, and the message FORGE filed it under */
+  private outside: { startedAt: number; uuid: string } | null = null;
   /** the files as they were before this turn; nothing changes them until they are noted */
   private noted: Promise<void> = Promise.resolve();
 
@@ -116,7 +140,7 @@ export class AgentSession implements RuntimeSession, DriverHost {
       get: (target, key) => {
         const value = Reflect.get(target, key) as unknown;
         if (typeof value !== "function") return value;
-        return (...args: unknown[]) => (key === "exit" && mine && mine !== this.driver ? undefined : (value as (...a: unknown[]) => unknown).apply(target, args));
+        return (...args: unknown[]) => (key === "exit" && mine && (mine !== this.driver || this.parked) ? undefined : (value as (...a: unknown[]) => unknown).apply(target, args));
       },
     });
     mine = this.d.driver(this.options, host);
@@ -130,11 +154,13 @@ export class AgentSession implements RuntimeSession, DriverHost {
     const before = this.options.resume;
     // A conversation without a turn is stored nowhere, so there is nothing to go on with.
     if (!this.spoken) this.options.resume = null;
+    this.options.hub = this.inHub() ? (this.d.remote?.hub ?? null) : null;
     this.driver = this.newDriver();
     old.kill();
     const { conversationId } = await this.driver.open({ mcp: this.access, instructions: this.instructions, before: null });
     this.options.resume = conversationId;
     if (conversationId !== before) this.announce(conversationId);
+    this.d.remote?.register(conversationId, this);
   }
 
   private announce(conversationId: string) {
@@ -154,6 +180,7 @@ export class AgentSession implements RuntimeSession, DriverHost {
     const { conversationId, model } = await this.connect(instructions);
     this.options.resume = conversationId;
     this.model = model ?? this.model;
+    this.d.remote?.register(conversationId, this);
     this.announce(conversationId);
   }
 
@@ -180,6 +207,8 @@ export class AgentSession implements RuntimeSession, DriverHost {
     this.closed = true;
     this.aborter.abort();
     this.release();
+    this.d.remote?.unregister(this);
+    this.parked?.kill();
     const left = this.driver?.leftovers?.() ?? [];
     if (left.length) this.d.discard?.([...left]);
     this.sink.onEnd(error);
@@ -200,7 +229,7 @@ export class AgentSession implements RuntimeSession, DriverHost {
     }
     // Sent while it works: into the running turn where the program can, else right after it.
     void this.ready.then(async () => {
-      if (!(await this.driver.steer(await this.promptOf(msg)))) {
+      if (this.parked || !(await this.driver.steer(await this.promptOf(msg)))) {
         this.queue.push(msg);
         void this.work();
       }
@@ -209,29 +238,129 @@ export class AgentSession implements RuntimeSession, DriverHost {
 
   private working = false;
   private async work() {
-    if (this.working) return;
+    // A turn from the phone goes first; its end calls again.
+    if (this.working || this.outside) return;
     this.working = true;
     try {
-      for (let msg = this.queue.shift(); msg && !this.closed; msg = this.queue.shift()) await this.turn(msg);
+      for (let msg = this.queue.shift(); msg && !this.closed && !this.outside; msg = this.queue.shift()) await this.turn(msg);
     } finally {
       this.working = false;
     }
+    await this.settle();
   }
 
-  private async turn(msg: OutgoingMessage) {
-    this.busy = true;
-    if (this.stale) {
-      try {
-        await this.restart();
-      } catch (e) {
-        return this.end(e instanceof Error ? e : new Error(String(e)));
-      }
+  // ---------- Remote Control
+
+  /**
+   * Only once ChatGPT took the computer. Then it stays, also after Remote Control was switched off: the shared
+   * process holds the conversation until its last session is gone, and no other could go on with it.
+   */
+  private inHub(): boolean {
+    return !!this.options.hub || (this.remoteOn && this.d.remote?.hub?.status.state === "connected");
+  }
+
+  /** Changes of the program behind the session, one after the other: a message must not meet one half way. */
+  private lane: Promise<unknown> = Promise.resolve();
+  private exclusive<T>(job: () => Promise<T>): Promise<T> {
+    const next = this.lane.then(job, job);
+    this.lane = next.catch(() => {});
+    return next;
+  }
+
+  /** While nothing runs: moves the session to where the phone finds it, or back. */
+  private settle(): Promise<void> {
+    return this.exclusive(async () => {
+      if (this.closed || this.busy || !this.d.remote) return;
+      if (this.d.remote.hub && this.inHub() !== !!this.options.hub) await this.restart();
+      else if (this.d.remote.agy && this.remoteOn && !this.parked && this.spoken && this.options.resume) this.park(this.options.resume);
+      else if (!this.remoteOn) await this.wake();
+    }).catch((e: unknown) => this.end(e instanceof Error ? e : new Error(String(e))));
+  }
+
+  private park(conversationId: string) {
+    const phone = this.d.remote!.agy!({
+      options: this.options,
+      conversationId,
+      mcp: this.access,
+      instructions: this.instructions,
+      host: this,
+      check: (call, toolUseId) => this.guard(call, toolUseId),
+      onStatus: (state, message) => this.parked === phone && this.bridge(state, message),
+    });
+    this.parked = phone;
+    this.driver.kill();
+    void phone.start().catch((e: unknown) => this.bridge("error", e instanceof Error ? e.message : String(e)));
+  }
+
+  /** Starts the program FORGE talks to again when the phone had the conversation; only inside `exclusive`. */
+  private async wake() {
+    const phone = this.parked;
+    if (!phone) return;
+    await phone.stop();
+    this.parked = null;
+    if (!this.closed) await this.restart();
+  }
+
+  /** The shared connection to ChatGPT changed. */
+  hubChanged({ state, message }: HubStatus) {
+    if (!this.remoteOn || this.closed) return;
+    this.bridge(state, message);
+    if (state === "connected") void this.ready.then(() => this.settle(), () => {});
+  }
+
+  private bridge(state: "connecting" | "connected" | "error", message?: string | null) {
+    this.emit({ type: "system", subtype: "bridge_state", state: state === "connecting" ? "reconnecting" : state, ...(message ? { error: message } : {}) });
+  }
+
+  /** FORGE's blocklist for a call the program did not have to ask about, whoever ordered it. */
+  async guard(call: GuardedCall, toolUseId: string): Promise<string | null> {
+    // Checked and asked about when they arrive.
+    if (call.name.startsWith(`mcp__${FORGE_MCP}__`)) return null;
+    await this.noted;
+    const blocked = await this.sink.preToolUse(call.name, call.input, toolUseId).catch(() => ({ message: tr().core.sessions.guardError }));
+    if (blocked) return blocked.message;
+    const changes = call.name === "Write" || call.name === "Edit";
+    return this.mode === "plan" && changes ? tr().core.providers.planNoEdits : null;
+  }
+
+  outsideMessage(uuid: string, words: string) {
+    if (this.closed) return;
+    if (!this.busy) {
+      this.busy = true;
+      this.outside = { startedAt: Date.now(), uuid };
+      this.begin();
+      this.noted = this.d.snapshots?.begin(uuid) ?? Promise.resolve();
+      this.emit({ type: "command_lifecycle", state: "started", command_uuid: uuid });
     }
+    this.emit({ type: "user", isReplay: true, uuid, message: { role: "user", content: words } });
+  }
+
+  outsideEnd(end: TurnEnd) {
+    const turn = this.outside;
+    if (!turn) return;
+    void this.finish(end, turn.startedAt, turn.uuid).then(() => {
+      this.outside = null;
+      return this.work();
+    });
+  }
+
+  private begin() {
     this.spoken = true;
     this.stopping = false;
     this.aborter = new AbortController();
     this.lastText = "";
     this.steps = 0;
+  }
+
+  private async turn(msg: OutgoingMessage) {
+    this.busy = true;
+    try {
+      // Coming back from the phone starts the program anew anyway.
+      await this.exclusive(async () => (this.parked ? this.wake() : this.stale ? this.restart() : undefined));
+    } catch (e) {
+      return this.end(e instanceof Error ? e : new Error(String(e)));
+    }
+    this.begin();
     const startedAt = Date.now();
     // Names the turn for the chat before its first word; needed for one that waited behind another.
     this.emit({ type: "stream_event", event: { type: "message_start", message: { id: `turn-${randomUUID()}` } } });
@@ -250,8 +379,12 @@ export class AgentSession implements RuntimeSession, DriverHost {
         end = { ...end, usage: { inputTokens: first.inputTokens + u.inputTokens, outputTokens: first.outputTokens + u.outputTokens, cacheReadTokens: first.cacheReadTokens + u.cacheReadTokens, cacheWriteTokens: first.cacheWriteTokens + u.cacheWriteTokens } };
       }
     }
+    await this.finish(end, startedAt, msg.uuid);
+  }
+
+  private async finish(end: TurnEnd, startedAt: number, uuid: string) {
     await Promise.all(this.writing);
-    void this.d.snapshots?.end(msg.uuid);
+    void this.d.snapshots?.end(uuid);
     this.busy = false;
     this.texts.clear();
     this.results.clear();
@@ -402,7 +535,7 @@ export class AgentSession implements RuntimeSession, DriverHost {
   async approve(req: ToolRequest): Promise<boolean> {
     const { ok, why } = await this.decide(req);
     // The program only learns "refused" from its own question; the reason keeps it from trying again another way.
-    if (!ok && why && !this.stopping) void this.driver.steer({ text: tr().core.providers.refusedBecause(req.name, why), images: [] }).catch(() => false);
+    if (!ok && why && !this.stopping && !req.signal?.aborted) void this.driver.steer({ text: tr().core.providers.refusedBecause(req.name, why), images: [] }).catch(() => false);
     return ok;
   }
 
@@ -420,7 +553,8 @@ export class AgentSession implements RuntimeSession, DriverHost {
     const key = req.kind === "command" ? `command:${String(req.input.command)}` : req.kind === "edit" ? "edit" : `tool:${req.name}`;
     if (this.allowed.has(key) && (req.kind !== "edit" || this.inside(req.input.file_path))) return yes;
     if (this.o.denyPrompts && this.mode !== "bypassPermissions") return { ok: false, why: m.nobodyAsked };
-    const d = await this.sink.onApproval({ requestId: randomUUID(), toolUseId: req.toolUseId, toolName: req.name, input: req.input, title: null, description: null, reason: req.reason ?? null, suppressAlwaysAllow: false }, this.aborter.signal);
+    const signal = req.signal ? AbortSignal.any([req.signal, this.aborter.signal]) : this.aborter.signal;
+    const d = await this.sink.onApproval({ requestId: randomUUID(), toolUseId: req.toolUseId, toolName: req.name, input: req.input, title: null, description: null, reason: req.reason ?? null, suppressAlwaysAllow: false }, signal);
     if (d.behavior !== "allow") return { ok: false, why: d.message };
     if (d.scope === "session") this.allowed.add(key);
     return yes;
@@ -485,34 +619,53 @@ export class AgentSession implements RuntimeSession, DriverHost {
     this.queue.length = 0;
     this.aborter.abort();
     await this.ready.catch(() => {});
+    // Antigravity's own mode takes no "stop" from outside: ending it is the way.
+    if (this.parked) return this.exclusive(() => this.wake()).then(() => this.settle());
     await this.driver.interrupt();
   }
 
   close() {
+    this.parked?.kill();
     this.driver.kill();
     this.end(null);
   }
 
   kill() {
+    this.parked?.kill(true);
     this.driver.kill(true);
     this.end(null);
   }
 
   async setModel(model: string) {
-    await this.ready;
-    await this.driver.setModel(model);
+    await this.apply(() => this.driver.setModel(model));
     this.model = model;
   }
 
   async setEffort(effort: string | null) {
-    await this.ready;
-    await this.driver.setEffort(effort);
+    await this.apply(() => this.driver.setEffort(effort));
   }
 
   async setPermissionMode(mode: PermissionMode) {
-    await this.ready;
-    await this.driver.setMode(mode);
+    await this.apply(() => this.driver.setMode(mode));
     this.mode = mode;
+  }
+
+  /** A change of the session; the phone's mode starts again with it. */
+  private async apply<T>(job: () => Promise<T>): Promise<T> {
+    await this.ready;
+    if (this.outside && this.parked) throw new Error(tr().core.providers.waitsForTurn(PROVIDER_NAMES[this.d.agent]));
+    if (!this.parked) {
+      await this.lane;
+      if (!this.parked) return job();
+    }
+    try {
+      return await this.exclusive(async () => {
+        await this.wake();
+        return job();
+      });
+    } finally {
+      void this.settle();
+    }
   }
 
   async contextUsage(): Promise<ContextUsage> {
@@ -522,12 +675,11 @@ export class AgentSession implements RuntimeSession, DriverHost {
 
   async generateTitle(description: string) {
     await this.ready;
-    return this.driver.title() ?? (await this.driver.side(tr().core.providers.titlePrompt(description)));
+    return this.driver.title() ?? (await this.apply(() => this.driver.side(tr().core.providers.titlePrompt(description))));
   }
 
   async sideQuestion(question: string, signal?: AbortSignal) {
-    await this.ready;
-    return this.driver.side(tr().core.providers.sideNote(question), signal);
+    return this.apply(() => this.driver.side(tr().core.providers.sideNote(question), signal));
   }
 
   async supportedCommands(): Promise<SlashCommand[]> {
@@ -544,7 +696,8 @@ export class AgentSession implements RuntimeSession, DriverHost {
   async reloadPlugins(apply: boolean | "idle") {
     if (this.busy && apply !== true) return "busy" as const;
     await this.ready;
-    if (!(await this.driver.reload())) this.stale = true;
+    // Parked it starts anew before the next message anyway.
+    if (this.parked || !(await this.driver.reload())) this.stale = !this.parked;
     return [];
   }
 
@@ -569,8 +722,18 @@ export class AgentSession implements RuntimeSession, DriverHost {
   async toBackground() {
     return false;
   }
-  async setRemoteControl() {
-    return null;
+  /** The state comes as a message of its own, like Claude Code's. */
+  async setRemoteControl(on: boolean): Promise<string | null> {
+    if (!this.d.remote) throw new Error(tr().core.providers.onlyClaude);
+    this.remoteOn = on;
+    await this.ready;
+    if (on && this.d.remote.hub) {
+      await this.d.remote.hub.enable();
+      const { state, message } = this.d.remote.hub.status;
+      this.bridge(state, message);
+    }
+    await this.settle();
+    return on && this.d.remote.agy ? ANTIGRAVITY_REMOTE_URL : null;
   }
   async rename() {}
   async initialization(): Promise<never> {

@@ -35,6 +35,6 @@ export function agentCapabilities(id: ProviderId): Capability[] {
     { key: "slashCommands", label: labels.slashCommands, state: "supported", note: via("skills/list, /review, /compact", "available_commands_update") },
     { key: "forgeTools", label: m.forgeTools, state: "supported", note: m.forgeToolsNote },
     { key: "fastMode", label: "Fast Mode", state: codex ? "supported" : "unavailable", note: codex ? "serviceTier" : m.noFast },
-    { key: "remote", label: labels.remote.label, state: "unavailable", note: m.noRemote },
+    { key: "remote", label: labels.remote.label, state: codex ? "partial" : "supported", note: codex ? m.remoteCodex : m.remoteAgy },
   ];
 }

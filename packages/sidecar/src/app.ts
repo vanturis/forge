@@ -260,7 +260,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
   void providerRuns.prune().catch(() => null);
   const toolImages = new ToolImageStore(path.join(opts.dataDir, "tool-images"));
   void toolImages.prune().catch(() => null);
-  const agentRuntime = new AgentRuntime(providers, providerRuns, toolImages);
+  const agentRuntime = new AgentRuntime(providers, providerRuns, toolImages, undefined, path.join(opts.dataDir, "remote"));
   sessions.useProviders({ service: providers, runs: providerRuns }, agentRuntime);
   const notifyProject = (projectId: string) => emit({ event: "project.updated", payload: { projectId } });
   const agentFinish = new AgentFinisher({ db, git, projects, sessions, worktrees, devServers, notifyProject });

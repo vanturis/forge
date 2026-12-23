@@ -228,16 +228,15 @@ describe("sessions other providers lead", () => {
     expect(live.rt.sendMessage).toHaveBeenCalledTimes(2);
   });
 
-  it("connects only sessions of Claude Code to the Claude app", async () => {
+  it("connects the session of every provider and says who leads it", async () => {
     const setRemoteControl = vi.fn(async () => "https://claude.ai/code/x");
     const live = liveSession({ setRemoteControl });
     const bridge = new RemoteBridge(db, new ProjectManager(db, new GitEngine(), () => "balanced"), {} as ClaudeRuntime, { live: () => live, liveIds: () => [SID], record: () => {}, emit: () => {}, turnStarted: () => {}, userMessage: () => {} });
     db.sql.exec("UPDATE sessions SET agent = 'codex'");
-    expect(await bridge.start()).toEqual({ enabled: true, sessions: [] });
-    await bridge.bridge(SID);
-    expect(setRemoteControl).not.toHaveBeenCalled();
-    db.sql.exec("UPDATE sessions SET agent = 'claude'");
-    expect((await bridge.start()).sessions).toHaveLength(1);
+    expect((await bridge.start()).sessions).toMatchObject([{ sessionId: SID, agent: "codex", state: "connecting" }]);
+    // The programs report in the words of Claude Code's bridge.
+    bridge.handleInput(SID, live, { type: "system", subtype: "bridge_state", state: "error", error: "Zwei-Faktor" });
+    expect(bridge.state().sessions[0]).toMatchObject({ state: "error", message: "Zwei-Faktor" });
   });
 });
 

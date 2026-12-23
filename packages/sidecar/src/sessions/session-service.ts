@@ -353,6 +353,7 @@ export class SessionService {
     this.providers = deps;
     this.assist.tasks.useProviders(deps.service);
     this.lifecycle.agents = agents;
+    if (agents) agents.checkElsewhere = (cwd, call) => this.approvals.guardElsewhere(cwd, call.name, call.input);
     if (agents) agents.snapshots = new TurnSnapshots(this.db, this.git, (id) => {
       const projectId = this.db.getSession(id)?.projectId;
       return !!projectId && this.projects.all().find((p) => p.id === projectId)?.gitEnabled === true;
@@ -1130,7 +1131,7 @@ export class SessionService {
     return this.remote.state();
   }
 
-  /** Running sessions of Claude Code, the only ones Remote Control works for. */
+  /** Running sessions; Remote Control shows each in the app of whoever leads it. */
   remoteCandidates(): string[] {
     return this.remote.candidates();
   }
@@ -1139,7 +1140,17 @@ export class SessionService {
     return this.remote.start();
   }
 
-  remoteStop(): Promise<RemoteState> {
-    return this.remote.stop();
+  async remoteStop(): Promise<RemoteState> {
+    const state = await this.remote.stop();
+    await this.lifecycle.agents?.remoteOff();
+    return state;
+  }
+
+  /** A code to type into the ChatGPT app, which then finds the Codex sessions of this computer. */
+  async remotePair(): Promise<{ code: string; expiresAt: string }> {
+    if (!this.lifecycle.agents) throw new ForgeError("CONFLICT", tr().core.remote.codexNotConnected);
+    return this.lifecycle.agents.pairCodex().catch((e: unknown) => {
+      throw new ForgeError("CONFLICT", e instanceof Error ? e.message : String(e));
+    });
   }
 }

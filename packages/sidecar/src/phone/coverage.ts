@@ -22,6 +22,7 @@ export const PHONE_TOOL_FOR: Partial<Record<MethodName, string>> = {
   "remote.state": "remote_control",
   "remote.start": "remote_control",
   "remote.stop": "remote_control",
+  "remote.pair": "remote_control",
 
   "github.account": "git",
   "github.repos": "project",

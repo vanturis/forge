@@ -103,7 +103,7 @@
 
 ### Auf anderen Geräten und in deinen Farben
 
-- **Claude-App:** Mit eingeschalteter Remote-Steuerung erscheint jede laufende FORGE-Session in der Claude-App und auf claude.ai. Freigaben und Sperrliste von FORGE gelten auch dort.
+- **Dein Handy:** Mit eingeschalteter Remote-Steuerung erscheint jede laufende Session in der App ihres Anbieters: Claude, ChatGPT für Codex, Antigravity. Du liest dort mit und schreibst weiter, die Sperrliste von FORGE gilt auch dort. ChatGPT verlangt dafür eine Zwei-Faktor-Anmeldung und einmal einen Kopplungscode.
 - **Telefon (optional):** FORGE anrufen und per Sprache steuern (SIP).
 - **Sync (optional):** verschlüsselt über ein privates GitHub-Repository auf mehreren PCs.
 - **Backup:** sichert Einstellungen, Projektliste, Telefon, die Konfiguration von Claude Code, Codex und Antigravity sowie Vorlagen und stellt sie wieder her. Chatverläufe und Anmeldungen gehören nicht dazu.

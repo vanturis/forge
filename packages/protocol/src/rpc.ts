@@ -154,6 +154,8 @@ export const methods = {
   "remote.state": { params: empty, result: RemoteState },
   "remote.start": { params: empty, result: RemoteState },
   "remote.stop": { params: empty, result: RemoteState },
+  /** a code to type into the ChatGPT app, good for a few minutes; Codex has to be connected */
+  "remote.pair": { params: empty, result: z.object({ code: z.string(), expiresAt: z.string() }) },
 
   "github.account": { params: empty, result: GitHubAccount.nullable() },
   "github.loginState": { params: empty, result: GitHubLoginState },

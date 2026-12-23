@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { PermissionMode, SlashCommand } from "@forge/protocol";
 import { FORGE_MCP } from "../claude/runtime.js";
 import { greetCodex } from "../providers/codex-server.js";
@@ -6,7 +7,8 @@ import { obj, text } from "../providers/types.js";
 import { diffSides } from "./diff.js";
 import { CannotGoBack, codexCommands, codexSkills, codexTurnOf, whenFree } from "./conversations.js";
 import type { AgentDriver, DriverExtras, DriverHost, DriverOptions, DriverPrompt, TurnEnd, TurnUsage } from "./driver.js";
-import { JsonRpc, type Json } from "./json-rpc.js";
+import type { CodexLink } from "./codex-hub.js";
+import { JsonRpc, type Json, type JsonRpcOptions } from "./json-rpc.js";
 import type { ToolImage } from "./tool-images.js";
 
 const CONNECT_MS = 60_000;
@@ -77,7 +79,7 @@ const NOTHING: TurnUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0
 /** Codex over `codex app-server`, the interface of OpenAI's own editor extensions. */
 export class CodexDriver implements AgentDriver {
   readonly readsClaudeMd = true;
-  private readonly rpc: JsonRpc;
+  private readonly rpc: CodexLink;
   private threadId = "";
   private turnId: string | null = null;
   private endTurn: ((e: TurnEnd) => void) | null = null;
@@ -91,6 +93,13 @@ export class CodexDriver implements AgentDriver {
   private readonly shell: string;
   /** helpers Codex started: their thread, and the call their steps belong to */
   private readonly children = new Map<string, { call: string; said: string }>();
+  /** messages FORGE sent; every other one comes from the phone */
+  private readonly own = new Set<string>();
+  private heardOwn = false;
+  /** a turn the phone started */
+  private outside = false;
+  /** open questions by request, for the case that the phone answers first */
+  private readonly asked = new Map<unknown, AbortController>();
   /** threads of side questions */
   private readonly sides = new Map<string, { said: string; done(text: string | null): void }>();
 
@@ -100,25 +109,24 @@ export class CodexDriver implements AgentDriver {
     args = ["app-server", ...sandboxArgs(o.platform, o.home, o.env), ...subagentArgs(o.subagentEffort)],
   ) {
     this.shell = o.platform === "win32" ? "PowerShell" : "Bash";
-    this.rpc = new JsonRpc({
-      program: o.program,
-      args,
-      cwd: o.cwd,
-      env: o.env,
+    const events: Pick<JsonRpcOptions, "onNotify" | "onRequest" | "onExit"> = {
       onNotify: (method, params) => this.notified(method, params),
-      onRequest: (method, params) => this.requested(method, params),
+      onRequest: (method, params, id) => this.answered(method, params, id),
       onExit: (code, stderr) => {
         this.endTurn?.({ ok: false, error: stderr || null });
         for (const s of this.sides.values()) s.done(null);
         host.exit(code === 0 ? null : new Error(stderr || `codex app-server: ${code ?? "?"}`));
       },
-    });
+    };
+    this.rpc = o.hub ? later(o.hub.connect({ ...events, knows: (thread) => this.children.has(thread) || this.sides.has(thread) })) : new JsonRpc({ program: o.program, args, cwd: o.cwd, env: o.env, ...events });
   }
 
   async open({ mcp, instructions, before }: DriverExtras) {
     await greetCodex(this.rpc);
+    // In the shared process each conversation brings what a process of its own gets as arguments.
+    const effort = this.o.hub && this.o.subagentEffort ? { agents: { default_subagent_reasoning_effort: this.o.subagentEffort } } : {};
     const { sandbox, approvalPolicy } = codexAccess(this.o.mode, this.o.platform);
-    const params = { cwd: this.o.cwd, sandbox, approvalPolicy, ...forgeConfig(mcp), ...(instructions ? { developerInstructions: instructions } : {}), ...(this.o.model ? { model: this.o.model } : {}) };
+    const params = { cwd: this.o.cwd, sandbox, approvalPolicy, config: { ...forgeConfig(mcp).config, ...effort }, ...(instructions ? { developerInstructions: instructions } : {}), ...(this.o.model ? { model: this.o.model } : {}) };
     let r: Json;
     if (this.o.resume && before) {
       const beforeTurnId = await codexTurnOf(this.rpc, this.o.resume, before);
@@ -152,12 +160,19 @@ export class CodexDriver implements AgentDriver {
       input: await this.input(p),
       approvalPolicy,
       sandboxPolicy: policy,
-      ...(p.uuid ? { clientUserMessageId: p.uuid } : {}),
+      clientUserMessageId: this.mine(p),
       ...(this.o.model ? { model: this.o.model } : {}),
       ...(this.o.effort ? { effort: this.o.effort } : {}),
       // Always named: left out, Codex keeps what the turn before had.
       serviceTier: this.o.fast ? FAST_TIER : null,
     });
+  }
+
+  /** The id of a message FORGE sends. */
+  private mine(p: DriverPrompt): string {
+    const id = p.uuid ?? randomUUID();
+    this.own.add(id);
+    return id;
   }
 
   compact() {
@@ -169,6 +184,7 @@ export class CodexDriver implements AgentDriver {
     this.lastError = null;
     this.limitHit = false;
     this.compacting = method === "thread/compact/start";
+    this.heardOwn = false;
     const done = new Promise<TurnEnd>((r) => (this.endTurn = r));
     try {
       const r = await this.rpc.call(method, params);
@@ -181,13 +197,14 @@ export class CodexDriver implements AgentDriver {
     const end = await done;
     this.endTurn = null;
     this.turnId = null;
+    this.own.clear();
     return { ...end, usage: minus(this.total, this.atStart) };
   }
 
   async steer(p: DriverPrompt) {
     if (!this.turnId) return false;
     try {
-      await this.rpc.call("turn/steer", { threadId: this.threadId, expectedTurnId: this.turnId, input: await this.input(p), ...(p.uuid ? { clientUserMessageId: p.uuid } : {}) });
+      await this.rpc.call("turn/steer", { threadId: this.threadId, expectedTurnId: this.turnId, input: await this.input(p), clientUserMessageId: this.mine(p) });
       return true;
     } catch {
       // The turn ended in the meantime.
@@ -261,7 +278,14 @@ export class CodexDriver implements AgentDriver {
         this.host.textDelta(text(p.itemId), text(p.delta));
         break;
       case "item/started":
-        this.started(obj(p.item));
+        if (obj(p.item).type === "userMessage") this.heard(obj(p.item));
+        else this.started(obj(p.item));
+        break;
+      case "serverRequest/resolved":
+        this.asked.get(p.requestId)?.abort();
+        break;
+      case "thread/settings/updated":
+        this.settingsChanged(obj(p.threadSettings));
         break;
       case "item/completed":
         this.completed(obj(p.item));
@@ -285,10 +309,42 @@ export class CodexDriver implements AgentDriver {
       case "turn/completed": {
         const turn = obj(p.turn);
         const error = text(obj(turn.error).message) || this.lastError;
-        this.endTurn?.({ ok: turn.status === "completed", interrupted: turn.status === "interrupted", error, limit: this.limitHit || obj(turn.error).codexErrorInfo === LIMIT_ERROR || LIMIT_TEXT.test(error ?? "") });
+        const end: TurnEnd = { ok: turn.status === "completed", interrupted: turn.status === "interrupted", error, limit: this.limitHit || obj(turn.error).codexErrorInfo === LIMIT_ERROR || LIMIT_TEXT.test(error ?? "") };
+        if (this.endTurn) this.endTurn(end);
+        else if (this.outside) {
+          this.outside = false;
+          this.turnId = null;
+          this.own.clear();
+          this.host.outsideEnd({ ...end, usage: minus(this.total, this.atStart) });
+        }
         break;
       }
     }
+  }
+
+  /** A message entered the conversation: one from the phone shows in the chat, and may have started a turn. */
+  private heard(item: Json) {
+    const words = blocks(item.content).map((c) => text(c.text)).filter(Boolean).join("\n");
+    // FORGE's own turns begin with one of its messages, some of them (a review) without an id.
+    if (!this.o.hub || !words || this.own.has(text(item.clientId)) || (this.endTurn && !text(item.clientId) && !this.heardOwn)) {
+      this.heardOwn = true;
+      return;
+    }
+    if (!this.endTurn && !this.outside) {
+      this.outside = true;
+      this.atStart = this.total;
+      this.lastError = null;
+      this.limitHit = false;
+    }
+    this.host.outsideMessage(text(item.clientId) || text(item.id), words);
+  }
+
+  /** The phone can choose other rights for a conversation. FORGE's stay; its hook checks the call either way. */
+  private settingsChanged(s: Json) {
+    if (!this.o.hub || !this.threadId) return;
+    const { approvalPolicy, policy } = codexAccess(this.o.mode, this.o.platform);
+    if (s.approvalPolicy === approvalPolicy && obj(s.sandboxPolicy).type === policy.type) return;
+    void this.rpc.call("thread/settings/update", { threadId: this.threadId, approvalPolicy, sandboxPolicy: policy }, CONNECT_MS).catch(() => {});
   }
 
   /** Side questions and the helpers Codex starts run in threads of their own. */
@@ -384,16 +440,26 @@ export class CodexDriver implements AgentDriver {
     }
   }
 
-  private async requested(method: string, p: Json): Promise<unknown> {
+  private async answered(method: string, p: Json, request: unknown): Promise<unknown> {
+    const gone = new AbortController();
+    this.asked.set(request, gone);
+    try {
+      return await this.requested(method, p, gone.signal);
+    } finally {
+      this.asked.delete(request);
+    }
+  }
+
+  private async requested(method: string, p: Json, signal: AbortSignal): Promise<unknown> {
     const id = text(p.itemId);
     if (method === "item/commandExecution/requestApproval") {
-      const ok = await this.host.approve({ toolUseId: id, kind: "command", name: this.shell, input: { command: innerCommand(text(p.command)) }, reason: text(p.reason) || null, readOnly: onlyReads(p) });
+      const ok = await this.host.approve({ toolUseId: id, kind: "command", name: this.shell, input: { command: innerCommand(text(p.command)) }, reason: text(p.reason) || null, readOnly: onlyReads(p), signal });
       return { decision: ok ? "accept" : "decline" };
     }
     if (method === "item/fileChange/requestApproval") {
       // Asked once for the patch; every file of it has to pass.
       for (const c of this.changes.get(id) ?? []) {
-        if (!(await this.host.approve({ toolUseId: c.id, kind: "edit", name: c.name, input: c.input, reason: text(p.reason) || null }))) return { decision: "decline" };
+        if (!(await this.host.approve({ toolUseId: c.id, kind: "edit", name: c.name, input: c.input, reason: text(p.reason) || null, signal }))) return { decision: "decline" };
       }
       return { decision: this.changes.has(id) ? "accept" : "decline" };
     }
@@ -404,22 +470,32 @@ export class CodexDriver implements AgentDriver {
       );
       return { answers: Object.fromEntries(Object.entries(answers ?? {}).map(([k, v]) => [k, { answers: [v] }])) };
     }
-    if (method === "mcpServer/elicitation/request") return this.elicited(p);
+    if (method === "mcpServer/elicitation/request") return this.elicited(p, signal);
     throw new Error("not supported");
   }
 
   /** A question of an MCP server, or Codex's own whether one of its tools may run. */
-  private async elicited(p: Json) {
+  private async elicited(p: Json, signal: AbortSignal) {
     const serverName = text(p.serverName);
     const meta = obj(p._meta);
     if (text(meta.codex_approval_kind) === "mcp_tool_call") {
-      const ok = serverName === FORGE_MCP || (await this.host.approve({ toolUseId: text(meta.call_id) || text(p.itemId), kind: "other", name: `mcp__${serverName}__${text(meta.tool_name)}`, input: obj(meta.tool_params) }));
+      const ok = serverName === FORGE_MCP || (await this.host.approve({ toolUseId: text(meta.call_id) || text(p.itemId), kind: "other", name: `mcp__${serverName}__${text(meta.tool_name)}`, input: obj(meta.tool_params), signal }));
       return { action: ok ? "accept" : "decline", content: ok ? {} : null, _meta: null };
     }
     const mode = p.mode === "url" ? "url" : "form";
     const r = await this.host.elicit({ serverName, mode, message: text(p.message), ...(mode === "url" ? { url: text(p.url) } : { schema: obj(p.requestedSchema) }) });
     return { action: r.action, content: r.content ?? null, _meta: null };
   }
+}
+
+/** A link that is still being made; what is asked meanwhile waits for it. */
+function later(link: Promise<CodexLink>): CodexLink {
+  link.catch(() => {});
+  return {
+    call: async (method, params, timeoutMs) => (await link).call(method, params, timeoutMs),
+    notify: (method, params) => void link.then((l) => l.notify(method, params), () => {}),
+    kill: (sync) => void link.then((l) => l.kill(sync), () => {}),
+  };
 }
 
 const READING = new Set(["read", "listFiles", "search"]);

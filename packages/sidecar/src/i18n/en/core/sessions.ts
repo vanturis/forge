@@ -92,7 +92,7 @@ export const sessions: typeof De = {
   notRestartedAfterProfile: (error: string) => `Session not restarted after the profile change: ${error}`,
 
   // remote-bridge.ts
-  answeredInApp: "Answered or canceled in the Claude app",
+  answeredInApp: "Answered or canceled on the phone",
   aborted: "Canceled",
   image: (n: number) => `Image ${n}`,
 

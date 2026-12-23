@@ -1,24 +1,33 @@
 ---
-title: "Fernsteuerung von Codex und Antigravity (remoteControl/enable, ChatGPT-App, agy remote-control): Stand der Prüfung"
-summary: "Was Codex und Antigravity an Remote Control mitbringen, wie FORGE es anbinden könnte und was daran noch ungeprüft ist. Vor einer Umsetzung lesen."
-tags: ["sessions","agenten","telefon","sidecar","codex"]
-updated: "2026-12-23T19:51:42.249Z"
+title: "Remote-Steuerung von Codex und Antigravity (CodexHub, AgyRemote, RemoteGuard, ChatGPT-App, agy --remote-control)"
+summary: "Wie Codex- und Antigravity-Sessions am Handy erscheinen, warum Codex dafür einen gemeinsamen Prozess und Antigravity einen Wechsel braucht, wie die Sperrliste per Hook greift und wie man es ohne Handy testet."
+tags: ["sessions","agenten","telefon","sidecar","codex","stolperfalle"]
+updated: "2026-12-23T20:20:42.170Z"
 ---
 
-Stand 2026-12-23. Nur gelesen, nichts eingeschaltet und nichts umgesetzt.
+Umgesetzt am 2026-12-23 auf Wunsch des Besitzers. Schalter ist die vorhandene Remote-Steuerung (global), `RemoteBridge` verbindet jede laufende Session, `AgentSession.setRemoteControl` meldet den Stand als `bridge_state` wie Claude Code.
 
-# Codex 0.180.0
-- `codex remote-control start|stop|pair` (als experimentell markiert) und im Protokoll von `codex app-server`: `remoteControl/enable` (`ephemeral`), `disable`, `status/read`, `pairing/start` (liefert `pairingCode`, mit `manualCode` auch einen Code zum Abtippen, und `expiresAt`), `pairing/status`, `client/list`, `client/revoke`, Ereignis `remoteControl/status/changed`. `status/read` antwortet auch über FORGEs Weg (stdio, `experimentalApi: true`).
-- Gegenstelle ist die ChatGPT-App (iOS, Android): Nachrichten schicken, lenken, Befehle freigeben, Diffs ansehen.
-- Die Doku von OpenAI beschreibt die Einrichtung nur über die ChatGPT-Desktop-App (macOS, Windows) und sagt, aus der CLI gehe sie nicht. Die Methoden oben stehen dort nicht. Risiko: kann sich jederzeit ändern.
-- Der Zugang gilt für den **ganzen Rechner** (`installationId`, `serverName` = Rechnername), nicht je Session. FORGE startet heute je Session einen eigenen `app-server`: Mehrere Prozesse mit derselben Kennung würden sich vermutlich gegenseitig verdrängen. Nötig wäre ein gemeinsamer `app-server` für alle Codex-Sessions.
+# Codex (`agents/codex-hub.ts`)
+- `remoteControl/enable { ephemeral: true }` am `codex app-server`. ChatGPT sieht den ganzen Computer als einen Ort: Alle Sessions ziehen deshalb in einen gemeinsamen Prozess, der `CodexDriver` spricht dann über einen Port des Hubs.
+- Nach dem Ausschalten bleiben sie dort, bis die letzte zu ist: Ein Gespräch hat einen „active writer“, ein anderer Prozess bekäme es nicht.
+- FORGE sieht Nachrichten vom Handy als `userMessage` ohne eigene `clientId`. Freigaben gehen an beide Seiten, `serverRequest/resolved` schließt die Karte. Verstellt das Handy Rechte (`thread/settings/updated`), setzt FORGE sie zurück.
+- **ChatGPT verlangt Zwei-Faktor-Anmeldung** (HTTP 403 „Multi-factor authentication required“). Der Grund steht nur im Log, deshalb `RUST_LOG`. Koppeln über `remote.pair` (`remoteControl/pairing/start { manualCode: true }`).
+- OpenAI nennt es experimentell und dokumentiert nur den Weg über die Desktop-App.
 
-# Antigravity 1.6.3
-- `agy --remote-control` oder `/remote-control` in einer Terminal-Session (gilt für diesen Prozess) und `agy remote-control start` (Dienst für den ganzen Rechner, geplante Aufgabe unter Windows). Gegenstelle: Antigravity-App (Android 14+, iOS 26+) und Web-Dashboard mit demselben Google-Konto. `pair` nur für Business.
-- FORGE führt Sessions über `agy acp`. Dafür nennt weder die Hilfe noch die Doku eine Fernsteuerung. Ob solche Gespräche im Dienst auftauchen, ist offen.
+# Antigravity (`agents/agy-remote.ts`)
+- `agy acp` hat keinen Schalter. Im Leerlauf wird die Session geparkt: ACP-Prozess beendet, `agy --remote-control --conversation <id>` mit `stdin: ignore` gestartet (mit offener Pipe hängt es ohne Ausgabe). Die nächste Nachricht aus FORGE beendet das und setzt über ACP fort.
+- `--add-dir <Datenordner>/remote/antigravity/<id>`: `.agents/hooks.json`, `mcp_config.json` und `rules/` werden daraus gelesen, ohne etwas im Projekt oder in der Nutzer-Konfiguration zu ändern.
+- Verbunden ist es, wenn im Log „Connection status: Connected“ steht. Antworten kommen aus `CONVERSATIONS.antigravity.history` nach dem Stop-Hook.
+- **Bewusst nicht benutzt:** die lokale RPC-Schnittstelle des Programms mit dem Token aus `~/.gemini/antigravity-cli/daemon/*.json`. Undokumentiert, und FORGE liest keine Zugangsdaten.
 
-# Reihenfolge, falls umgesetzt
-1. Codex: Probe mit einem gemeinsamen `app-server`, `remoteControl/enable` mit `ephemeral`, einem echten Handy. Klären: Tauchen von FORGE gestartete Gespräche auf, kommen Nachrichten vom Handy als Ereignisse bei FORGE an, wer beantwortet Freigaben (die Sperrliste muss weiter greifen)?
-2. Erst danach Oberfläche: `hasRemoteControl()` in `packages/protocol/src/providers.ts`, `RemoteBridge`, Telefon.
-3. Antigravity erst, wenn ACP es kann.
-Einschalten öffnet den Rechner für Fernzugriff: nur mit Zustimmung des Besitzers testen.
+# Sperrliste (`agents/remote-guard.ts`)
+- Hook vor jedem Aufruf in beiden Programmen, gemessen: greift bei Codex auch mit `approvalPolicy: never`. Schlägt ein Hook fehl, lassen beide den Aufruf durch, deshalb lehnt das Skript im Zweifel selbst ab.
+- Codex führt Hooks unter Windows in PowerShell aus: Der Befehl braucht `& "…"`. Antigravity nimmt ihn ohne.
+- Codex vertraut einem Hook aus `-c hooks.PreToolUse` erst mit `-c hooks.state={"<key>"={trusted_hash="…"}}`; den Hash liefert `hooks/list`. So bleibt `config.toml` unberührt.
+- `guard.json` (Adresse, Token) liegt je Datenordner: Zwei Sidecars auf demselben Ordner überschreiben sich.
+
+# Testen
+- `test/remote-agents.test.ts` ohne Konto.
+- Echt ohne Handy: bei Codex auf derselben Verbindung ein `turn/start` senden, das der Treiber nicht kennt. Bei Antigravity eine zweite `agy acp`-Verbindung mit `--add-dir` auf den Ordner der geparkten Session. Beides so am 2026-12-23 bestanden.
+- Noch nicht geprüft: ein echtes Handy (Codex wartet auf die Zwei-Faktor-Anmeldung des Besitzers).
+- Beim Aufräumen nie `taskkill /IM agy.exe`: Das beendet auch fremde Sessions.

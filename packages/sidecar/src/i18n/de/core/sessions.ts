@@ -90,7 +90,7 @@ export const sessions = {
   notRestartedAfterProfile: (error: string) => `Session nach dem Profilwechsel nicht neu gestartet: ${error}`,
 
   // remote-bridge.ts
-  answeredInApp: "In der Claude-App beantwortet oder abgebrochen",
+  answeredInApp: "Auf dem Handy beantwortet oder abgebrochen",
   aborted: "Abgebrochen",
   image: (n: number) => `Bild ${n}`,
 

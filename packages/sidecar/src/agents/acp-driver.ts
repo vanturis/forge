@@ -12,7 +12,7 @@ const list = (v: unknown): Json[] => (Array.isArray(v) ? v : []).map(obj);
 const plainPath = (p: string) => p.replace(/^\/(?=[A-Za-z]:[\\/])/, "");
 
 /** agy puts this before what the command printed; the card shows the exit code by its color */
-const OUTPUT_FRAME = /^Command exited with code -?\d+\.\s*(?:Command output:\r?\n)?/;
+export const OUTPUT_FRAME = /^Command exited with code -?\d+\.\s*(?:Command output:\r?\n)?/;
 
 /** agy looks up how an MCP tool is called in files of its own first; that is no step of the work */
 const TOOL_LOOKUP = /[\\/]antigravity-cli[\\/]mcp[\\/]/;

@@ -1,4 +1,4 @@
-import { hasRemoteControl, type RemoteSession, type RemoteState, type ServerEvent, type SessionEventBody } from "@forge/protocol";
+import { type RemoteSession, type RemoteState, type ServerEvent, type SessionEventBody } from "@forge/protocol";
 import type { ClaudeRuntime } from "../claude/runtime.js";
 import type { Db } from "../persistence/db.js";
 import type { ProjectManager } from "../projects/project-manager.js";
@@ -26,7 +26,7 @@ const NAME_MAX = 110;
 
 /**
  * Remote Control (Claude app / claude.ai): while switched on, every FORGE session with a running CLI
- * process of Claude Code (all projects, the same set as the session tabs) is its own entry in the Claude app.
+ * process (all projects, the same set as the session tabs) is its own entry in the Claude app.
  * Sessions that start or resume later are connected automatically; FORGE never opens a session for it.
  * The wire messages used here (bridge_state, command_lifecycle, replayed user messages) are not typed
  * in the SDK, so every field is checked before use and unknown shapes are ignored.
@@ -50,9 +50,9 @@ export class RemoteBridge {
     return { enabled: this.enabled(), sessions: [...(this.sessions?.values() ?? [])] };
   }
 
-  /** Running sessions the Claude app can show; those of other providers are none. */
+  /** Running sessions: Claude Code's show in the Claude app, Codex's in ChatGPT, Antigravity's in its own. */
   candidates(): string[] {
-    return this.host.liveIds().filter((id) => hasRemoteControl(this.db.getSession(id)?.agent));
+    return this.host.liveIds();
   }
 
   private emitState() {
@@ -97,11 +97,11 @@ export class RemoteBridge {
     const map = this.sessions;
     const live = this.host.live(sessionId);
     const rec = this.db.getSession(sessionId);
-    if (!map || !live || !rec || !hasRemoteControl(rec.agent)) return;
+    if (!map || !live || !rec) return;
     const project = this.projects.get(rec.projectId);
     const title = rec.title ?? "";
     const name = this.uniqueName(sessionId, remoteName(project.name, title));
-    map.set(sessionId, { sessionId, projectId: rec.projectId, projectName: project.name, title, name, url: null, state: "connecting", message: null });
+    map.set(sessionId, { sessionId, ...(rec.agent ? { agent: rec.agent } : {}), projectId: rec.projectId, projectName: project.name, title, name, url: null, state: "connecting", message: null });
     this.emitState();
     try {
       const url = await live.rt.setRemoteControl(true, name);

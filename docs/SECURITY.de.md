@@ -104,6 +104,12 @@ E-Mail-Adresse oder Org-Daten der Claude-Anmeldung.
   das Programm muss dafür also nicht fragen.
 - **Hooks von Codex** laufen erst, wenn ihrem genauen Wortlaut vertraut wird. Dieses Vertrauen hinterlegt FORGE, wenn du Hooks in
   FORGE speicherst. Wurde eine Datei anderswo geändert, zeigen die Erweiterungen das und warten auf deine Bestätigung.
+- **Die Remote-Steuerung von Codex und Antigravity** öffnet diesen Computer für Aufträge aus der ChatGPT- und der Antigravity-App, für
+  jeden, der dort mit deinem Konto angemeldet ist. Solange sie an ist, steht ein Hook von FORGE vor jedem Aufruf und wendet die
+  Sperrliste an, auch wenn das Handy volle Rechte verlangt; ist FORGE nicht erreichbar, wird der Aufruf abgelehnt. Startet der Hook
+  selbst nicht, lassen beide Programme den Aufruf durch. ChatGPT sieht alle Codex-Gespräche des Computers und kann neue beginnen; für
+  sie gilt die Sperrliste, Profil und Tags eines Projekts gelten nur für Sessions von FORGE. Antigravity fragt auf dem Handy, nach den
+  Rechten der Session. Adresse und Token des Hooks liegen im Datenordner von FORGE.
 - **Projektregeln:** Codex und Antigravity bekommen die `CLAUDE.md` des Projekts, wenn es keine `AGENTS.md` gibt.
 - **Bei Arbeit, die eine Session weitergibt, wirkt die Sperrliste von FORGE nicht im anderen Programm.** Was Antigravity und Codex tun, begrenzt deren
   eigener Schutz, den FORGE für jeden Lauf setzt: Antigravity über Verbotsregeln (`write_file`, `command`, `mcp`,

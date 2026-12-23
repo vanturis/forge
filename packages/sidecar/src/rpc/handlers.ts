@@ -200,6 +200,7 @@ export function createHandlers(s: Services): Handlers {
     "remote.state": () => s.sessions.remoteState(),
     "remote.start": () => s.sessions.remoteStart(),
     "remote.stop": () => s.sessions.remoteStop(),
+    "remote.pair": () => s.sessions.remotePair(),
 
     "github.account": () => s.github.account(),
     "github.loginState": () => s.github.loginState(),

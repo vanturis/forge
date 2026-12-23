@@ -29,8 +29,8 @@ export type ProviderModel = z.infer<typeof ProviderModel>;
 /** Takes a message into a running turn. Antigravity 1.6.3 has no way for it: FORGE refuses the message until the turn is over. */
 export const takesMessagesWhileWorking = (agent: AgentId | null | undefined): boolean => agent !== "antigravity";
 export const hasFastMode = (agent: AgentId | null | undefined): boolean => agent !== "antigravity";
-/** Remote Control in the Claude app: only Claude Code connects to it. */
-export const hasRemoteControl = (agent: AgentId | null | undefined): boolean => providerOf(agent) === null;
+/** The app in which Remote Control shows a session. */
+export const REMOTE_APPS: Record<AgentId, string> = { claude: "Claude", codex: "ChatGPT", antigravity: "Antigravity" };
 
 /** A level in the words of the vendor. Letters only: it ends up in the program's configuration. */
 const EffortName = z.string().regex(/^[a-z]{1,30}$/);

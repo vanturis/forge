@@ -12,7 +12,8 @@ export interface JsonRpcOptions {
   env: Record<string, string>;
   onNotify(method: string, params: Json): void;
   /** a request of the program; what it returns is the answer, a throw an error */
-  onRequest(method: string, params: Json): Promise<unknown>;
+  onRequest(method: string, params: Json, id?: unknown): Promise<unknown>;
+  onStderr?(text: string): void;
   /** the process is gone; stderr is its last output */
   onExit(code: number | null, stderr: string): void;
 }
@@ -40,7 +41,10 @@ export class JsonRpc {
       if (buffer.length > MAX_LINE) buffer = "";
       for (const l of lines) this.line(l);
     });
-    child.stderr.on("data", (d: Buffer) => (this.stderr = (this.stderr + d.toString("utf8")).slice(-STDERR_TAIL)));
+    child.stderr.on("data", (d: Buffer) => {
+      this.stderr = (this.stderr + d.toString("utf8")).slice(-STDERR_TAIL);
+      o.onStderr?.(d.toString("utf8"));
+    });
     for (const s of [child.stdin, child.stdout, child.stderr]) s.on("error", () => {});
     child.on("error", (e) => {
       this.stderr ||= e.message;
@@ -71,7 +75,7 @@ export class JsonRpc {
     if (typeof m.method === "string") {
       if (m.id === undefined) return this.o.onNotify(m.method, params);
       const { id, method } = m as { id: unknown; method: string };
-      void this.o.onRequest(method, params).then(
+      void this.o.onRequest(method, params, id).then(
         (result) => this.write({ id, result: result ?? null }),
         (e: unknown) => this.write({ id, error: { code: -32601, message: e instanceof Error ? e.message : String(e) } }),
       );
