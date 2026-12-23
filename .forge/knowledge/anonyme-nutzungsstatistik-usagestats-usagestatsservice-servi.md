@@ -1,41 +1,45 @@
 ---
-title: "Anonyme Nutzungsstatistik und Token-Erfassung (usageStats, modelUsage, stats_counters, services/stats)"
-summary: "Wie FORGE Tokens erfasst (modelUsage statt usage), welche Summen und Zähler (ab Stichtag 17.10.2026, inkl. toolCalls, commits, phoneMs) anonym an den Statistik-Dienst gehen und wo sie gezählt werden; nötig vor Änderungen an Token-Zählung, Zählern oder dem Dienst."
+title: "Anonyme Nutzungsstatistik und Token-Erfassung (usageStats, modelUsage, claude_usage.agent, services/stats)"
+summary: "Wie FORGE Tokens aller Anbieter erfasst (claude_usage mit Spalte agent), welche Summen ab Stichtag 17.10.2026 anonym an den Statistik-Dienst gehen und welche Stellen ein neuer Zähler braucht; nötig vor Änderungen an Token-Zählung, Zählern oder dem Dienst."
 tags: ["sidecar","tokens","sdk","stolperfalle","einstellungen","telefon","stats"]
-updated: "2026-11-15T08:20:46.511Z"
+updated: "2026-12-23T19:42:55.874Z"
 ---
 
-## Token-Erfassung: modelUsage, nicht usage (Stolperfalle, behoben 2026-10-18)
-- Im Ergebnis der Agent SDK ist `usage` **nur die Hauptschleife** (ohne Task-Subagenten, Nebenläufe, Komprimierung). Vollständig ist `modelUsage` (pro Modell, inkl. `costUSD`). Vorher zählte FORGE nur `usage`: Subagenten-Tokens fehlten in Tagesbericht, Nutzungsanzeige und Statistik. Alte `claude_usage`-Zeilen bleiben so (nicht nachrechenbar, die alten `turn.result`-Ereignisse haben kein `models`).
-- `modelUsage` ist **kumulativ über die Durchläufe eines Claude-Prozesses**. `normalize.ts` legt es als `turn.result.models` ins Ereignis; `Db.appendEvent` bildet die Differenz zum letzten `turn.result` derselben Session mit Tokens (`lastModelTotals`, überspringt abgestürzte Läufe mit Nullen) über `modelDelta`: sinkt der Stand eines Modells (neuer Prozess ohne gespeicherte Summen, `/clear`), zählt der neue Wert ganz. Fortgesetzte Sessions bringen ihre gespeicherten Summen mit, die Differenz stimmt dann.
-- `claude_usage` hat dafür `models` (JSON je Modell, Delta des Durchlaufs) und `cost_usd`. Einmal-Aufrufe (`recordClaudeUsage`, Titel, Commit-Nachrichten, Telefon) nehmen `modelUsage` direkt, dort ist es die Summe der Abfrage.
-- Modell-IDs mit `[1m]` (1M-Kontext, z. B. `claude-opus-5-5[1m]`) kommen so aus dem SDK, wenn ein Nutzer das 1M-Modell gewählt hat. Die App schickt sie roh, die Statistikseite fasst sie zusammen.
-- Tests: `packages/sidecar/test/usage-stats.test.ts` (Subagent-Modell, Absturz, neuer Prozess, Kosten, Stichtag, Modell-Filter, `readPlan`, Zähler `toolCalls`/`commits`/`phoneMs`).
+## Tabelle claude_usage zählt alle Anbieter (seit 2026-12-23)
+- Der Name stammt aus der Zeit, als nur Claude Sessions führte. Spalte `agent` (`claude`, `codex`, `antigravity`). Eine Migration hat die alten Durchläufe von Codex und Antigravity aus den Ereignissen nachgetragen.
+- Alles, was mit dem **Claude-Abo** rechnet (`claudeCallsSince`, Anteil am Limit, Prognose), muss auf `agent = 'claude'` filtern.
+- Andere Programme melden den Durchlauf, nicht das Modell: Gezählt wird das Modell der Session, sonst der Name des Anbieters.
+- Weitergegebene Aufträge (`ProviderRuns.record`, Zweck `job`) und kurze Texte anderer Anbieter (`SmallTasks`) landen über `agentTokens()` in derselben Tabelle. Codex zählt Cache-Tokens in `input_tokens` mit, `runUsage(…, cachedInside)` zieht sie ab.
+- Kosten gibt es nur für Claude. Mittelwerte je Durchlauf deshalb durch die Durchläufe von Claude teilen (`claudeTurns - codexTurns - antigravityTurns`).
 
-## Statistik (Entscheidungen 2026-10-17/18, vom Besitzer)
-- Eigener Dienst unter `https://forge-stats.vanturis.de` (`USAGE_STATS_URL` in `packages/protocol/src/support.ts`), Code in `services/stats` (Next.js + Postgres per docker-compose, nicht im pnpm-Workspace, von ESLint und release.yml ausgenommen). Vor Coolify steht ein HAProxy, der TLS beendet: Domain in Coolify mit `http://…:3000`, Client-IP über `CLIENT_IP_HEADER`. Der Dienst wird nicht automatisch deployt: nach Änderungen in Coolify neu deployen.
-- **Stichtag**: gezählt wird ab `USAGE_STATS_SINCE` = 2026-10-17T00:00Z (Veröffentlichung mit v0.1.81) in `persistence/db.ts`. Alles davor war Entwicklung/Test. `usageTotals(since)` filtert `claude_usage.ts`, `phone_calls.started_at`, `agent_log` (`COALESCE(started_at, ts)`, merged über `ts`) und Worktree-Projekte über `created_at`; eine Migration setzt `stats_counters.projectsCreated` auf die Hauptprojekte seit dem Stichtag. Installationen mit älterer App melden noch den Stand seit Installation; nach dem Update sinken ihre Zähler einmal (der Dienst wertet den Rückgang als 0 Zuwachs).
-- Zustimmung: einmal fragen (`UsageStatsPrompt`), ohne Antwort an (`usageStats` Standard true), auch nach Updates. `usageStatsAsked` merkt die Antwort.
-- Senden **alle 5 Minuten**; der Dienst nimmt höchstens eine Meldung je Installation alle 4 Minuten an. Beide Werte zusammen ändern.
-- Gesamtzahlen öffentlich auf der Startseite des Dienstes (im Stil der App, mit Diagrammen, Impressum von Vanturis). Das README-Badge „Downloads“ zählt nur Installer über `GET /api/v1/downloads` des Dienstes.
+## Claude: modelUsage, nicht usage (Stolperfalle, behoben 2026-10-18)
+- Im Ergebnis der Agent SDK ist `usage` nur die Hauptschleife. Vollständig ist `modelUsage` (pro Modell, inkl. `costUSD`, auch Subagenten).
+- `modelUsage` ist kumulativ über die Durchläufe eines Claude-Prozesses. `Db.appendEvent` bildet die Differenz zum letzten `turn.result` derselben Session (`lastModelTotals`, überspringt abgestürzte Läufe mit Nullen) über `modelDelta`; sinkt ein Stand, gelten die eigenen Felder des Durchlaufs.
+- Einmal-Aufrufe (`recordClaudeUsage`: Titel, Commit-Nachrichten, Telefon) nehmen `modelUsage` direkt.
+- Modell-IDs mit `[1m]` schickt die App roh, die Statistikseite fasst sie zusammen (`modelLabel` in `services/stats/src/lib/models.ts`, dort auch die Namen von GPT und Gemini).
+
+## Entscheidungen des Besitzers
+- Eigener Dienst in `services/stats` (`USAGE_STATS_URL` in `packages/protocol/src/support.ts`). Nicht automatisch deployt.
+- **Stichtag** `USAGE_STATS_SINCE` = 2026-10-17T00:00Z in `persistence/db.ts`; `usageTotals(since)` filtert alles danach.
+- Zustimmung: einmal fragen (`UsageStatsPrompt`), ohne Antwort an. Er will alles Sinnvolle sehen, aber nichts, was Nutzer ausspäht.
+- Codex und Antigravity zählen mit (2026-12-23). Abos anderer Anbieter werden nicht gesendet, `plan` ist nur das Claude-Abo.
+- Senden alle 5 Minuten, der Dienst nimmt höchstens eine Meldung je Installation alle 4 Minuten an. Beide Werte zusammen ändern.
 
 ## Client (`packages/sidecar/src/stats/usage-stats.ts`)
-- Nur in der installierten App (`FORGE_RUNTIME_DIR`). Tick jede Minute, Versand wenn der letzte mindestens 5 Minuten her ist: `POST /api/v1/report` mit kumulativen `counters` (alles aus `UsageTotals` außer `models`, neue Felder gehen also automatisch mit), `models` ({ Modell-ID: { tokens, costUsdCents } }) und `plan`. Aus und schon gesendet: einmal `DELETE`. 429 gilt als gesendet.
-- `models`: nur IDs, die das Muster des Dienstes erfüllen (`MODEL_ID`), die 20 mit den meisten Tokens. Grund: eine ungültige ID (z. B. `<synthetic>`) ließe den Dienst die ganze Meldung mit 400 ablehnen, und zwar bei jedem Versuch. Kosten je Modell werden erst am Ende auf Cent gerundet.
-- `plan` (seit 2026-10-18) kommt aus `readPlan()` in `claude/diagnostics.ts`: `oauthAccount.organizationType` (`claude_max` → `max`) plus Tier aus `userRateLimitTier ?? organizationRateLimitTier` über `planName` (`default_claude_max_20x` → `ultra`, `default_claude_max_5x` → `max`), null ohne claude.ai-Anmeldung. Ältere App-Versionen senden `max_20x` und `max_5x`, der Dienst zählt sie beim Lesen um (`CURRENT_PLAN` in `services/stats/src/lib/db.ts`). Bewusst aus `.claude.json` statt `claude auth status`: kein Prozess alle 5 Minuten, keine E-Mail/Org-Namen.
-- Installations-ID in `<dataDir>/usage-stats.json`, bewusst nicht in den Einstellungen (Backup und Sync würden sie auf andere PCs kopieren).
-- `Db.usageTotals()`: Tokens, Durchläufe, Arbeitszeit, Sessions aus `claude_usage`; `userTurns` = Session-Durchläufe ohne `purpose`; `costUsdCents` und `models` nur aus Zeilen mit `modelUsage`; Projekte aus `stats_counters.projectsCreated` (nicht für Worktrees und Backup-Restore); gestartete Agenten = `agent_log` ∪ vorhandene Worktree-Projekte (laufende zählen mit), zusammengeführte aus `agent_log`. Alles ab Stichtag.
-- Prüfen mit echten Daten: Kopie von `%APPDATA%\forge\forge.db` plus `-wal` in einen Temp-Ordner, `new Db(kopie).usageTotals()` in einer temporären Vitest-Datei; Ausgabe in eine Datei schreiben (console.log erscheint im Vitest-Lauf nicht).
+- Nur in der installierten App (`FORGE_RUNTIME_DIR`). `POST /api/v1/report` mit kumulativen `counters` (alles aus `UsageTotals` außer `models`, neue Felder gehen automatisch mit), `models`, `plan`, `language`. Aus und schon gesendet: einmal `DELETE`. 429 gilt als gesendet.
+- `models`: nur IDs, die `MODEL_ID` erfüllen, die 20 mit den meisten Tokens. Eine ungültige ID ließe den Dienst die ganze Meldung mit 400 ablehnen.
+- `plan` kommt aus `readPlan()` in `claude/diagnostics.ts` (aus `.claude.json`, kein Prozess, keine E-Mail).
+- Installations-ID in `<dataDir>/usage-stats.json`, bewusst nicht in den Einstellungen (Backup und Sync würden sie kopieren).
+- Prüfen mit echten Daten: Kopie von `%APPDATA%\forge\forge.db` plus `-wal` in einen Temp-Ordner, `new Db(kopie).usageTotals()` in einer temporären Vitest-Datei.
 
-## Zähler toolCalls, commits, phoneMs (seit 2026-11-15)
-- `stats_counters` (key, value) hält, was keine andere Tabelle überlebt. Erhöhen über `Db.countStat("toolCalls" | "commits")` (intern `bumpCounter`). Diese Zähler haben keinen Stichtag-Filter und kein Nachtragen: sie zählen ab der Version, die sie eingeführt hat.
-- `toolCalls`: in `SessionStream.handle` (`sessions/stream.ts`) bei jedem `tool.use` des Live-Streams, auch von Subagenten (`parentToolUseId`). **Bewusst nicht in `Db.appendEvent`**: `importHistory` (Session, die außerhalb von FORGE begann) und `importEvents` (Kopien, Crew) schreiben auch `tool.use`-Ereignisse, die nicht FORGEs Arbeit sind.
-- `commits`: Hook `GitEngine.onCommit`, in `app.ts` auf `db.countStat("commits")` gesetzt. Feuert nach jedem gelungenen `GitEngine.commit()`. Damit zählen alle Aufrufer ohne eigenen Code: Auto-Commit (`turn-automation.ts`), RPC `git.commit` (Git-Ansicht, Commit-Dialog), Telefon (`phone-service.ts`), „Beim Schließen alles pushen“ (`push-all.ts`) und der Commit der Restdateien eines Agenten vor dem Zusammenführen (`agent-finish.ts`, `remainingCommit`). Nicht gezählt: Merge-Commits (`concludeMerge`, `mergeCommit` laufen über `git.exec`), `initialCommit` (leerer erster Commit) und alles, was Claude über Bash committet.
-- `phoneMs`: Summe aus `phone_calls` (`ended_at - started_at` über `julianday`), nur `result = 'answered'`, mit Stichtag-Filter auf `started_at` wie `phoneCalls`. Ein Anruf wird erst beim Ende gespeichert (`finishRecord`), laufende zählen also in keiner der beiden Zahlen. Verpasste und abgelehnte Anrufe zählen in `phoneCalls`, aber nicht in `phoneMs` (dort wäre es nur Klingelzeit). `phone_calls` wird nirgends gelöscht.
-- Obergrenzen im Dienst: `toolCalls` 1e9, `commits` 1e7, `phoneMs` 1e11. Ein alter Dienst ignoriert unbekannte Schlüssel.
+## Zähler ohne eigene Tabelle (`stats_counters`, seit 2026-11-15)
+- `Db.countStat("toolCalls" | "commits")`, ohne Stichtag und Nachtragen.
+- `toolCalls` zählt `SessionStream.handle` bei jedem `tool.use` des Live-Streams, für jeden Anbieter. Bewusst nicht in `appendEvent`: `importHistory` schreibt auch Ereignisse, die nicht FORGEs Arbeit sind.
+- `commits`: Hook `GitEngine.onCommit`, nach jedem gelungenen `GitEngine.commit()`. Nicht gezählt: Merge-Commits, `initialCommit` und was die KI selbst committet.
+- `phoneMs`: Summe angenommener Anrufe aus `phone_calls`.
 
 ## Neuer Zähler oder neues Feld (Checkliste)
-`UsageTotals` + `usageTotals()` (mit Stichtag-Filter oder über `stats_counters`) bzw. Dep in `UsageStatsDeps`; im Dienst Schema in `report.ts`, Obergrenzen, Spalte, Seite; Texte: `setup.usageStats.sent` und `views.usageStatsText` unter `apps/desktop/src/i18n/{de,en}/` (Hinweis-Dialog `UsageStatsPrompt`, Datenschutz in `SettingsView`), `README.md`, `README.de.md`, `docs/SECURITY.md`, `docs/SECURITY.de.md`, `services/stats/README.md` und „Was erfasst wird“ auf der Seite. Die Telefon-Beschreibung (`phone-tools.ts`, `usage_stats`) nennt nur Beispiele und der Tagesbericht-Knopf „FORGE gesamt“ ist nur ein Link auf die Statistikseite: beide brauchen keine Änderung.
+`UsageTotals` und `usageTotals()`; im Dienst `COUNTER_KEYS` und `COUNTER_LIMITS` in `report.ts`, Seite `charts.tsx`, Texte in `messages.ts`; Datenschutztexte: `setup.usageStats.sent` und `views…usageStatsText` unter `apps/desktop/src/i18n/{de,en}/`, `README.md`, `README.de.md`, `docs/SECURITY.md`, `docs/SECURITY.de.md`, `services/stats/README*.md` und „Was erfasst wird“ auf der Seite. Ein alter Dienst ignoriert unbekannte Schlüssel.
 
-## Überall angebunden
-Einstellungen > Über FORGE > Datenschutz, Befehlspalette, Tagesbericht (Knopf „FORGE gesamt“), Telefon `forge_settings usage_stats`, Unterstützen-Dialog hinter dem roten Herz neben der Suche.
+## Tests
+`packages/sidecar/test/usage-stats.test.ts` (auch Migration und andere Anbieter), `services/stats/src/lib/*.test.ts`.
