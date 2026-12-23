@@ -34,6 +34,7 @@ export function agentCapabilities(id: ProviderId): Capability[] {
     ...rows.map(([key, state, note]): Capability => ({ key, label: labels[key].label, state, note })),
     { key: "slashCommands", label: labels.slashCommands, state: "supported", note: via("skills/list, /review, /compact", "available_commands_update") },
     { key: "forgeTools", label: m.forgeTools, state: "supported", note: m.forgeToolsNote },
+    { key: "background", label: m.background, state: codex ? "supported" : "unavailable", note: codex ? "thread/backgroundTerminals" : m.noBackground },
     { key: "fastMode", label: "Fast Mode", state: codex ? "supported" : "unavailable", note: codex ? "serviceTier" : m.noFast },
     { key: "remote", label: labels.remote.label, state: codex ? "partial" : "supported", note: codex ? m.remoteCodex : m.remoteAgy },
   ];

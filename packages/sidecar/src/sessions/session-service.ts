@@ -163,7 +163,10 @@ export class SessionService {
         this.messageSeen("remote");
       },
     });
-    this.titles = new TitleRefresh(core, runtime, this.assist, this.remote, now);
+    this.titles = new TitleRefresh(core, runtime, this.assist, this.remote, now, (rec, title) => {
+      const provider = providerOf(rec.agent);
+      return provider && rec.claudeSessionId ? this.lifecycle.agents?.renameConversation(provider, rec.claudeSessionId, rec.cwd, title) : undefined;
+    });
     this.turns = new TurnDispatch(core, this.automation, this.remote, {
       resume: (id, text, attachments, source, task) => this.lifecycle.resume(id, text, attachments, source, task),
       userMessage: (id, text, source) => {
@@ -672,9 +675,10 @@ export class SessionService {
       this.lifecycle.close(sessionId, tr().core.sessions.archivedDetail);
     }
     this.core.publish(this.db.updateSession(sessionId, { archived }));
-    if (rec.claudeSessionId && !rec.agent) {
-      // Claude Code's mark is an extra: without it the session is archived in FORGE all the same.
-      await this.runtime.archiveTranscript(rec.claudeSessionId, archived, rec.cwd).catch(() => {});
+    if (rec.claudeSessionId) {
+      // The program's own mark is an extra: without it the session is archived in FORGE all the same.
+      const provider = providerOf(rec.agent);
+      await (provider ? this.lifecycle.agents?.archiveConversation(provider, rec.claudeSessionId, rec.cwd, archived) : this.runtime.archiveTranscript(rec.claudeSessionId, archived, rec.cwd))?.catch(() => {});
     }
     return this.get(sessionId);
   }

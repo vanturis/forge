@@ -83,6 +83,9 @@ interface Conversations {
   /** a copy, up to the message (null: all of it); throws CannotGoBack */
   fork(p: ProgramAccess, id: string, before: string | null): Promise<string>;
   delete(p: ProgramAccess, id: string): Promise<void>;
+  /** hides it in the program's own list, or shows it again; missing where the program has no such mark */
+  archive?(p: ProgramAccess, id: string, archived: boolean): Promise<void>;
+  rename?(p: ProgramAccess, id: string, title: string): Promise<void>;
   commands(p: ProgramAccess): Promise<SlashCommand[]>;
   /** the program's conversations of this folder, newest first; FORGE's own are among them */
   list(p: ProgramAccess): Promise<ExternalSession[]>;
@@ -113,6 +116,16 @@ const codex: Conversations = {
         await rpc.call("thread/archive", { threadId: id }, TIMEOUT_MS).catch(() => {});
         throw e;
       }
+    }),
+  archive: (p, id, archived) =>
+    withServer(p, ["app-server"], () => {}, async (rpc) => {
+      await greetCodex(rpc);
+      await whenFree(() => rpc.call(archived ? "thread/archive" : "thread/unarchive", { threadId: id }, TIMEOUT_MS));
+    }),
+  rename: (p, id, name) =>
+    withServer(p, ["app-server"], () => {}, async (rpc) => {
+      await greetCodex(rpc);
+      await whenFree(() => rpc.call("thread/name/set", { threadId: id, name }, TIMEOUT_MS));
     }),
   commands: (p) =>
     withServer(p, ["app-server"], () => {}, async (rpc) => {

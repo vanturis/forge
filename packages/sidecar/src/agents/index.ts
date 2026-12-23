@@ -127,6 +127,15 @@ export class AgentRuntime {
     await CONVERSATIONS[agent].delete(await this.access(agent, cwd), id);
   }
 
+  /** The mark in the program's own list, where it has one. */
+  async archiveConversation(agent: ProviderId, id: string, cwd: string, archived: boolean) {
+    if (CONVERSATIONS[agent].archive) await CONVERSATIONS[agent].archive(await this.access(agent, cwd), id, archived);
+  }
+
+  async renameConversation(agent: ProviderId, id: string, cwd: string, title: string) {
+    if (CONVERSATIONS[agent].rename) await CONVERSATIONS[agent].rename(await this.access(agent, cwd), id, title);
+  }
+
   async history(agent: ProviderId, id: string, cwd: string): Promise<SessionEventBody[]> {
     return CONVERSATIONS[agent].history(await this.access(agent, cwd), id);
   }

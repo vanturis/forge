@@ -26,6 +26,7 @@ describe("sessions another provider leads", () => {
   let tmp: ReturnType<typeof tempDir>;
   let log: string;
   let events: SessionEventBody[];
+  let raw: Array<Record<string, unknown>>;
   let asked: ApprovalRequest[];
   let decision: ApprovalDecision;
   let blocked: string | null;
@@ -39,6 +40,7 @@ describe("sessions another provider leads", () => {
     mkdirSync(tmp.dir, { recursive: true });
     log = path.join(tmp.dir, "log.jsonl");
     events = [];
+    raw = [];
     asked = [];
     decision = { behavior: "allow", scope: "once" };
     blocked = null;
@@ -68,7 +70,10 @@ describe("sessions another provider leads", () => {
       { agent, platform: "win32", home: tmp.dir, driver: drivers[agent], mcp, history: () => replay, keepImages: async (id, images) => (kept.push([id, images.length]), images.length) },
       { cwd: tmp.dir, model: null, effort: null, permissionMode: mode, resume: null, disallowedTools: [], env: process.env as Record<string, string>, claudePath: process.execPath, firstMessage: message("los"), ...opts },
       {
-        onMessage: (m) => events.push(...n.normalize(m)),
+        onMessage: (m) => {
+          raw.push(m as Record<string, unknown>);
+          events.push(...n.normalize(m));
+        },
         onApproval: async (req) => {
           asked.push(req);
           return decision;
@@ -296,6 +301,55 @@ describe("sessions another provider leads", () => {
     await until(() => results().length === 3);
     expect(JSON.stringify(sent("session/prompt")[0]!.params)).toContain("BISHER");
     expect(sent("session/new")).toHaveLength(1);
+  });
+
+  const tasks = () => events.flatMap((e) => (e.type === "background.task" ? [[e.taskId, e.state]] : []));
+  const toolResults = () => events.filter((e) => e.type === "tool.result");
+
+  it("lists a command of Codex that outlives its turn, reads its output and stops it", async () => {
+    const s = start("codex", "bypassPermissions", { firstMessage: message("DAUER") });
+    await until(() => results().length === 1);
+    expect(events.find((e) => e.type === "background.task")).toMatchObject({ taskId: "x-7", toolUseId: "x-7", description: "pnpm dev", state: "started" });
+    // The card is closed: the turn is over.
+    expect(toolResults()).toHaveLength(1);
+    expect(raw.findLast((m) => m.subtype === "background_tasks_changed")).toMatchObject({ tasks: [{ task_id: "x-7", task_type: "local_bash" }] });
+    expect(await s.taskOutput("x-7")).toEqual({ output: "bereit\n", totalBytes: 7, truncated: false });
+    await s.stopTask("x-7");
+    await until(() => tasks().length === 2);
+    expect(tasks()[1]).toEqual(["x-7", "stopped"]);
+    expect(sent("thread/backgroundTerminals/terminate")[0]!.params).toEqual({ threadId: "t-1", processId: "21869" });
+    expect(raw.findLast((m) => m.subtype === "background_tasks_changed")).toMatchObject({ tasks: [] });
+    expect(toolResults()).toHaveLength(1);
+    expect((await s.taskOutput("x-7")).output).toBe("bereit\n");
+  });
+
+  it("notices when a background command of Codex ends by itself", async () => {
+    const s = start("codex", "bypassPermissions", { firstMessage: message("DAUER") });
+    await until(() => results().length === 1);
+    s.sendMessage(message("ENDE"));
+    await until(() => results().length === 2);
+    expect(tasks()).toEqual([["x-7", "started"], ["x-7", "completed"]]);
+  });
+
+  it("does not ask Codex about background commands when none is open", async () => {
+    start("codex", "bypassPermissions");
+    await until(() => results().length === 1);
+    expect(sent("thread/backgroundTerminals/list")).toEqual([]);
+  });
+
+  it("gives Codex the title, unless the session moved to another conversation", async () => {
+    const s = start("codex");
+    await until(() => results().length === 1);
+    await s.rename("Login bauen", "t-1");
+    await s.rename("Falsch", "t-alt");
+    expect(sent("thread/name/set").map((m) => m.params)).toEqual([{ threadId: "t-1", name: "Login bauen" }]);
+  });
+
+  it("says that Antigravity gives no access to background commands", async () => {
+    const s = start("antigravity");
+    await until(() => results().length === 1);
+    await expect(s.stopTask("x")).rejects.toThrow();
+    await expect(s.rename("x", null)).resolves.toBeUndefined();
   });
 
   it("calls a skill of Codex typed with a slash, and its review", async () => {

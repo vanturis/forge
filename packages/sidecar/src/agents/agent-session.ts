@@ -9,7 +9,7 @@ import { tr } from "../i18n/index.js";
 import { ANTIGRAVITY_REMOTE_URL, type AgyRemote, type AgyRemoteOptions } from "./agy-remote.js";
 import type { CodexHub, HubStatus } from "./codex-hub.js";
 import { CannotGoBack } from "./conversations.js";
-import type { AgentDriver, DriverHost, DriverOptions, DriverPrompt, DriverQuestion, ToolRequest, TurnEnd } from "./driver.js";
+import type { AgentDriver, BackgroundCommand, DriverHost, DriverOptions, DriverPrompt, DriverQuestion, ToolRequest, TurnEnd } from "./driver.js";
 import type { ForgeMcpAccess, ForgeMcpCall, ForgeMcpResult, ForgeMcpServer } from "./forge-mcp-server.js";
 import { ASK_USER, leadTools, PRESENT_PLAN } from "./lead-tools.js";
 import { readsOnly } from "./read-only.js";
@@ -89,6 +89,8 @@ export class AgentSession implements RuntimeSession, DriverHost {
   private readonly hidden = new Set<string>();
   /** files whose content is shown as an image once the call is done */
   private readonly imageReads = new Map<string, string>();
+  /** commands that went on after their turn, by the call that started them */
+  private readonly leftRunning = new Map<string, string>();
   /** results still being written; the turn ends after them */
   private readonly writing = new Set<Promise<void>>();
   /** the user accepted the plan: the same turn goes on with doing it */
@@ -271,7 +273,8 @@ export class AgentSession implements RuntimeSession, DriverHost {
   private settle(): Promise<void> {
     return this.exclusive(async () => {
       if (this.closed || this.busy || !this.d.remote) return;
-      if (this.d.remote.hub && this.inHub() !== !!this.options.hub) await this.restart();
+      // A new process would end what runs in the background; it moves once that is over.
+      if (this.d.remote.hub && this.inHub() !== !!this.options.hub) await (this.leftRunning.size ? undefined : this.restart());
       else if (this.d.remote.agy && this.remoteOn && !this.parked && this.spoken && this.options.resume) this.park(this.options.resume);
       else if (!this.remoteOn) await this.wake();
     }).catch((e: unknown) => this.end(e instanceof Error ? e : new Error(String(e))));
@@ -485,6 +488,26 @@ export class AgentSession implements RuntimeSession, DriverHost {
       .then(result)
       .finally(() => this.writing.delete(job));
     this.writing.add(job);
+  }
+
+  background(commands: BackgroundCommand[]) {
+    for (const { id, command } of commands) {
+      this.leftRunning.set(id, command);
+      this.emit({ type: "system", subtype: "task_started", task_id: id, tool_use_id: id, description: command, task_type: "local_bash", is_backgrounded: true });
+      this.toolEnd(id, tr().core.providers.inBackground, false);
+    }
+    this.listBackground();
+  }
+
+  backgroundEnd(id: string, status: "completed" | "failed" | "stopped", durationMs: number | null) {
+    if (!this.leftRunning.delete(id)) return;
+    this.emit({ type: "system", subtype: "task_notification", task_id: id, tool_use_id: id, status, ...(durationMs !== null ? { duration_ms: durationMs } : {}) });
+    this.listBackground();
+    void this.ready.then(() => this.settle(), () => {});
+  }
+
+  private listBackground() {
+    this.emit({ type: "system", subtype: "background_tasks_changed", tasks: [...this.leftRunning].map(([task_id, description]) => ({ task_id, description, task_type: "local_bash" })) });
   }
 
   image(toolUseId: string, file: string, prompt: string) {
@@ -705,6 +728,22 @@ export class AgentSession implements RuntimeSession, DriverHost {
     await this.reloadPlugins(true);
   }
 
+  async stopTask(taskId: string) {
+    if (!this.driver.stopTask) this.unsupported();
+    await this.driver.stopTask(taskId);
+  }
+
+  async taskOutput(taskId: string) {
+    if (!this.driver.taskOutput) this.unsupported();
+    return this.driver.taskOutput(taskId);
+  }
+
+  async rename(title: string, conversationId: string | null) {
+    await this.ready;
+    if (this.parked || (conversationId && conversationId !== this.options.resume)) return;
+    await this.driver.rename?.(title);
+  }
+
   // ---------- only Claude Code has these; files go back through TurnSnapshots
 
   private unsupported(): never {
@@ -712,12 +751,6 @@ export class AgentSession implements RuntimeSession, DriverHost {
   }
   async rewindFiles() {
     return { canRewind: false, error: tr().core.providers.onlyClaude, filesChanged: [], insertions: 0, deletions: 0 };
-  }
-  async stopTask() {
-    this.unsupported();
-  }
-  async taskOutput(): Promise<never> {
-    return this.unsupported();
   }
   async toBackground() {
     return false;
@@ -735,7 +768,6 @@ export class AgentSession implements RuntimeSession, DriverHost {
     await this.settle();
     return on && this.d.remote.agy ? ANTIGRAVITY_REMOTE_URL : null;
   }
-  async rename() {}
   async initialization(): Promise<never> {
     return this.unsupported();
   }

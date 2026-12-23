@@ -3,6 +3,7 @@ import type { ClaudeAssist } from "./claude-assist.js";
 import { titleFrom } from "./live-session.js";
 import type { RemoteBridge } from "./remote-bridge.js";
 import type { SessionCore } from "./session-core.js";
+import type { SessionRecord } from "../persistence/db.js";
 import { tr } from "../i18n/index.js";
 
 /** Several messages in a row (a correction right after sending) lead to one refresh. */
@@ -82,6 +83,8 @@ export class TitleRefresh {
     private readonly assist: ClaudeAssist,
     private readonly remote: RemoteBridge,
     private readonly now: () => number = Date.now,
+    /** a stored conversation of another provider's program */
+    private readonly renameOther: ((rec: SessionRecord, title: string) => Promise<void> | undefined) | null = null,
   ) {}
 
   /** A user message reached the timeline. */
@@ -148,7 +151,9 @@ export class TitleRefresh {
     const live = this.core.live.get(id);
     if (live) {
       if (!live.closing) await live.rt.rename(remoteName ?? title, rec.claudeSessionId).catch(() => {});
-    } else if (rec.claudeSessionId && !rec.agent) {
+    } else if (rec.claudeSessionId && rec.agent) {
+      await this.renameOther?.(rec, title)?.catch(() => {});
+    } else if (rec.claudeSessionId) {
       await this.runtime.renameTranscript(rec.claudeSessionId, title, rec.cwd).catch(() => {});
     }
   }

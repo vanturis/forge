@@ -78,6 +78,7 @@ export const providers = {
   stoppedRun: (name: string) => `${name} wurde gestoppt.`,
   // sessions another provider leads (agents/agent-session.ts)
   onlyClaude: "Das geht nur in Sessions, die Claude Code führt.",
+  inBackground: "Läuft im Hintergrund weiter.",
   turnFailed: (stopped: boolean): string => (stopped ? "Gestoppt." : "Der Durchlauf ist ohne Angabe eines Grundes abgebrochen."),
   contextUsed: "Belegt",
   contextFree: "Frei",
@@ -130,6 +131,8 @@ export const providers = {
     forkReplay: "Ganz direkt, vor einer Nachricht mit dem Verlauf als Text",
     forgeTools: "FORGE-Werkzeuge",
     forgeToolsNote: "Lokaler MCP-Server, eigenes Token je Session",
+    background: "Hintergrundbefehle",
+    noBackground: "Antigravity meldet sie nicht an FORGE",
     noFast: "Bietet Antigravity nicht an",
     remoteCodex: "remoteControl/enable, in der ChatGPT-App. OpenAI nennt es experimentell",
     remoteAgy: "agy --remote-control, in der Antigravity-App und im Browser",

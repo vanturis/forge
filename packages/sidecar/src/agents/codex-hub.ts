@@ -109,7 +109,11 @@ export class CodexHub {
       notify: (method, params) => (method === "initialized" ? undefined : rpc.notify(method, params)),
       kill: () => {
         if (!this.ports.delete(port)) return;
-        for (const threadId of threads) void rpc.call("thread/unsubscribe", { threadId }, CALL_MS).catch(() => {});
+        for (const threadId of threads) {
+          // With a process of its own they would end now as well.
+          void rpc.call("thread/backgroundTerminals/clean", { threadId }, CALL_MS).catch(() => {});
+          void rpc.call("thread/unsubscribe", { threadId }, CALL_MS).catch(() => {});
+        }
         // Asked to leave first, so the next one can take the conversation over.
         setTimeout(() => this.leaveIfEmpty(), 300).unref();
       },
