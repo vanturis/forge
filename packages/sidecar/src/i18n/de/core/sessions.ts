@@ -33,6 +33,8 @@ export const sessions = {
   approvalGone: "Diese Freigabeanfrage ist nicht mehr offen.",
   questionDeclined: "Der Nutzer möchte die Rückfrage nicht beantworten.",
   planDeclined: "Der Nutzer möchte den Plan überarbeiten.",
+  planModeBlocked:
+    "Planmodus: Dieser Aufruf könnte etwas ändern und läuft erst, wenn der Nutzer den Plan angenommen hat, dann ohne Rückfrage. Plane mit lesenden Werkzeugen weiter und nimm den Schritt in den Plan auf.",
   deniedByUser: "Vom Nutzer abgelehnt",
   answerOne: "Bitte mindestens eine Frage beantworten.",
   noSessionScope: "Für dieses Profil oder dieses Tool ist keine Freigabe für die ganze Session erlaubt.",

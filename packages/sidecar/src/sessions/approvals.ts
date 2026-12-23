@@ -96,8 +96,9 @@ export class ApprovalGate {
 
   /** A prompt of the CLI: answered here where the user already decided, otherwise shown as a card. */
   fromCli(id: string, live: LiveSession, req: ApprovalRequest, signal: AbortSignal): Promise<ApprovalDecision> {
-    if (this.runsUnasked(id, req) || this.readsMentionedProject(id, live, req)) return Promise.resolve({ behavior: "allow", scope: "once" });
-    return this.request(id, live, req, signal);
+    if (this.readsMentionedProject(id, live, req)) return Promise.resolve({ behavior: "allow", scope: "once" });
+    const decided = this.withoutUser(id, live, req);
+    return decided ? Promise.resolve(decided) : this.request(id, live, req, signal);
   }
 
   /** Always asks the user, in every profile. */
@@ -160,20 +161,30 @@ export class ApprovalGate {
    * bypassPermissions still prompts for some calls: Claude Code asks before every rm or rmdir whose target
    * it cannot work out (variables, globs after a cd, bash -c). Without questions means without these too;
    * FORGE's own policy check ran before. Questions and plans are answers only the user can give.
+   * In plan mode an autonomous session is not asked either: the CLI prompts only for what may change
+   * something, and that waits for the accepted plan. Null: the user decides.
    */
-  private runsUnasked(id: string, req: ApprovalRequest): boolean {
-    if (INTERACTIVE_TOOLS.has(req.toolName) || this.core.db.getSession(id)?.permissionMode !== "bypassPermissions") return false;
-    this.logAllowed(id, req, "profile", req.reason);
-    return true;
+  private withoutUser(id: string, live: LiveSession, req: ApprovalRequest): ApprovalDecision | null {
+    if (INTERACTIVE_TOOLS.has(req.toolName)) return null;
+    const mode = this.core.db.getSession(id)?.permissionMode;
+    if (mode === "bypassPermissions") {
+      this.logUnasked(id, req, "allow", "profile", req.reason);
+      return { behavior: "allow", scope: "once" };
+    }
+    if (mode === "plan" && live.profile.permissionMode === "bypassPermissions") {
+      this.logUnasked(id, req, "deny", "profile", "plan-mode");
+      return { behavior: "deny", message: tr().core.sessions.planModeBlocked };
+    }
+    return null;
   }
 
-  private logAllowed(id: string, req: ApprovalRequest, source: "mention" | "profile", reason: string | null) {
+  private logUnasked(id: string, req: ApprovalRequest, decision: "allow" | "deny", source: "mention" | "profile", reason: string | null) {
     this.core.db.recordApproval({
       sessionId: id,
       requestId: req.requestId,
       toolName: req.toolName,
       input: redact(truncateInput(req.input).input),
-      decision: "allow",
+      decision,
       scope: "once",
       source,
       reason,
@@ -187,7 +198,7 @@ export class ApprovalGate {
   private readsMentionedProject(id: string, live: LiveSession, req: ApprovalRequest): boolean {
     try {
       if (!this.host.mentionedDirs || !readsInside(req.toolName, req.input, live.projectDir, this.host.mentionedDirs(id), os.homedir())) return false;
-      this.logAllowed(id, req, "mention", null);
+      this.logUnasked(id, req, "allow", "mention", null);
       return true;
     } catch {
       // Unsure whether it applies: the user decides as usual.

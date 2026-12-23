@@ -421,7 +421,11 @@ export class AgentSdkRuntime implements ClaudeRuntime {
     const input = new AsyncQueue<SDKUserMessage>();
     if (opts.firstMessage) input.push(userMessage(opts.firstMessage));
 
+    const unasked = (opts.tools ?? []).filter((t) => t.autoAllow).map((t) => `mcp__${FORGE_MCP}__${t.name}`);
+
     const canUseTool: CanUseTool = async (toolName, toolInput, o) => {
+      // In plan mode the CLI ignores allowedTools for MCP tools and asks anyway.
+      if (unasked.includes(toolName)) return { behavior: "allow", updatedInput: toolInput } satisfies PermissionResult;
       let decision: ApprovalDecision;
       try {
         decision = await sink.onApproval(
@@ -569,7 +573,7 @@ export class AgentSdkRuntime implements ClaudeRuntime {
         ...(opts.tools?.length
           ? {
               mcpServers: { [FORGE_MCP]: forgeServer(opts.tools) },
-              allowedTools: opts.tools.filter((t) => t.autoAllow).map((t) => `mcp__${FORGE_MCP}__${t.name}`),
+              allowedTools: unasked,
             }
           : {}),
         // Echoes user messages, so messages typed in the Claude app (Remote Control) reach the timeline.

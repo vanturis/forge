@@ -724,7 +724,7 @@ describe("SessionService", () => {
     expect(() => svc.respondApproval(s.id, "r1", "allow", "once")).toThrow(/nicht mehr offen/);
   });
 
-  it("answers Claude Code's own prompts in Autonomous without the user, except questions and plan mode", async () => {
+  it("answers Claude Code's own prompts in Autonomous without the user, except questions; plan mode refuses changes", async () => {
     projects.update(projectId, { profile: "autonomous" });
     const s = await svc.start({ projectId, prompt: "x" });
     const reason = "Dangerous rm operation on 'out/*'";
@@ -739,11 +739,25 @@ describe("SessionService", () => {
     expect(svc.pendingRequests().map((p) => p.request.requestId)).toEqual(["q1"]);
     svc.respondApproval(s.id, "q1", "deny", "once");
 
-    // Plan mode in an autonomous project: nothing is changed before the plan is accepted.
+    // Plan mode in an autonomous project: no card, and nothing is changed before the plan is accepted.
     await svc.setPermissionMode(s.id, "plan");
-    void ask("r2", "Bash", { command: "rm -rf out" });
-    expect(svc.pendingRequests().map((p) => p.request.requestId)).toEqual(["r2"]);
-    svc.respondApproval(s.id, "r2", "deny", "once");
+    await expect(ask("r2", "Bash", { command: "mkdir out" })).resolves.toMatchObject({ behavior: "deny", message: expect.stringMatching(/^Planmodus/) });
+    expect(svc.pendingRequests()).toEqual([]);
+    void ask("p1", "ExitPlanMode", { plan: "1. Ordner anlegen" });
+    expect(svc.pendingRequests().map((p) => p.request.requestId)).toEqual(["p1"]);
+    svc.respondApproval(s.id, "p1", "allow", "once");
+    await expect(ask("r3", "Bash", { command: "mkdir out" })).resolves.toEqual({ behavior: "allow", scope: "once" });
+  });
+
+  it("still asks in the plan mode of a profile that asks", async () => {
+    projects.update(projectId, { profile: "balanced" });
+    const s = await svc.start({ projectId, prompt: "x", planOnly: true });
+    void rt.sinks[0]!.onApproval(
+      { requestId: "r1", toolUseId: "t1", toolName: "Bash", input: { command: "mkdir out" }, title: null, description: null, reason: null, suppressAlwaysAllow: false },
+      new AbortController().signal,
+    );
+    expect(svc.pendingRequests().map((p) => p.request.requestId)).toEqual(["r1"]);
+    svc.respondApproval(s.id, "r1", "deny", "once");
   });
 
   it("lists the open requests of all sessions, the longest waiting first", async () => {

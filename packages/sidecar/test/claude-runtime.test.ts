@@ -40,6 +40,8 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
   archiveSession: sdk.archiveSession,
   unarchiveSession: sdk.unarchiveSession,
   getSessionMessages: vi.fn(),
+  createSdkMcpServer: vi.fn(() => ({})),
+  tool: vi.fn(),
 }));
 
 const { AgentSdkRuntime, REMOTE_UNAVAILABLE, USAGE_UNAVAILABLE, REPLAY_FLAG, fullWindowSettings, mcpShares, withStderr } = await import("../src/claude/runtime.js");
@@ -143,6 +145,21 @@ describe("session hooks", () => {
     const canUseTool = last().options.canUseTool!;
     const r = await canUseTool("Bash", { command: "ls" }, { signal: new AbortController().signal, toolUseID: "t1" } as never);
     expect(r).toMatchObject({ behavior: "deny" });
+  });
+
+  it("allows FORGE's own harmless tools without asking, also where the CLI asks despite allowedTools (plan mode)", async () => {
+    const asked: string[] = [];
+    const tool = (name: string, autoAllow: boolean) => ({ name, description: "", shape: {}, autoAllow, run: async () => "" });
+    new AgentSdkRuntime().startSession(
+      { cwd: process.cwd(), model: null, effort: null, permissionMode: "plan", resume: null, disallowedTools: [], env: {}, claudePath: "claude", firstMessage: null, tools: [tool("knowledge_read", true), tool("start_agent", false)] },
+      sink({ onApproval: async (r) => (asked.push(r.toolName), { behavior: "deny", message: "nein" }) }),
+    );
+    const { canUseTool, allowedTools } = last().options;
+    expect(allowedTools).toEqual(["mcp__forge__knowledge_read"]);
+    const call = (name: string) => canUseTool!(name, { id: "x" }, { signal: new AbortController().signal, toolUseID: "t1" } as never);
+    expect(await call("mcp__forge__knowledge_read")).toEqual({ behavior: "allow", updatedInput: { id: "x" } });
+    expect(await call("mcp__forge__start_agent")).toMatchObject({ behavior: "deny" });
+    expect(asked).toEqual(["mcp__forge__start_agent"]);
   });
 
   it("feature-detects Remote Control instead of crashing on a CLI without it", async () => {

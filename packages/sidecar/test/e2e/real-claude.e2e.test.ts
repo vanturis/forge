@@ -466,6 +466,7 @@ describe.skipIf(!enabled)("E2E: sidecar with real Claude Code", () => {
   }, 420_000);
 
   it("plan mode in Autonomous: the plan file is allowed, accepting the plan switches to the profile's mode", async () => {
+    await c.request("projects.update", { projectId, profile: "autonomous" });
     const before = c.events.length;
     const s = await c.request("sessions.start", {
       projectId,

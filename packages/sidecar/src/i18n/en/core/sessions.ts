@@ -34,6 +34,8 @@ export const sessions: typeof De = {
   approvalGone: "This approval request is no longer open.",
   questionDeclined: "The user does not want to answer the question.",
   planDeclined: "The user wants to revise the plan.",
+  planModeBlocked:
+    "Plan mode: this call could change something and only runs once the user has accepted the plan, then without asking. Go on planning with read-only tools and put the step into the plan.",
   deniedByUser: "Denied by the user",
   answerOne: "Please answer at least one question.",
   noSessionScope: "This profile or tool does not allow an approval for the whole session.",
