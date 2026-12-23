@@ -6,7 +6,7 @@ import { innerCommand, sandboxArgs, subagentArgs } from "../providers/codex.js";
 import { obj, text } from "../providers/types.js";
 import { diffSides } from "./diff.js";
 import { CannotGoBack, codexCommands, codexSkills, codexTurnOf, whenFree } from "./conversations.js";
-import type { AgentDriver, DriverExtras, DriverHost, DriverOptions, DriverPrompt, TurnEnd, TurnUsage } from "./driver.js";
+import type { AgentDriver, BackgroundCommand, DriverExtras, DriverHost, DriverOptions, DriverPrompt, TaskOutput, TurnEnd, TurnUsage } from "./driver.js";
 import type { CodexLink } from "./codex-hub.js";
 import { JsonRpc, type Json, type JsonRpcOptions } from "./json-rpc.js";
 import type { ToolImage } from "./tool-images.js";
@@ -19,6 +19,8 @@ const TOOL_TIMEOUT_S = 3 * 60 * 60;
 const FAST_TIER = "priority";
 const LIMIT_ERROR = "usageLimitExceeded";
 const LIMIT_TEXT = /usage limit/i;
+/** as much as Claude Code shows of a background command */
+const OUTPUT_TAIL = 8192;
 
 /** Only for this conversation: nothing is written to the user's config.toml. */
 function forgeConfig(mcp: DriverExtras["mcp"]) {
@@ -40,6 +42,14 @@ export function codexAccess(mode: PermissionMode, platform: NodeJS.Platform) {
   if (mode === "plan" && platform !== "win32") return { sandbox: "read-only", approvalPolicy: "untrusted", policy: { type: "readOnly", networkAccess: false } };
   if (mode === "bypassPermissions" || platform === "win32") return { sandbox: "danger-full-access", approvalPolicy: "untrusted", policy: { type: "dangerFullAccess" } };
   return { sandbox: "workspace-write", approvalPolicy: "untrusted", policy: { type: "workspaceWrite", writableRoots: [], networkAccess: true, excludeTmpdirEnvVar: false, excludeSlashTmp: false } };
+}
+
+interface Shell {
+  output: string;
+  bytes: number;
+  /** Codex's id of the process, once the command outlived its turn */
+  process: string | null;
+  stopped?: boolean;
 }
 
 interface Change {
@@ -86,6 +96,8 @@ export class CodexDriver implements AgentDriver {
   private turnId: string | null = null;
   private endTurn: ((e: TurnEnd) => void) | null = null;
   private readonly changes = new Map<string, Change[]>();
+  /** commands that run; one from the background stays after its end, for its last lines */
+  private readonly shells = new Map<string, Shell>();
   /** tokens of the whole conversation, and where the running turn began */
   private total = NOTHING;
   private atStart = NOTHING;
@@ -200,6 +212,7 @@ export class CodexDriver implements AgentDriver {
     this.endTurn = null;
     this.turnId = null;
     this.own.clear();
+    await this.leftRunning();
     return { ...end, usage: minus(this.total, this.atStart) };
   }
 
@@ -266,6 +279,43 @@ export class CodexDriver implements AgentDriver {
     return null;
   }
 
+  async rename(name: string) {
+    await this.rpc.call("thread/name/set", { threadId: this.threadId, name }, 20_000);
+  }
+
+  /** Hands the commands that outlive the turn to FORGE; Codex goes on reporting about them. */
+  private async leftRunning() {
+    const open = [...this.shells].filter(([, s]) => s.process === null).map(([id]) => id);
+    if (!open.length) return;
+    const listed = await this.rpc.call("thread/backgroundTerminals/list", { threadId: this.threadId }, 10_000).then((r) => blocks(r.data), () => []);
+    const left: BackgroundCommand[] = [];
+    for (const id of open) {
+      const shell = this.shells.get(id);
+      // Ended while Codex was asked.
+      if (!shell) continue;
+      const t = listed.find((x) => text(x.itemId) === id);
+      if (!t) {
+        this.shells.delete(id);
+        continue;
+      }
+      shell.process = text(t.processId);
+      left.push({ id, command: text(t.command) });
+    }
+    if (left.length) this.host.background(left);
+  }
+
+  async stopTask(id: string) {
+    const shell = this.shells.get(id);
+    if (!shell?.process) return;
+    shell.stopped = true;
+    await this.rpc.call("thread/backgroundTerminals/terminate", { threadId: this.threadId, processId: shell.process }, 20_000);
+  }
+
+  taskOutput(id: string): TaskOutput {
+    const { output = "", bytes = 0 } = this.shells.get(id) ?? {};
+    return { output, totalBytes: bytes, truncated: bytes > Buffer.byteLength(output) };
+  }
+
   kill(sync?: boolean) {
     this.rpc.kill(sync);
   }
@@ -283,6 +333,13 @@ export class CodexDriver implements AgentDriver {
       case "item/reasoning/summaryTextDelta":
         this.host.thinking(text(p.itemId), text(p.delta));
         break;
+      case "item/commandExecution/outputDelta": {
+        const shell = this.shells.get(text(p.itemId));
+        if (!shell) break;
+        shell.output = (shell.output + text(p.delta)).slice(-OUTPUT_TAIL);
+        shell.bytes += Buffer.byteLength(text(p.delta));
+        break;
+      }
       case "item/started":
         if (obj(p.item).type === "userMessage") this.heard(obj(p.item));
         else this.started(obj(p.item));
@@ -324,7 +381,8 @@ export class CodexDriver implements AgentDriver {
           this.outside = false;
           this.turnId = null;
           this.own.clear();
-          this.host.outsideEnd({ ...end, usage: minus(this.total, this.atStart) });
+          const usage = minus(this.total, this.atStart);
+          void this.leftRunning().then(() => this.host.outsideEnd({ ...end, usage }));
         }
         break;
       }
@@ -403,6 +461,7 @@ export class CodexDriver implements AgentDriver {
         this.subagent(item);
         break;
       case "commandExecution":
+        if (!parent) this.shells.set(id, { output: "", bytes: 0, process: null });
         this.host.tool(id, this.shell, { command: innerCommand(text(item.command)) }, parent);
         break;
       case "fileChange": {
@@ -427,9 +486,18 @@ export class CodexDriver implements AgentDriver {
       case "agentMessage":
         if (text(item.text)) this.host.textEnd(id, text(item.text), parent);
         break;
-      case "commandExecution":
-        this.host.toolEnd(id, text(item.aggregatedOutput), failed || (typeof item.exitCode === "number" && item.exitCode !== 0), [], parent);
+      case "commandExecution": {
+        const isError = failed || (typeof item.exitCode === "number" && item.exitCode !== 0);
+        const shell = this.shells.get(id);
+        if (shell?.process) {
+          shell.process = "";
+          this.host.backgroundEnd(id, shell.stopped ? "stopped" : isError ? "failed" : "completed", typeof item.durationMs === "number" ? item.durationMs : null);
+          break;
+        }
+        this.shells.delete(id);
+        this.host.toolEnd(id, text(item.aggregatedOutput), isError, [], parent);
         break;
+      }
       case "fileChange":
         for (const c of this.changes.get(id) ?? []) this.host.toolEnd(c.id, "", failed, [], parent);
         this.changes.delete(id);

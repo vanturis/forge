@@ -70,6 +70,19 @@ export interface ToolRequest {
   signal?: AbortSignal;
 }
 
+/** A command that goes on after its turn, by the call that started it. */
+export interface BackgroundCommand {
+  id: string;
+  command: string;
+}
+
+/** The end of what a background command printed. */
+export interface TaskOutput {
+  output: string;
+  totalBytes: number;
+  truncated: boolean;
+}
+
 export interface DriverQuestion {
   id: string;
   header: string;
@@ -89,6 +102,9 @@ export interface DriverHost {
   output(tokens: number, parent?: string): void;
   tool(toolUseId: string, name: string, input: Record<string, unknown>, parent?: string): void;
   toolEnd(toolUseId: string, text: string, isError: boolean, images?: ToolImage[], parent?: string): void;
+  /** commands the turn left running; their calls get no other result */
+  background(commands: BackgroundCommand[]): void;
+  backgroundEnd(id: string, status: "completed" | "failed" | "stopped", durationMs: number | null): void;
   /** an image the program made, as a file */
   image(toolUseId: string, file: string, prompt: string): void;
   todos(items: Array<{ content: string; status: "pending" | "in_progress" | "completed" }>): void;
@@ -130,6 +146,11 @@ export interface AgentDriver {
   commands(): Promise<SlashCommand[]>;
   /** takes up changed servers and skills; false when only a new start does */
   reload(): Promise<boolean>;
+  /** stops one background command; missing where the program gives no access to them */
+  stopTask?(id: string): Promise<void>;
+  taskOutput?(id: string): TaskOutput;
+  /** the title in the program's own list */
+  rename?(title: string): Promise<void>;
   /** conversations made for side questions that the program did not remove itself */
   leftovers?(): string[];
   /** the id under which the program shows a call of FORGE's tools, where the call itself does not name it */

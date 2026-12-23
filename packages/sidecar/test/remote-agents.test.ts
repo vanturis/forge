@@ -142,6 +142,18 @@ describe("Codex in the ChatGPT app", () => {
     await until(() => results() === 4);
   });
 
+  it("moves only once no command runs in the background, which a new process would end", async () => {
+    const { hub, remote } = hubOf();
+    const s = start("codex", remote, { firstMessage: message("DAUER") });
+    await until(() => results() === 1);
+    await s.setRemoteControl(true);
+    await until(() => hub.status.state === "connected");
+    await new Promise((r) => setTimeout(r, 200));
+    expect(sent("thread/resume")).toHaveLength(0);
+    await s.stopTask("x-7");
+    await until(() => sent("thread/resume").length === 1);
+  });
+
   it("says that ChatGPT wants two factors, and leaves the session where it is", async () => {
     const { statuses, remote } = hubOf({ FAKE_MFA: "1" });
     const s = start("codex", remote);

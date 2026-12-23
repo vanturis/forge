@@ -2,7 +2,7 @@
 title: "SDK für Codex und Antigravity? Warum app-server und ACP (codex-sdk, google-antigravity, Hintergrundbefehle)"
 summary: "Gibt es ein Gegenstück zum Claude Agent SDK? Prüfung vom 2026-12-23: Die offiziellen SDKs können weniger als die Protokolle, die FORGE nutzt. Dazu gemessenes Verhalten von Hintergrundbefehlen in Codex."
 tags: ["agenten","sdk","codex","sidecar","stolperfalle"]
-updated: "2026-12-23T22:28:53.961Z"
+updated: "2026-12-23T22:33:37.553Z"
 ---
 
 # Geprüft am 2026-12-23
@@ -19,4 +19,4 @@ updated: "2026-12-23T22:28:53.961Z"
 - `thread/backgroundTerminals/terminate` beendet ihn, das Item endet dann mit `status: "failed"`.
 - Mit `Start-Process` startet Codex Befehle manchmal abgekoppelt. Die sieht niemand, auch die Liste nicht.
 - Ein Ende im Hintergrund weckt Codex nicht, anders als bei Claude Code.
-- Code dazu (`leftRunning`, `stopTask`, `taskOutput`, `rename`, `archiveConversation`): Branch `codex-hintergrund`, am 2026-12-23 noch nicht zusammengeführt.
+- Code dazu: `leftRunning`, `stopTask`, `taskOutput`, `rename` in `agents/codex-driver.ts` und `agent-session.ts`, `archive` und `rename` in `agents/conversations.ts`. Solange etwas im Hintergrund läuft, startet FORGE den Prozess für Remote nicht um.

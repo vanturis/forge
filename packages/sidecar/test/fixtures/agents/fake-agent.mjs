@@ -18,6 +18,8 @@ const ask = (method, params) =>
   });
 const notify = (method, params) => send({ jsonrpc: "2.0", method, params });
 let cancel = null;
+/** a command that outlived its turn */
+let background = null;
 /** FORGE's tools, as the program was told to reach them */
 let mcp = null;
 let calls = 0;
@@ -48,6 +50,21 @@ async function codexTurn(id, p) {
     const r = await mcpCall("tools/call", { name: tool.name, arguments: tool.args, _meta: { callId: "i-1" } });
     notify("item/completed", { ...base, item: { ...item, status: "completed", result: r } });
     notify("item/completed", { ...base, item: { type: "agentMessage", id: "m-3", text: `${r.isError ? "error" : "ok"}: ${r.content[0].text}` } });
+    return notify("turn/completed", { threadId: "t-1", turn: { id: "u-1", status: "completed", error: null } });
+  }
+  if (text.includes("DAUER")) {
+    const item = { type: "commandExecution", id: "x-7", command: "pnpm dev", processId: null, durationMs: null };
+    background = { ...base, item };
+    notify("item/started", { ...base, item: { ...item, status: "inProgress" } });
+    await ask("item/commandExecution/requestApproval", { ...base, itemId: "x-7", command: "pnpm dev", commandActions: [{ type: "unknown" }], reason: null });
+    notify("item/commandExecution/outputDelta", { ...base, itemId: "x-7", delta: "bereit\n" });
+    notify("item/completed", { ...base, item: { type: "agentMessage", id: "m-7", text: "läuft" } });
+    return notify("turn/completed", { threadId: "t-1", turn: { id: "u-1", status: "completed", error: null } });
+  }
+  if (text.includes("ENDE") && background) {
+    const { item } = background;
+    background = null;
+    notify("item/completed", { ...base, item: { ...item, status: "completed", aggregatedOutput: "bereit\n", exitCode: 0, durationMs: 1200 } });
     return notify("turn/completed", { threadId: "t-1", turn: { id: "u-1", status: "completed", error: null } });
   }
   if (text.includes("LIMIT")) {
@@ -151,7 +168,19 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     case "remoteControl/disable":
     case "thread/settings/update":
     case "thread/unsubscribe":
+    case "thread/name/set":
+    case "thread/archive":
+    case "thread/unarchive":
+    case "thread/backgroundTerminals/clean":
       return result({});
+    case "thread/backgroundTerminals/list":
+      return result({ data: background ? [{ itemId: "x-7", processId: "21869", command: "pnpm dev" }] : [], nextCursor: null });
+    case "thread/backgroundTerminals/terminate": {
+      const { item, ...at } = background;
+      background = null;
+      result({ terminated: true });
+      return notify("item/completed", { ...at, item: { ...item, status: "failed", aggregatedOutput: "bereit\n", exitCode: -1, durationMs: 900 } });
+    }
     case "remoteControl/pairing/start":
       return result({ pairingCode: "lang", manualPairingCode: "ABCD-1234", environmentId: "e-1", expiresAt: 1798060000 });
     case "thread/turns/list":
