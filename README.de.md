@@ -9,6 +9,13 @@
   <a href="https://github.com/vanturis/forge/releases/latest"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fforge.vanturis.de%2Fapi%2Fv1%2Fdownloads&query=%24.downloads&label=Downloads&style=for-the-badge&color=21262e" alt="Downloads des Installers"></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/Lizenz-AGPL--3.0-21262e?style=for-the-badge" alt="Lizenz AGPL-3.0"></a>
   <a href="https://forge.vanturis.de/stats"><img src="https://img.shields.io/badge/FORGE-in%20Zahlen-21262e?style=for-the-badge&logo=googleanalytics&logoColor=white" alt="FORGE in Zahlen"></a>
+  <a href="#gebaut-mit-claude-code"><img src="https://img.shields.io/badge/Gebaut%20mit-Claude%20Code-d97757?style=for-the-badge&logo=claude&logoColor=white" alt="Gebaut mit Claude Code"></a>
+</p>
+
+<p align="center">
+  <b>FORGE</b> startet echte Claude-Code-Sessions in deinen Projekten, zeigt die Antworten live, fragt Freigaben ab<br>
+  und bringt Git, Agenten, Vorschau und Projektwissen in ein Fenster.<br>
+  Mit deinem eigenen Claude-Abo, ohne API-Schlüssel. Gemacht für Claude Code und <a href="#gebaut-mit-claude-code">gebaut mit Claude Code</a>.
 </p>
 
 <p align="center">
@@ -18,33 +25,19 @@
 </p>
 
 <p align="center">
-  <b>FORGE</b> startet echte Claude-Code-Sessions in deinen Projekten, zeigt die Antworten live, fragt Freigaben ab<br>
-  und bringt Git, Agenten, Vorschau und Projektwissen in ein Fenster. Mit deinem eigenen Claude-Abo, ohne API-Schlüssel.
-</p>
-
-<p align="center">
-  <img src=".github/assets/demo.gif" alt="Ein Rundgang durch FORGE: Start, Projekte und Sessions; eine Session, in der Claude einen Screenshot der laufenden Web-App macht, einen Knopf mit unsichtbarer Schrift behebt und drei parallele Agenten neue Abschnitte bauen, die FORGE zusammenführt; danach Git-Ansicht, Dateien, Befehlspalette, Erweiterungen und Einstellungen" width="100%">
-  <br>
-  <sub>Ein Rundgang durch FORGE: eine Session mit Screenshot der laufenden App, einer Korrektur und drei parallelen Agenten, danach Git, Dateien, Suche und Einstellungen.</sub>
-</p>
-
-<table>
-  <tr>
-    <td width="50%"><img src=".github/assets/screenshots/start.png" alt="Startseite: was gerade läuft und zuletzt bearbeitete Sessions"></td>
-    <td width="50%"><img src=".github/assets/screenshots/projekte.png" alt="Projekte mit Git-Status, Tags und parallelen Agenten"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Start: was gerade läuft, zuletzt bearbeitete Sessions, Abo-Nutzung</sub></td>
-    <td align="center"><sub>Projekte mit Git-Status, Technologien und laufenden Agenten</sub></td>
-  </tr>
-</table>
-
-<p align="center">
-  <a href="#installation">Installation</a> ·
   <a href="#was-forge-kann">Funktionen</a> ·
+  <a href="#so-funktioniert-es">So funktioniert es</a> ·
+  <a href="#gebaut-mit-claude-code">Gebaut mit Claude Code</a> ·
+  <a href="#installation">Installation</a> ·
   <a href="#datenschutz">Datenschutz</a> ·
   <a href="#unterstützen">Unterstützen</a> ·
   <a href="#entwickeln">Entwickeln</a>
+</p>
+
+<p align="center">
+  <img src=".github/assets/demo.gif" alt="Ein Rundgang durch FORGE: die Startseite mit einer Anfrage, die auf Freigabe wartet, Projekte, eine Session, in der Claude einen Preisumschalter in eine Webseite einbaut und mit Screenshots prüft, zwei Sessions nebeneinander, Git-Ansicht, Dev-Server, Projektwissen, Suche und Farbschemata" width="100%">
+  <br>
+  <sub>Ein Auftrag vom Prompt bis zum Commit: Claude baut einen Preisumschalter ein und prüft ihn in der laufenden Seite, FORGE committet das Ergebnis. Danach geteilte Ansicht, Git, Dev-Server, Projektwissen, Suche und Farbschemata.</sub>
 </p>
 
 ---
@@ -54,75 +47,100 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>Claude-Sessions</h3>
-      Streaming, Werkzeug-Karten, Freigaben, Plan-Modus und Rückfragen. Mehrere Sessions nebeneinander in der geteilten Ansicht. Mit <code>@Projektname</code> verweist du auf ein anderes Projekt: Claude bekommt dessen Ordner und liest dort.
+      <img src=".github/assets/screenshots/start.webp" alt="Startseite: ein Befehl wartet auf Freigabe, ein Dev-Server läuft, darunter zuletzt bearbeitete Sessions">
+      <br><b>Sehen, was auf dich wartet</b><br>
+      Die Startseite sammelt die offenen Anfragen aller Sessions. Du erlaubst sie dort oder lehnst sie ab, ohne den Chat zu öffnen.
     </td>
     <td width="50%" valign="top">
-      <h3>Parallele Agenten</h3>
-      Jeder Agent arbeitet in einem eigenen Git-Worktree auf eigenem Branch. Fertige Arbeit führt FORGE auf Wunsch automatisch zusammen.
+      <img src=".github/assets/screenshots/session.webp" alt="Eine Session: Claude meldet das Ergebnis mit Tabelle und Links zu den geänderten Dateien, FORGE hat die Änderung committet">
+      <br><b>Jeden Schritt verfolgen</b><br>
+      Werkzeugaufrufe, Screenshots, Antwort und Commit stehen in einem Verlauf. Modell und Effort wechselst du über einen Knopf.
     </td>
   </tr>
   <tr>
-    <td valign="top">
-      <h3>Git eingebaut</h3>
-      Diffs, Commits nur der ausgewählten Dateien, Branches, Push und Pull, Pull Requests. Commit-Nachrichten schreibt Claude.
+    <td width="50%" valign="top">
+      <img src=".github/assets/screenshots/split.webp" alt="Geteilte Ansicht: zwei Sessions aus verschiedenen Projekten nebeneinander, eine fragt nach einer Freigabe">
+      <br><b>An mehreren Dingen gleichzeitig arbeiten</b><br>
+      Die geteilte Ansicht zeigt Sessions nebeneinander, auch aus verschiedenen Projekten.
     </td>
-    <td valign="top">
-      <h3>Vorschau und Dev-Tools</h3>
-      Dev-Server, lokale PostgreSQL-Testdatenbank und Screenshots der Web-App, die Claude selbst ansehen kann.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <h3>Sicher arbeiten</h3>
-      Rechteprofile (Safe, Balanced, Auto, Autonomous) und eine Sperrliste, die gefährliche Befehle immer blockiert.
-    </td>
-    <td valign="top">
-      <h3>Projektwissen</h3>
-      Abläufe, Entscheidungen und Stolperfallen, die jede Session beim Start bekommt. Veraltetes erkennt FORGE selbst.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <h3>Abo im Blick</h3>
-      Nutzung der Limits deines Abos mit Prognose, Tagesbericht mit Tokens, Commits und Agenten.
-    </td>
-    <td valign="top">
-      <h3>Telefon und Sync (optional)</h3>
-      FORGE per Telefon anrufen und steuern (SIP). Daten verschlüsselt über ein privates GitHub-Repository auf mehreren PCs.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <h3>Chat-Fenster und temporärer Chat</h3>
-      Eine Session in ein eigenes Fenster lösen und im Vordergrund halten. Ein temporärer Chat braucht kein Projekt und wird nach 30 Tagen gelöscht.
-    </td>
-    <td valign="top">
-      <h3>Diktat und Bilder</h3>
-      Ins Eingabefeld diktieren, mit der Spracheingabe von Claude. Einen Screenshot mit Strg+V einfügen, er geht mit der Nachricht mit.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <h3>Prompt-Vorlagen</h3>
-      Vorlagen für wiederkehrende Aufträge mit Feldern zum Ausfüllen, vorgeschlagen beim Tippen von <code>#</code>. Aus wiederholten Nachrichten kann FORGE Vorlagen selbst lernen.
-    </td>
-    <td valign="top">
-      <h3>In der Claude-App weiterarbeiten</h3>
-      Mit eingeschalteter Remote-Steuerung erscheint jede laufende FORGE-Session in der Claude-App und auf claude.ai. Freigaben und Sperrliste von FORGE gelten auch dort.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <h3>Design</h3>
-      Farbschemata, eigene Farben und ein weichgezeichneter Fensterhintergrund (Windows 11).
-    </td>
-    <td valign="top">
-      <h3>Backup</h3>
-      Sichert Einstellungen, Projektliste, Telefon, Claude-Code-Konfiguration und Vorlagen und stellt sie wieder her. Chatverläufe und Anmeldungen gehören nicht dazu.
+    <td width="50%" valign="top">
+      <img src=".github/assets/screenshots/git.webp" alt="Git-Ansicht: links der Verlauf, rechts ein Commit mit Dateien und Diff">
+      <br><b>Das Ergebnis prüfen</b><br>
+      Verlauf, Änderungen, Branches und Diffs gehören zum Projekt. Commit-Nachrichten schreibt Claude.
     </td>
   </tr>
 </table>
+
+### Mit Claude arbeiten
+
+- **Sessions:** Streaming, Werkzeug-Karten, Freigaben, Plan-Modus und Rückfragen. Mit `@Projektname` verweist du auf ein anderes Projekt: Claude bekommt dessen Ordner und liest dort.
+- **Parallele Agenten:** Jeder Agent arbeitet in einem eigenen Git-Worktree auf eigenem Branch. Fertige Arbeit führt FORGE auf Wunsch automatisch zusammen.
+- **Prompt-Vorlagen:** Vorlagen für wiederkehrende Aufträge mit Feldern zum Ausfüllen, vorgeschlagen beim Tippen von `#`. Aus wiederholten Nachrichten kann FORGE Vorlagen selbst lernen.
+- **Diktat und Bilder:** Ins Eingabefeld diktieren, mit der Spracheingabe von Claude. Einen Screenshot mit Strg+V einfügen, er geht mit der Nachricht mit.
+- **Temporärer Chat und Chat-Fenster:** Ein temporärer Chat braucht kein Projekt und wird nach 30 Tagen gelöscht. Jede Session lässt sich in ein eigenes Fenster lösen und im Vordergrund halten.
+
+### Code und Projekte
+
+- **Git:** Diffs, Commits nur der ausgewählten Dateien, Branches, Push und Pull, Pull Requests.
+- **Vorschau und Dev-Tools:** Dev-Server, lokale PostgreSQL-Testdatenbank und Screenshots der Web-App, die Claude selbst ansehen kann.
+- **Projektwissen:** Abläufe, Entscheidungen und Stolperfallen, die jede Session beim Start bekommt. Sie liegen als Markdown im Repository. Veraltetes erkennt FORGE selbst.
+- **Erweiterungen:** MCP-Server, Skills, Plugins und Hooks an einer Stelle.
+
+### Kontrolle und Überblick
+
+- **Rechteprofile:** Safe fragt bei jeder Anfrage, Balanced erlaubt Dateiänderungen im Projekt, Auto überlässt die Entscheidung dem Klassifikator von Claude Code, Autonomous fragt nicht nach. Neue Projekte starten in Autonomous. Das änderst du je Projekt oder als Standard.
+- **Sperrliste:** blockiert gefährliche Befehle wie einen Force-Push oder Hard-Reset in jedem Profil, auch in Autonomous. Die Regeln legst du in den Einstellungen fest.
+- **Abo im Blick:** die Limits deines Abos mit Prognose, dazu ein Tagesbericht mit Tokens, Commits und Agenten.
+- **Suche:** Strg+K findet Aktionen, Einstellungen, Projekte, Sessions, Dateien und Text aus Unterhaltungen.
+
+### Auf anderen Geräten und in deinen Farben
+
+- **Claude-App:** Mit eingeschalteter Remote-Steuerung erscheint jede laufende FORGE-Session in der Claude-App und auf claude.ai. Freigaben und Sperrliste von FORGE gelten auch dort.
+- **Telefon (optional):** FORGE anrufen und per Sprache steuern (SIP).
+- **Sync (optional):** verschlüsselt über ein privates GitHub-Repository auf mehreren PCs.
+- **Backup:** sichert Einstellungen, Projektliste, Telefon, Claude-Code-Konfiguration und Vorlagen und stellt sie wieder her. Chatverläufe und Anmeldungen gehören nicht dazu.
+- **Design:** neun Farbschemata, eigene Farben und ein weichgezeichneter Fensterhintergrund (Windows 11).
+
+<p align="center">
+  <img src=".github/assets/screenshots/design.webp" alt="Einstellungen, Design: die Farbschemata FORGE, Gruvbox, Vampire, Nord, Tokyo Night, Catppuccin, Solarized, Everforest und Rosé Pine" width="75%">
+</p>
+
+## So funktioniert es
+
+FORGE ersetzt Claude Code nicht, sondern startet es. Die Arbeit macht das offizielle Claude Code von Anthropic auf
+deinem Rechner, mit deiner Anmeldung. Von FORGE kommen das Fenster, die Freigaben, die Sperrliste und die Werkzeuge
+drumherum.
+
+```mermaid
+flowchart LR
+  UI["FORGE-Fenster<br>Tauri, React"] <--> SC["Sidecar<br>Node.js"]
+  SC <-->|Claude Agent SDK| CC["Claude Code<br>dein Abo"]
+  SC <--> GIT["Git und GitHub CLI<br>Worktrees für Agenten"]
+  SC <--> DB[("SQLite<br>auf deinem Rechner")]
+```
+
+`CLAUDE.md` und die Projekt-Einstellungen in `.claude/` gelten wie gewohnt. Mehr dazu in der
+[Architektur](docs/ARCHITECTURE.de.md).
+
+## Gebaut mit Claude Code
+
+FORGE ist nicht nur für Claude Code gemacht, sondern auch damit gebaut. Claude Code schreibt Code, Tests und
+Dokumentation, auch diese README. Vanturis entscheidet, was gebaut wird, und verantwortet das Ergebnis. Das sagen wir
+offen, und du kannst es im Repository nachsehen:
+
+- **Commits:** Mehr als 200 [Commits](https://github.com/vanturis/forge/commits/main) nennen Claude als Mitautor
+  (`Co-Authored-By: Claude`). Commits, die FORGE selbst macht, tragen diese Zeile nicht.
+- **FORGE baut FORGE:** Wir entwickeln FORGE in FORGE. Branches mit dem Namen `agent/…` im Verlauf stammen von den
+  parallelen Agenten.
+- **Projektwissen:** In [`.forge/knowledge`](.forge/knowledge) stehen Entscheidungen und Stolperfallen, die Claude beim
+  Arbeiten festgehalten hat und in späteren Sessions wieder liest.
+- **Regeln:** [`CLAUDE.md`](CLAUDE.md) enthält die Regeln, nach denen Claude in diesem Projekt arbeitet.
+- **Screenshots:** Die Bilder auf dieser Seite zeigen echte Sessions in Demoprojekten. Aufgenommen hat sie Claude Code.
+
+Code von einer KI muss geprüft werden wie jeder andere. Linting und strenge Typprüfung laufen vor jedem Release, die
+Tests laufen bei Pull Requests unter Windows, macOS und Linux. Was FORGE auf deinem Rechner darf, steht im
+[Sicherheitskonzept](docs/SECURITY.de.md). Wenn du einen Fehler findest,
+[melde ihn bitte als Issue](https://github.com/vanturis/forge/issues/new/choose).
 
 ## Installation
 
@@ -251,7 +269,7 @@ unter macOS in `~/Library/Application Support/forge` und unter Linux in `~/.conf
 - **npm-Registry:** Startest du in den Dev-Tools zum ersten Mal eine Test-Datenbank, lädt FORGE PostgreSQL einmalig
   als npm-Paket für dein System (zum Beispiel `@embedded-postgres/windows-x64` oder
   `@embedded-postgres/darwin-arm64`) von `registry.npmjs.org`.
-- **Nutzungsstatistik (nur wenn eingeschaltet):** FORGE fragt beim ersten Start danach, ohne Antwort ist sie aus. Zum Schutz vor Missbrauch
+- **Nutzungsstatistik (standardmäßig an, abschaltbar):** Zum Schutz vor Missbrauch
   hält der Dienst nur einen gesalzenen Hash der IP-Adresse im Arbeitsspeicher, längstens einen Tag. Die
   Gesamtzahlen aller Nutzer sind auf [forge.vanturis.de/stats](https://forge.vanturis.de/stats) öffentlich.
 
@@ -343,5 +361,5 @@ Weitere Dokumentation: [Architektur](docs/ARCHITECTURE.de.md) · [Sicherheitskon
 
 <p align="center">
   <sub>Ein Produkt der <a href="https://vanturis.de">Vanturis UG (haftungsbeschränkt)</a> · <a href="https://vanturis.de/impressum">Impressum</a> · <a href="https://vanturis.de/datenschutz">Datenschutz</a></sub><br>
-  <sub>FORGE ist ein unabhängiges Projekt und nicht mit Anthropic verbunden oder von Anthropic unterstützt. Claude und Claude Code sind Marken von Anthropic, PBC.</sub>
+  <sub>Gebaut mit <a href="https://claude.com/claude-code">Claude Code</a>. FORGE ist ein unabhängiges Projekt und nicht mit Anthropic verbunden oder von Anthropic unterstützt. Claude und Claude Code sind Marken von Anthropic, PBC.</sub>
 </p>
