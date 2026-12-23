@@ -27,12 +27,13 @@ export function apiKeyEnvPresent(env: NodeJS.ProcessEnv = process.env): boolean 
   return API_KEY_VARS.some((k) => !!env[k]);
 }
 
-export function sessionEnv(stripApiKey: boolean, base: NodeJS.ProcessEnv = process.env): Record<string, string> {
+/** The environment of everything FORGE starts. Keys for the Anthropic API stay out: only the sign-in counts, and with a key Claude Code would bill the API. */
+export function sessionEnv(base: NodeJS.ProcessEnv = process.env): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(base)) {
     if (v === undefined) continue;
     if (INHERITED_SESSION_VARS.includes(k)) continue;
-    if (stripApiKey && API_KEY_VARS.includes(k)) continue;
+    if (API_KEY_VARS.includes(k)) continue;
     out[k] = v;
   }
   const extra = bundledPathEntries();

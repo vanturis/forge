@@ -22,6 +22,11 @@ export const AGENT_NAMES: Record<AgentId, string> = { claude: "Claude Code", ...
 export const ProviderModel = z.object({ value: z.string(), label: z.string(), efforts: z.array(z.string()), defaultEffort: z.string().nullable() });
 export type ProviderModel = z.infer<typeof ProviderModel>;
 
+/** A level in the words of the vendor. Letters only: it ends up in the program's configuration. */
+const EffortName = z.string().regex(/^[a-z]{1,30}$/);
+/** Programs that let the effort of their helpers be set; Antigravity 1.6.3 has nothing for it. */
+export const SUBAGENT_EFFORT_PROVIDERS: readonly ProviderId[] = ["codex"];
+
 export const ProviderSettings = z.object({
   /** off until the user switches it on: project content goes to the vendor */
   enabled: z.boolean(),
@@ -30,7 +35,9 @@ export const ProviderSettings = z.object({
   /** null leaves the choice to the tool */
   model: z.string().max(100).nullable(),
   /** reasoning effort; null leaves it to the model */
-  effort: z.string().max(30).nullable().optional(),
+  effort: EffortName.nullable().optional(),
+  /** the same for the helpers it starts by itself; only where its program has a setting for it */
+  subagentEffort: EffortName.nullable().optional(),
 });
 export type ProviderSettings = z.infer<typeof ProviderSettings>;
 
@@ -57,6 +64,7 @@ export const ProviderState = z.object({
   loggedIn: z.boolean().nullable(),
   model: z.string().nullable(),
   effort: z.string().nullable(),
+  subagentEffort: z.string().nullable(),
   models: z.array(ProviderModel),
   setup: ProviderSetup,
 });

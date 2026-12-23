@@ -712,7 +712,6 @@ export const Settings = z.object({
   defaultModel: z.string().nullable(),
   defaultEffort: EffortLevel.nullable(),
   defaultProfile: ProfileId,
-  stripApiKey: z.boolean(),
   enterToSend: z.boolean(),
   /** images in tool results (Read of a PNG, screenshots) show right in the chat and the subagent view */
   inlineImages: z.boolean(),
@@ -899,7 +898,6 @@ export const Diagnostics = z.object({
     error: z.string().nullable(),
   }),
   apiKeyEnvPresent: z.boolean(),
-  apiKeyStripped: z.boolean(),
   git: ToolCheck,
   gh: ToolCheck.extend({ authenticated: z.boolean().nullable() }),
   python: ToolCheck,

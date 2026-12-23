@@ -14,6 +14,7 @@ export interface AgentSessionDeps {
   platform: NodeJS.Platform;
   home: string;
   driver(o: DriverOptions, host: DriverHost): AgentDriver;
+  subagentEffort?: string | null;
   /** keeps an image the program made, so the chat shows it like one Claude ordered */
   image?(o: { toolUseId: string; file: string; prompt: string; model: string | null }): Promise<void>;
 }
@@ -54,7 +55,7 @@ export class AgentSession implements RuntimeSession, DriverHost {
       this.queue.push(o.firstMessage);
       this.busy = true;
     }
-    this.driver = d.driver({ program: o.claudePath, cwd: o.cwd, env: o.env, home: d.home, platform: d.platform, model: o.model, effort: o.effort, mode: o.permissionMode, resume: o.resume }, this);
+    this.driver = d.driver({ program: o.claudePath, cwd: o.cwd, env: o.env, home: d.home, platform: d.platform, model: o.model, effort: o.effort, subagentEffort: d.subagentEffort ?? null, mode: o.permissionMode, resume: o.resume }, this);
     this.ready = this.open();
     this.ready.then(
       () => void this.work(),

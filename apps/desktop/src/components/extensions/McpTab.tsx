@@ -29,7 +29,10 @@ export function shownName(s: Pick<McpServer, "name" | "origin">): string {
 
 export function McpTab({ projectId }: { projectId?: string }) {
   const qc = useQueryClient();
-  const list = useQuery({ queryKey: ["mcp", projectId ?? "global"], queryFn: () => call("mcp.list", { projectId }), staleTime: 60_000, refetchOnMount: "always" });
+  // Claude Code asks every server for its state (8 to 10 seconds with ten of them). The servers themselves show at once.
+  const list = useQuery({ queryKey: ["mcp", projectId ?? "global"], queryFn: () => call("mcp.list", { projectId }), staleTime: 60_000, gcTime: Infinity, refetchOnMount: "always" });
+  const known = useQuery({ queryKey: ["mcp", projectId ?? "global", "known"], queryFn: () => call("mcp.list", { projectId, known: true }), enabled: !list.data });
+  const servers = list.data ?? (known.data?.length ? known.data : undefined);
   const [dialog, setDialog] = useState<{ edit: string | null } | null>(null);
   const [removing, setRemoving] = useState<McpServer | null>(null);
   // Only for servers whose config file FORGE did not find: then the user picks the scope.
@@ -85,7 +88,7 @@ export function McpTab({ projectId }: { projectId?: string }) {
         {m.title}
       </SectionTitle>
       <p className="mb-3 text-small text-muted">{m.intro}</p>
-      {list.isLoading && (
+      {!servers && list.isLoading && (
         <SkeletonRegion label={m.loading} className="divide-y divide-border rounded-lg border border-border">
           {[30, 45, 25].map((w, i) => (
             <div key={i} className="flex items-center gap-3 px-3 py-2">
@@ -102,9 +105,9 @@ export function McpTab({ projectId }: { projectId?: string }) {
         </SkeletonRegion>
       )}
       {list.isError && <ErrorBanner>{errorMessage(list.error)}</ErrorBanner>}
-      {list.data?.length === 0 && <EmptyState icon={<Server className="h-8 w-8" />} title={m.empty} />}
-      <div className={cn("stagger divide-y divide-border rounded-lg border border-border", !list.data?.length && "hidden")}>
-        {list.data?.map((s) => {
+      {servers?.length === 0 && <EmptyState icon={<Server className="h-8 w-8" />} title={m.empty} />}
+      <div className={cn("stagger divide-y divide-border rounded-lg border border-border", !servers?.length && "hidden")}>
+        {servers?.map((s) => {
           const auth = authSummary(s);
           return (
             <div key={s.name} className="flex items-center gap-3 px-3 py-2 text-body" onContextMenu={contextItems(() => menu(s))}>
@@ -130,9 +133,15 @@ export function McpTab({ projectId }: { projectId?: string }) {
                 </Tooltip>
               )}
               {s.status === "needs_auth" && <McpLoginButton name={s.name} projectId={projectId} />}
-              <Badge tone={MCP_STATUS_TONE[s.status]}>
-                <span title={mcpStatusText(s.statusText)}>{MCP_STATUS[s.status]}</span>
-              </Badge>
+              {!list.data && !list.isError && s.status === "unknown" ? (
+                <SkeletonRegion label={m.checking}>
+                  <Skeleton className="h-5 w-20 rounded-full" />
+                </SkeletonRegion>
+              ) : (
+                <Badge tone={MCP_STATUS_TONE[s.status]}>
+                  <span title={mcpStatusText(s.statusText)}>{MCP_STATUS[s.status]}</span>
+                </Badge>
+              )}
               {!s.origin && (
                 <>
                   <Button

@@ -36,6 +36,7 @@ export class AgentRuntime {
         platform: this.service.platform,
         home: this.service.home,
         driver: this.drivers[agent],
+        subagentEffort: this.service.settings(agent).subagentEffort ?? null,
         image: (i) => this.runs.adoptImage({ provider: agent, ...ids, ...i }),
       },
       o,

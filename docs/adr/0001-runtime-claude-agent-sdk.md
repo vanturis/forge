@@ -33,7 +33,7 @@ custom CLI adapter via `claude -p --output-format stream-json`.
 - `settingSources: ["user", "project", "local"]`: CLAUDE.md, skills and project settings stay in effect.
   The permission mode is always passed explicitly, so that a `defaultMode` from a repo file
   cannot unlock bypass.
-- `ANTHROPIC_API_KEY` in the environment is detected and removed from the Session environment by default
+- `ANTHROPIC_API_KEY` in the environment is detected and always removed from the session environment
   (can be turned off), because otherwise it overrides the subscription login and causes API costs.
 
 ## Billing / transparency

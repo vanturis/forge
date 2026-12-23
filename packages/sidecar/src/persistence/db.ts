@@ -517,7 +517,6 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultModel: null,
   defaultEffort: null,
   defaultProfile: "autonomous",
-  stripApiKey: true,
   enterToSend: true,
   inlineImages: true,
   sounds: true,

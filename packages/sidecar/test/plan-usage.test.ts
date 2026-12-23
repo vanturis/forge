@@ -52,7 +52,7 @@ describe("RuntimeCatalog.planUsage", () => {
     loginExpiry = null;
     const core = {
       db: {
-        getSettings: () => ({ claudePath: process.execPath, stripApiKey: true }),
+        getSettings: () => ({ claudePath: process.execPath }),
         addUsageSamples: (s: UsageSample[]) => samples.push(...s),
         listUsageSamples: () => samples,
         getLoginExpiry: () => loginExpiry,
@@ -74,7 +74,7 @@ describe("RuntimeCatalog.planUsage", () => {
 
   it("shares one reading between callers and does not repeat a failed one at once", async () => {
     let reads = 0;
-    const core = { db: { getSettings: () => ({ claudePath: process.execPath, stripApiKey: true }) } } as unknown as SessionCore;
+    const core = { db: { getSettings: () => ({ claudePath: process.execPath }) } } as unknown as SessionCore;
     const runtime = {
       planUsage: async () => {
         reads++;

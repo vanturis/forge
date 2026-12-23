@@ -83,7 +83,7 @@ export class ClaudeSetupService {
 
   constructor(
     private readonly emit: (s: ClaudeSetupState) => void,
-    private readonly settings: () => { claudePath: string | null; stripApiKey: boolean },
+    private readonly settings: () => { claudePath: string | null },
   ) {}
 
   current(): ClaudeSetupState {
@@ -105,7 +105,7 @@ export class ClaudeSetupService {
       const s = this.settings();
       const claude = locateClaude(s.claudePath);
       if (!claude) return null;
-      return parseVersion((await run(claude, ["--version"], { env: sessionEnv(s.stripApiKey), timeoutMs: 20_000 })).stdout);
+      return parseVersion((await run(claude, ["--version"], { env: sessionEnv(), timeoutMs: 20_000 })).stdout);
     })().catch(() => null);
     return this.version;
   }
@@ -157,7 +157,7 @@ export class ClaudeSetupService {
     const s = this.settings();
     const claude = locateClaude(s.claudePath);
     // Both at once: FORGE's start waits for this answer (ClaudeStartUpdateService).
-    const version = claude ? run(claude, ["--version"], { env: sessionEnv(s.stripApiKey), timeoutMs: 20_000 }).then((r) => parseVersion(r.stdout)) : Promise.resolve(null);
+    const version = claude ? run(claude, ["--version"], { env: sessionEnv(), timeoutMs: 20_000 }).then((r) => parseVersion(r.stdout)) : Promise.resolve(null);
     const newest = fetchLatestVersion(channel).then(
       (latest) => ({ latest, error: null }),
       (e: unknown) => ({ latest: null, error: e instanceof Error ? e.message : String(e) }),
@@ -176,7 +176,7 @@ export class ClaudeSetupService {
     // and exits 0 without changing anything, so with no pinned path fetch our own, self-updating copy instead.
     if (!s.claudePath && !hasOwnClaude()) return this.install();
     this.set({ task: "update", phase: "running", url: null, log: [], message: null });
-    const child = spawn(claude, ["update"], { env: sessionEnv(s.stripApiKey), shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(claude, ["update"], { env: sessionEnv(), shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     this.proc = child;
     child.stdout?.on("data", (d: Buffer) => this.appendLog(d.toString()));
     child.stderr?.on("data", (d: Buffer) => this.appendLog(d.toString()));
@@ -195,7 +195,7 @@ export class ClaudeSetupService {
         this.set({ phase: "error", message: tr().core.claude.updateExternallyManaged });
         return;
       }
-      void run(claude, ["--version"], { env: sessionEnv(s.stripApiKey), timeoutMs: 20_000 }).then((r) => {
+      void run(claude, ["--version"], { env: sessionEnv(), timeoutMs: 20_000 }).then((r) => {
         // another step started meanwhile and owns the state now
         if (this.proc) return;
         const v = parseVersion(r.stdout);
@@ -212,7 +212,7 @@ export class ClaudeSetupService {
     if (!claude) throw new ForgeError("CLAUDE_NOT_INSTALLED", tr().core.claude.notInstalled);
     const relay = browserRelay();
     this.set({ task: "login", phase: "running", url: null, codeUrl: null, log: [], message: null });
-    const env = { ...sessionEnv(s.stripApiKey), BROWSER: relay.program };
+    const env = { ...sessionEnv(), BROWSER: relay.program };
     const child = spawn(claude, ["auth", "login", "--claudeai"], { env, shell: false, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
     this.proc = child;
     let output = "";
@@ -268,7 +268,7 @@ export class ClaudeSetupService {
     const s = this.settings();
     const claude = locateClaude(s.claudePath);
     if (!claude) throw new ForgeError("CLAUDE_NOT_INSTALLED", tr().core.claude.notInstalled);
-    const r = await run(claude, ["auth", "logout"], { env: sessionEnv(s.stripApiKey), timeoutMs: 20_000 });
+    const r = await run(claude, ["auth", "logout"], { env: sessionEnv(), timeoutMs: 20_000 });
     if (r.spawnError || r.code !== 0) {
       const why = r.spawnError?.message ?? stripAnsi(r.stderr || r.stdout).trim().slice(0, 300);
       throw new ForgeError("INTERNAL", tr().core.claude.logoutFailed(why));

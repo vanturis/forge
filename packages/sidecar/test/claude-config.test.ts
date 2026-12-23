@@ -265,4 +265,17 @@ describe("mcp", () => {
     await mcp.approve(proj, "shared");
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ permissions: { allow: ["Bash(ls)"] }, enabledMcpjsonServers: ["old", "shared"], disabledMcpjsonServers: [] });
   });
+
+  it("lists the configured MCP servers without starting Claude Code", async () => {
+    const claudeJson = path.join(proj, "claude.json");
+    writeFileSync(claudeJson, JSON.stringify({ mcpServers: { docs: { type: "http", url: "https://x.example/mcp", headers: { Authorization: "geheim" } }, lokal: { command: "npx", args: ["-y", "foo"] } } }));
+    const known = await new McpService(() => null, () => ({}), () => claudeJson).known(proj);
+    expect(known.map((k) => [k.name, k.target, k.status, k.remote])).toEqual(expect.arrayContaining([["docs", "https://x.example/mcp (HTTP)", "unknown", true], ["lokal", "npx -y foo", "unknown", false]]));
+    expect(JSON.stringify(known)).not.toContain("geheim");
+    // Those of claude.ai are in no config file; what was seen last shows after a restart, its state open again.
+    const seen = path.join(proj, "seen.json");
+    writeFileSync(seen, JSON.stringify([{ name: "claude.ai Trello", target: "https://mcp.trello.com/v1", origin: "claude.ai", remote: true }]));
+    const again = await new McpService(() => null, () => ({}), () => claudeJson, seen).known(proj);
+    expect(again[0]).toMatchObject({ name: "claude.ai Trello", status: "unknown", origin: "claude.ai" });
+  });
 });

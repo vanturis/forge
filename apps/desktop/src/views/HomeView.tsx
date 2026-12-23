@@ -11,7 +11,7 @@ import { useActivity } from "@/stores/activity";
 import { useUi } from "@/stores/ui";
 import { Page } from "@/components/layout/Page";
 import { Button } from "@/components/ui/button";
-import { Badge, EmptyState, ErrorBanner, IconTile, SectionTitle, Spinner } from "@/components/ui/misc";
+import { EmptyState, ErrorBanner, IconTile, SectionTitle, Spinner } from "@/components/ui/misc";
 import { SessionStatusBadge, SessionStatusText } from "@/components/workspace/SessionStatusBadge";
 import { openTempChat } from "@/lib/temp-chat";
 import { SummaryButton } from "@/components/workspace/SummaryButton";
@@ -466,7 +466,6 @@ function ApiKeyWarning() {
       </div>
     );
   const notLoggedIn = d.claude.found && d.auth.checked && !d.auth.loggedIn;
-  const keyActive = d.apiKeyEnvPresent && !d.apiKeyStripped;
   if (!d.claude.found)
     return (
       <div className="mb-5">
@@ -481,13 +480,6 @@ function ApiKeyWarning() {
         <ErrorBanner title={h.notSignedInTitle} action={<LoginButton />}>
           {h.notSignedInHint}
         </ErrorBanner>
-      </div>
-    );
-  if (keyActive)
-    return (
-      <div className="mb-5 flex items-center gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-body">
-        <Badge tone="warning">{h.note}</Badge>
-        {h.apiKeyActive}
       </div>
     );
   return null;

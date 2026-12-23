@@ -47,6 +47,7 @@ import { PushAllDialog } from "@/components/git/PushAllDialog";
 import { RemoteDialog } from "@/components/git/RemoteDialog";
 import { useLanguageSync } from "@/i18n/sync";
 import { useDesignSync } from "@/lib/design";
+import { MenuDialogSkeleton } from "@/components/settings/MenuDialog";
 import { DesignPrompt } from "@/components/setup/DesignPrompt";
 import { t } from "@/i18n";
 
@@ -137,12 +138,12 @@ function Screen({ boot, chatWindow }: { boot: Boot; chatWindow: ChatWindowTarget
 }
 
 /** Settings and extensions lie over whatever is open. Their code loads with the first look; from then on they stay mounted, so closing can fade out. */
-function WindowHost({ shown, children }: { shown: boolean; children: ReactNode }) {
+function WindowHost({ shown, title, onClose, children }: { shown: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const [used, setUsed] = useState(shown);
   if (shown && !used) setUsed(true);
   return used ? (
     <ErrorBoundary>
-      <Suspense fallback={null}>{children}</Suspense>
+      <Suspense fallback={shown ? <MenuDialogSkeleton title={title} onClose={onClose} /> : null}>{children}</Suspense>
     </ErrorBoundary>
   ) : null;
 }
@@ -205,10 +206,10 @@ function Shell() {
       <DesignPrompt />
       <SupportDialog />
       <AgentReviewDialog />
-      <WindowHost shown={settingsOpen}>
+      <WindowHost shown={settingsOpen} title={t.views.settings.title} onClose={() => useUi.getState().closeSettings()}>
         <SettingsDialog />
       </WindowHost>
-      <WindowHost shown={extensionsOpen}>
+      <WindowHost shown={extensionsOpen} title={t.views.extensions.title} onClose={() => useUi.getState().closeExtensions()}>
         <ExtensionsDialog />
       </WindowHost>
       <ImageDialogHost />

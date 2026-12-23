@@ -83,6 +83,7 @@ export const keys = {
   uiCompareLatest: (sessionId: string | null, projectId: string | null) => ["uiCompareLatest", sessionId, projectId] as const,
   providers: ["providers"] as const,
   providerUsage: ["providerUsage"] as const,
+  providerUsageKnown: ["providerUsageKnown"] as const,
   providerModels: (id: string) => ["providerModels", id] as const,
   /** a provider's job by its own id, and by the tool call Claude made */
   providerRun: (runId: string) => ["providerRun", runId] as const,
@@ -131,7 +132,7 @@ export const useAllTemplates = (enabled = true) =>
 export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: () => call("settings.get", {}), staleTime: Infinity });
 
 /** Other AI providers: installed, signed in, switched on; changes arrive as provider.updated. */
-export const useProviders = () => useQuery({ queryKey: keys.providers, queryFn: () => call("providers.list", {}), staleTime: 60_000 });
+export const useProviders = () => useQuery({ queryKey: keys.providers, queryFn: () => call("providers.list", {}), staleTime: 60_000, gcTime: Infinity });
 
 export const useDiagnostics = () =>
   useQuery({ queryKey: keys.diagnostics, queryFn: () => call("system.diagnostics", {}), staleTime: 5 * 60_000, refetchOnWindowFocus: false });

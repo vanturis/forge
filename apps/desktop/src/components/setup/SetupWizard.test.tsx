@@ -51,7 +51,6 @@ beforeEach(() => {
     defaultModel: null,
     defaultEffort: null,
     defaultProfile: "balanced",
-    stripApiKey: true,
     enterToSend: true,
     inlineImages: true,
     sounds: true,

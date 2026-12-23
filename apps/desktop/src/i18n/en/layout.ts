@@ -427,7 +427,6 @@ export const layout: typeof De = {
       autoBackgroundTasks: "Move long tasks to the background",
       askPushOnClose: "Ask about unpushed work when closing",
       uiCompare: "Before and after images for UI changes",
-      stripApiKey: "Hide ANTHROPIC_API_KEY",
       updateChecks: "Check for updates automatically",
       usageStats: "Anonymous usage statistics",
       syncEnabled: "Sync via GitHub",

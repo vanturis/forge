@@ -459,7 +459,8 @@ Sicherheit:
     installing: (name: string) => `${name} wird installiert. Anmelden geht danach am Rechner.`,
     usage: (name: string, plan: string | null, windows: Array<{ label: string; percent: number }>, error: string | null) =>
       error ? `${name} nennt die Nutzung gerade nicht.` : `${name}${plan ? `, Abo ${plan}` : ""}: ${windows.length ? windows.map((w) => `${w.label} ${w.percent} Prozent genutzt`).join(", ") : "keine Angaben zur Nutzung"}.`,
-    modelSet: (name: string, model: string | null, effort: string | null) => `${name}: Standardmodell ${model ?? "Wahl des Anbieters"}, Denkaufwand ${effort ?? "Standard des Modells"}.`,
+    modelSet: (name: string, model: string | null, effort: string | null, helpers: string | null) =>
+      `${name}: Standardmodell ${model ?? "Wahl des Anbieters"}, Denkaufwand ${effort ?? "Standard des Modells"}${helpers ? `, bei Subagenten ${helpers === "default" ? "Standard" : helpers}` : ""}.`,
     noUsage: "Kein anderer Anbieter ist eingeschaltet und angemeldet.",
     noJobs: "Es gab noch keine Aufträge an andere Anbieter.",
     job: (name: string, status: "running" | "done" | "failed" | "stopped", kind: "ask" | "task" | "image", what: string) =>
@@ -999,8 +1000,6 @@ Sicherheit:
     askPushOnClose: (v: boolean) => `beim Schließen nach ungepushter Arbeit fragen ${on(v)}`,
     usageStats: (v: boolean) => `anonyme Nutzungsstatistik ${on(v)}`,
     debugLogs: (v: boolean) => `Debug-Logs ${on(v)}`,
-    stripApiKey: "ein API-Key aus der Umgebung geht nicht an Claude Code",
-    passApiKey: "ein API-Key aus der Umgebung geht an Claude Code",
     uiCompare: (v: boolean) => `Vorher-Nachher-Bilder bei UI-Änderungen ${on(v)}`,
     alwaysOnTop: (v: boolean) => `im Vordergrund bleiben ${on(v)}`,
     colorScheme: (name: string) => `Farbschema ${name}`,
@@ -1042,7 +1041,6 @@ Sicherheit:
     signedIn: (sub: string | null) => `angemeldet${sub ? ` mit Abo ${sub}` : ""}`,
     notSignedIn: (e: string | null) => `nicht angemeldet${e ? `: ${e}` : ""}`,
     apiKeyHidden: "ein API-Key in der Umgebung wird ausgeblendet",
-    apiKeyPassed: "ein API-Key in der Umgebung geht an Claude Code",
     gitThere: (v: string | null) => `Git${v ? ` ${v}` : ""} ist da`,
     gitMissing: "Git fehlt",
     ghNotSignedIn: "die GitHub-CLI ist nicht angemeldet",

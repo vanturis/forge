@@ -9,6 +9,7 @@ export const providers: typeof de = {
     leadLabel: "Leads new sessions",
     leadModelDescription: "For new sessions, unless the project has its own.",
     effortDescription: "How thoroughly the model thinks. Which levels there are depends on the model.",
+    subagentDefault: "Chosen by the provider",
     effortDefault: (level) => (level ? `Model default (${level})` : "Model default"),
     account: "Account",
     accountDescription: (vendor) => `Signed in at ${vendor}.`,

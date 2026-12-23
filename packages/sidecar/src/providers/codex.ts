@@ -19,6 +19,8 @@ function choseSandbox(home: string, env: NodeJS.ProcessEnv): boolean {
 /** Without a sandbox chosen, Codex on Windows treats workspace-write as read-only. This one needs no administrator. */
 export const sandboxArgs = (platform: NodeJS.Platform, home: string, env: NodeJS.ProcessEnv) => (platform === "win32" && !choseSandbox(home, env) ? ["-c", 'windows.sandbox="unelevated"'] : []);
 
+export const subagentArgs = (effort: string | null) => (effort ? ["-c", `agents.default_subagent_reasoning_effort="${effort}"`] : []);
+
 /** The command itself, without the shell Codex wraps it in ("…powershell.exe" -Command '…', bash -lc "…"). */
 export function innerCommand(command: string): string {
   const m = /^(?:"[^"]*"|\S+)\s+(?:-NoProfile\s+)?(?:-Command|-lc|-c)\s+(['"]?)([\s\S]*)\1$/.exec(command.trim());
@@ -149,6 +151,7 @@ export const codex: ProviderAdapter = {
       "-c",
       'approval_policy="never"',
       ...sandboxArgs(platform, home, env),
+      ...subagentArgs(job.subagentEffort),
       ...(job.model ? ["--model", job.model] : []),
       ...(job.effort ? ["-c", `model_reasoning_effort="${job.effort}"`] : []),
       ...job.references.map((r) => `--image=${r}`),

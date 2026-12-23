@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, CheckCircle2, ChevronDown, CircleDashed, Download, ExternalLink, LogIn, LogOut, RefreshCw, TriangleAlert } from "lucide-react";
-import { AGENT_NAMES, PROVIDER_IDS, PROVIDER_NAMES, PROVIDER_VENDORS, type AgentId, type EffortLevel, type MethodName, type ParamsOf, type ProviderId, type ProviderState, type Settings } from "@forge/protocol";
+import { AGENT_NAMES, PROVIDER_IDS, PROVIDER_NAMES, PROVIDER_VENDORS, SUBAGENT_EFFORT_PROVIDERS, type AgentId, type EffortLevel, type MethodName, type ParamsOf, type ProviderId, type ProviderState, type Settings } from "@forge/protocol";
 import { ProviderTile } from "@/components/providers/ProviderLogo";
 import { Button } from "@/components/ui/button";
 import { Collapse } from "@/components/ui/collapse";
@@ -20,7 +20,7 @@ import { cn, planLabel } from "@/lib/utils";
 import { toast } from "@/stores/toast";
 import { useUi } from "@/stores/ui";
 import { ClaudeSetupCard } from "./ClaudeSetupCard";
-import { Group, Row, SwitchRow } from "./layout";
+import { Group, Row } from "./layout";
 import { effortOptions, fromChoice, modelOptions, toChoice } from "./model-options";
 import type { PageProps } from "./sections";
 import { t } from "@/i18n";
@@ -168,7 +168,9 @@ function ClaudeCard({ s, save, lead }: PageProps & { lead: boolean }) {
       <Row label={sv.effortLabel} description={sv.effortDescription}>
         <Select value={toChoice(s.defaultEffort)} onChange={(v) => void save({ defaultEffort: fromChoice<EffortLevel>(v) })} className="w-64" options={effortOptions(sv.claudeCodeDefault)} aria-label={`Claude Code: ${sv.effortLabel}`} />
       </Row>
-      <SwitchRow label={sv.stripKeyLabel} description={sv.stripKeyDescription} checked={s.stripApiKey} onChange={(v) => void save({ stripApiKey: v })} />
+      <Row label={sv.subagentEffortLabel} description={sv.subagentEffortDescription}>
+        <Select value={toChoice(s.subagentEffort)} onChange={(v) => void save({ subagentEffort: fromChoice<EffortLevel>(v) })} className="w-64" options={effortOptions(sv.claudeCodeDefault)} aria-label={`Claude Code: ${sv.subagentEffortLabel}`} />
+      </Row>
       <PathRow label={sv.claudePathLabel} description={sv.claudePathDescription} placeholder={sv.claudePathPlaceholder} value={s.claudePath} onSave={(v) => void save({ claudePath: v })} />
     </AgentCard>
   );
@@ -296,6 +298,17 @@ function ProviderCardRow({ p, lead }: { p: ProviderState; lead: boolean }) {
             className="w-64"
             options={[{ value: AUTO, label: tp.effortDefault(chosen?.defaultEffort ?? null) }, ...efforts.map((l) => ({ value: l, label: l }))]}
             aria-label={`${name}: ${sv.effortLabel}`}
+          />
+        </Row>
+      )}
+      {SUBAGENT_EFFORT_PROVIDERS.includes(p.id) && efforts.length > 0 && (
+        <Row label={sv.subagentEffortLabel} description={sv.subagentEffortDescription}>
+          <Select
+            value={p.subagentEffort ?? AUTO}
+            onChange={(v) => void configure({ subagentEffort: v === AUTO ? null : v })}
+            className="w-64"
+            options={[{ value: AUTO, label: tp.subagentDefault }, ...[...new Set(p.models.flatMap((m) => m.efforts))].map((l) => ({ value: l, label: l }))]}
+            aria-label={`${name}: ${sv.subagentEffortLabel}`}
           />
         </Row>
       )}

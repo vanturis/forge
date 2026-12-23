@@ -135,7 +135,6 @@ export function createHandlers(s: Services): Handlers {
         const settings = s.db.getSettings();
         diagCache = await collectDiagnostics({
           claudePathSetting: settings.claudePath,
-          stripApiKey: settings.stripApiKey,
           dataDir: s.dataDir,
           capabilities: s.sessions.capabilities(),
         });
@@ -206,9 +205,10 @@ export function createHandlers(s: Services): Handlers {
     },
     "config.hooksRead": ({ scope, projectId }) => cfg.readHooks(scope, dirOf(projectId)),
     "config.hooksWrite": ({ scope, projectId, hooks, expectedMtimeMs }) => cfg.writeHooks(scope, dirOf(projectId), hooks, expectedMtimeMs),
-    "mcp.list": ({ projectId }) => {
+    "mcp.list": ({ projectId, known }) => {
       s.extensions.watch(dirOf(projectId));
-      return s.mcp.list(dirOf(projectId) ?? os.homedir());
+      const dir = dirOf(projectId) ?? os.homedir();
+      return known ? s.mcp.known(dir) : s.mcp.list(dir);
     },
     "mcp.login": ({ projectId, name }) => s.mcpLogins.start(dirOf(projectId) ?? os.homedir(), name),
     "mcp.loginCancel": ({ name }) => s.mcpLogins.cancel(name),
@@ -346,7 +346,7 @@ export function createHandlers(s: Services): Handlers {
     "uiCompare.latest": ({ sessionId, projectId }) => s.uiCompare.latest({ sessionId, projectId }),
     "providers.list": ({ refresh }) => s.providers.list(refresh === true),
     "providers.models": ({ provider }) => s.providers.modelsOf(provider),
-    "providers.usage": ({ refresh }) => s.providers.usage(refresh === true),
+    "providers.usage": ({ refresh, known }) => (known ? s.providers.knownUsage() : s.providers.usage(refresh === true)),
     "providers.install": ({ provider }) => s.providers.install(provider),
     "providers.login": ({ provider }) => s.providers.login(provider),
     "providers.cancelSetup": ({ provider }) => s.providers.cancelSetup(provider),

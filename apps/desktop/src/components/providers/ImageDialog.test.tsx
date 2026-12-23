@@ -17,7 +17,7 @@ const { imageName, ProviderImage } = await import("./provider-image");
 const { useImageDialog } = await import("@/stores/image-dialog");
 const { useUi } = await import("@/stores/ui");
 
-const state = (over: Partial<ProviderState> = {}): ProviderState => ({ id: "codex", enabled: true, path: "/bin/codex", version: "1.0.0", loggedIn: true, model: null, effort: null, models: [], setup: { task: null, phase: "idle", url: null, log: [], message: null }, ...over });
+const state = (over: Partial<ProviderState> = {}): ProviderState => ({ id: "codex", enabled: true, path: "/bin/codex", version: "1.0.0", loggedIn: true, model: null, effort: null, subagentEffort: null, models: [], setup: { task: null, phase: "idle", url: null, log: [], message: null }, ...over });
 const image: GeneratedImage = { id: "r1-1", provider: "codex", projectId: "p1", prompt: "Ein Amboss", mediaType: "image/png", width: 16, height: 9, bytes: 3, createdAt: "", savedAs: null };
 const run = (over: Partial<ProviderRun> = {}): ProviderRun => ({ id: "r1", provider: "codex", kind: "image", sessionId: null, toolUseId: null, projectId: "p1", prompt: "Ein Amboss", model: null, status: "running", steps: [], stepCount: 0, answer: "", error: null, files: [], snapshot: null, denied: [], images: [], threadId: null, startedAt: "", endedAt: null, ...over });
 const settings = { providers: { antigravity: { enabled: false, path: null, model: null }, codex: { enabled: true, path: null, model: null } } };

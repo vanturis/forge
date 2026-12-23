@@ -14,6 +14,8 @@ export interface ProviderJob {
   image: boolean;
   model: string | null;
   effort: string | null;
+  /** for the helpers the program starts by itself */
+  subagentEffort: string | null;
   /** conversation of the provider to go on with */
   threadId: string | null;
   /** image files for the prompt, names inside `cwd` */

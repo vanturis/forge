@@ -40,6 +40,7 @@ export const phoneTools = {
     params: {
       model: "bei set_model: Modell, wie der Anrufer es nennt",
       effort: "bei set_model: low, medium, high, xhigh, je nach Modell auch max oder ultra",
+      subagent_effort: "bei set_model: Denkaufwand der Subagenten, nur Codex",
       provider: "Anbieter; bei image weglassen, wenn der Anrufer keinen nennt",
       prompt: "bei image: was auf dem Bild zu sehen sein soll, vollständig beschrieben",
       aspect: "bei image: Seitenverhältnis",
@@ -296,7 +297,6 @@ export const phoneTools = {
       update_checks: "nach Updates von FORGE suchen",
       update_channel: "woher FORGE Updates bekommt: stable sind die Releases von main, dev die Vorabversionen aus dem Branch dev. dev geht nur, wenn das GitHub-Konto in FORGE Schreibrecht auf das FORGE-Repository hat",
       debug_logs: "ausführliche Protokolle",
-      strip_api_key: "einen API-Key aus der Umgebung nicht an Claude Code geben, damit das Abo zählt",
       ui_compare: "Vorher-Nachher-Bilder der Web-App, wenn Claude UI-Dateien ändert und ein Dev-Server läuft",
       learn_templates: "FORGE macht aus Aufträgen, die der Anrufer immer wieder schickt, von selbst Prompt-Vorlagen",
       ask_push_on_close: "beim Schließen von FORGE fragen, ob alles noch nicht Gepushte committet und gepusht werden soll",

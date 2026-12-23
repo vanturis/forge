@@ -94,11 +94,10 @@ export async function readAuth(claudeBin: string, env: Record<string, string>): 
 
 export async function collectDiagnostics(opts: {
   claudePathSetting: string | null;
-  stripApiKey: boolean;
   dataDir: string;
   capabilities: Capability[];
 }): Promise<Diagnostics> {
-  const env = sessionEnv(opts.stripApiKey);
+  const env = sessionEnv();
   const claudeBin = locateClaude(opts.claudePathSetting);
   const gitTool = resolveTool("git");
   const ghTool = resolveTool("gh");
@@ -127,7 +126,6 @@ export async function collectDiagnostics(opts: {
     claude,
     auth,
     apiKeyEnvPresent: apiKeyEnvPresent(),
-    apiKeyStripped: opts.stripApiKey,
     git,
     gh: { ...gh, authenticated: ghAuth },
     python,

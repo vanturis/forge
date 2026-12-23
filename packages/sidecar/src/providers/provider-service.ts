@@ -25,7 +25,7 @@ const IDLE: ProviderSetup = { task: null, phase: "idle", url: null, log: [], mes
 
 /** The environment of the providers' tools: that of a session, without API keys. */
 export function providerEnv(base: NodeJS.ProcessEnv = process.env): Record<string, string> {
-  const env = sessionEnv(true, base);
+  const env = sessionEnv(base);
   for (const k of API_KEYS) delete env[k];
   return env;
 }
@@ -41,6 +41,8 @@ export interface ProviderServiceDeps {
   env?: () => Record<string, string>;
   /** the last model lists, so a restart does not start the tools for them */
   modelsFile?: string;
+  /** the last usage readings, shown until new ones are there */
+  usageFile?: string;
   now?: () => number;
 }
 
@@ -59,6 +61,7 @@ export class ProviderService {
   private readonly facts = new Map<ProviderId, { at: number; path: string; facts: Promise<Facts> }>();
 
   private readonly updating = new Map<ProviderId, Promise<void>>();
+  private lastUsage: Partial<Record<ProviderId, ProviderUsage>> | null = null;
   private readonly usages = new Map<ProviderId, { at: number; usage: Promise<ProviderUsage> }>();
 
   constructor(private readonly d: ProviderServiceDeps) {}
@@ -163,6 +166,16 @@ export class ProviderService {
     return run(path, args, { env: this.env(), timeoutMs: ASK_TIMEOUT_MS });
   }
 
+  /** For showing: facts that are no longer fresh are good enough at once, a change comes as an event. */
+  private shownFacts(id: ProviderId, path: string): Promise<Facts> {
+    const hit = this.facts.get(id);
+    if (!hit || hit.path !== path || this.now() - hit.at < STATE_MAX_AGE_MS) return this.lookUp(id, path, false);
+    void Promise.all([hit.facts, this.lookUp(id, path, true)]).then(([old, now]) => {
+      if (JSON.stringify(old) !== JSON.stringify(now)) return this.changed(id);
+    }).catch(() => null);
+    return hit.facts;
+  }
+
   private lookUp(id: ProviderId, path: string, refresh: boolean): Promise<Facts> {
     const hit = this.facts.get(id);
     if (!refresh && hit && hit.path === path && this.now() - hit.at < STATE_MAX_AGE_MS) return hit.facts;
@@ -181,9 +194,9 @@ export class ProviderService {
 
   async state(id: ProviderId, refresh = false): Promise<ProviderState> {
     const path = this.locate(id);
-    const facts = path ? await this.lookUp(id, path, refresh) : UNKNOWN;
-    const { enabled, model, effort } = this.settings(id);
-    return { id, enabled, path, model, effort: effort ?? null, ...facts, setup: this.setups.get(id) ?? IDLE };
+    const facts = path ? await (refresh ? this.lookUp(id, path, true) : this.shownFacts(id, path)) : UNKNOWN;
+    const { enabled, model, effort, subagentEffort } = this.settings(id);
+    return { id, enabled, path, model, effort: effort ?? null, subagentEffort: subagentEffort ?? null, ...facts, setup: this.setups.get(id) ?? IDLE };
   }
 
   list(refresh = false): Promise<ProviderState[]> {
@@ -192,8 +205,37 @@ export class ProviderService {
 
   /** Plan and limits of the providers in use. Starts their tools, so only for a page that shows them. */
   async usage(refresh = false): Promise<ProviderUsage[]> {
+    // A program must not be started while its update replaces it.
+    await Promise.all(this.updating.values());
     const ready = await Promise.all(this.offered().map(async (id) => ((await this.state(id)).loggedIn ? id : null)));
     return Promise.all(ready.filter((id): id is ProviderId => !!id).map((id) => this.usageOf(id, refresh)));
+  }
+
+  /** The last reading of the providers in use, also one from before a restart. */
+  knownUsage(): Promise<ProviderUsage[]> {
+    const stored = this.storedUsage();
+    return Promise.resolve(this.offered().flatMap((id) => stored[id] ?? []));
+  }
+
+  private storedUsage(): Partial<Record<ProviderId, ProviderUsage>> {
+    this.lastUsage ??= ((): Partial<Record<ProviderId, ProviderUsage>> => {
+      try {
+        return this.d.usageFile ? (JSON.parse(readFileSync(this.d.usageFile, "utf8")) as Partial<Record<ProviderId, ProviderUsage>>) : {};
+      } catch {
+        return {};
+      }
+    })();
+    return this.lastUsage;
+  }
+
+  private keepUsage(id: ProviderId, u: ProviderUsage | null) {
+    this.lastUsage = { ...this.storedUsage(), [id]: u ?? undefined };
+    try {
+      // The account's address need not lie around in a file; it comes with the next reading.
+      if (this.d.usageFile) writeFileSync(this.d.usageFile, JSON.stringify(Object.fromEntries(Object.entries(this.lastUsage).flatMap(([k, v]) => (v ? [[k, { ...v, account: null }]] : [])))));
+    } catch {
+      // Only the first look after a restart is slower.
+    }
   }
 
   private usageOf(id: ProviderId, refresh: boolean): Promise<ProviderUsage> {
@@ -207,7 +249,11 @@ export class ProviderService {
         (a) => ({ plan: a.plan, account: a.account, error: null, windows: a.windows.map((w, i) => ({ key: `${w.scope ?? ""}:${w.minutes ?? i}`, label: t.windowLabel(w.minutes, w.scope), utilization: Math.max(0, Math.min(100, Math.round(w.utilization * 10) / 10)), resetsAt: w.resetsAt })) }),
         (e: unknown) => ({ plan: null, account: null, windows: [], error: e instanceof Error ? e.message : String(e) }),
       )
-      .then((u): ProviderUsage => ({ provider: id, fetchedAt: new Date(this.now()).toISOString(), ...u }));
+      .then((u): ProviderUsage => {
+        const usage = { provider: id, fetchedAt: new Date(this.now()).toISOString(), ...u };
+        if (!u.error) this.keepUsage(id, usage);
+        return usage;
+      });
     this.usages.set(id, { at: this.now(), usage });
     return usage;
   }
@@ -244,6 +290,7 @@ export class ProviderService {
     if (patch.path !== undefined) next.path = patch.path || null;
     if (patch.model !== undefined) next.model = patch.model || null;
     if (patch.effort !== undefined) next.effort = patch.effort || null;
+    if (patch.subagentEffort !== undefined) next.subagentEffort = patch.subagentEffort || null;
     this.d.saveSettings({ ...all, [id]: next });
     return this.changed(id);
   }
@@ -320,6 +367,7 @@ export class ProviderService {
     this.forget(id);
     if (r.spawnError || r.code !== 0) throw new ForgeError("INTERNAL", m.signOutFailed(r.spawnError?.message ?? stripAnsi(r.stderr || r.stdout).trim().slice(0, 300)));
     this.setups.delete(id);
+    this.keepUsage(id, null);
     return this.changed(id);
   }
 

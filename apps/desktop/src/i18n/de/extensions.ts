@@ -79,6 +79,7 @@ export const extensions = {
   },
   mcpTab: {
     title: "MCP Server",
+    checking: "Verbindung wird geprüft",
     check: "Prüfen",
     add: "Hinzufügen",
     intro: "Verwaltet über die offiziellen Befehle von Claude Code. Der Status wird beim Prüfen live abgefragt.",

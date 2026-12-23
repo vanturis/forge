@@ -428,7 +428,6 @@ export const layout = {
       autoBackgroundTasks: "Lange Aufgaben in den Hintergrund",
       askPushOnClose: "Beim Schließen nach Ungepushtem fragen",
       uiCompare: "Vorher-Nachher-Bilder bei UI-Änderungen",
-      stripApiKey: "ANTHROPIC_API_KEY ausblenden",
       updateChecks: "Automatisch nach Updates suchen",
       usageStats: "Anonyme Nutzungsstatistik",
       syncEnabled: "Synchronisierung über GitHub",

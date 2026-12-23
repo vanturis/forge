@@ -1,11 +1,10 @@
 import { ShieldAlert } from "lucide-react";
-import type { EffortLevel, ProfileId } from "@forge/protocol";
+import type { ProfileId } from "@forge/protocol";
 import { PROFILE_IDS, PROFILE_INFO, useAutoModeOffered } from "@/components/projects/ProfileBadge";
 import { Select } from "@/components/ui/select";
 import { longSessionOptions } from "@/components/workspace/handoff";
 import { bashBackgroundOptions, idleCloseOptions } from "../idle-close";
 import { Group, Row, SwitchRow } from "../layout";
-import { effortOptions, fromChoice, toChoice } from "../model-options";
 import type { PageProps } from "../sections";
 import { t } from "@/i18n";
 
@@ -36,15 +35,6 @@ export function SessionsPage({ s, save }: PageProps) {
             </p>
           </div>
         )}
-        <Row label={sv.subagentEffortLabel} description={sv.subagentEffortDescription}>
-          <Select
-            value={toChoice(s.subagentEffort)}
-            onChange={(v) => void save({ subagentEffort: fromChoice<EffortLevel>(v) })}
-            className="w-64"
-            options={effortOptions(sv.claudeCodeDefault)}
-            aria-label={sv.subagentEffortLabel}
-          />
-        </Row>
       </Group>
       <Group title={sv.behaviorTitle}>
         <SwitchRow

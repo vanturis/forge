@@ -205,7 +205,8 @@ export const methods = {
     params: z.object({ scope: z.enum(["user", "project", "local"]), projectId: id.optional(), hooks: z.string().max(200_000), expectedMtimeMs: z.number().nullable() }),
     result: z.object({ path: z.string(), mtimeMs: z.number() }),
   },
-  "mcp.list": { params: z.object({ projectId: id.optional() }), result: z.array(McpServer) },
+  /** Claude Code asks every server, which takes seconds; known: what is configured, with the state of the last look */
+  "mcp.list": { params: z.object({ projectId: id.optional(), known: z.boolean().optional() }), result: z.array(McpServer) },
   "mcp.get": { params: z.object({ projectId: id.optional(), name: mcpName }), result: McpServerConfig },
   "mcp.add": {
     params: z.object({
@@ -560,7 +561,7 @@ export const methods = {
   /** the models of one provider, from the last look when that is recent: asked for once a message names it */
   "providers.models": { params: providerRef, result: ProviderState.shape.models },
   /** plan and limits of the providers in use; starts their tools */
-  "providers.usage": { params: z.object({ refresh: z.boolean().optional() }), result: z.array(ProviderUsage) },
+  "providers.usage": { params: z.object({ refresh: z.boolean().optional(), /** the last reading, without starting a tool; may be empty */ known: z.boolean().optional() }), result: z.array(ProviderUsage) },
   /** runs the vendor's official installer */
   "providers.install": { params: providerRef, result: ProviderState },
   /** opens the vendor's sign-in page in the browser; the tool keeps the credentials */

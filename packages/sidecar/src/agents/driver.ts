@@ -9,6 +9,8 @@ export interface DriverOptions {
   platform: NodeJS.Platform;
   model: string | null;
   effort: string | null;
+  /** for the helpers the program starts by itself */
+  subagentEffort: string | null;
   mode: PermissionMode;
   /** the program's own conversation to go on with */
   resume: string | null;

@@ -270,7 +270,6 @@ export interface ForgeSettingsPatch {
   /** dev only for accounts that may push to the FORGE repository */
   updateChannel?: UpdateChannel;
   debugLogs?: boolean;
-  stripApiKey?: boolean;
   /** before/after screenshots of the web app when a turn changes UI files */
   uiCompare?: boolean;
   /** FORGE turns repeated messages into templates on its own */
@@ -353,6 +352,7 @@ export interface ProviderPhoneOptions {
   /** set_model: default model and effort; "default" clears them */
   model?: string;
   effort?: string;
+  subagentEffort?: string;
   provider?: ProviderId;
   /** image: what it should show */
   prompt?: string;
@@ -982,7 +982,6 @@ const TOOL_DEFS: readonly ToolDef[] = [
       update_checks: { type: "boolean", optional: true },
       update_channel: { type: "string", optional: true, enum: UpdateChannel.options },
       debug_logs: { type: "boolean", optional: true },
-      strip_api_key: { type: "boolean", optional: true },
       ui_compare: { type: "boolean", optional: true },
       learn_templates: { type: "boolean", optional: true },
       ask_push_on_close: { type: "boolean", optional: true },
@@ -1018,7 +1017,6 @@ const TOOL_DEFS: readonly ToolDef[] = [
         updateChecks: optBool(a.update_checks),
         updateChannel: UpdateChannel.options.find((x) => x === a.update_channel),
         debugLogs: optBool(a.debug_logs),
-        stripApiKey: optBool(a.strip_api_key),
         uiCompare: optBool(a.ui_compare),
         learnTemplates: optBool(a.learn_templates),
         askPushOnClose: optBool(a.ask_push_on_close),
@@ -1052,6 +1050,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
       provider: { type: "string", optional: true, enum: PROVIDER_IDS },
       model: { type: "string", optional: true },
       effort: { type: "string", optional: true },
+      subagent_effort: { type: "string", optional: true },
       prompt: { type: "string", optional: true },
       aspect: { type: "string", optional: true, enum: IMAGE_ASPECTS },
       project: { type: "string", optional: true },
@@ -1062,6 +1061,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
         provider: PROVIDER_IDS.find((x) => x === a.provider),
         model: opt(a.model),
         effort: opt(a.effort),
+        subagentEffort: opt(a.subagent_effort),
         prompt: opt(a.prompt),
         aspect: IMAGE_ASPECTS.find((x) => x === a.aspect),
         project: opt(a.project),

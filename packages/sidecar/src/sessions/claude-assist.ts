@@ -45,7 +45,7 @@ export class ClaudeAssist {
     const settings = this.db.getSettings();
     const claudePath = locateClaude(settings.claudePath);
     if (!claudePath) throw new ForgeError("CLAUDE_NOT_INSTALLED", tr().core.sessions.claudeNotFound);
-    return { claudePath, env: sessionEnv(settings.stripApiKey) };
+    return { claudePath, env: sessionEnv() };
   }
 
   /** Drafts a commit message for the selected (or all) changed files with a one-shot Claude call. */

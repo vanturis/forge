@@ -18,8 +18,16 @@ import { t } from "@/i18n";
 
 const tu = t.providers.usage;
 
-/** Plans and limits of the other providers. Asks their tools, so only pages that show the numbers use it. */
-export const useProviderUsage = (enabled = true, refetchInterval: number | false = false) => useQuery({ queryKey: keys.providerUsage, queryFn: () => call("providers.usage", {}), staleTime: 60_000, enabled, retry: false, refetchInterval });
+/**
+ * Plans and limits of the other providers. Asking their tools takes seconds, so until the answer is there
+ * the last reading shows, also one from before a restart.
+ */
+export function useProviderUsage(enabled = true, refetchInterval: number | false = false) {
+  const known = useQuery({ queryKey: keys.providerUsageKnown, queryFn: () => call("providers.usage", { known: true }), staleTime: Infinity, enabled });
+  const fresh = useQuery({ queryKey: keys.providerUsage, queryFn: () => call("providers.usage", {}), staleTime: 60_000, gcTime: Infinity, enabled, retry: false, refetchInterval });
+  const data = fresh.data ?? (known.data?.length ? known.data : undefined);
+  return { data, error: fresh.error, isError: fresh.isError && !data, isPending: !data && fresh.isPending };
+}
 
 export async function refreshProviderUsage(qc: QueryClient) {
   try {

@@ -457,7 +457,8 @@ Security:
     installing: (name) => `${name} is being installed. After that, sign in at the computer.`,
     usage: (name, plan, windows, error) =>
       error ? `${name} doesn't report its usage right now.` : `${name}${plan ? `, ${plan} plan` : ""}: ${windows.length ? windows.map((w) => `${w.label} ${w.percent} percent used`).join(", ") : "no usage reported"}.`,
-    modelSet: (name, model, effort) => `${name}: default model ${model ?? "chosen by the provider"}, thinking effort ${effort ?? "model default"}.`,
+    modelSet: (name, model, effort, helpers) =>
+      `${name}: default model ${model ?? "chosen by the provider"}, thinking effort ${effort ?? "model default"}${helpers ? `, for subagents ${helpers}` : ""}.`,
     noUsage: "No other provider is switched on and signed in.",
     noJobs: "There were no jobs for other providers yet.",
     job: (name, status, kind, what) =>
@@ -997,8 +998,6 @@ Security:
     askPushOnClose: (v: boolean) => `asking about unpushed work on closing ${on(v)}`,
     usageStats: (v: boolean) => `anonymous usage statistics ${on(v)}`,
     debugLogs: (v: boolean) => `debug logs ${on(v)}`,
-    stripApiKey: "an API key from the environment is not passed to Claude Code",
-    passApiKey: "an API key from the environment is passed to Claude Code",
     uiCompare: (v: boolean) => `before and after images for UI changes ${on(v)}`,
     alwaysOnTop: (v: boolean) => `stay in the foreground ${on(v)}`,
     colorScheme: (name: string) => `color scheme ${name}`,
@@ -1040,7 +1039,6 @@ Security:
     signedIn: (sub: string | null) => `signed in${sub ? ` with the ${sub} plan` : ""}`,
     notSignedIn: (e: string | null) => `not signed in${e ? `: ${e}` : ""}`,
     apiKeyHidden: "an API key in the environment is hidden",
-    apiKeyPassed: "an API key in the environment is passed to Claude Code",
     gitThere: (v: string | null) => `Git${v ? ` ${v}` : ""} is there`,
     gitMissing: "Git is missing",
     ghNotSignedIn: "the GitHub CLI is not signed in",

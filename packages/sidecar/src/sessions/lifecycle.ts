@@ -139,7 +139,6 @@ export class SessionLifecycle {
     if (held) await held;
     const { db } = this.core;
     const project = this.projects.requireExisting(params.projectId);
-    const settings = db.getSettings();
     const profile = resolveProfile(project.profile, project.tags);
     const agent = params.resumeClaudeSessionId ? "claude" : (params.agent ?? "claude");
     const claudePath = await this.programOf(agent, project.tags, tr().core.sessions.claudeNotFoundCheckPath);
@@ -184,7 +183,7 @@ export class SessionLifecycle {
       if (others > 0) {
         this.core.record(rec.id, { type: "status", status: "starting", detail: tr().core.sessions.othersInFolder(others) });
       }
-      this.attach(rec, profile, claudePath, settings.stripApiKey, params.resumeClaudeSessionId ?? null, first?.msg ?? null);
+      this.attach(rec, profile, claudePath, params.resumeClaudeSessionId ?? null, first?.msg ?? null);
     });
     return this.core.get(rec.id);
   }
@@ -205,7 +204,6 @@ export class SessionLifecycle {
     }
     if (!existsSync(rec.cwd)) throw new ForgeError("PATH_NOT_ACCESSIBLE", tr().core.sessions.cwdGone(rec.cwd));
     const project = this.projects.requireExisting(rec.projectId);
-    const settings = db.getSettings();
     const profile = resolveProfile(project.profile, project.tags);
     const permissionMode = rec.permissionMode === "plan" ? "plan" : profile.permissionMode;
     const claudeSessionId = this.lostConversations.delete(sessionId) ? null : rec.claudeSessionId;
@@ -217,7 +215,7 @@ export class SessionLifecycle {
       if (first) this.turns.record(sessionId, first);
       db.updateSession(sessionId, { status: "starting", lastError: null, permissionMode });
       // The session keeps its original cwd even if the project moved; path assignment stays stable.
-      const live = this.attach({ ...rec, permissionMode, profile: profile.id }, profile, claudePath, settings.stripApiKey, claudeSessionId, hold || !first ? null : this.turns.withNote(sessionId, first.msg));
+      const live = this.attach({ ...rec, permissionMode, profile: profile.id }, profile, claudePath, claudeSessionId, hold || !first ? null : this.turns.withNote(sessionId, first.msg));
       if (first && hold) this.turns.hold(sessionId, live, first.msg);
     });
     return this.core.get(sessionId);
@@ -246,7 +244,6 @@ export class SessionLifecycle {
       if (this.core.live.has(sessionId)) throw new ForgeError("SESSION_BUSY", tr().core.sessions.wontEnd);
     }
     const project = this.projects.requireExisting(rec.projectId);
-    const settings = db.getSettings();
     const profile = resolveProfile(project.profile, project.tags);
     const permissionMode = rec.permissionMode === "plan" ? "plan" : profile.permissionMode;
     const resume = resumeAt ? rec.claudeSessionId : null;
@@ -259,13 +256,13 @@ export class SessionLifecycle {
       this.turns.record(sessionId, first);
       db.updateSession(sessionId, { status: "starting", lastError: null, permissionMode, ...(resume ? {} : { claudeSessionId: null }) });
       const next = { ...rec, claudeSessionId: resume, permissionMode, profile: profile.id };
-      const started = this.attach(next, profile, claudePath, settings.stripApiKey, resume, hold ? null : this.turns.withNote(sessionId, first.msg), resume ? resumeAt : null);
+      const started = this.attach(next, profile, claudePath, resume, hold ? null : this.turns.withNote(sessionId, first.msg), resume ? resumeAt : null);
       if (hold) this.turns.hold(sessionId, started, first.msg);
     });
     return this.core.get(sessionId);
   }
 
-  private attach(rec: SessionRecord, profile: ProfileConfig, claudePath: string, stripApiKey: boolean, resume: string | null, first: OutgoingMessage | null, resumeAt: string | null = null): LiveSession {
+  private attach(rec: SessionRecord, profile: ProfileConfig, claudePath: string, resume: string | null, first: OutgoingMessage | null, resumeAt: string | null = null): LiveSession {
     let markEnded = () => {};
     const ended = new Promise<void>((r) => (markEnded = r));
     const agent = rec.agent ?? "claude";
@@ -322,7 +319,7 @@ export class SessionLifecycle {
           resumeAt,
           disallowedTools: blockedTools(profile, tags),
           env: {
-            ...(agent === "claude" ? sessionEnv(stripApiKey) : this.agents!.env()),
+            ...(agent === "claude" ? sessionEnv() : this.agents!.env()),
             ...(settings.subagentEffort ? { CLAUDE_CODE_SUBAGENT_EFFORT: settings.subagentEffort } : {}),
             // Also what lets an SDK session run a long MCP call as a background task (task_type "mcp_task").
             ...(settings.autoBackgroundTasks ? { CLAUDE_AUTO_BACKGROUND_TASKS: "1" } : {}),

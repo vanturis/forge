@@ -183,7 +183,7 @@ export class ProviderRuns {
     const env = this.d.service.env();
     const logFile = path.join(this.folder(run.id), "tool.log");
     const { args, input } = adapter.run(
-      { prompt: req.prompt, write: req.kind === "task", image: req.kind === "image", model: run.model, effort: this.d.service.effortFor(req.provider, run.model), threadId: run.threadId, references },
+      { prompt: req.prompt, write: req.kind === "task", image: req.kind === "image", model: run.model, effort: this.d.service.effortFor(req.provider, run.model), subagentEffort: this.d.service.settings(req.provider).subagentEffort ?? null, threadId: run.threadId, references },
       { platform: this.d.service.platform, home: this.d.service.home, cwd, env, logFile },
     );
     const m = tr().core.providers;

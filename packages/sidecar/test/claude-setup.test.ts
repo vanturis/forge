@@ -45,7 +45,7 @@ beforeEach(() => {
 describe("Claude setup", () => {
   it("ignores the late end of a cancelled login once the next one runs", () => {
     const states: ClaudeSetupState[] = [];
-    const setup = new ClaudeSetupService((s) => states.push(s), () => ({ claudePath: null, stripApiKey: false }));
+    const setup = new ClaudeSetupService((s) => states.push(s), () => ({ claudePath: null }));
     setup.login();
     setup.cancel();
     expect(setup.current().phase).toBe("cancelled");
@@ -62,7 +62,7 @@ describe("Claude setup", () => {
   });
 
   it("does not let a cancelled install overwrite a login started after it", () => {
-    const setup = new ClaudeSetupService(() => {}, () => ({ claudePath: null, stripApiKey: false }));
+    const setup = new ClaudeSetupService(() => {}, () => ({ claudePath: null }));
     setup.install();
     setup.cancel();
     setup.login();
@@ -76,7 +76,7 @@ describe("Claude setup", () => {
   const printed = `Opening browser to sign in…\nIf the browser didn't open, visit: ${MANUAL}\nPaste code here if prompted > `;
 
   it("opens the page that returns to the CLI on its own, like in a terminal", async () => {
-    const setup = new ClaudeSetupService(() => {}, () => ({ claudePath: null, stripApiKey: false }));
+    const setup = new ClaudeSetupService(() => {}, () => ({ claudePath: null }));
     setup.login();
     const program = children[0]!.env.BROWSER!;
     expect(program).toMatch(process.platform === "win32" ? /open\.cmd$/ : /open\.sh$/);
@@ -94,7 +94,7 @@ describe("Claude setup", () => {
   it("falls back to the page with the code when the CLI does not call BROWSER", () => {
     vi.useFakeTimers();
     try {
-      const setup = new ClaudeSetupService(() => {}, () => ({ claudePath: null, stripApiKey: false }));
+      const setup = new ClaudeSetupService(() => {}, () => ({ claudePath: null }));
       setup.login();
       children[0]!.stdout.emit("data", Buffer.from(printed));
       expect(setup.current()).toMatchObject({ phase: "running", url: null });
@@ -108,13 +108,13 @@ describe("Claude setup", () => {
 
   it("fetches FORGE's own copy instead of running a no-op update on a Homebrew/npm install", () => {
     hasOwnClaudeMock.mockReturnValue(false);
-    const setup = new ClaudeSetupService(() => {}, () => ({ claudePath: null, stripApiKey: false }));
+    const setup = new ClaudeSetupService(() => {}, () => ({ claudePath: null }));
     expect(setup.update()).toMatchObject({ task: "install", phase: "running" });
   });
 
   it("does not report success when `claude update` only prints that a package manager owns the CLI", () => {
     // A pinned path keeps FORGE from swapping to its own copy, so the real no-op surfaces.
-    const setup = new ClaudeSetupService(() => {}, () => ({ claudePath: "C:\\claude.exe", stripApiKey: false }));
+    const setup = new ClaudeSetupService(() => {}, () => ({ claudePath: "C:\\claude.exe" }));
     setup.update();
     children[0]!.stdout.emit("data", Buffer.from("Claude is managed by Homebrew.\nTo update, run:\n  brew upgrade claude-code\n"));
     children[0]!.emit("close", 0);
@@ -125,7 +125,7 @@ describe("Claude setup", () => {
   it("signs out through the CLI and forgets the finished login of the old account", async () => {
     runMock.mockResolvedValue({ code: 0, stdout: "Successfully logged out", stderr: "", timedOut: false, spawnError: null });
     const states: ClaudeSetupState[] = [];
-    const setup = new ClaudeSetupService((s) => states.push(s), () => ({ claudePath: null, stripApiKey: false }));
+    const setup = new ClaudeSetupService((s) => states.push(s), () => ({ claudePath: null }));
     setup.login();
     children[0]!.emit("close", 0);
     expect(setup.current().phase).toBe("done");
@@ -136,7 +136,7 @@ describe("Claude setup", () => {
   });
 
   it("does not sign out while a login runs and reports a failing logout", async () => {
-    const setup = new ClaudeSetupService(() => {}, () => ({ claudePath: null, stripApiKey: false }));
+    const setup = new ClaudeSetupService(() => {}, () => ({ claudePath: null }));
     setup.login();
     await expect(setup.logout()).rejects.toThrow(/bereits/);
     children[0]!.emit("close", 0);

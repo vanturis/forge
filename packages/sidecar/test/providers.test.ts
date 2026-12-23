@@ -22,7 +22,7 @@ function replay(adapter: ProviderAdapter, name: string): ProviderEvent[] {
 }
 const of = <T extends ProviderEvent["type"]>(events: ProviderEvent[], type: T) => events.filter((e): e is Extract<ProviderEvent, { type: T }> => e.type === type);
 
-const JOB: ProviderJob = { prompt: "Prüfe a.ts", write: false, image: false, model: null, effort: null, threadId: null, references: [] };
+const JOB: ProviderJob = { prompt: "Prüfe a.ts", write: false, image: false, model: null, effort: null, subagentEffort: null, threadId: null, references: [] };
 const CTX = { platform: "win32" as const, home: "/nobody", cwd: "/work", env: {}, logFile: "/tmp/tool.log" };
 
 describe("recorded output of the providers' tools", () => {
@@ -95,6 +95,14 @@ describe("plan and limits", () => {
     const bucket = { id: "gemini-weekly", window: "weekly", remaining_fraction: 0.75, reset_time: "2026-12-30T14:38:33Z" };
     const out = JSON.stringify({ command: { name: "usage", data: { groups: [{ name: "Gemini Models", buckets: [bucket] }] } } });
     expect(antigravityWindows(out)).toEqual([{ minutes: 10080, scope: "Gemini", utilization: 25, resetsAt: "2026-12-30T14:38:33Z" }]);
+  });
+});
+
+describe("effort of the helpers a provider starts", () => {
+  it("goes to Codex as its own setting, and only when it is set", () => {
+    const args = (subagentEffort: string | null) => codex.run({ ...JOB, subagentEffort }, CTX).args;
+    expect(args("low")).toContain('agents.default_subagent_reasoning_effort="low"');
+    expect(args(null).join(" ")).not.toContain("subagent");
   });
 });
 
@@ -328,6 +336,19 @@ describe("runs", () => {
     const asked = calls();
     expect(await service.modelsOf("antigravity")).toHaveLength(1);
     expect(calls()).toBe(asked);
+  });
+
+  it("has the last usage at once, also after a restart, without the account in the file", async () => {
+    const usageFile = path.join(tmp.dir, "usage.json");
+    const make = () => new ProviderService({ settings: () => settings, saveSettings: () => {}, emit: () => {}, home: tmp.dir, usageFile, env: () => ({ ...(process.env as Record<string, string>), FAKE_CLI: "{}" }), adapters: { codex, antigravity: { ...antigravity, statusArgs: [path.join(FIXTURES, "fake-cli.mjs"), "login"], modelArgs: [path.join(FIXTURES, "fake-cli.mjs"), "models"], account: async () => ({ plan: null, account: "a@example.invalid", windows: [{ minutes: 300, scope: null, utilization: 12, resetsAt: null }] }) } } });
+    const first = make();
+    expect(await first.knownUsage()).toEqual([]);
+    const [u] = await first.usage();
+    expect(u).toMatchObject({ provider: "antigravity", account: "a@example.invalid" });
+    expect(await first.knownUsage()).toEqual([u]);
+    expect(await make().knownUsage()).toEqual([{ ...u, account: null }]);
+    settings.antigravity.enabled = false;
+    expect(await make().knownUsage()).toEqual([]);
   });
 
   it("refuses a provider that is switched off or signed out", async () => {

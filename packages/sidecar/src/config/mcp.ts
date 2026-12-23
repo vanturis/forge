@@ -1,6 +1,6 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { ForgeError, type McpScope, type McpServer, type McpServerConfig, type McpTransport } from "@forge/protocol";
+import { ForgeError, McpServer, type McpScope, type McpServerConfig, type McpTransport } from "@forge/protocol";
 import { tr } from "../i18n/index.js";
 import { claudeJsonPath, pathKey } from "../util/paths.js";
 import { run } from "../util/proc.js";
@@ -126,10 +126,15 @@ async function readJson(p: string): Promise<Record<string, unknown>> {
 }
 
 export class McpService {
+  /** the last answer of Claude Code by folder */
+  private readonly seen = new Map<string, McpServer[]>();
+
   constructor(
     private readonly claude: () => string | null,
     private readonly env: () => Record<string, string>,
     private readonly claudeJson = claudeJsonPath,
+    /** servers of plugins and claude.ai seen last, so they show at once after a restart */
+    private readonly seenFile: string | null = null,
   ) {}
 
   private async cli(args: string[], cwd: string, timeoutMs = 60_000, extraEnv: Record<string, string> = {}) {
@@ -155,7 +160,7 @@ export class McpService {
     const [r, lists] = await Promise.all([this.cli(["mcp", "list"], cwd, 90_000), this.lists(cwd)]);
     const configured = configuredServers(lists);
     if (r.code !== 0 && !r.stdout.trim()) throw new ForgeError("CLAUDE_RUNTIME", (r.stderr || tr().system.claudeConfig.mcpListFailed).trim());
-    return parseMcpList(r.stdout).map((s) => {
+    const servers = parseMcpList(r.stdout).map((s): McpServer => {
       const c = configured.get(s.name);
       const cfg = c && toServerConfig(s.name, c);
       if (!c) return s;
@@ -165,6 +170,42 @@ export class McpService {
         ...(cfg && { transport: cfg.transport, headerNames: Object.keys(cfg.headers), envNames: Object.keys(cfg.env), oauthClientId: !!cfg.oauth }),
       };
     });
+    this.seen.set(cwd, servers);
+    // Only addresses: the command line of a local server can carry a secret.
+    const brought = servers.flatMap(({ name, target, origin, remote }) => (origin && remote ? [{ name, target, origin, remote }] : []));
+    if (this.seenFile) await writeFile(this.seenFile, JSON.stringify(brought)).catch(() => {});
+    return servers;
+  }
+
+  private async brought(): Promise<McpServer[]> {
+    if (!this.seenFile) return [];
+    try {
+      const list = McpServer.omit({ status: true, statusText: true }).array().parse(JSON.parse(await readFile(this.seenFile, "utf8")));
+      return list.map((s) => ({ ...s, status: "unknown", statusText: "" }));
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * The servers without asking them: from the config files at once, with the state of the last look.
+   * Those of plugins and claude.ai are in no file FORGE reads, so they only show once they were seen.
+   */
+  async known(cwd: string): Promise<McpServer[]> {
+    const last = this.seen.get(cwd) ?? (await this.brought());
+    const own = [...configuredServers(await this.lists(cwd))].map(([name, c]): McpServer => {
+      const cfg = toServerConfig(name, c);
+      const before = last.find((s) => s.name === name);
+      return {
+        name,
+        target: cfg ? (cfg.transport === "stdio" ? [cfg.target, ...cfg.args].join(" ") : `${cfg.target} (${cfg.transport.toUpperCase()})`) : "",
+        status: before?.status ?? "unknown",
+        statusText: before?.statusText ?? "",
+        scope: c.scope,
+        ...(cfg && { transport: cfg.transport, remote: cfg.transport !== "stdio", headerNames: Object.keys(cfg.headers), envNames: Object.keys(cfg.env), oauthClientId: !!cfg.oauth }),
+      };
+    });
+    return [...last.filter((s) => s.origin), ...own];
   }
 
   async get(cwd: string, name: string): Promise<McpServerConfig> {

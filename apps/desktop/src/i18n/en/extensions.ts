@@ -80,6 +80,7 @@ export const extensions: typeof De = {
   },
   mcpTab: {
     title: "MCP servers",
+    checking: "Checking the connection",
     check: "Check",
     add: "Add",
     intro: "Managed through Claude Code's official commands. Check queries the status live.",

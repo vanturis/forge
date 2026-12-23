@@ -71,7 +71,6 @@ export const views = {
     notSignedInTitle: "Claude Code ist nicht angemeldet",
     notSignedInHint: "Melde dich mit deinem Claude-Konto an, um Sessions zu starten.",
     note: "Hinweis",
-    apiKeyActive: "ANTHROPIC_API_KEY ist gesetzt und wird an Sessions weitergegeben. Das kann API-Kosten statt Abo-Nutzung auslösen.",
   },
   sessions: {
     title: "Sessions",
@@ -280,8 +279,6 @@ export const views = {
     longSessionLabel: "Lange Sessions melden",
     longSessionDescription:
       "Jede Nachricht schickt den ganzen Verlauf mit. Ist der Kontext so groß, schlägt FORGE über dem Eingabefeld eine neue Session vor, die das Wissen als Zusammenfassung übernimmt.",
-    stripKeyLabel: "ANTHROPIC_API_KEY ausblenden",
-    stripKeyDescription: "Empfohlen. Ein gesetzter API-Key ersetzt die Abo-Anmeldung und wird extra abgerechnet. FORGE zeigt den Wert nie an.",
     claudePathLabel: "Pfad zur Claude-CLI",
     claudePathDescription: "Leer lassen: FORGE sucht Claude Code selbst.",
     claudePathPlaceholder: "automatisch",
@@ -335,8 +332,7 @@ export const views = {
     recheck: "Neu prüfen",
     loadingDiagnostics: "Lädt Diagnose",
     dataFolder: "Datenordner",
-    keyStripped: "gesetzt, für Sessions ausgeblendet",
-    keyActive: "gesetzt und aktiv",
+    keyStripped: "gesetzt, wird nicht verwendet",
     signedIn: "angemeldet",
     notSignedIn: "nicht angemeldet",
     capabilities: "Funktionsübersicht (aktiver Adapter: Agent SDK)",

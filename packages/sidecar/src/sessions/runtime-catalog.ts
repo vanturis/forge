@@ -56,7 +56,7 @@ export class RuntimeCatalog {
     const settings = this.core.db.getSettings();
     const claudePath = locateClaude(settings.claudePath);
     if (!claudePath) return;
-    this.noteInitialization(await this.runtime.probe({ cwd: process.cwd(), env: sessionEnv(settings.stripApiKey), claudePath }));
+    this.noteInitialization(await this.runtime.probe({ cwd: process.cwd(), env: sessionEnv(), claudePath }));
   }
 
   /**
@@ -102,7 +102,7 @@ export class RuntimeCatalog {
     const settings = this.core.db.getSettings();
     const claudePath = locateClaude(settings.claudePath);
     if (!claudePath) throw new Error(tr().core.sessions.claudeNotFoundShort);
-    return this.runtime.mcpLogin({ cwd: dir, env: sessionEnv(settings.stripApiKey), claudePath }, name);
+    return this.runtime.mcpLogin({ cwd: dir, env: sessionEnv(), claudePath }, name);
   }
 
   /** Canonical names of the models Claude Code offered (claude-opus-5-5), for settings keyed by model. */
@@ -150,7 +150,7 @@ export class RuntimeCatalog {
     const unavailable = (error: string): PlanUsage => ({ available: false, subscriptionType: null, windows: [], fetchedAt: new Date().toISOString(), error });
     if (!claudePath) return unavailable(tr().core.sessions.claudeNotFoundShort);
     try {
-      const value = await this.runtime.planUsage({ cwd: process.cwd(), env: sessionEnv(settings.stripApiKey), claudePath });
+      const value = await this.runtime.planUsage({ cwd: process.cwd(), env: sessionEnv(), claudePath });
       const at = this.now();
       this.usageCache = { at, value };
       this.usageFailed = null;
@@ -188,7 +188,7 @@ export class RuntimeCatalog {
       const claudePath = locateClaude(settings.claudePath);
       try {
         if (!claudePath) throw new Error(tr().core.sessions.claudeNotFoundShort);
-        this.noteInitialization(await this.runtime.probe({ cwd: process.cwd(), env: sessionEnv(settings.stripApiKey), claudePath }));
+        this.noteInitialization(await this.runtime.probe({ cwd: process.cwd(), env: sessionEnv(), claudePath }));
       } catch {
         // A failed refresh keeps the last list; it is tried again on the next call.
       }
@@ -213,7 +213,7 @@ export class RuntimeCatalog {
     const settings = this.core.db.getSettings();
     const claudePath = locateClaude(settings.claudePath);
     if (!claudePath) return [];
-    const value = await this.runtime.commands({ cwd: dir, env: sessionEnv(settings.stripApiKey), claudePath });
+    const value = await this.runtime.commands({ cwd: dir, env: sessionEnv(), claudePath });
     this.commandCache.set(dir, { at: Date.now(), value });
     return value;
   }

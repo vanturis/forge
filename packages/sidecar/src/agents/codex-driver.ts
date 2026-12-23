@@ -1,6 +1,6 @@
 import type { PermissionMode } from "@forge/protocol";
 import { greetCodex } from "../providers/codex-server.js";
-import { innerCommand, sandboxArgs } from "../providers/codex.js";
+import { innerCommand, sandboxArgs, subagentArgs } from "../providers/codex.js";
 import { obj, text } from "../providers/types.js";
 import { diffSides } from "./diff.js";
 import type { AgentDriver, DriverHost, DriverOptions, DriverPrompt, TurnEnd, TurnUsage } from "./driver.js";
@@ -71,7 +71,7 @@ export class CodexDriver implements AgentDriver {
   constructor(
     private readonly o: DriverOptions,
     private readonly host: DriverHost,
-    args = ["app-server", ...sandboxArgs(o.platform, o.home, o.env)],
+    args = ["app-server", ...sandboxArgs(o.platform, o.home, o.env), ...subagentArgs(o.subagentEffort)],
   ) {
     this.shell = o.platform === "win32" ? "PowerShell" : "Bash";
     this.rpc = new JsonRpc({

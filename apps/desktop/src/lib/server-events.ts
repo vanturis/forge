@@ -286,9 +286,13 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
       qc.setQueryData(keys.uiCompare(e.payload.sessionId, e.payload.id), e.payload);
       void qc.invalidateQueries({ queryKey: ["uiCompareLatest"] });
       break;
-    case "provider.updated":
+    case "provider.updated": {
+      // Signed in, signed out or switched: the limits belong to another account now, or to one more.
+      const before = qc.getQueryData<ResultOf<"providers.list">>(keys.providers)?.find((p) => p.id === e.payload.id);
+      if (before && (before.loggedIn !== e.payload.loggedIn || before.enabled !== e.payload.enabled)) void qc.invalidateQueries({ queryKey: keys.providerUsage });
       qc.setQueryData<ResultOf<"providers.list">>(keys.providers, (cur) => cur?.map((p) => (p.id === e.payload.id ? e.payload : p)));
       break;
+    }
     case "provider.run": {
       const run = e.payload;
       qc.setQueryData(keys.providerRun(run.id), run);

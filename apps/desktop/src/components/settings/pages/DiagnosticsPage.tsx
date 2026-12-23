@@ -58,10 +58,8 @@ export function DiagnosticsPage() {
               value={
                 !d.apiKeyEnvPresent ? (
                   <Badge tone="success">{sv.notSet}</Badge>
-                ) : d.apiKeyStripped ? (
-                  <Badge tone="warning">{sv.keyStripped}</Badge>
                 ) : (
-                  <Badge tone="danger">{sv.keyActive}</Badge>
+                  <Badge>{sv.keyStripped}</Badge>
                 )
               }
             />

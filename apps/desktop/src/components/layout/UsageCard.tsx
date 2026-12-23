@@ -53,6 +53,8 @@ export function UsageCard({ rail = false }: { rail?: boolean }) {
   const owners = useUsageOwners();
   const wanted = useUi((s) => s.usageCard);
   const owner = owners.includes(wanted) ? wanted : "claude";
+  // Read ahead once after the start, so the click on the mark shows numbers at once; only a shown card keeps asking.
+  useProviderUsage(owners.length > 1, owner === "claude" ? false : 5 * 60_000);
   return owner === "claude" ? <ClaudeUsageCard rail={rail} owners={owners} /> : <ProviderUsageCard key={owner} id={owner} rail={rail} owners={owners} />;
 }
 
@@ -100,7 +102,7 @@ function ClaudeUsageCard({ rail, owners }: { rail: boolean; owners: UsageCardOwn
 
 function ProviderUsageCard({ id, rail, owners }: { id: ProviderId; rail: boolean; owners: UsageCardOwner[] }) {
   const qc = useQueryClient();
-  const usage = useProviderUsage(true, 5 * 60_000);
+  const usage = useProviderUsage();
   const openSettings = useUi((s) => s.openSettings);
   const u = usage.data?.find((x) => x.provider === id);
   const line = u ? (u.error ? ts.usageMissing : (providerPlan(u) ?? ts.loggedIn)) : usage.isError ? ts.usageMissing : ts.notLoggedIn;

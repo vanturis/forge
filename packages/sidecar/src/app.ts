@@ -160,11 +160,13 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
   sessions.useStartHold(() => claudeStartUpdate.wait());
   const mcp = new McpService(
     () => locateClaude(db.getSettings().claudePath),
-    () => sessionEnv(db.getSettings().stripApiKey),
+    () => sessionEnv(),
+    undefined,
+    path.join(opts.dataDir, "mcp-seen.json"),
   );
   const plugins = new PluginService(
     () => locateClaude(db.getSettings().claudePath),
-    () => sessionEnv(db.getSettings().stripApiKey),
+    () => sessionEnv(),
   );
   const mcpLogins = new McpLoginService({
     start: (cwd, name) => sessions.mcpLogin(cwd, name),
@@ -185,11 +187,11 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
   const devTools = new DevToolsService(db, projects);
   const testDb = new TestDbService({ dataDir: opts.dataDir, devTools, emit: (payload) => emit({ event: "testdb.updated", payload }), log: (m) => opts.log?.(m) });
   const devEnv: DevEnvironment = new DevEnvironment(devTools, testDb, () => devServers, () => worktreeSetup);
-  const devServers = new DevServerService(projects, () => sessionEnv(db.getSettings().stripApiKey), emit, (projectId, command) => devEnv.devServerPrep(projectId, command));
+  const devServers = new DevServerService(projects, () => sessionEnv(), emit, (projectId, command) => devEnv.devServerPrep(projectId, command));
   const worktreeSetup: WorktreeSetup = new WorktreeSetup({
     git,
     projects,
-    env: () => sessionEnv(db.getSettings().stripApiKey),
+    env: () => sessionEnv(),
     emit: (payload) => emit({ event: "worktree.setup", payload }),
     testDb,
     devServers: () => devServers,
@@ -216,6 +218,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     saveSettings: (next) => emit({ event: "settings.updated", payload: db.updateSettings({ providers: next }) }),
     emit: (payload) => emit({ event: "provider.updated", payload }),
     modelsFile: path.join(opts.dataDir, "provider-models.json"),
+    usageFile: path.join(opts.dataDir, "provider-usage.json"),
   });
   const providerRuns = new ProviderRuns({
     dir: path.join(opts.dataDir, "provider-runs"),
@@ -278,7 +281,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     emit,
     claude: () => {
       const settings = db.getSettings();
-      return { path: locateClaude(settings.claudePath), env: sessionEnv(settings.stripApiKey), cwd: opts.dataDir };
+      return { path: locateClaude(settings.claudePath), env: sessionEnv(), cwd: opts.dataDir };
     },
     log: (m) => opts.log?.(m),
     userPresent: () => presence.isPresent(),
@@ -312,7 +315,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
   projects.nameTmpChats();
   const claudeFor = () => {
     const settings = db.getSettings();
-    return { path: locateClaude(settings.claudePath), env: sessionEnv(settings.stripApiKey) };
+    return { path: locateClaude(settings.claudePath), env: sessionEnv() };
   };
   const templateLearner = new TemplateLearner({
     db,
@@ -358,7 +361,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
       return s.usageStats && s.setupDone;
     },
     totals: () => db.usageTotals(),
-    plan: () => readPlanOrAuth(locateClaude(db.getSettings().claudePath), sessionEnv(db.getSettings().stripApiKey)),
+    plan: () => readPlanOrAuth(locateClaude(db.getSettings().claudePath), sessionEnv()),
     language: () => db.getSettings().language,
     log: (m) => opts.log?.(m),
     file: usageStatsFile(opts.dataDir),

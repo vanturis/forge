@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
-import { AGENT_NAMES, type AgentId,
+import { AGENT_NAMES, SUBAGENT_EFFORT_PROVIDERS, type AgentId,
   ForgeError,
   GIT_TAGS,
   matchingFiles,
@@ -542,8 +542,6 @@ function settingText(s: Settings, key: keyof ForgeSettingsPatch | "alwaysOnTop")
       return m.settings.transparency[s.transparency];
     case "debugLogs":
       return m.settings.debugLogs(s.debugLogs);
-    case "stripApiKey":
-      return s.stripApiKey ? m.settings.stripApiKey : m.settings.passApiKey;
     case "uiCompare":
       return m.settings.uiCompare(s.uiCompare);
     case "alwaysOnTop":
@@ -3322,7 +3320,7 @@ export class PhoneService {
           const cur = await call("settings.get", {});
           const update: Partial<Settings> = {};
           const changed: Array<keyof ForgeSettingsPatch> = [];
-          const flags = ["sounds", "uiSounds", "desktopNotifications", "enterToSend", "inlineImages", "autoContinueAfterLimit", "limitWarnings", "idleCompaction", "fullContextWindow", "promptSuggestions", "autoBackgroundTasks", "updateChecks", "debugLogs", "stripApiKey", "uiCompare", "learnTemplates", "askPushOnClose", "usageStats"] as const;
+          const flags = ["sounds", "uiSounds", "desktopNotifications", "enterToSend", "inlineImages", "autoContinueAfterLimit", "limitWarnings", "idleCompaction", "fullContextWindow", "promptSuggestions", "autoBackgroundTasks", "updateChecks", "debugLogs", "uiCompare", "learnTemplates", "askPushOnClose", "usageStats"] as const;
           for (const k of flags) {
             const v = patch[k];
             if (v === undefined) continue;
@@ -3416,8 +3414,8 @@ export class PhoneService {
               if (!o.provider) return pm.which;
               const clear = (v: string | undefined) => (v === "default" ? null : v);
               const model = o.model === "default" ? null : await modelNamed(o.provider, o.model);
-              const next = await call("providers.configure", { provider: o.provider, ...(model !== undefined ? { model } : {}), ...(o.effort ? { effort: clear(o.effort) } : {}) });
-              return pm.modelSet(name(o.provider), next.model, next.effort);
+              const next = await call("providers.configure", { provider: o.provider, ...(model !== undefined ? { model } : {}), ...(o.effort ? { effort: clear(o.effort) } : {}), ...(o.subagentEffort && SUBAGENT_EFFORT_PROVIDERS.includes(o.provider) ? { subagentEffort: clear(o.subagentEffort) } : {}) });
+              return pm.modelSet(name(o.provider), next.model, next.effort, SUBAGENT_EFFORT_PROVIDERS.includes(o.provider) ? (next.subagentEffort ?? "default") : null);
             }
             case "usage": {
               const usage = (await call("providers.usage", {})).filter((u) => !o.provider || u.provider === o.provider);
@@ -3460,7 +3458,7 @@ export class PhoneService {
             const facts = [
               d.claude.found ? sy.claudeThere(d.claude.version || null) : sy.claudeMissing(d.claude.error || null),
               !d.auth.checked ? "" : d.auth.loggedIn ? sy.signedIn(d.auth.subscriptionType ? planName(d.auth.subscriptionType, d.auth.rateLimitTier) : null) : sy.notSignedIn(d.auth.error || null),
-              d.apiKeyEnvPresent ? (d.apiKeyStripped ? sy.apiKeyHidden : sy.apiKeyPassed) : "",
+              d.apiKeyEnvPresent ? sy.apiKeyHidden : "",
               d.git.found ? sy.gitThere(d.git.version || null) : sy.gitMissing,
               d.gh.found ? (d.gh.authenticated === false ? sy.ghNotSignedIn : sy.ghThere) : sy.ghMissing,
               d.python.found ? sy.pythonThere(d.python.version ?? null, !!d.python.bundled) : sy.pythonMissing,

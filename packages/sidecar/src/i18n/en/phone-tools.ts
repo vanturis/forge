@@ -41,6 +41,7 @@ export const phoneTools: typeof De = {
     params: {
       model: "for set_model: the model as the caller names it",
       effort: "for set_model: low, medium, high, xhigh, with some models also max or ultra",
+      subagent_effort: "for set_model: thinking effort of the subagents, Codex only",
       provider: "Provider; for image leave it out when the caller names none",
       prompt: "for image: what the image should show, fully described",
       aspect: "for image: aspect ratio",
@@ -321,7 +322,6 @@ export const phoneTools: typeof De = {
       update_checks: "Look for FORGE updates",
       update_channel: "Where FORGE gets its updates: stable are the releases of main, dev the pre-releases from the branch dev. dev only works when the GitHub account in FORGE can push to the FORGE repository",
       debug_logs: "Detailed logs",
-      strip_api_key: "Do not pass an API key from the environment to Claude Code, so the subscription counts",
       ui_compare: "Before and after images of the web app when Claude changes UI files and a dev server is running",
       learn_templates: "FORGE turns tasks the caller sends again and again into prompt templates on its own",
       ask_push_on_close: "when FORGE closes, ask whether everything not pushed yet should be committed and pushed",

@@ -71,7 +71,6 @@ export const views: typeof De = {
     notSignedInTitle: "Claude Code is not signed in",
     notSignedInHint: "Sign in with your Claude account to start sessions.",
     note: "Note",
-    apiKeyActive: "ANTHROPIC_API_KEY is set and passed on to sessions. This can incur API costs instead of using your Claude subscription.",
   },
   sessions: {
     title: "Sessions",
@@ -280,8 +279,6 @@ export const views: typeof De = {
     longSessionLabel: "Report long sessions",
     longSessionDescription:
       "Every message sends the whole history again. Once the context is this large, FORGE suggests a new session above the input field that carries the knowledge over as a summary.",
-    stripKeyLabel: "Hide ANTHROPIC_API_KEY",
-    stripKeyDescription: "Recommended. A set API key replaces the subscription sign-in and is billed separately. FORGE never shows the value.",
     claudePathLabel: "Path to the Claude CLI",
     claudePathDescription: "Leave empty: FORGE finds Claude Code itself.",
     claudePathPlaceholder: "automatic",
@@ -335,8 +332,7 @@ export const views: typeof De = {
     recheck: "Check again",
     loadingDiagnostics: "Loading diagnostics",
     dataFolder: "Data folder",
-    keyStripped: "set, hidden from sessions",
-    keyActive: "set and active",
+    keyStripped: "set, not used",
     signedIn: "signed in",
     notSignedIn: "not signed in",
     capabilities: "Feature overview (active adapter: Agent SDK)",

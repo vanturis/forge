@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } fro
 import { Search, X } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { FormSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { SettingsSectionDef } from "./layout";
 import { t } from "@/i18n";
@@ -9,6 +10,30 @@ import { t } from "@/i18n";
 export interface MenuGroup<Id extends string> {
   label: string | null;
   sections: ReadonlyArray<SettingsSectionDef<Id>>;
+}
+
+const SIZE = "h-[min(56rem,92vh)] max-h-none w-[min(78rem,95vw)] max-w-none";
+
+/** The window while its code still loads: same size and columns, so nothing jumps. */
+export function MenuDialogSkeleton({ title, onClose }: { title: string; onClose: () => void }) {
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={title} hideHeader className={SIZE}>
+      <div className="flex min-h-0 flex-1">
+        <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-bg px-4 pt-5">
+          <h2 className="px-1 text-title font-semibold tracking-tight">{title}</h2>
+          <div aria-hidden className="mt-8 flex flex-col gap-4 px-1">
+            {[60, 45, 70, 50, 65, 55, 40].map((w, i) => (
+              <Skeleton key={i} className="h-4" style={{ width: `${w}%` }} />
+            ))}
+          </div>
+        </aside>
+        <main className="min-w-0 flex-1 px-8 pt-5">
+          <Skeleton className="mb-9 h-5 w-40" />
+          <FormSkeleton groups={2} label={title} />
+        </main>
+      </div>
+    </Dialog>
+  );
 }
 
 /**
@@ -53,7 +78,7 @@ export function MenuDialog<Id extends string>({
       }}
       title={title}
       hideHeader
-      className="h-[min(56rem,92vh)] max-h-none w-[min(78rem,95vw)] max-w-none"
+      className={SIZE}
     >
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-bg">

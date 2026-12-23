@@ -336,7 +336,7 @@ export class TurnAutomation {
     } catch {
       /* tests run without the test environment */
     }
-    const r = await runUserCommand(plan.command, cwd, { ...sessionEnv(this.db.getSettings().stripApiKey), ...testEnv });
+    const r = await runUserCommand(plan.command, cwd, { ...sessionEnv(), ...testEnv });
     const ok = r.exitCode === 0 && !r.timedOut;
     this.host.record(sessionId, { type: "check.result", command: plan.command, ok, exitCode: r.exitCode, durationMs: r.durationMs, output: r.output });
     plan.remember(ok);

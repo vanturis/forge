@@ -91,7 +91,7 @@ describe("bundled runtime resolution", () => {
     expect(resolveTool("git")).toEqual({ path: path.join(rt, "git", "cmd", "git.exe"), bundled: true });
     expect(resolveTool("gh")?.bundled).toBe(true);
     expect(bundledPathEntries()).toEqual([path.join(rt, "git", "cmd"), path.join(rt, "gh", "bin")]);
-    const env = sessionEnv(true, { Path: "C:\\Windows" });
+    const env = sessionEnv({ Path: "C:\\Windows" });
     expect(env.Path?.startsWith(path.join(rt, "git", "cmd"))).toBe(true);
     t.cleanup();
   });
@@ -117,10 +117,10 @@ describe("bundled runtime resolution", () => {
       expect(scripts).toMatch(/[\\/]Python314[\\/]Scripts$/);
       expect(bundledPathEntries()).toEqual([path.join(rt.dir, "git", "cmd"), path.join(rt.dir, "gh", "bin"), path.join(rt.dir, "python"), scripts]);
       // In front of WindowsApps, whose python.exe only opens the Store.
-      const env = sessionEnv(true, { Path: "C:\\Users\\x\\AppData\\Local\\Microsoft\\WindowsApps" });
+      const env = sessionEnv({ Path: "C:\\Users\\x\\AppData\\Local\\Microsoft\\WindowsApps" });
       expect(env.Path?.split(path.delimiter)).toEqual([...bundledPathEntries(), "C:\\Users\\x\\AppData\\Local\\Microsoft\\WindowsApps"]);
       expect(env.PYTHONUTF8).toBe("1");
-      expect(sessionEnv(true, { PYTHONUTF8: "0" }).PYTHONUTF8).toBe("0");
+      expect(sessionEnv({ PYTHONUTF8: "0" }).PYTHONUTF8).toBe("0");
     } finally {
       rt.cleanup();
     }

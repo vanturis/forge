@@ -8,6 +8,7 @@ export const providers = {
     leadLabel: "Führt neue Sessions",
     leadModelDescription: "Gilt für neue Sessions, wenn das Projekt kein eigenes hat.",
     effortDescription: "Wie gründlich das Modell nachdenkt. Welche Stufen es gibt, hängt vom Modell ab.",
+    subagentDefault: "Wahl des Anbieters",
     effortDefault: (level: string | null) => (level ? `Standard des Modells (${level})` : "Standard des Modells"),
     account: "Konto",
     accountDescription: (vendor: string) => `Angemeldet bei ${vendor}.`,
