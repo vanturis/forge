@@ -640,6 +640,11 @@ export function toolSummary(name: string, input: Record<string, unknown>, projec
       const qs = Array.isArray(input.questions) ? (input.questions as Array<{ question?: unknown }>) : [];
       return typeof qs[0]?.question === "string" ? qs[0].question : "";
     }
+    case "mcp__forge__delegate_task":
+    case "mcp__forge__ask_provider":
+      return typeof input.task === "string" ? input.task : "";
+    case "mcp__forge__generate_image":
+      return [input.prompt, input.save_to].filter((x) => typeof x === "string").join("\n");
     case "ExitPlanMode":
       return t.chat.cards.planForApproval;
     case "ScheduleWakeup":

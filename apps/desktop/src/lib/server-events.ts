@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { ClaudeStartUpdate, ResultOf, ServerEvent, Session } from "@forge/protocol";
 import { useMcpLogin } from "@/stores/mcp-login";
 import { useSessionEvents } from "@/stores/session-events";
+import { useImageDialog } from "@/stores/image-dialog";
 import { useDevOutput } from "@/stores/dev-output";
 import { useTokenRate } from "@/stores/token-rate";
 import { shownSessions, useUi } from "@/stores/ui";
@@ -285,6 +286,22 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
       qc.setQueryData(keys.uiCompare(e.payload.sessionId, e.payload.id), e.payload);
       void qc.invalidateQueries({ queryKey: ["uiCompareLatest"] });
       break;
+    case "provider.updated":
+      qc.setQueryData<ResultOf<"providers.list">>(keys.providers, (cur) => cur?.map((p) => (p.id === e.payload.id ? e.payload : p)));
+      break;
+    case "provider.run": {
+      const run = e.payload;
+      qc.setQueryData(keys.providerRun(run.id), run);
+      if (run.sessionId && run.toolUseId) qc.setQueryData(keys.providerCall(run.sessionId, run.toolUseId), run);
+      if (run.kind !== "image" || run.status === "running") break;
+      void qc.invalidateQueries({ queryKey: keys.providerImages });
+      const dialog = useImageDialog.getState();
+      // Asked for in the dialog of this window, which was closed meanwhile.
+      if (run.status === "done" && dialog.runId === run.id && !dialog.open) {
+        toast.notify({ tone: "success", title: t.providers.image.done, body: run.prompt.slice(0, 80), action: { label: t.providers.image.show, onClick: () => useImageDialog.getState().show() }, duration: 10_000 });
+      }
+      break;
+    }
     case "agent.autoMerge":
       if (!isChatWindow()) agentAutoMerged(e.payload);
       void qc.invalidateQueries({ queryKey: ["report"] });

@@ -547,6 +547,7 @@ describe.skipIf(!enabled)("E2E: sidecar with real Claude Code", () => {
         extensions: async () => (calls.push("extensions"), "Keine MCP-Server eingerichtet."),
         forgeSettings: async () => (calls.push("forgeSettings"), "Gespeichert."),
         forgeSystem: async () => (calls.push("forgeSystem"), "FORGE ist aktuell."),
+        providers: async () => (calls.push("providers"), "Antigravity ist angemeldet."),
       },
       onSentence: (s) => sentences.push(s),
       onTurnDone: () => turns++,

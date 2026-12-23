@@ -169,6 +169,7 @@ export const views: typeof De = {
       design: { label: "Design", hint: "Color scheme, own colors, transparency" },
       templates: { label: "Templates", hint: "Recurring tasks" },
       claude: { label: "Claude Code", hint: "Sign-in, usage, forecast" },
+      providers: { label: "Providers", hint: "Antigravity, Codex and images" },
       policy: { label: "Blocklist", hint: "What FORGE always blocks" },
       phone: { label: "Phone", hint: "Calls, voice, desk phone" },
       github: { label: "GitHub", hint: "Account, sync, versions" },

@@ -37,6 +37,7 @@
 | protocol | `packages/protocol` | RPC methods, events, models, error codes (Zod) |
 | claude-runtime | `packages/sidecar/src/claude` | Adapter to the Agent SDK, normalization of stream events |
 | session-service | `packages/sidecar/src/sessions` | Start/resume/stop sessions, approvals, persistence. `session-service` is only the facade (public API, wiring). Split into `session-core` (live sessions, events, status), `lifecycle` (start, resume, stop, close, delete, shutdown), `turns` (send messages, hold them back until the automation is done), `stream` (CLI output to timeline, status, context, background tasks), `approvals` (policy hook, approval requests, audit), `permission-mode` (limit the mode to the profile, profile switch), `runtime-catalog` (capabilities, models, commands, plan usage), `live-session`, `remote-bridge` (Remote Control), `turn-automation` (tests, auto-commit, auto-push after a turn), `titles` (session titles from the latest prompts) and `claude-assist` (commit message, PR text, summary, title) |
+| providers | `packages/sidecar/src/providers` | Antigravity and Codex as helpers: install, sign-in, runs, images (ADR 0016) |
 | project-manager | `packages/sidecar/src/projects` | Import, creation, cloning, metadata |
 | git-engine | `packages/sidecar/src/git` | Status, diff, stage, commit, branches |
 | security/policy | `packages/sidecar/src/policy` | Profiles, blocklist, redaction |

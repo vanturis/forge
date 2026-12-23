@@ -99,7 +99,13 @@ export interface SessionTool {
   shape: Record<string, z.ZodType>;
   /** allowed without asking (read-only or harmless); the others go through the normal approvals */
   autoAllow: boolean;
-  run(args: Record<string, unknown>): Promise<string | ToolOutput>;
+  run(args: Record<string, unknown>, call?: ToolCallInfo): Promise<string | ToolOutput>;
+}
+
+/** The call behind a tool run: its id in the chat, and a signal that fires when the user stops the turn (or the task it became). */
+export interface ToolCallInfo {
+  toolUseId: string | null;
+  signal?: AbortSignal;
 }
 
 /** A tool result with images (base64) after the text, e.g. a screenshot. */
@@ -914,16 +920,23 @@ export function fullWindowSettings(models: string[]): { autoCompactWindow: numbe
   };
 }
 
+/** What Claude Code tells an MCP tool about its call (checked with CLI 2.1.355; not in the SDK typings). */
+function callInfo(extra: unknown): ToolCallInfo {
+  const e = (extra ?? {}) as { signal?: unknown; _meta?: Record<string, unknown> };
+  const id = e._meta?.["claudecode/toolUseId"];
+  return { toolUseId: typeof id === "string" ? id : null, ...(e.signal instanceof AbortSignal ? { signal: e.signal } : {}) };
+}
+
 /** The FORGE tools as an in-process MCP server. */
 function forgeServer(tools: SessionTool[]) {
   return createSdkMcpServer({
     name: FORGE_MCP,
     version: "1.0.0",
     tools: tools.map((t) =>
-      sdkTool(t.name, t.description, t.shape, async (args: Record<string, unknown>) => {
+      sdkTool(t.name, t.description, t.shape, async (args: Record<string, unknown>, extra: unknown) => {
         let out: string | ToolOutput;
         try {
-          out = await t.run(args);
+          out = await t.run(args, callInfo(extra));
         } catch (e) {
           return { content: [{ type: "text" as const, text: tr().core.claude.toolError(e instanceof Error ? e.message : String(e)) }], isError: true };
         }

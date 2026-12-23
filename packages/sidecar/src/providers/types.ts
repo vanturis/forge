@@ -1,0 +1,64 @@
+import type { ProviderId, ProviderStepKind } from "@forge/protocol";
+
+export interface Command {
+  command: string;
+  args: string[];
+  env?: Record<string, string>;
+}
+
+export interface ProviderJob {
+  prompt: string;
+  /** false: the provider can only read; true: it may also change files inside `cwd` */
+  write: boolean;
+  /** makes an image; the prompt describes it */
+  image: boolean;
+  model: string | null;
+  /** conversation of the provider to go on with */
+  threadId: string | null;
+  /** image files for the prompt, names inside `cwd` */
+  references: string[];
+}
+
+/** What a provider's output says, in words of FORGE; later sessions with other providers build on the same. */
+export type ProviderEvent =
+  | { type: "thread"; id: string }
+  /** the answer so far; replaces the earlier text */
+  | { type: "text"; text: string }
+  /** a new step, or with a known id the end of one */
+  | { type: "step"; id: string; kind: ProviderStepKind; detail: string; failed?: boolean }
+  | { type: "file"; path: string }
+  | { type: "denied"; what: string }
+  | { type: "error"; message: string }
+  /** the turn ended; answer null keeps the text collected so far */
+  | { type: "end"; ok: boolean; answer: string | null };
+
+/** Turns the lines of one run into events; keeps state between lines. */
+export type LineReader = (line: Record<string, unknown>) => ProviderEvent[];
+
+export interface ProviderAdapter {
+  id: ProviderId;
+  /** name of the program on PATH */
+  program: string;
+  /** where the official installer puts the program */
+  candidates(home: string, platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string[];
+  install(platform: NodeJS.Platform): Command;
+  loginArgs: string[];
+  logoutArgs: string[];
+  /** exits with 0 when signed in */
+  statusArgs: string[];
+  /** lists the models, and how to read the answer */
+  modelArgs: string[];
+  parseModels(stdout: string): Array<{ value: string; label: string }>;
+  /** the arguments of a run; `input` goes to stdin, so the prompt shows in no process list and has no length limit */
+  run(job: ProviderJob, ctx: { platform: NodeJS.Platform; home: string; cwd: string; env: NodeJS.ProcessEnv; /** the tool may write its log there; deleted after the run */ logFile: string }): { args: string[]; input: string };
+  reader(): LineReader;
+  /** where the tool leaves the images of a conversation */
+  imageDir(threadId: string, home: string, env: NodeJS.ProcessEnv): string;
+  /** why the vendor's service refused, from the tool's log */
+  reason?(log: string): string | null;
+  /** true for a line on stderr that says nobody is signed in */
+  needsLogin(stderr: string): boolean;
+}
+
+export const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+export const text = (v: unknown): string => (typeof v === "string" ? v : "");

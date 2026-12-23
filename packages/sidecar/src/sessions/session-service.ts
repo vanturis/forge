@@ -43,6 +43,7 @@ import { BUSY } from "./live-session.js";
 import { AgentRegistry, forgeSessionTools, type DailyReportText, type ProjectToolDeps } from "./forge-tools.js";
 import type { ConfirmRequest, ProjectAdminDeps, ProjectRpc } from "./project-admin.js";
 import { mentionedDirs, mentionNote } from "./project-refs.js";
+import type { ProviderToolDeps } from "./provider-tools.js";
 import { WorktreeService } from "../automation/worktrees.js";
 import type { WorktreeSetup } from "../automation/worktree-setup.js";
 import type { AgentFinisher } from "../automation/agent-finish.js";
@@ -108,6 +109,8 @@ export class SessionService {
   private dailyReport: DailyReportText | null = null;
   /** manage_projects and remove_project; set by app.ts, they go through the RPC handlers */
   private projectAdmin: ProjectAdminDeps | null = null;
+  /** other AI providers for ask_provider, delegate_task and generate_image; set by app.ts */
+  private providers: ProviderToolDeps | null = null;
   /** live collaboration with other FORGE installations; set by app.ts, it needs this service itself */
   private startHold: () => Promise<void> | null = () => null;
 
@@ -247,7 +250,10 @@ export class SessionService {
       if (body.type === "user.message" && this.db.getSession(id)?.archived) this.core.publish(this.db.updateSession(id, { archived: false }));
       if (body.type === "tool.use") this.uiCompare?.toolUsed(id, body.name, body.input);
       else if (body.type === "turn.result") this.uiCompare?.turnEnded(id);
-      else if (body.type === "status" && (body.status === "stopped" || body.status === "error")) this.uiCompare?.drop(id);
+      else if (body.type === "status" && (body.status === "stopped" || body.status === "error")) {
+        this.uiCompare?.drop(id);
+        this.providers?.runs.stopSession(id);
+      }
     };
     const stream = new SessionStream(core, {
       automation: this.automation,
@@ -281,6 +287,7 @@ export class SessionService {
           finisher: this.agentFinisher,
           report: this.dailyReport,
           admin: this.projectAdmin,
+          providers: this.providers,
           usage: async () => describeUsage(await this.catalog.planUsage(false), this.limits.state()),
           limitWarning: async () => limitWarning(await this.catalog.planUsage(false)),
         }),
@@ -329,6 +336,11 @@ export class SessionService {
   /** The tool daily_report for sessions started from now on. */
   useDailyReport(report: DailyReportText) {
     this.dailyReport = report;
+  }
+
+  /** Tools that reach other AI providers, for sessions started from now on. */
+  useProviders(deps: ProviderToolDeps) {
+    this.providers = deps;
   }
 
   /** manage_projects and remove_project for sessions started from now on. */

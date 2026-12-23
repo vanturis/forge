@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Language, pick } from "./i18n.js";
 import { CustomScheme, MAX_CUSTOM_SCHEMES, Transparency } from "./design.js";
+import { ProviderId, ProvidersSettings } from "./providers.js";
 
 /** "auto": Claude Code's auto mode, a classifier decides instead of asking (between balanced and autonomous). */
 export const ProfileId = z.enum(["safe", "balanced", "auto", "autonomous"]);
@@ -777,6 +778,12 @@ export const Settings = z.object({
   transparency: Transparency,
   /** the user saw the notice about the design settings; installations from before them get it once */
   designAsked: z.boolean(),
+  /** other AI providers Claude can hand work to */
+  providers: ProvidersSettings,
+  /** who makes images when nobody names one; null takes the first provider that is switched on */
+  imageProvider: ProviderId.nullable(),
+  /** images a day over the providers' subscriptions; 0 is no limit */
+  imagesPerDay: z.number().int().min(0).max(1000),
 });
 export type Settings = z.infer<typeof Settings>;
 

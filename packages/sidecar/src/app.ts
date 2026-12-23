@@ -46,6 +46,8 @@ import { SyncService } from "./sync/sync.js";
 import { SyncKey } from "./sync/crypto.js";
 import { TemplateService } from "./templates/templates.js";
 import { TemplateLearner } from "./templates/learner.js";
+import { ProviderService } from "./providers/provider-service.js";
+import { ProviderRuns } from "./providers/provider-runs.js";
 
 /** The key from the sync password, in the secret store (DPAPI) next to the phone's secrets. */
 const SYNC_KEY_SECRET = "sync-key";
@@ -209,6 +211,20 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     changedPixels: (projectId, a, b) => preview.changedPixels(projectId, a, b),
   });
   void uiCompare.prune().catch(() => null);
+  const providers = new ProviderService({
+    settings: () => db.getSettings().providers,
+    saveSettings: (next) => emit({ event: "settings.updated", payload: db.updateSettings({ providers: next }) }),
+    emit: (payload) => emit({ event: "provider.updated", payload }),
+  });
+  const providerRuns = new ProviderRuns({
+    dir: path.join(opts.dataDir, "provider-runs"),
+    service: providers,
+    git,
+    imagesPerDay: () => db.getSettings().imagesPerDay,
+    emit: (payload) => emit({ event: "provider.run", payload }),
+  });
+  void providerRuns.prune().catch(() => null);
+  sessions.useProviders({ service: providers, runs: providerRuns, imageProvider: () => db.getSettings().imageProvider });
   const notifyProject = (projectId: string) => emit({ event: "project.updated", payload: { projectId } });
   const agentFinish = new AgentFinisher({ db, git, projects, sessions, worktrees, devServers, notifyProject });
   sessions.useAgentFinisher(agentFinish);
@@ -512,6 +528,8 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     sessions,
     uploads,
     uiCompare,
+    providers,
+    providerRuns,
     dataDir: opts.dataDir,
     notifyProject,
     notifySettings: (settings) => emit({ event: "settings.updated", payload: settings }),
@@ -540,6 +558,8 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
       devServers.shutdown();
       worktreeSetup.shutdown();
       preview.shutdown();
+      void providerRuns.shutdown();
+      providers.shutdown();
       testDb.shutdown();
       github.shutdown();
       claudeStartUpdate.shutdown();

@@ -1,4 +1,4 @@
-import { Transparency, BackupPart, CHAT_WINDOW_ACTIONS, EffortLevel, Language, MemoryScope, PermissionMode, PolicyRuleId, ProfileId, SessionStatus, UpdateChannel, type ChatWindowAction } from "@forge/protocol";
+import { Transparency, BackupPart, CHAT_WINDOW_ACTIONS, EffortLevel, IMAGE_ASPECTS, PROVIDER_IDS, Language, MemoryScope, PermissionMode, PolicyRuleId, ProfileId, SessionStatus, UpdateChannel, type ChatWindowAction, type ImageAspect, type ProviderId } from "@forge/protocol";
 import { z } from "zod";
 import { tr, type SidecarMessages } from "../i18n/index.js";
 
@@ -344,6 +344,20 @@ export interface CallSettingsPatch {
 }
 
 /** What the conversation partner may do on the phone. Implemented by the phone service, which also checks the PIN. */
+export const PROVIDER_ACTIONS = ["status", "enable", "disable", "install", "jobs", "stop", "image", "images", "save_image", "image_settings"] as const;
+export type ProviderAction = (typeof PROVIDER_ACTIONS)[number];
+
+export interface ProviderPhoneOptions {
+  provider?: ProviderId;
+  /** image: what it should show */
+  prompt?: string;
+  aspect?: ImageAspect;
+  project?: string;
+  /** save_image: target in the project */
+  path?: string;
+  imagesPerDay?: number;
+}
+
 export interface PhoneToolset {
   status(): Promise<string>;
   /** `summary`: a summary of the whole history, written by Claude */
@@ -408,6 +422,8 @@ export interface PhoneToolset {
   forgeSettings(patch: ForgeSettingsPatch): Promise<string>;
   /** diagnostics, updates of FORGE and Claude Code, backups */
   /** `project`: sync_clone, a project another computer synced, as spoken */
+  /** other AI providers (Antigravity, Codex): state, switches, their jobs and images */
+  providers(action: ProviderAction, o: ProviderPhoneOptions): Promise<string>;
   forgeSystem(action: SystemAction, o?: { backup?: string; parts?: BackupPart[]; project?: string }): Promise<string>;
   /** full-text search in the history of all sessions, or of one session or project; `phrase`: the words in this order */
   search(query: string, o?: { session?: string; project?: string; phrase?: boolean }): Promise<string>;
@@ -1022,6 +1038,27 @@ const TOOL_DEFS: readonly ToolDef[] = [
         .flatMap((x) => BackupPart.options.filter((p) => p === x.trim().toLowerCase()));
       return t.forgeSystem(pick(a.action, SYSTEM_ACTIONS, "diagnostics"), { backup: opt(a.backup), parts: parts.length ? parts : undefined, project: opt(a.project) });
     },
+  },
+  {
+    name: "providers",
+    params: {
+      action: { type: "string", enum: PROVIDER_ACTIONS },
+      provider: { type: "string", optional: true, enum: PROVIDER_IDS },
+      prompt: { type: "string", optional: true },
+      aspect: { type: "string", optional: true, enum: IMAGE_ASPECTS },
+      project: { type: "string", optional: true },
+      path: { type: "string", optional: true },
+      images_per_day: { type: "number", optional: true, min: 0, max: 1000 },
+    },
+    run: (t, a) =>
+      t.providers(pick(a.action, PROVIDER_ACTIONS, "status"), {
+        provider: PROVIDER_IDS.find((x) => x === a.provider),
+        prompt: opt(a.prompt),
+        aspect: IMAGE_ASPECTS.find((x) => x === a.aspect),
+        project: opt(a.project),
+        path: opt(a.path),
+        imagesPerDay: optNum(a.images_per_day),
+      }),
   },
   {
     name: "ask",

@@ -432,6 +432,9 @@ export const layout = {
       syncEnabled: "Synchronisierung über GitHub",
     },
     options: {
+      providers: "Andere KI-Anbieter einrichten",
+      imageProvider: "Anbieter für Bilder",
+      imagesPerDay: "Bilder pro Tag",
       defaultModel: "Standardmodell für neue Sessions",
       subagentEffort: "Denkaufwand der Subagenten",
       defaultEffort: "Standard-Denkaufwand",

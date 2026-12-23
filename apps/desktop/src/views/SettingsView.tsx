@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArchiveRestore,
+  Waypoints,
   CheckCircle2,
   CircleDashed,
   CircleSlash,
@@ -48,6 +49,7 @@ import { PhoneSettings } from "@/components/settings/PhoneSettings";
 import { BackupSettings } from "@/components/settings/BackupSettings";
 import { SyncSettings } from "@/components/settings/SyncSettings";
 import { GitHubVersions } from "@/components/settings/BackupSettings";
+import { ProviderSettings } from "@/components/settings/ProviderSettings";
 import { PolicySettings } from "@/components/settings/PolicySettings";
 import { TemplatesSettings } from "@/components/templates/TemplatesSettings";
 import { GitHubSettings } from "@/components/settings/GitHubSettings";
@@ -74,6 +76,7 @@ export const SECTIONS: ReadonlyArray<SettingsSectionDef<SettingsSection>> = [
   { id: "design", label: sv.sections.design.label, hint: sv.sections.design.hint, Icon: Palette },
   { id: "templates", label: sv.sections.templates.label, hint: sv.sections.templates.hint, Icon: FileStack },
   { id: "claude", label: sv.sections.claude.label, hint: sv.sections.claude.hint, Icon: SquareTerminal },
+  { id: "providers", label: sv.sections.providers.label, hint: sv.sections.providers.hint, Icon: Waypoints },
   { id: "policy", label: sv.sections.policy.label, hint: sv.sections.policy.hint, Icon: ShieldBan },
   { id: "phone", label: sv.sections.phone.label, hint: sv.sections.phone.hint, Icon: Phone },
   { id: "github", label: sv.sections.github.label, hint: sv.sections.github.hint, Icon: Cloud },
@@ -147,6 +150,8 @@ export function SettingsView() {
           <TemplatesSettings />
         ) : current.id === "claude" ? (
           <ClaudeSection s={s} save={save} />
+        ) : current.id === "providers" ? (
+          <ProviderSettings s={s} save={save} />
         ) : current.id === "policy" ? (
           <PolicySettings s={s} save={save} />
         ) : current.id === "phone" ? (

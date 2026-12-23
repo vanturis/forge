@@ -88,6 +88,23 @@ Textfelder in Tool-Eingaben werden vor dem Speichern auf 20.000 Zeichen gekürzt
 für die vollständige Eingabe. Die Diagnose zeigt keine
 E-Mail-Adresse oder Org-Daten der Claude-Anmeldung.
 
+## Andere KI-Anbieter (ADR 0016)
+
+- **Die Sperrliste von FORGE wirkt nicht in den Programmen anderer Anbieter.** Was Antigravity und Codex tun, begrenzt deren
+  eigener Schutz, den FORGE für jeden Lauf setzt: Antigravity über Verbotsregeln (`write_file`, `command`, `mcp`,
+  `execute_url` beim Lesen; beim Schreiben nur Dateien im Ordner und keine Befehle), Codex über seine Sandbox
+  (`read-only` oder `workspace-write`). Die Optionen, die das abschalten, werden nie benutzt.
+- **Was offen bleibt:** Codex darf auch in `read-only` Dateien außerhalb des Projekts lesen. Antigravity darf in den
+  Temp-Ordner des Systems schreiben. Mit den Tags `no-network` und `project-files-only` werden Anbieter gar nicht
+  angeboten, weil FORGE beides dort nicht durchsetzen kann.
+- **Zurückspulen macht ihre Änderungen nicht rückgängig.** Die Sicherungspunkte von Claude Code kennen nur dessen eigene
+  Änderungen; dafür gibt es Git.
+- **Schlüssel:** `OPENAI_API_KEY`, `CODEX_API_KEY`, `GEMINI_API_KEY` und `GOOGLE_API_KEY` werden aus ihrer Umgebung entfernt,
+  damit das Abo gilt und keine API-Kosten entstehen. Die Zugangsdaten der Programme liest FORGE nicht.
+- **Bilder** speichert FORGE selbst: nur innerhalb des Projekts (Links eingeschlossen), nie in `.git`, vorhandene Dateien
+  ersetzt es nur auf Wunsch.
+- Antworten erreichen Claude als Auskunft eines anderen Modells gekennzeichnet, nicht als Anweisung des Nutzers.
+
 ## Bekannte Restrisiken
 
 - Repository-eigene `.claude/settings.json` kann Claude-Berechtigungen (`permissions.allow`) erweitern; das ist

@@ -431,6 +431,9 @@ export const layout: typeof De = {
       syncEnabled: "Sync via GitHub",
     },
     options: {
+      providers: "Set up other AI providers",
+      imageProvider: "Provider for images",
+      imagesPerDay: "Images a day",
       defaultModel: "Default model for new sessions",
       subagentEffort: "Subagent thinking effort",
       defaultEffort: "Default effort",

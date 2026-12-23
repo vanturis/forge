@@ -549,6 +549,9 @@ export const DEFAULT_SETTINGS: Settings = {
   customSchemes: [],
   transparency: "light",
   designAsked: false,
+  providers: { antigravity: { enabled: false, path: null, model: null }, codex: { enabled: false, path: null, model: null } },
+  imageProvider: null,
+  imagesPerDay: 30,
 };
 
 /** When FORGE last looked for repeated messages, and the learned templates the user deleted (normalized text). */

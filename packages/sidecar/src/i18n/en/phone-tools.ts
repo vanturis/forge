@@ -35,6 +35,17 @@ export const phoneTools: typeof De = {
       with_changes: "only with agent: true if the agent should also get the uncommitted state of the project",
     },
   },
+  providers: {
+    description: "Other AI providers besides Claude (Antigravity by Google, Codex by OpenAI) and the images they make. status = installed, signed in, switched on. enable, disable = switch on or off. install = install (signing in only works at the computer). jobs = latest jobs and whether one is running, stop = stop the running job. image = make an image (prompt), images = latest images, save_image = save the newest image into a project (project, path). image_settings = who makes images (provider) and how many a day (images_per_day, 0 = no limit). If a provider should take on a task in a project, tell Claude with send_message or start_session, for example: Use Codex for that.",
+    params: {
+      provider: "Provider; for image leave it out when the caller names none",
+      prompt: "for image: what the image should show, fully described",
+      aspect: "for image: aspect ratio",
+      project: "for save_image the target project, for image the project the image belongs to",
+      path: "for save_image: target in the project, e.g. public/images/hero",
+      images_per_day: "for image_settings: images a day, 0 = no limit",
+    },
+  },
   temp_chat: {
     description: "Starts a temporary chat without a project, for questions that belong to no project. It runs in the subfolder tmp of the folder for new projects, or of FORGE's data folder when none is set, without git, and is deleted 30 days after the last change.",
     params: {

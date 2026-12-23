@@ -47,7 +47,7 @@ export function ActivityFeed({ projectId, projectDir }: { projectId: string; pro
         const forge = forgeToolName(b.name);
         const view = forge ? forgeToolView(forge, b.input, results.get(b.toolUseId) ?? null) : null;
         if (view)
-          out.push({ key: `t${e.seq}`, icon: forgeIcon(view.icon, "h-3.5 w-3.5"), title: view.title, detail: view.ref ?? "", ts: e.ts, tone: view.tone === "danger" ? "text-danger" : view.tone === "warning" ? "text-warning" : "text-accent" });
+          out.push({ key: `t${e.seq}`, icon: forgeIcon(view.icon, "h-3.5 w-3.5", view.provider), title: view.title, detail: view.ref ?? "", ts: e.ts, tone: view.tone === "danger" ? "text-danger" : view.tone === "warning" ? "text-warning" : "text-accent" });
         else out.push({ key: `t${e.seq}`, icon: toolIcon(b.name), title: TOOL_LABELS[b.name] ?? b.name, detail: toolSummary(b.name, b.input, projectDir), ts: e.ts });
       } else if (b.type === "approval.request")
         out.push({ key: `a${e.seq}`, icon: <ShieldQuestion className="h-3.5 w-3.5" />, title: t.chat.activity.approvalRequested, detail: b.toolName, ts: e.ts, tone: "text-warning" });

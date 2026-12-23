@@ -34,6 +34,17 @@ export const phoneTools = {
       with_changes: "nur mit agent: true, wenn der Agent auch den noch nicht committeten Stand des Projekts bekommen soll",
     },
   },
+  providers: {
+    description: "Andere KI-Anbieter neben Claude (Antigravity von Google, Codex von OpenAI) und Bilder, die sie erzeugen. status = installiert, angemeldet, eingeschaltet. enable, disable = ein- oder ausschalten. install = installieren (die Anmeldung geht nur am Rechner). jobs = letzte Aufträge und ob einer läuft, stop = laufenden Auftrag stoppen. image = Bild erzeugen (prompt), images = letzte Bilder, save_image = das neueste Bild in ein Projekt speichern (project, path). image_settings = wer Bilder erzeugt (provider) und wie viele pro Tag (images_per_day, 0 = unbegrenzt). Soll ein Anbieter eine Aufgabe in einem Projekt übernehmen, sag das Claude mit send_message oder start_session, zum Beispiel: Nutz dafür Codex.",
+    params: {
+      provider: "Anbieter; bei image weglassen, wenn der Anrufer keinen nennt",
+      prompt: "bei image: was auf dem Bild zu sehen sein soll, vollständig beschrieben",
+      aspect: "bei image: Seitenverhältnis",
+      project: "bei save_image das Zielprojekt, bei image das Projekt, zu dem das Bild gehört",
+      path: "bei save_image: Ziel im Projekt, z. B. public/images/hero",
+      images_per_day: "bei image_settings: Bilder pro Tag, 0 = unbegrenzt",
+    },
+  },
   temp_chat: {
     description: "Startet einen temporären Chat ohne Projekt, für Fragen, die zu keinem Projekt gehören. Er läuft im Unterordner tmp des Ordners für neue Projekte oder, wenn keiner festgelegt ist, im Datenordner von FORGE, ohne Git, und wird 30 Tage nach der letzten Änderung gelöscht.",
     params: {

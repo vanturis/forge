@@ -7,6 +7,8 @@ import type { SessionEvent } from "@forge/protocol";
  */
 
 const EDIT_TOOLS: ReadonlySet<string> = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
+/** Another provider changed files (sessions/provider-tools.ts); which ones only git knows. */
+const DELEGATE_TOOL = "mcp__forge__delegate_task";
 const SHELL_TOOLS: ReadonlySet<string> = new Set(["Bash", "PowerShell"]);
 
 const DOC_FILE = /\.(md|markdown|rst|adoc)$|(^|\/)(LICEN[CS]E|CHANGELOG|AUTHORS|NOTICE)(\.\w+)?$/i;
@@ -176,6 +178,11 @@ export function analyzeTurn(events: SessionEvent[], cwd: string, testForms: Read
       if (rel.startsWith("..") || path.isAbsolute(rel)) continue;
       edited.add(rel.replace(/\\/g, "/"));
       if (isTestRelevant(rel)) tested = false;
+      continue;
+    }
+    if (b.name === DELEGATE_TOOL) {
+      shellChanges = true;
+      tested = false;
       continue;
     }
     if (!SHELL_TOOLS.has(b.name) || typeof b.input.command !== "string") continue;

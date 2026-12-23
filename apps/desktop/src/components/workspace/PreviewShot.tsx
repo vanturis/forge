@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, ImageIcon, Maximize2, Minimize2 } from "lucide-react";
+import { Copy, ImageIcon, ImagePlus, Maximize2, Minimize2 } from "lucide-react";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { call, useSettings } from "@/lib/queries";
 import { contextItems } from "@/lib/context-menu";
 import { errorMessage } from "@/lib/rpc";
 import { cn } from "@/lib/utils";
 import { toast } from "@/stores/toast";
+import { useImageDialog } from "@/stores/image-dialog";
 import { cardKey, useCardState } from "@/stores/card-state";
+import { pastedName, uploadPasted } from "./useAttachments";
 import { t } from "@/i18n";
 
 interface ToolCall {
@@ -33,7 +35,7 @@ function useToolImages({ sessionId, toolUseId, agentToolUseId }: ToolCall, enabl
 }
 
 /** Copies an image to the clipboard as PNG (the clipboard of the WebView takes no other type). */
-async function copyImage(img: { mediaType: string; base64: string }) {
+export async function copyImage(img: { mediaType: string; base64: string }) {
   try {
     const blob = await fetch(`data:${img.mediaType};base64,${img.base64}`).then((r) => r.blob());
     const png =
@@ -55,6 +57,17 @@ async function copyImage(img: { mediaType: string; base64: string }) {
     toast.success(t.chat.toolImages.copied);
   } catch (e) {
     toast.error(t.chat.toolImages.notCopied, errorMessage(e));
+  }
+}
+
+/** Opens the image dialog with this image to build on. */
+async function asReference(img: { mediaType: string; base64: string }) {
+  try {
+    const blob = await fetch(`data:${img.mediaType};base64,${img.base64}`).then((r) => r.blob());
+    const up = await uploadPasted(new File([blob], "", { type: img.mediaType }), pastedName(new File([], "", { type: img.mediaType }), "reference"));
+    if (up.attachment.kind === "path") useImageDialog.getState().show({ references: [{ ref: { kind: "upload", path: up.attachment.path }, name: up.name }] });
+  } catch (e) {
+    toast.error(t.chat.attachments.notAdded, errorMessage(e));
   }
 }
 
@@ -100,6 +113,7 @@ export function ToolImages({ call: tc, size, alt }: { call: ToolCall; size?: { w
           icon: <Copy className="h-3.5 w-3.5" />,
           onSelect: () => void copyImage(img),
         })),
+        ...(images.length === 1 ? [{ label: t.providers.image.useAsReference, icon: <ImagePlus className="h-3.5 w-3.5" />, onSelect: () => void asReference(images[0]!) }] : []),
       ])}
     >
       {images.map((img, i) => (

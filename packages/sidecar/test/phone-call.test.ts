@@ -2284,6 +2284,35 @@ describe("PhoneService end to end with a test PBX", () => {
     await byeFromPbx("c-urgent", inv, ok);
   }, 30_000);
 
+  it("switches other providers, follows their jobs and has images made", async () => {
+    const { conv, end } = await openCall("c-providers");
+    const state = { id: "antigravity", enabled: false, path: "agy", version: "1.6.3", loggedIn: true, model: null, models: [], setup: {} };
+    rpcResults["providers.list"] = () => [state, { ...state, id: "codex", path: null, loggedIn: null }];
+    rpcResults["providers.configure"] = () => state;
+    expect(await conv.tools.providers("status", {})).toBe("Antigravity ist angemeldet und ausgeschaltet. Codex ist nicht installiert.");
+    expect(await conv.tools.providers("enable", {})).toMatch(/^Fehler: Welcher Anbieter/);
+    expect(await conv.tools.providers("enable", { provider: "antigravity" })).toContain("eingeschaltet");
+    expect(rpcCalls.at(-1)).toEqual(["providers.configure", { provider: "antigravity", enabled: true }]);
+
+    const job = { id: "r1", provider: "codex", kind: "ask", status: "running", prompt: "Prüfe die Anmeldung" };
+    rpcResults["providers.runs"] = () => [job];
+    rpcResults["providers.stopRun"] = () => ({ ...job, status: "stopped" });
+    expect(await conv.tools.providers("jobs", {})).toMatch(/^Codex, Anfrage, läuft: .*Prüfe die Anmeldung/);
+    expect(await conv.tools.providers("stop", { provider: "antigravity" })).toContain("Gerade läuft kein Auftrag");
+    expect(await conv.tools.providers("stop", {})).toBe("Der Auftrag bei Codex ist gestoppt.");
+
+    rpcResults["images.generate"] = () => job;
+    rpcResults["images.list"] = () => [{ id: "r2-1", prompt: "Ein Amboss", width: 1024, height: 768, savedAs: null }];
+    rpcResults["images.save"] = () => ({ path: "public/amboss.png" });
+    expect(await conv.tools.providers("image", {})).toMatch(/^Fehler:/);
+    expect(await conv.tools.providers("image", { prompt: "Ein Amboss", project: "shop" })).toContain("Codex erzeugt das Bild");
+    expect(rpcCalls.at(-1)).toEqual(["images.generate", { prompt: "Ein Amboss", projectId }]);
+    expect(await conv.tools.providers("images", {})).toContain("1024 mal 768");
+    expect(await conv.tools.providers("save_image", { project: "shop", path: "public/amboss" })).toContain("public/amboss.png");
+    expect(rpcCalls.at(-1)).toEqual(["images.save", { imageId: "r2-1", projectId, path: "public/amboss" }]);
+    await end();
+  });
+
   it("calls again after the pause instead of dropping a notification", async () => {
     timing.notifyCooldownMs = 1500;
     await svc.setEnabled(true);

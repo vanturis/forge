@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowUp, ListTodo, Paperclip, Square } from "lucide-react";
+import { ArrowUp, ImagePlus, ListTodo, Paperclip, Square } from "lucide-react";
 import { findProjectMentions, findTemplates, matchMentionTargets, mentionQueryAt, mentionText, suggestTemplates, templatePlaceholders, type Project, type ProjectWithStatus, type PromptTemplate, type Session } from "@forge/protocol";
 import { useRuntimeInfo, useSettings, useTemplates } from "@/lib/queries";
 import { EFFORT_LEVELS, findModel, modelChoices, modelLabel, type ModelOption } from "@/lib/models";
@@ -7,6 +7,7 @@ import { isWorking } from "@/lib/working";
 import { cn } from "@/lib/utils";
 import { COMPOSER_HISTORY_EVENT, composerHistory, rememberSent, searchComposerHistory, showKeyHints } from "@/stores/composer-history";
 import { draftKey, useDrafts } from "@/stores/drafts";
+import { useImageDialog } from "@/stores/image-dialog";
 import { Button } from "@/components/ui/button";
 
 import { Kbd, Tooltip } from "@/components/ui/misc";
@@ -819,6 +820,13 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
               <Paperclip className="h-3.5 w-3.5" />
             </Button>
           </Tooltip>
+          {Object.values(settings.data?.providers ?? {}).some((p) => p.enabled) && (
+            <Tooltip content={t.providers.image.composer}>
+              <Button size="icon-sm" variant="ghost" onClick={() => useImageDialog.getState().show({ projectId: project.id, draftKey: key })} aria-label={t.providers.image.composer}>
+                <ImagePlus className="h-3.5 w-3.5" />
+              </Button>
+            </Tooltip>
+          )}
           <DictationButton state={dictation.state} seconds={dictation.seconds} onToggle={toggleDictation} onPrepare={dictation.prewarm} />
           <Tooltip content={options.isPlan ? t.chat.composer.planOn : t.chat.composer.planOff}>
             <Button

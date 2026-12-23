@@ -41,7 +41,8 @@ import { FindingsCard } from "./FindingsCard";
 import { WorkflowCard } from "./WorkflowCard";
 import { SkillProposalsCard } from "./SkillProposalsCard";
 import { ForgeToolCard } from "./ForgeToolCard";
-import { forgeToolName, forgeToolView, previewShot } from "./forge-tool";
+import { forgeToolName, forgeToolView, previewShot, PROVIDER_TOOLS, providerApproval } from "./forge-tool";
+import { ProviderCard } from "./ProviderCard";
 import { PreviewShot, ToolImages } from "./PreviewShot";
 import { ChatRow, Dot, Guide } from "./ChatRow";
 import { cachedEditDiff, cleanToolOutput, countLines, diffStats, inputJson, splitPreview, type DiffLine } from "./tool-view";
@@ -188,6 +189,13 @@ export function ToolCard({ item, sessionId, sessionLive, projectDir }: { item: T
   const images = result ? resultImages(result.content) : 0;
   const imageCall = { sessionId, toolUseId: use.toolUseId, agentToolUseId: use.parentToolUseId };
   const forgeTool = forgeToolName(use.name);
+  if (forgeTool && PROVIDER_TOOLS.has(forgeTool))
+    return (
+      <ProviderCard sessionId={sessionId} use={use} result={result ? { text: result.content.text } : null} call={state === "blocked" ? "denied" : state} fallback={images ? <ToolImages call={imageCall} /> : null}>
+        {blockedNote}
+        {approvalNote}
+      </ProviderCard>
+    );
   if (forgeTool) {
     const view = forgeToolView(forgeTool, use.input, result ? { text: result.content.text, isError: result.isError } : null);
     if (view.hidden && !blocked && !approval) return null;
@@ -446,7 +454,7 @@ export function ApprovalBlock({ req, resolved, sessionId, projectDir }: { req: A
       <div className="flex items-start gap-2 text-body">
         <ShieldQuestion className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
         <div className="min-w-0 flex-1">
-          <div className="font-semibold">{req.title ?? approvalTitle(req.toolName)}</div>
+          <div className="font-semibold">{req.title ?? providerApproval(req.toolName, req.input) ?? approvalTitle(req.toolName)}</div>
           {req.description && <div className="text-small text-muted">{req.description}</div>}
           {req.outsideProject && <div className="mt-1 text-small font-semibold text-danger">{t.chat.tool.outsideProject}</div>}
           <pre className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded bg-bg/60 p-2 font-mono text-small text-fg/90">

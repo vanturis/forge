@@ -39,6 +39,8 @@ import {
   colorSchemes,
   loginDaysLeft,
   isTmpChat,
+  PROVIDER_NAMES,
+  type ProviderId,
 } from "@forge/protocol";
 import type { Db } from "../persistence/db.js";
 import { limitWarning, percentText } from "../claude/usage.js";
@@ -3380,6 +3382,56 @@ export class PhoneService {
           if (!changed.length) return `${(["defaultModel", "defaultEffort", "defaultProfile", "defaultProjectDir", ...flags, "updateChannel", "subagentEffort", "idleCloseMinutes", "bashBackgroundMinutes", "longSessionTokens", "language", "alwaysOnTop", "colorScheme", "transparency", "policyRule"] as const).map((k) => settingText(cur, k)).join(", ")}.`;
           const next = await call("settings.update", update);
           return tr().phone.settings.saved(changed.map((k) => settingText(next, k)).join(", "));
+        }),
+      providers: (action, o) =>
+        run(true, async () => {
+          const pm = tr().phone.providers;
+          const name = (id: ProviderId) => PROVIDER_NAMES[id];
+          const short = (s: string) => excerptData(s, 160);
+          switch (action) {
+            case "enable":
+            case "disable":
+              if (!o.provider) return pm.which;
+              await call("providers.configure", { provider: o.provider, enabled: action === "enable" });
+              return pm.switched(name(o.provider), action === "enable");
+            case "install":
+              if (!o.provider) return pm.which;
+              await call("providers.install", { provider: o.provider });
+              return pm.installing(name(o.provider));
+            case "jobs": {
+              const jobs = await call("providers.runs", { limit: 5 });
+              return jobs.length ? jobs.map((r) => pm.job(name(r.provider), r.status, r.kind, short(r.prompt))).join(". ") : pm.noJobs;
+            }
+            case "stop": {
+              const job = (await call("providers.runs", { limit: 20 })).find((r) => r.status === "running" && (!o.provider || r.provider === o.provider));
+              if (!job) return pm.nothingRuns;
+              await call("providers.stopRun", { runId: job.id });
+              return pm.stopped(name(job.provider));
+            }
+            case "image": {
+              if (!o.prompt?.trim()) return pm.needPrompt;
+              const job = await call("images.generate", { prompt: o.prompt, provider: o.provider, aspect: o.aspect, projectId: o.project ? findProject(o.project).id : undefined });
+              return pm.imageStarted(name(job.provider));
+            }
+            case "images": {
+              const images = await call("images.list", { limit: 5 });
+              return images.length ? images.map((i) => pm.image(short(i.prompt), i.width, i.height, !!i.savedAs)).join(". ") : pm.noImages;
+            }
+            case "save_image": {
+              if (!o.project || !o.path) return pm.needTarget;
+              const newest = (await call("images.list", { limit: 1 }))[0];
+              if (!newest) return pm.noImages;
+              return pm.saved(asData((await call("images.save", { imageId: newest.id, projectId: findProject(o.project).id, path: o.path })).path));
+            }
+            case "image_settings": {
+              const cur = await call("settings.get", {});
+              const patch: Partial<Settings> = { ...(o.provider ? { imageProvider: o.provider } : {}), ...(o.imagesPerDay !== undefined ? { imagesPerDay: Math.round(o.imagesPerDay) } : {}) };
+              const next = Object.keys(patch).length ? await call("settings.update", patch) : cur;
+              return pm.imageSettings(next.imageProvider ? name(next.imageProvider) : null, next.imagesPerDay);
+            }
+            default:
+              return `${(await call("providers.list", { refresh: true })).map((s) => pm.state(name(s.id), !!s.path, s.loggedIn, s.enabled)).join(". ")}.`;
+          }
         }),
       forgeSystem: (action, o) =>
         run(true, async () => {

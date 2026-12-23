@@ -77,6 +77,7 @@
 - **Parallele Agenten:** Jeder Agent arbeitet in einem eigenen Git-Worktree auf eigenem Branch. Fertige Arbeit führt FORGE auf Wunsch automatisch zusammen.
 - **Prompt-Vorlagen:** Vorlagen für wiederkehrende Aufträge mit Feldern zum Ausfüllen, vorgeschlagen beim Tippen von `#`. Aus wiederholten Nachrichten kann FORGE Vorlagen selbst lernen.
 - **Diktat und Bilder:** Ins Eingabefeld diktieren, mit der Spracheingabe von Claude. Einen Screenshot mit Strg+V einfügen, er geht mit der Nachricht mit.
+- **Andere KI-Anbieter:** Sag „Nutz dafür Codex“, und Claude gibt die Aufgabe an Codex (OpenAI) oder Antigravity (Google), über dein eigenes Konto dort. Sie erzeugen auch Bilder, für Claude oder für dich in einem Dialog. Aus, bis du sie einschaltest.
 - **Temporärer Chat und Chat-Fenster:** Ein temporärer Chat braucht kein Projekt und wird nach 30 Tagen gelöscht. Jede Session lässt sich in ein eigenes Fenster lösen und im Vordergrund halten.
 
 ### Code und Projekte
@@ -263,6 +264,8 @@ unter macOS in `~/Library/Application Support/forge` und unter Linux in `~/.conf
 - **Telefon (optional, standardmäßig aus):** Gesprächsaudio geht je nach Einstellung an Google (Gemini) oder an
   OpenAI, jeweils mit deinen eigenen API-Schlüsseln. Die SIP-Verbindung läuft zu deiner Telefonanlage bzw.
   deinem SIP-Anbieter.
+- **Andere KI-Anbieter (optional, standardmäßig aus):** Gibt Claude Arbeit an Antigravity oder Codex, gehen der Auftrag
+  und die Projektdateien, die sie lesen, an Google oder OpenAI, mit deinem eigenen Konto dort.
 - **GitHub:** Updates und Profilbilder in Commits kommen von GitHub. Die Synchronisierung (optional) legt deine
   FORGE-Daten verschlüsselt in einem privaten Repository deines GitHub-Kontos ab. Alle anderen GitHub-Funktionen
   laufen mit deinem eigenen Konto über die GitHub CLI.
@@ -361,5 +364,5 @@ Weitere Dokumentation: [Architektur](docs/ARCHITECTURE.de.md) · [Sicherheitskon
 
 <p align="center">
   <sub>Ein Produkt der <a href="https://vanturis.de">Vanturis UG (haftungsbeschränkt)</a> · <a href="https://vanturis.de/impressum">Impressum</a> · <a href="https://vanturis.de/datenschutz">Datenschutz</a></sub><br>
-  <sub>Gebaut mit <a href="https://claude.com/claude-code">Claude Code</a>. FORGE ist ein unabhängiges Projekt und nicht mit Anthropic verbunden oder von Anthropic unterstützt. Claude und Claude Code sind Marken von Anthropic, PBC.</sub>
+  <sub>Gebaut mit <a href="https://claude.com/claude-code">Claude Code</a>. FORGE ist ein unabhängiges Projekt und nicht mit Anthropic verbunden oder von Anthropic unterstützt. Claude und Claude Code sind Marken von Anthropic, PBC. Antigravity und Codex samt Logos gehören Google und OpenAI.</sub>
 </p>

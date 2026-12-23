@@ -170,6 +170,7 @@ export const views = {
       design: { label: "Design", hint: "Farbschema, eigene Farben, Transparenz" },
       templates: { label: "Vorlagen", hint: "Wiederkehrende Aufträge" },
       claude: { label: "Claude Code", hint: "Anmeldung, Nutzung, Prognose" },
+      providers: { label: "Anbieter", hint: "Antigravity, Codex und Bilder" },
       policy: { label: "Sperrliste", hint: "Was FORGE immer blockiert" },
       phone: { label: "Telefon", hint: "Anrufe, Sprache, Tischtelefon" },
       github: { label: "GitHub", hint: "Konto, Synchronisierung, Versionen" },

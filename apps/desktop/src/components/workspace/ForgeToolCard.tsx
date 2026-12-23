@@ -3,6 +3,7 @@ import {
   Activity,
   Anvil,
   BellRing,
+  Waypoints,
   BookOpen,
   Camera,
   ChevronRight,
@@ -13,6 +14,7 @@ import {
   Gauge,
   GitBranchPlus,
   GitMerge,
+  ImagePlus,
   MousePointerClick,
   Send,
   ServerCog,
@@ -20,6 +22,8 @@ import {
   Trash2,
   type LucideIcon,
 } from "lucide-react";
+import type { ProviderId } from "@forge/protocol";
+import { ProviderLogo } from "@/components/providers/ProviderLogo";
 import { Collapse } from "@/components/ui/collapse";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -48,10 +52,13 @@ const ICONS: Record<ForgeToolIcon, LucideIcon> = {
   projectAdd: FolderPlus,
   projectEdit: FolderCog,
   projectRemove: FolderMinus,
+  provider: Waypoints,
+  image: ImagePlus,
   forge: Anvil,
 };
 
-export function forgeIcon(icon: ForgeToolIcon, className = EVENT_ICON) {
+export function forgeIcon(icon: ForgeToolIcon, className = EVENT_ICON, provider: ProviderId | null = null) {
+  if (provider) return <ProviderLogo id={provider} className={className} />;
   const Icon = ICONS[icon];
   return <Icon className={className} />;
 }

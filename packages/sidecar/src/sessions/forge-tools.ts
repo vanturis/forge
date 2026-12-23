@@ -15,6 +15,7 @@ import { MAX_STEP_MS, type PreviewService, type PreviewStep } from "../preview/p
 import { PROJECT_FILES_ONLY_TAG } from "../policy/profiles.js";
 import { listProjectsTool } from "./project-refs.js";
 import { projectAdminTools, type ProjectAdminDeps } from "./project-admin.js";
+import { providerTools, type ProviderToolDeps } from "./provider-tools.js";
 import { tr } from "../i18n/index.js";
 
 /** dev_environment with wait: an install without a shared store can take minutes. */
@@ -81,6 +82,8 @@ export interface ForgeToolDeps {
   report?: DailyReportText | null;
   /** manage_projects and remove_project; without it sessions only look projects up */
   admin?: ProjectAdminDeps | null;
+  /** ask_provider, delegate_task and generate_image; offered only with a provider switched on */
+  providers?: ProviderToolDeps | null;
 }
 
 /** The daily report as text: projectId null covers all projects; date JJJJ-MM-TT, today without it. */
@@ -413,12 +416,16 @@ export function forgeSessionTools(rec: SessionRecord, d: ForgeToolDeps): { tools
   const listProjects = project.tags.includes(PROJECT_FILES_ONLY_TAG) ? null : listProjectsTool(d.projects, rec.projectId, d.project?.knowledge ?? null);
   // Agents work on a task in a worktree; adding or removing the user's projects is no part of that.
   const admin = d.admin && listProjects && !parent ? projectAdminTools(sessionId, project.parentId ?? project.id, { projects: d.projects, emit: d.emit }, d.admin) : [];
-  const common = [notify, ...(usageStatus ? [usageStatus] : []), ...(dailyReport ? [dailyReport] : []), ...(listProjects ? [listProjects] : []), ...admin];
+  const providers = d.providers
+    ? providerTools(rec, () => d.projects.all().find((p) => p.id === rec.projectId)?.tags ?? [], d.providers)
+    : null;
+  const common = [notify, ...(usageStatus ? [usageStatus] : []), ...(dailyReport ? [dailyReport] : []), ...(listProjects ? [listProjects] : []), ...admin, ...(providers?.tools ?? [])];
   const commonLines = [
     usageStatus ? (limitWarnings ? m.usageLine : m.usageLineQuiet) : "",
     dailyReport ? m.dailyReportLine : "",
     listProjects ? m.projectsLine : "",
     admin.length ? m.manageProjectsLine : "",
+    providers?.context ?? "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -461,6 +468,7 @@ export function forgeSessionTools(rec: SessionRecord, d: ForgeToolDeps): { tools
         testLine,
         m.agentNotify,
         listProjects ? m.projectsLine : "",
+        providers?.context ?? "",
         ...own.context,
       ]
         .filter(Boolean)

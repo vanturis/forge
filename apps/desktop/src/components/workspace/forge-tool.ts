@@ -1,5 +1,6 @@
 /** What a call of a FORGE tool (mcp__forge__…) means, for its own card in the chat. */
 import type { DevToolsSection } from "@/stores/ui";
+import { PROVIDER_IDS, PROVIDER_NAMES, type ProviderId } from "@forge/protocol";
 import { t } from "@/i18n";
 
 export type ForgeToolIcon =
@@ -19,6 +20,8 @@ export type ForgeToolIcon =
   | "projectAdd"
   | "projectEdit"
   | "projectRemove"
+  | "provider"
+  | "image"
   | "forge";
 
 /** Where the card's button leads: an entry of the knowledge (or the list), the agents, the dev tools. */
@@ -36,6 +39,8 @@ export interface ForgeToolView {
   icon: ForgeToolIcon;
   tone: "accent" | "warning" | "danger";
   target: ForgeTarget | null;
+  /** the other AI provider that works, shown with its mark */
+  provider?: ProviderId | null;
   /** shown elsewhere already: a notification has its own card */
   hidden: boolean;
 }
@@ -65,6 +70,30 @@ export function previewShot(tool: string, text: string): { width: number; height
   return m ? { width: Number(m[1]), height: Number(m[2]) } : null;
 }
 
+/** The tools of other AI providers; their card follows the job (ProviderRunCard). */
+export const PROVIDER_TOOLS: ReadonlySet<string> = new Set(["ask_provider", "delegate_task", "generate_image"]);
+
+/** Claude Code's own words for a call that goes on in the background: the job is not done yet. */
+export const IN_BACKGROUND = /is still running after \d+s\. It was moved to the background/;
+
+/** The provider: from the call, else from the answer ("Codex ist fertig.", "Image made with Codex: …"). */
+export function providerOf(input: Record<string, unknown>, text = ""): ProviderId | null {
+  const first = text.split("\n", 1)[0]!;
+  return PROVIDER_IDS.find((p) => p === input.provider) ?? PROVIDER_IDS.find((p) => first.includes(PROVIDER_NAMES[p])) ?? null;
+}
+
+function providerName(input: Record<string, unknown>, text: string): string | null {
+  const id = providerOf(input, text);
+  return id && PROVIDER_NAMES[id];
+}
+
+/** What the user allows with a provider's tool, in place of its raw name; null for other tools. */
+export function providerApproval(toolName: string, input: Record<string, unknown>): string | null {
+  const tool = forgeToolName(toolName);
+  const name = providerName(input, "") ?? t.chat.forgeTools.otherProvider;
+  return tool === "delegate_task" ? t.chat.forgeTools.approveTask(name) : tool === "generate_image" ? t.chat.forgeTools.approveImage(providerName(input, "")) : null;
+}
+
 /**
  * `result` is null while the call runs. Some tools answer a refusal as normal text ("Fehler: …",
  * "Nicht gespeichert: …"); those count as failed or as a warning, not as done.
@@ -80,6 +109,7 @@ export function forgeToolView(tool: string, input: Record<string, unknown>, resu
     icon: v.icon,
     tone: failed ? "danger" : (v.tone ?? "accent"),
     target: failed ? null : v.target,
+    provider: v.provider ?? null,
     hidden: v.hidden ?? false,
   });
 
@@ -222,6 +252,35 @@ export function forgeToolView(tool: string, input: Record<string, unknown>, resu
         ref: str(input, "project"),
         icon: "projectRemove",
         tone: declined ? "warning" : "accent",
+        target: null,
+      });
+    }
+    case "ask_provider":
+    case "delegate_task": {
+      const ft = t.chat.forgeTools;
+      const name = providerName(input, text) ?? ft.otherProvider;
+      const working = !result || IN_BACKGROUND.test(text);
+      const ask = tool === "ask_provider";
+      return view({
+        title: ask ? (working ? ft.providerAsking(name) : ft.providerAnswered(name)) : working ? ft.providerWorking(name) : ft.providerFinished(name),
+        failedTitle: ft.providerFailed(name),
+        ref: str(input, "task")?.split("\n", 1)[0] ?? null,
+        icon: "provider",
+        provider: providerOf(input, text),
+        target: null,
+      });
+    }
+    case "generate_image": {
+      const ft = t.chat.forgeTools;
+      const name = providerName(input, text);
+      const unsaved = done && /^(?:Nicht im Projekt gespeichert: |Not saved in the project: )/m.test(text);
+      return view({
+        title: !result || IN_BACKGROUND.test(text) ? ft.imageMaking(name) : unsaved ? ft.imageUnsaved : ft.imageMade(name),
+        failedTitle: ft.imageFailed,
+        ref: line(text, "(?:Gespeichert|Saved)") ?? str(input, "prompt"),
+        icon: "image",
+        provider: providerOf(input, text),
+        tone: unsaved ? "warning" : "accent",
         target: null,
       });
     }

@@ -35,9 +35,15 @@ import type { BackupService } from "../backup/backup.js";
 import type { SyncService } from "../sync/sync.js";
 import type { TemplateService } from "../templates/templates.js";
 import type { TemplateLearner } from "../templates/learner.js";
+import type { ProviderService } from "../providers/provider-service.js";
+import type { ProviderRuns } from "../providers/provider-runs.js";
+import { resolveImageTarget } from "../providers/image-target.js";
+import { imageRequest } from "../sessions/provider-tools.js";
+import { isSensitivePath } from "../policy/guard.js";
 import * as cfg from "../config/claude-config.js";
 import { removalInfo, removeProject, removeWorktree } from "../projects/removal.js";
 import os from "node:os";
+import path from "node:path";
 import { tr } from "../i18n/index.js";
 
 export interface Services {
@@ -49,6 +55,8 @@ export interface Services {
   sessions: SessionService;
   uploads: UploadStore;
   uiCompare: UiCompareService;
+  providers: ProviderService;
+  providerRuns: ProviderRuns;
   dataDir: string;
   github: GitHubService;
   claudeSetup: ClaudeSetupService;
@@ -336,6 +344,48 @@ export function createHandlers(s: Services): Handlers {
     "uiCompare.image": ({ sessionId, compareId, side }) => s.uiCompare.image(sessionId, compareId, side),
     "uiCompare.retake": ({ sessionId, compareId }) => s.uiCompare.retake(sessionId, compareId),
     "uiCompare.latest": ({ sessionId, projectId }) => s.uiCompare.latest({ sessionId, projectId }),
+    "providers.list": ({ refresh }) => s.providers.list(refresh === true),
+    "providers.install": ({ provider }) => s.providers.install(provider),
+    "providers.login": ({ provider }) => s.providers.login(provider),
+    "providers.cancelSetup": ({ provider }) => s.providers.cancelSetup(provider),
+    "providers.logout": ({ provider }) => s.providers.logout(provider),
+    "providers.configure": ({ provider, ...patch }) => s.providers.configure(provider, patch),
+    "providers.run": ({ sessionId, toolUseId }) => s.providerRuns.byToolUse(sessionId, toolUseId),
+    "providers.runs": (filter) => s.providerRuns.list(filter),
+    "providers.stopRun": ({ runId }) => s.providerRuns.stop(runId),
+    "images.generate": async ({ prompt, provider, aspect, references, projectId }) => {
+      const m = tr().core.providers;
+      const offered = s.providers.offered();
+      const chosen = provider ?? s.db.getSettings().imageProvider;
+      const who = chosen && (provider || offered.includes(chosen)) ? chosen : offered[0];
+      if (!who) throw new ForgeError("CONFLICT", m.noneOffered);
+      const files = await Promise.all(
+        references.map(async (r) => {
+          if (r.kind === "image") return s.providerRuns.imageFile(r.imageId);
+          // An upload lies in FORGE's own folder, a file in the project; nothing else is sent to a vendor.
+          const root = r.kind === "file" ? projectDir(r.projectId) : s.uploads.dir;
+          const file = path.resolve(root, r.path);
+          const rel = path.relative(root, file);
+          if (!rel || rel.startsWith("..") || path.isAbsolute(rel) || isSensitivePath(file)) throw new ForgeError("PATH_INVALID", m.imageUnreadable(path.basename(file)));
+          return file;
+        }),
+      );
+      return (await s.providerRuns.start({ ...imageRequest(who, prompt, aspect ?? null, files), projectId: projectId ?? null })).run;
+    },
+    "images.list": (filter) => s.providerRuns.images(filter),
+    "images.read": ({ imageId }) => s.providerRuns.readImage(imageId),
+    "images.save": async ({ imageId, projectId, path: wanted, overwrite }) => {
+      const root = projectDir(projectId);
+      const { mediaType } = await s.providerRuns.readImage(imageId);
+      const target = resolveImageTarget(root, wanted, mediaType, overwrite);
+      await s.providerRuns.saveImage(imageId, target);
+      s.notifyProject(projectId);
+      return { path: path.relative(root, target).split(path.sep).join("/") };
+    },
+    "images.delete": async ({ imageId }) => {
+      await s.providerRuns.deleteImage(imageId);
+      return { ok: true };
+    },
     "sessions.start": (p) => s.sessions.start(p),
     "sessions.sideQuestion": ({ sessionId, question }) => s.sessions.sideQuestion(sessionId, question),
     "sessions.send": ({ sessionId, text, attachments }) => s.sessions.send(sessionId, text, attachments),

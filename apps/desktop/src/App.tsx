@@ -7,6 +7,7 @@ import { useUi } from "@/stores/ui";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Toaster } from "@/components/layout/Toaster";
 import { ContextMenuHost } from "@/components/layout/ContextMenuHost";
+import { ImageDialogHost } from "@/components/providers/ImageDialog";
 import { TemplateHost } from "@/components/templates/TemplateHost";
 import { SessionUsageDialogHost } from "@/components/usage/SessionUsage";
 import { SessionArchiveDialogHost } from "@/components/workspace/SessionArchive";
@@ -193,6 +194,7 @@ function Shell() {
       <DesignPrompt />
       <SupportDialog />
       <AgentReviewDialog />
+      <ImageDialogHost />
       <Toaster />
       <TitleTooltips />
       <ContextMenuHost />

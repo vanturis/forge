@@ -87,6 +87,9 @@ beforeEach(() => {
     customSchemes: [],
     transparency: "light",
     designAsked: false,
+    providers: { antigravity: { enabled: false, path: null, model: null }, codex: { enabled: false, path: null, model: null } },
+    imageProvider: null,
+    imagesPerDay: 30,
   };
   account = { login: "me", id: 1, name: "Me", avatarUrl: null, profileUrl: "https://github.com/me" };
   callMock.mockImplementation(async (method: string, params: Record<string, unknown>) => {

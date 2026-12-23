@@ -88,6 +88,22 @@ Text fields in tool inputs are truncated to 20,000 characters before storage; th
 to the full input. The diagnostics show no
 email address or org data of the Claude login.
 
+## Other AI providers (ADR 0016)
+
+- **FORGE's blocklist does not reach into other providers' programs.** What Antigravity and Codex do is limited by their
+  own protection, which FORGE sets for every run: Antigravity by deny rules (`write_file`, `command`, `mcp`,
+  `execute_url` when reading; when writing, only files in the folder and no commands), Codex by its sandbox
+  (`read-only` or `workspace-write`). The options that switch this off are never used.
+- **What stays open:** Codex may read files outside the project, also in `read-only`. Antigravity may write to the system's
+  temp folder. With the tags `no-network` and `project-files-only` providers are not offered at all, because FORGE could not
+  enforce either there.
+- **Rewinding does not undo their changes.** Claude Code's checkpoints only know its own edits; use Git.
+- **Keys:** `OPENAI_API_KEY`, `CODEX_API_KEY`, `GEMINI_API_KEY` and `GOOGLE_API_KEY` are removed from their environment, so the
+  subscription is used and no API costs arise. FORGE does not read the programs' credentials.
+- **Images** are saved by FORGE itself: only inside the project (links included), never into `.git`, and existing files are
+  only replaced when asked to.
+- Answers reach Claude marked as information from another model, not as instructions from the user.
+
 ## Known residual risks
 
 - A repository's own `.claude/settings.json` can extend Claude permissions (`permissions.allow`); that is

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, RotateCw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
+import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, ImagePlus, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, RotateCw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
 import { isTmpChat, mentionable } from "@forge/protocol";
 import { openTempChat } from "@/lib/temp-chat";
 import { insertMentionSoon } from "@/lib/project-mention";
@@ -38,7 +38,8 @@ import { useDesign } from "@/lib/design";
 import { openChatFindSoon } from "@/lib/chat-find";
 import { COMPOSER_HISTORY_EVENT } from "@/stores/composer-history";
 import { toggleDictationSoon } from "@/stores/dictation";
-import { draftKey, useDrafts } from "@/stores/drafts";
+import { activeDraftKey, draftKey, useDrafts } from "@/stores/drafts";
+import { useImageDialog } from "@/stores/image-dialog";
 import { lastEditablePrompt, useMessageEdit } from "@/stores/message-edit";
 import { toast } from "@/stores/toast";
 import { useTemplateDialogs } from "@/stores/templates";
@@ -291,6 +292,9 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
         insertMentionSoon("@");
       }, { hint: "@", keywords: t.chat.mention.paletteKeywords });
     }
+    act("image-generate", t.providers.image.palette, icon(ImagePlus), () => useImageDialog.getState().show({ projectId: project.id, draftKey: activeDraftKey(project.id, ui.activeSession[project.id]) }), {
+      keywords: t.providers.image.paletteKeywords,
+    });
     if (session) {
       const s = session;
       const current = chatView(s.id);
@@ -578,6 +582,8 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
       }, { hint: tag.tag, keywords: `automatik tag projekt einschalten ausschalten automation project turn on off ${tag.info}` });
     }
   }
+
+  if (!project) act("image-generate", t.providers.image.palette, icon(ImagePlus), () => useImageDialog.getState().show({ projectId: null, draftKey: null }), { keywords: t.providers.image.paletteKeywords });
 
   for (const tpl of ctx.templates) {
     act(`template-${tpl.id}`, t.layout.actions.template(tpl.name), icon(FileStack), () => useTemplateDialogs.getState().openApply({ projectId: project?.id ?? null, templateId: tpl.id }), {

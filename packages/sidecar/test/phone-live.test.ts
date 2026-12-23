@@ -67,6 +67,7 @@ function toolset(calls: string[] = []): PhoneToolset {
     extensions: rec("extensions"),
     forgeSettings: rec("forgeSettings"),
     forgeSystem: rec("forgeSystem"),
+    providers: rec("providers"),
   };
 }
 

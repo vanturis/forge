@@ -99,6 +99,7 @@ import {
   MAX_PROMPT_CHARS,
   UPLOAD_CHUNK_CHARS,
 } from "./models.js";
+import { GeneratedImage, ImageAspect, ImageReference, MAX_IMAGE_PROMPT, MAX_IMAGE_REFERENCES, ProviderId, ProviderRun, ProviderSettings, ProviderState } from "./providers.js";
 
 const id = z.string().min(1).max(100);
 const mcpName = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
@@ -115,6 +116,9 @@ const projectRef = z.object({ projectId: id });
 const sessionRef = z.object({ sessionId: id });
 /** also a folder name in the data folder */
 const compareId = z.string().regex(/^[a-z0-9-]{1,64}$/);
+const providerRef = z.object({ provider: ProviderId });
+/** also a name in the data folder */
+const imageId = z.string().regex(/^[a-z0-9-]{1,64}$/);
 const relPaths = z.array(z.string().min(1).max(4096)).min(1).max(2000);
 const empty = z.object({}).strict();
 const voiceConnection = z.object({ language: z.string().min(2).max(12).default("de"), keyterms: z.array(z.string().max(100)).max(200).default([]) });
@@ -549,6 +553,36 @@ export const methods = {
   },
   /** takes the after image again (the dev server was still reloading); returns right away with status capturing */
   "uiCompare.retake": { params: sessionRef.extend({ compareId }), result: UiCompare },
+  /** other AI providers: installed, signed in, switched on; refresh asks their tools again */
+  "providers.list": { params: z.object({ refresh: z.boolean().optional() }), result: z.array(ProviderState) },
+  /** runs the vendor's official installer */
+  "providers.install": { params: providerRef, result: ProviderState },
+  /** opens the vendor's sign-in page in the browser; the tool keeps the credentials */
+  "providers.login": { params: providerRef, result: ProviderState },
+  "providers.cancelSetup": { params: providerRef, result: ProviderState },
+  "providers.logout": { params: providerRef, result: ProviderState },
+  "providers.configure": { params: providerRef.extend(ProviderSettings.partial().shape), result: ProviderState },
+  /** the job behind a tool call of a session; null when it is not known (any more) */
+  "providers.run": { params: sessionRef.extend({ toolUseId: id }), result: ProviderRun.nullable() },
+  /** the newest jobs, of one session or of all */
+  "providers.runs": { params: z.object({ sessionId: id.optional(), limit: z.number().int().min(1).max(50).default(10) }), result: z.array(ProviderRun) },
+  "providers.stopRun": { params: z.object({ runId: imageId }), result: ProviderRun },
+  /** starts making an image and returns at once; the progress comes as provider.run */
+  "images.generate": {
+    params: z.object({
+      prompt: z.string().trim().min(3).max(MAX_IMAGE_PROMPT),
+      provider: ProviderId.optional(),
+      aspect: ImageAspect.optional(),
+      references: z.array(ImageReference).max(MAX_IMAGE_REFERENCES).default([]),
+      projectId: id.optional(),
+    }),
+    result: ProviderRun,
+  },
+  "images.list": { params: z.object({ projectId: id.optional(), limit: z.number().int().min(1).max(100).default(24) }), result: z.array(GeneratedImage) },
+  "images.read": { params: z.object({ imageId }), result: z.object({ mediaType: z.string(), base64: z.string() }) },
+  /** copies an image into a project; `path` is relative to its folder, without an extension the image's own is added */
+  "images.save": { params: projectRef.extend({ imageId, path: z.string().trim().min(1).max(1024), overwrite: z.boolean().default(false) }), result: z.object({ path: z.string() }) },
+  "images.delete": { params: z.object({ imageId }), result: z.object({ ok: z.boolean() }) },
   /** the newest comparison of a session, of a project or of all; null when there is none */
   "uiCompare.latest": { params: z.object({ sessionId: id.optional(), projectId: id.optional() }), result: UiCompare.nullable() },
   "sessions.close": { params: sessionRef, result: Session },
@@ -961,6 +995,9 @@ export type ServerEvent =
   | { event: "agent.autoMerge"; payload: { rootId: string; worktreeId: string; branch: string | null; outcome: "merged" | "conflict" | "skipped" | "waiting"; message: string; sessionIds: string[] } }
   /** a before/after comparison changed (after image taken, failed, taken again) */
   | { event: "uiCompare.updated"; payload: UiCompare }
+  | { event: "provider.updated"; payload: ProviderState }
+  /** a job of another provider went on (steps, answer, images) or ended */
+  | { event: "provider.run"; payload: ProviderRun }
   | { event: "phone.updated"; payload: PhoneState }
   | { event: "sync.updated"; payload: SyncStatus }
   | { event: "update.updated"; payload: AppUpdateState }

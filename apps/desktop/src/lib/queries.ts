@@ -81,6 +81,12 @@ export const keys = {
   /** taken at: an image taken again gets a new key */
   uiCompareImage: (sessionId: string, compareId: string, side: "before" | "after", takenAt: string) => ["uiCompareImage", sessionId, compareId, side, takenAt] as const,
   uiCompareLatest: (sessionId: string | null, projectId: string | null) => ["uiCompareLatest", sessionId, projectId] as const,
+  providers: ["providers"] as const,
+  /** a provider's job by its own id, and by the tool call Claude made */
+  providerRun: (runId: string) => ["providerRun", runId] as const,
+  providerCall: (sessionId: string, toolUseId: string) => ["providerCall", sessionId, toolUseId] as const,
+  providerImages: ["providerImages"] as const,
+  providerImage: (imageId: string) => ["providerImage", imageId] as const,
   report: (date: string, projectId: string | null) => ["report", date, projectId] as const,
   /** prompt templates: the global ones plus a project's (null: only global), or every template ("all") */
   templates: (scope: string | null) => ["templates", scope] as const,
@@ -119,6 +125,9 @@ export const useAllTemplates = (enabled = true) =>
   useQuery({ queryKey: keys.templates("all"), queryFn: () => call("templates.list", { all: true }), staleTime: Infinity, enabled });
 
 export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: () => call("settings.get", {}), staleTime: Infinity });
+
+/** Other AI providers: installed, signed in, switched on; changes arrive as provider.updated. */
+export const useProviders = () => useQuery({ queryKey: keys.providers, queryFn: () => call("providers.list", {}), staleTime: 60_000 });
 
 export const useDiagnostics = () =>
   useQuery({ queryKey: keys.diagnostics, queryFn: () => call("system.diagnostics", {}), staleTime: 5 * 60_000, refetchOnWindowFocus: false });

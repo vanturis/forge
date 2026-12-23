@@ -9,6 +9,7 @@ import { splitActive, useUi } from "@/stores/ui";
 import { ErrorBoundary } from "@/components/layout/ErrorBoundary";
 import { Toaster } from "@/components/layout/Toaster";
 import { ContextMenuHost } from "@/components/layout/ContextMenuHost";
+import { ImageDialogHost } from "@/components/providers/ImageDialog";
 import { TemplateHost } from "@/components/templates/TemplateHost";
 import { SessionUsageDialogHost } from "@/components/usage/SessionUsage";
 import { TitleTooltips } from "@/components/ui/title-tooltips";
@@ -47,6 +48,7 @@ export function ChatWindowShell({ target }: { target: ChatWindowTarget }) {
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-shell-main shadow-sm">
         <ErrorBoundary>{content}</ErrorBoundary>
       </main>
+      <ImageDialogHost />
       <Toaster />
       <TitleTooltips />
       {/* No command palette in a chat window: the menu leaves out the search. */}

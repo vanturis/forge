@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { SessionEventBody } from "@forge/protocol";
+import type { ProviderRun, SessionEventBody } from "@forge/protocol";
 import type * as RpcModuleNs from "@/lib/rpc";
 import type { ChatItem } from "./chat-items";
 
@@ -126,6 +126,84 @@ describe("FORGE notices in the chat", () => {
     const plain = render(<ItemView item={notice("compact", "Kontext komprimiert")} sessionId="s1" live={false} projectDir="C:\p1" />);
     expect(screen.queryByText("FORGE")).toBeNull();
     expect(plain.container.querySelector("[data-forge-highlight]")).toBeNull();
+  });
+});
+
+describe("jobs of other providers", () => {
+  const run = (over: Partial<ProviderRun> = {}): ProviderRun => ({
+    id: "r1", provider: "codex", kind: "task", sessionId: "s1", toolUseId: "x", projectId: "p1", prompt: "Baue X", model: null, status: "running",
+    steps: [{ kind: "command", detail: "pnpm lint", failed: false }, { kind: "edit", detail: "src/a.ts", failed: false }], stepCount: 2,
+    answer: "", error: null, files: [], denied: [], images: [], threadId: null, startedAt: "", endedAt: null, ...over,
+  });
+  const answer = (r: ProviderRun | null) => callMock.mockImplementation((m: string) => (m === "providers.run" ? Promise.resolve(r) : m === "images.read" ? Promise.resolve({ mediaType: "image/png", base64: "UE5H" }) : m === "providers.stopRun" ? Promise.resolve(run({ status: "stopped" })) : new Promise(() => {})));
+  afterEach(() => callMock.mockReset());
+
+  const card = () => document.querySelector("[data-provider-card]")!;
+
+  it("follows a running task with the provider's mark and stops it", async () => {
+    answer(run());
+    show(tool("mcp__forge__delegate_task", { provider: "codex", task: "Baue X\nmit Y" }, null), true);
+    expect(screen.getByRole("region", { name: "Codex" })).toBeTruthy();
+    expect(screen.getByTitle("Codex").tagName).toBe("IMG");
+    expect(await screen.findByText("pnpm lint")).toBeTruthy();
+    expect(card().getAttribute("data-provider-card")).toBe("running");
+    fireEvent.click(screen.getByRole("button", { name: "Stoppen" }));
+    expect(callMock).toHaveBeenCalledWith("providers.stopRun", { runId: "r1" });
+  });
+
+  it("still works when Claude Code moved the call to the background", async () => {
+    answer(null);
+    show(tool("mcp__forge__ask_provider", { provider: "antigravity", task: "Prüfe das" }, { text: 'MCP tool "forge/ask_provider" is still running after 120s. It was moved to the background as task k1 and keeps running' }));
+    expect(card().getAttribute("data-provider-card")).toBe("running");
+  });
+
+  it("shows the answer, opens the changed files and names what was refused, in either language", async () => {
+    answer(run({ status: "done", answer: "Alles **fertig**.", files: ["src/a.ts"], denied: ["git push"] }));
+    show(tool("mcp__forge__delegate_task", { task: "Baue X" }, { text: "Codex is done.\nChanged files: src/a.ts" }));
+    expect(screen.getByRole("region", { name: "Codex" })).toBeTruthy();
+    expect(await screen.findByText("1 Datei geändert")).toBeTruthy();
+    expect(screen.getByText("fertig").tagName).toBe("STRONG");
+    expect(screen.getByText("git push")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "src/a.ts" }));
+    expect(useUi.getState().selectedFile.p1).toBe("src/a.ts");
+  });
+
+  it("cuts a long answer until asked for all of it", async () => {
+    answer(run({ status: "done", kind: "ask", answer: "Satz. ".repeat(200) }));
+    show(tool("mcp__forge__ask_provider", { provider: "codex", task: "Prüfe X" }, { text: "Codex hat geantwortet." }));
+    fireEvent.click(await screen.findByRole("button", { name: "Mehr anzeigen" }));
+    expect(screen.getByRole("button", { name: "Weniger anzeigen" })).toBeTruthy();
+  });
+
+  it("says why a job failed, also without the stored job", async () => {
+    answer(null);
+    show(tool("mcp__forge__ask_provider", { provider: "codex", task: "Prüfe X" }, { text: "Fehler: Codex: Limit erreicht", isError: true }));
+    expect(await screen.findByText(/Limit erreicht/)).toBeTruthy();
+    expect(card().getAttribute("data-provider-card")).toBe("failed");
+  });
+
+  it("shows the image and where it is, and falls back to Claude's history", async () => {
+    const image = { id: "r1-1", provider: "codex" as const, projectId: "p1", prompt: "Ein Amboss", mediaType: "image/png", width: 16, height: 9, bytes: 3, createdAt: "", savedAs: null };
+    answer(run({ kind: "image", status: "done", images: [image] }));
+    show(tool("mcp__forge__generate_image", { prompt: "Ein Amboss" }, { text: "Bild erzeugt mit Codex: 16x9 PNG\nNicht im Projekt gespeichert: hero.png gibt es schon. Datei: C:/x\n[Bild]" }));
+    expect(((await screen.findByAltText("Ein Amboss")) as HTMLImageElement).src).toBe("data:image/png;base64,UE5H");
+    expect(screen.getByText("Nicht im Projekt gespeichert")).toBeTruthy();
+    cleanup();
+    show(tool("mcp__forge__generate_image", { prompt: "Ein Amboss" }, { text: "Image made with Codex: 16x9 PNG\nSaved: public/hero.png\n[Bild]" }));
+    expect(await screen.findByRole("button", { name: "public/hero.png" })).toBeTruthy();
+    cleanup();
+    answer(null);
+    show(tool("mcp__forge__generate_image", { prompt: "Ein Amboss" }, { text: "Image made with Codex: 16x9 PNG\nSaved: public/hero.png\n[Bild]" }));
+    await waitFor(() => expect(callMock).toHaveBeenCalledWith("sessions.toolImages", expect.anything()));
+  });
+
+  it("runs nothing before the approval and says what is allowed", () => {
+    const item = tool("mcp__forge__delegate_task", { provider: "codex", task: "Baue X" }, null);
+    show({ ...item, approval: { req: { type: "approval.request", requestId: "q", toolUseId: item.use.toolUseId, toolName: item.use.name, input: item.use.input, title: null, description: null, reason: null, allowSessionScope: true, outsideProject: false }, resolved: null } as ToolItem["approval"] }, true);
+    expect(callMock).not.toHaveBeenCalledWith("providers.run", expect.anything());
+    expect(screen.getByText("Wartet auf dich")).toBeTruthy();
+    expect(screen.getByText(/Claude möchte diese Aufgabe an Codex geben/)).toBeTruthy();
+    expect(screen.getAllByText("Baue X").length).toBe(1);
   });
 });
 
