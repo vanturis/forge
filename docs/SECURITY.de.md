@@ -93,26 +93,33 @@ E-Mail-Adresse oder Org-Daten der Claude-Anmeldung.
 - **Sessions, die ein anderer Anbieter führt,** durchlaufen dieselben Prüfungen wie die von Claude Code. FORGE startet
   `codex app-server` mit der Freigaberegel `untrusted` und `agy acp` im fragenden Modus, beide fragen also vor jeder Änderung und
   jedem Befehl. Zuerst antwortet die Sperrliste, dann der Modus der Session, dann du. Befehle, die sicher nur lesen,
-  laufen ohne Rückfrage (`agents/read-only.ts`). Im Planmodus läuft Codex in seiner Sandbox `read-only`, Änderungen von
-  Antigravity werden abgelehnt.
+  laufen ohne Rückfrage (`agents/read-only.ts`). Im Planmodus läuft Codex in seiner Sandbox `read-only`, unter
+  Windows ohne sie, weil sie dort auch lesende Befehle verweigert. FORGE selbst lehnt beim Planen jede Änderung ab.
 - **Was eine solche Session ohne Rückfrage tut, sieht die Sperrliste nicht:** Dateien lesen, bei Codex auch Befehle, die es
-  selbst als harmlos einstuft. Im Profil Autonomous, und unter Windows außer im Planmodus in jedem Profil, hat Codex um freigegebene
+  selbst als harmlos einstuft. Im Profil Autonomous, und unter Windows in jedem Profil, hat Codex um freigegebene
   Befehle keine eigene Sandbox, wie Claude Code. Unter Windows verhindert diese Sandbox jeden Befehl, der einen
   weiteren startet (Tests, Builds).
-- **Bei Arbeit, die Claude weitergibt, wirkt die Sperrliste von FORGE nicht im anderen Programm.** Was Antigravity und Codex tun, begrenzt deren
+- **Die Werkzeuge von FORGE** bekommen diese Programme über einen MCP-Server in FORGE. Er lauscht nur auf `127.0.0.1` und verlangt
+  ein zufälliges Token, das für eine Session gilt. FORGE prüft diese Aufrufe selbst, nach denselben Regeln wie bei Claude Code,
+  das Programm muss dafür also nicht fragen.
+- **Hooks von Codex** laufen erst, wenn ihrem genauen Wortlaut vertraut wird. Dieses Vertrauen hinterlegt FORGE, wenn du Hooks in
+  FORGE speicherst. Wurde eine Datei anderswo geändert, zeigen die Erweiterungen das und warten auf deine Bestätigung.
+- **Projektregeln:** Codex und Antigravity bekommen die `CLAUDE.md` des Projekts, wenn es keine `AGENTS.md` gibt.
+- **Bei Arbeit, die eine Session weitergibt, wirkt die Sperrliste von FORGE nicht im anderen Programm.** Was Antigravity und Codex tun, begrenzt deren
   eigener Schutz, den FORGE für jeden Lauf setzt: Antigravity über Verbotsregeln (`write_file`, `command`, `mcp`,
   `execute_url` beim Lesen; beim Schreiben nur Dateien im Ordner und keine Befehle), Codex über seine Sandbox
   (`read-only` oder `workspace-write`). Die Optionen, die das abschalten, benutzen diese Aufträge nie.
 - **Was offen bleibt:** Codex darf auch in `read-only` Dateien außerhalb des Projekts lesen. Antigravity darf in den
   Temp-Ordner des Systems schreiben. Mit den Tags `no-network` und `project-files-only` werden Anbieter gar nicht
   angeboten, weil FORGE beides dort nicht durchsetzen kann.
-- **Zurückspulen macht ihre Änderungen nicht rückgängig.** Die Sicherungspunkte von Claude Code kennen nur dessen eigene
-  Änderungen; dafür gibt es Git.
+- **Zurückspulen:** Führt Codex oder Antigravity, hält FORGE vor jedem Durchlauf den Git-Stand fest und stellt die Dateien daraus
+  wieder her; ohne Git gibt es dort kein Zurückspulen. Änderungen aus Arbeit, die Claude Code weitergegeben hat, bleiben: Seine
+  Sicherungspunkte kennen nur die eigenen.
 - **Schlüssel:** `OPENAI_API_KEY`, `CODEX_API_KEY`, `GEMINI_API_KEY` und `GOOGLE_API_KEY` werden aus ihrer Umgebung entfernt,
   damit das Abo gilt und keine API-Kosten entstehen. Die Zugangsdaten der Programme liest FORGE nicht.
 - **Bilder** speichert FORGE selbst: nur innerhalb des Projekts (Links eingeschlossen), nie in `.git`, vorhandene Dateien
   ersetzt es nur auf Wunsch.
-- Antworten erreichen Claude als Auskunft eines anderen Modells gekennzeichnet, nicht als Anweisung des Nutzers.
+- Antworten erreichen das führende Programm als Auskunft eines anderen Modells gekennzeichnet, nicht als Anweisung des Nutzers.
 
 ## Bekannte Restrisiken
 

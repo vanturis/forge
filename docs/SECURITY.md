@@ -93,24 +93,33 @@ email address or org data of the Claude login.
 - **Sessions another provider leads** go through the same checks as those of Claude Code. FORGE runs `codex app-server` with the
   approval policy `untrusted` and `agy acp` in its asking mode, so both ask before every edit and every command. The blocklist
   answers first, then the session's mode, then you. Commands that certainly only read run without a question
-  (`agents/read-only.ts`). Plan mode: Codex runs in its `read-only` sandbox, edits of Antigravity are refused.
+  (`agents/read-only.ts`). Plan mode: Codex runs in its `read-only` sandbox, on Windows
+  without one, because there it would refuse reading commands too; FORGE itself refuses every change while planning.
 - **What such a session does without asking, the blocklist does not see:** reading files, and with Codex the commands it
-  counts as harmless itself. In the Autonomous profile, and on Windows in every profile except while planning, Codex has no sandbox of
+  counts as harmless itself. In the Autonomous profile, and on Windows in every profile, Codex has no sandbox of
   its own around approved commands, like Claude Code. On Windows that sandbox stops every command that starts another
   one (tests, builds).
-- **For work Claude hands on, FORGE's blocklist does not reach into the other program.** What Antigravity and Codex do is limited by their
+- **FORGE's tools for these programs** come from an MCP server inside FORGE. It listens on `127.0.0.1` only and takes a random
+  token that is valid for one session. FORGE checks these calls itself, by the same rules as with Claude Code, so the program does
+  not have to ask for them.
+- **Hooks of Codex** run only once their exact text is trusted. FORGE stores that trust when you save hooks in FORGE. When a file
+  changed elsewhere, the extensions show it and wait for your confirmation.
+- **Project rules:** Codex and Antigravity get the project's `CLAUDE.md` where there is no `AGENTS.md`.
+- **For work a session hands on, FORGE's blocklist does not reach into the other program.** What Antigravity and Codex do is limited by their
   own protection, which FORGE sets for every run: Antigravity by deny rules (`write_file`, `command`, `mcp`,
   `execute_url` when reading; when writing, only files in the folder and no commands), Codex by its sandbox
   (`read-only` or `workspace-write`). These jobs never run with the options that switch this off.
 - **What stays open:** Codex may read files outside the project, also in `read-only`. Antigravity may write to the system's
   temp folder. With the tags `no-network` and `project-files-only` providers are not offered at all, because FORGE could not
   enforce either there.
-- **Rewinding does not undo their changes.** Claude Code's checkpoints only know its own edits; use Git.
+- **Rewinding:** in sessions Codex or Antigravity lead, FORGE takes a Git snapshot before each turn and restores the files from
+  it; without Git there is no rewinding there. Changes from work Claude Code handed on are not undone, its checkpoints only know its
+  own edits.
 - **Keys:** `OPENAI_API_KEY`, `CODEX_API_KEY`, `GEMINI_API_KEY` and `GOOGLE_API_KEY` are removed from their environment, so the
   subscription is used and no API costs arise. FORGE does not read the programs' credentials.
 - **Images** are saved by FORGE itself: only inside the project (links included), never into `.git`, and existing files are
   only replaced when asked to.
-- Answers reach Claude marked as information from another model, not as instructions from the user.
+- Answers reach the leading program marked as information from another model, not as instructions from the user.
 
 ## Known residual risks
 

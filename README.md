@@ -66,7 +66,7 @@
     <td width="50%" valign="top">
       <img src=".github/assets/screenshots/en/git.webp" alt="Git view: history on the left, a commit with its files and diff on the right">
       <br><b>Check the result</b><br>
-      History, changes, branches and diffs are part of the project. Claude writes the commit messages.
+      History, changes, branches and diffs are part of the project. The AI writes the commit messages.
     </td>
   </tr>
 </table>
@@ -77,8 +77,8 @@
 - **Parallel agents:** each agent works in its own Git worktree on its own branch. If you want, FORGE merges finished work automatically.
 - **Prompt templates:** templates for recurring tasks with fields to fill in, suggested while you type `#`. FORGE can learn templates from messages you repeat.
 - **Dictation and images:** dictate into the input field with Claude's own speech input. Paste a screenshot with Ctrl+V and it goes along with the message.
-- **Codex and Antigravity:** besides Claude Code, Codex (OpenAI) or Antigravity (Google) can lead a session, with your own account and without an API key. Pick who leads, the model and its thinking effort in one menu before you start. Approvals, blocklist, diffs and automatic tests stay the same.
-- **Hand work on:** write "Build that with Codex GPT-6-Luna and the image with Gemini" and Claude gives each its part, both at the same time. FORGE colors provider and model as you type, suggests models and shows live what each one does and which lines it changed. Images open large with a click.
+- **Codex and Antigravity:** besides Claude Code, Codex (OpenAI) or Antigravity (Google) can lead a session, with your own account and without an API key. Pick who leads, the model and its thinking effort in one menu before you start. All of them use the same FORGE: approvals, blocklist, plan mode, questions, parallel agents, project knowledge, preview, rewinding, branching and slash commands.
+- **Hand work on:** write "Build that with Codex GPT-6-Luna and the image with Gemini" and whoever leads the session gives each its part, both at the same time. This works in every direction, so Codex can also give work to Claude Code. FORGE colors provider and model as you type, suggests models and shows live what each one does and which lines it changed. Images open large with a click.
 - **Temporary chat and chat windows:** a temporary chat needs no project and is deleted after 30 days. Any session can move into its own window and stay on top.
 
 ### Code and projects
@@ -86,7 +86,7 @@
 - **Git:** diffs, commits of only the selected files, branches, push and pull, pull requests.
 - **Preview and dev tools:** dev server, local PostgreSQL test database and screenshots of the web app that Claude can look at itself.
 - **Project knowledge:** workflows, decisions and pitfalls that every session gets at start. They are stored as Markdown in the repository. FORGE detects outdated entries on its own.
-- **Extensions:** MCP servers, skills, plugins and hooks in one place.
+- **Extensions:** MCP servers, skills, plugins and hooks, with a menu of its own for Claude Code, Codex and Antigravity.
 
 ### Control and overview
 
@@ -100,7 +100,7 @@
 - **Claude app:** with remote control on, every running FORGE session appears in the Claude app and on claude.ai. FORGE's approvals and blocklist apply there too.
 - **Phone (optional):** call FORGE and control it by voice (SIP).
 - **Sync (optional):** encrypted across several PCs through a private GitHub repository.
-- **Backup:** saves and restores settings, project list, phone, Claude Code configuration and templates. Chat histories and logins are not part of it.
+- **Backup:** saves and restores settings, project list, phone, the configuration of Claude Code, Codex and Antigravity, and templates. Chat histories and logins are not part of it.
 - **Design:** nine color schemes, your own colors and a blurred window background (Windows 11).
 
 <p align="center">
@@ -253,10 +253,10 @@ Projects, chat histories and settings stay on your computer: `%APPDATA%\forge` o
   `claude.ai`. To tell you about new versions, FORGE reads the version number from `downloads.claude.ai`.
   If there is a Claude Code update when FORGE starts, FORGE installs it before you can work.
 - **Helper tasks:** Commit messages, session titles and the changelog in the update window also run through your
-  Claude account.
+  Claude account, or through Codex or Antigravity if you choose that or do not use Claude.
 - **Phone (optional, off by default):** Depending on the setting, call audio goes to Google (Gemini) or to
   OpenAI, each with your own API keys. The SIP connection goes to your phone system or SIP provider.
-- **Other AI providers (optional, off by default):** When Antigravity or Codex lead a session or get work from Claude,
+- **Other AI providers (optional, off by default):** When Antigravity or Codex lead a session, get work from one or write short texts,
   your messages, the task and the project files they read go to Google or OpenAI, with your own account there. If
   they are installed, FORGE updates their programs at start.
 - **GitHub:** Updates and profile pictures in commits come from GitHub. Sync (optional) stores your FORGE data

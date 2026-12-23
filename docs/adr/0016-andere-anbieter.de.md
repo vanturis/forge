@@ -38,9 +38,20 @@ Antigravity (Google) und Codex (OpenAI), über die Abos des Nutzers.
 - **Dauerverbindungen statt einzelner Aufrufe:** Nur sie fragen vor Änderungen und Befehlen, liefern Text live und lassen sich
   stoppen und fortsetzen. `agy --mode plan` und `codex exec` können niemanden fragen.
 - **Wer führt, steht beim Start fest** (`sessions.agent`). Ein Gespräch kann nicht zu einem anderen Programm umziehen.
-- **Nur mit Claude Code:** Verzweigen, Zurücksetzen, Nachrichten bearbeiten, Slash-Befehle, die Werkzeuge von FORGE (ein MCP-Server
-  im Prozess des SDK von Claude Code), Arbeit weitergeben, Remote-Steuerung und Weitermachen nach einem Limit. Die Oberfläche blendet
-  das aus, der Sidecar lehnt es ab.
+- **Dieselben Funktionen für alle** (am selben Tag geändert; zuerst waren die Werkzeuge von FORGE, Verzweigen und Zurücksetzen
+  Claude Code vorbehalten). Was das SDK von Claude Code mitbringt, ergänzt FORGE für die anderen:
+  - Die Werkzeuge von FORGE über einen lokalen MCP-Server (`agents/forge-mcp-server.ts`), dazu `ask_user` und `present_plan`
+    anstelle der eingebauten Werkzeuge für Rückfragen und Pläne (`agents/lead-tools.ts`).
+  - Verzweigen, Löschen, Slash-Befehle und die Gespräche aus dem Terminal über das Protokoll des Programms
+    (`agents/conversations.ts`). Kann es nicht bei einer Nachricht verzweigen, bekommt ein neues Gespräch den Verlauf als Text.
+  - Zurückspulen über einen Git-Stand je Durchlauf (`agents/snapshots.ts`).
+  - Arbeit weitergeben in jede Richtung: Auch Claude Code ist ein Helfer (`providers/claude.ts`).
+- **Einstellungen und Erweiterungen je Programm** (`config/providers/`): Jedes behält seine eigenen Dateien für MCP-Server, Skills,
+  Hooks, Plugins und Regeln. FORGE bearbeitet diese Dateien oder ruft das Programm auf und übersetzt keine Konfiguration in eine andere.
+- **Kurze Texte** (Commit-Nachrichten, Titel, Zusammenfassungen) schreibt Claude Code, sonst wer angemeldet ist
+  (`sessions/small-tasks.ts`); der Nutzer kann wählen.
+- **Was die Programme nicht haben:** Antigravity nimmt keine Nachricht in einen laufenden Durchlauf und hat keinen Fast Mode.
+  Dateien für Subagenten und die Remote-Steuerung gibt es nur bei Claude Code.
 - **Modelle und Denkaufwand kommen von den Programmen** und werden einen Tag lang behalten. Eine eigene Liste hat FORGE nicht.
 - **Die Nutzung** kommt von `codex app-server` (`account/rateLimits/read`) und `agy usage --json`. Google nennt dort das Abo nicht.
 - **Tokens anderer Anbieter** zählen nicht in die Statistik von Claude.

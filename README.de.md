@@ -66,7 +66,7 @@
     <td width="50%" valign="top">
       <img src=".github/assets/screenshots/git.webp" alt="Git-Ansicht: links der Verlauf, rechts ein Commit mit Dateien und Diff">
       <br><b>Das Ergebnis prüfen</b><br>
-      Verlauf, Änderungen, Branches und Diffs gehören zum Projekt. Commit-Nachrichten schreibt Claude.
+      Verlauf, Änderungen, Branches und Diffs gehören zum Projekt. Commit-Nachrichten schreibt die KI.
     </td>
   </tr>
 </table>
@@ -77,8 +77,8 @@
 - **Parallele Agenten:** Jeder Agent arbeitet in einem eigenen Git-Worktree auf eigenem Branch. Fertige Arbeit führt FORGE auf Wunsch automatisch zusammen.
 - **Prompt-Vorlagen:** Vorlagen für wiederkehrende Aufträge mit Feldern zum Ausfüllen, vorgeschlagen beim Tippen von `#`. Aus wiederholten Nachrichten kann FORGE Vorlagen selbst lernen.
 - **Diktat und Bilder:** Ins Eingabefeld diktieren, mit der Spracheingabe von Claude. Einen Screenshot mit Strg+V einfügen, er geht mit der Nachricht mit.
-- **Codex und Antigravity:** Neben Claude Code kann auch Codex (OpenAI) oder Antigravity (Google) eine Session führen, mit deinem eigenen Konto und ohne API-Key. Wer führt, welches Modell und wie gründlich es nachdenkt, wählst du vor dem Start in einem Menü. Freigaben, Sperrliste, Diffs und automatische Tests bleiben gleich.
-- **Arbeit weitergeben:** Schreib „Bau das mit Codex GPT-6-Luna und das Bild mit Gemini“, und Claude gibt jedem seinen Teil, beides gleichzeitig. FORGE färbt Anbieter und Modell beim Tippen ein, schlägt Modelle vor und zeigt live, was jeder tut und welche Zeilen er geändert hat. Bilder öffnest du mit einem Klick groß.
+- **Codex und Antigravity:** Neben Claude Code kann auch Codex (OpenAI) oder Antigravity (Google) eine Session führen, mit deinem eigenen Konto und ohne API-Key. Wer führt, welches Modell und wie gründlich es nachdenkt, wählst du vor dem Start in einem Menü. Alle nutzen dasselbe FORGE: Freigaben, Sperrliste, Plan-Modus, Rückfragen, parallele Agenten, Projektwissen, Vorschau, Zurückspulen, Verzweigen und Slash-Befehle.
+- **Arbeit weitergeben:** Schreib „Bau das mit Codex GPT-6-Luna und das Bild mit Gemini“, und wer die Session führt, gibt jedem seinen Teil, beides gleichzeitig. Das geht in jede Richtung, auch Codex kann Arbeit an Claude Code geben. FORGE färbt Anbieter und Modell beim Tippen ein, schlägt Modelle vor und zeigt live, was jeder tut und welche Zeilen er geändert hat. Bilder öffnest du mit einem Klick groß.
 - **Temporärer Chat und Chat-Fenster:** Ein temporärer Chat braucht kein Projekt und wird nach 30 Tagen gelöscht. Jede Session lässt sich in ein eigenes Fenster lösen und im Vordergrund halten.
 
 ### Code und Projekte
@@ -86,7 +86,7 @@
 - **Git:** Diffs, Commits nur der ausgewählten Dateien, Branches, Push und Pull, Pull Requests.
 - **Vorschau und Dev-Tools:** Dev-Server, lokale PostgreSQL-Testdatenbank und Screenshots der Web-App, die Claude selbst ansehen kann.
 - **Projektwissen:** Abläufe, Entscheidungen und Stolperfallen, die jede Session beim Start bekommt. Sie liegen als Markdown im Repository. Veraltetes erkennt FORGE selbst.
-- **Erweiterungen:** MCP-Server, Skills, Plugins und Hooks an einer Stelle.
+- **Erweiterungen:** MCP-Server, Skills, Plugins und Hooks, mit eigenem Menü für Claude Code, Codex und Antigravity.
 
 ### Kontrolle und Überblick
 
@@ -100,7 +100,7 @@
 - **Claude-App:** Mit eingeschalteter Remote-Steuerung erscheint jede laufende FORGE-Session in der Claude-App und auf claude.ai. Freigaben und Sperrliste von FORGE gelten auch dort.
 - **Telefon (optional):** FORGE anrufen und per Sprache steuern (SIP).
 - **Sync (optional):** verschlüsselt über ein privates GitHub-Repository auf mehreren PCs.
-- **Backup:** sichert Einstellungen, Projektliste, Telefon, Claude-Code-Konfiguration und Vorlagen und stellt sie wieder her. Chatverläufe und Anmeldungen gehören nicht dazu.
+- **Backup:** sichert Einstellungen, Projektliste, Telefon, die Konfiguration von Claude Code, Codex und Antigravity sowie Vorlagen und stellt sie wieder her. Chatverläufe und Anmeldungen gehören nicht dazu.
 - **Design:** neun Farbschemata, eigene Farben und ein weichgezeichneter Fensterhintergrund (Windows 11).
 
 <p align="center">
@@ -260,12 +260,12 @@ unter macOS in `~/Library/Application Support/forge` und unter Linux in `~/.conf
   `claude.ai`. Für den Hinweis auf neue Versionen liest FORGE die Versionsnummer von `downloads.claude.ai`.
   Gibt es beim Start von FORGE ein Update für Claude Code, installiert FORGE es, bevor du arbeiten kannst.
 - **Hilfsaufgaben:** Commit-Nachrichten, Sessiontitel und der Changelog im Update-Fenster laufen ebenfalls über
-  dein Claude-Konto.
+  dein Claude-Konto, oder über Codex oder Antigravity, wenn du das wählst oder Claude nicht nutzt.
 - **Telefon (optional, standardmäßig aus):** Gesprächsaudio geht je nach Einstellung an Google (Gemini) oder an
   OpenAI, jeweils mit deinen eigenen API-Schlüsseln. Die SIP-Verbindung läuft zu deiner Telefonanlage bzw.
   deinem SIP-Anbieter.
-- **Andere KI-Anbieter (optional, standardmäßig aus):** Führen Antigravity oder Codex eine Session oder bekommen sie
-  Arbeit von Claude, gehen deine Nachrichten, der Auftrag und die Projektdateien, die sie lesen, an Google oder OpenAI,
+- **Andere KI-Anbieter (optional, standardmäßig aus):** Führen Antigravity oder Codex eine Session, bekommen sie
+  Arbeit aus einer oder schreiben sie kurze Texte, gehen deine Nachrichten, der Auftrag und die Projektdateien, die sie lesen, an Google oder OpenAI,
   mit deinem eigenen Konto dort. Sind sie installiert, aktualisiert FORGE ihre Programme beim Start.
 - **GitHub:** Updates und Profilbilder in Commits kommen von GitHub. Die Synchronisierung (optional) legt deine
   FORGE-Daten verschlüsselt in einem privaten Repository deines GitHub-Kontos ab. Alle anderen GitHub-Funktionen

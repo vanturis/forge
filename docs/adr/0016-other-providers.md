@@ -38,9 +38,20 @@ Antigravity (Google) and Codex (OpenAI), over the user's subscriptions.
 - **Permanent connections instead of one-off calls:** only they ask before edits and commands, stream text and can be
   stopped or continued. `agy --mode plan` and `codex exec` cannot ask anybody.
 - **Who leads is fixed at the start** (`sessions.agent`). A conversation cannot move to another program.
-- **Only with Claude Code:** branching, rewinding, editing a message, slash commands, FORGE's own tools (they are an MCP server
-  inside the process of Claude Code's SDK), handing work on, Remote Control and continuing after a limit. The interface
-  hides them, the sidecar refuses them.
+- **The same features for all** (changed the same day; first, FORGE's tools, branching and rewinding were for Claude Code only).
+  What Claude Code's SDK brings, FORGE adds for the others:
+  - FORGE's tools through a local MCP server (`agents/forge-mcp-server.ts`), plus `ask_user` and `present_plan` in place of the
+    built-in tools for questions and plans (`agents/lead-tools.ts`).
+  - Branching, deleting, slash commands and the conversations from the terminal through the program's own protocol
+    (`agents/conversations.ts`). Where it cannot branch at a message, FORGE gives a new conversation the history as text.
+  - Rewinding through a Git snapshot per turn (`agents/snapshots.ts`).
+  - Handing work on in every direction: Claude Code is a helper too (`providers/claude.ts`).
+- **Settings and extensions per program** (`config/providers/`): each keeps its own files for MCP servers, skills, hooks, plugins
+  and rules. FORGE edits those files or calls the program and does not translate one configuration into another.
+- **Short texts** (commit messages, titles, summaries) come from Claude Code, else from whoever is signed in
+  (`sessions/small-tasks.ts`); the user can choose.
+- **What the programs do not have:** Antigravity takes no message into a running turn and has no fast mode. Subagent files
+  and Remote Control exist for Claude Code only.
 - **Models and efforts come from the programs** and are kept for a day. FORGE has no list of its own.
 - **Usage** comes from `codex app-server` (`account/rateLimits/read`) and `agy usage --json`. Google does not name the plan there.
 - **Tokens of other providers** do not count towards Claude's statistics.
