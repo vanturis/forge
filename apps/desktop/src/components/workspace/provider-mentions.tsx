@@ -1,13 +1,13 @@
 import { useMemo, type ReactNode } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { ChevronDown, Cpu, Settings2 } from "lucide-react";
-import { findProviderMentions, PROVIDER_IDS, PROVIDER_NAMES, providerChoices, providersHinted, type ProviderCatalogEntry, type ProviderChoice, type ProviderId, type ProviderMention, type ProviderMessageRef, type ProviderState } from "@forge/protocol";
+import { AGENT_IDS, AGENT_NAMES, type AgentId, findProviderMentions, PROVIDER_IDS, providerChoices, providersHinted, type ProviderCatalogEntry, type ProviderChoice, type ProviderMention, type ProviderMessageRef, type ProviderState } from "@forge/protocol";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
 import { PROVIDER_TONE } from "@/components/providers/provider-tone";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu } from "@/components/ui/dropdown";
 import { Kbd } from "@/components/ui/misc";
-import { call, keys, useSettings } from "@/lib/queries";
+import { call, keys, useRuntimeInfo, useSettings } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { t } from "@/i18n";
@@ -19,26 +19,27 @@ const NONE: ProviderModel[] = [];
 export interface NamedProviders {
   mentions: ProviderMention[];
   choices: ProviderChoice[];
-  models: (id: ProviderId) => ProviderModel[];
-  loading: (id: ProviderId) => boolean;
+  models: (id: AgentId) => ProviderModel[];
+  loading: (id: AgentId) => boolean;
   /** named, but switched off or not set up */
-  off: ProviderId[];
+  off: AgentId[];
 }
 
-/** Providers the user can name: switched on in the settings. Nothing of them runs for this. */
-export function useNameableProviders(): ProviderId[] {
+/** Who can be named to take work: everybody ready to use but the one that leads. Nothing of them runs for this. */
+export function useNameableProviders(lead: AgentId): AgentId[] {
   const providers = useSettings().data?.providers;
-  return useMemo(() => PROVIDER_IDS.filter((id) => providers?.[id].enabled), [providers]);
+  return useMemo(() => AGENT_IDS.filter((id) => id !== lead && (id === "claude" || providers?.[id].enabled)), [providers, lead]);
 }
 
 /**
  * The providers and models a text names. Only once a word hints at a provider are its models asked for;
  * a text without one costs nothing.
  */
-export function useNamedProviders(text: string): NamedProviders {
-  const on = useNameableProviders();
-  const hinted = providersHinted(text);
-  const asked = PROVIDER_IDS.filter((id) => on.includes(id) && hinted.includes(id));
+export function useNamedProviders(text: string, lead: AgentId): NamedProviders {
+  const on = useNameableProviders(lead);
+  const hinted = providersHinted(text).filter((id) => id !== lead);
+  const asked = AGENT_IDS.filter((id) => on.includes(id) && hinted.includes(id));
+  const claudeModels = useRuntimeInfo().data?.models;
   const queries = useQueries({
     queries: PROVIDER_IDS.map((id) => ({
       queryKey: keys.providerModels(id),
@@ -48,10 +49,17 @@ export function useNamedProviders(text: string): NamedProviders {
     })),
   });
   const [antigravity, codex] = queries;
-  const lists = useMemo(() => ({ antigravity: antigravity?.data ?? NONE, codex: codex?.data ?? NONE }), [antigravity?.data, codex?.data]);
+  const lists = useMemo(
+    () => ({
+      antigravity: antigravity?.data ?? NONE,
+      codex: codex?.data ?? NONE,
+      claude: (claudeModels ?? []).filter((m) => m.value !== "default").map((m): ProviderModel => ({ value: m.value, label: m.displayName, efforts: [], defaultEffort: null })),
+    }),
+    [antigravity?.data, codex?.data, claudeModels],
+  );
   const askedKey = asked.join();
   const mentions = useMemo(() => {
-    const catalog: ProviderCatalogEntry[] = PROVIDER_IDS.filter((id) => askedKey.split(",").includes(id)).map((id) => ({ id, models: lists[id] }));
+    const catalog: ProviderCatalogEntry[] = AGENT_IDS.filter((id) => askedKey.split(",").includes(id)).map((id) => ({ id, models: lists[id] }));
     return findProviderMentions(text, catalog);
   }, [text, askedKey, lists]);
   const offIds = hinted.filter((id) => !on.includes(id));
@@ -61,7 +69,7 @@ export function useNamedProviders(text: string): NamedProviders {
     mentions,
     choices: useMemo(() => providerChoices(mentions), [mentions]),
     models: (id) => lists[id],
-    loading: (id) => queries[PROVIDER_IDS.indexOf(id)]?.isLoading ?? false,
+    loading: (id) => (id === "claude" ? !claudeModels : (queries[PROVIDER_IDS.indexOf(id)]?.isLoading ?? false)),
     off,
   };
 }
@@ -73,13 +81,13 @@ export function providerMark(label: string, m: ProviderMention): ReactNode {
 }
 
 /** Writes a model into the text: over the one named so far, else right behind the provider's name. */
-export function withModel(text: string, mentions: readonly ProviderMention[], provider: ProviderId, label: string | null): { text: string; caret: number } {
+export function withModel(text: string, mentions: readonly ProviderMention[], provider: AgentId, label: string | null): { text: string; caret: number } {
   const named = mentions.find((m) => m.provider === provider && m.model);
   const own = mentions.find((m) => m.provider === provider);
   if (!own) return { text, caret: text.length };
   if (named) {
     // A model's full name alone names its provider too: without the model the provider's name stays.
-    const insert = label ?? (named === own ? PROVIDER_NAMES[provider] : "");
+    const insert = label ?? (named === own ? AGENT_NAMES[provider] : "");
     const start = insert ? named.start : text.slice(0, named.start).trimEnd().length;
     return { text: text.slice(0, start) + insert + text.slice(named.end), caret: start + insert.length };
   }
@@ -87,7 +95,7 @@ export function withModel(text: string, mentions: readonly ProviderMention[], pr
 }
 
 /** Models of the provider just named, like the suggested templates: Tab takes one, Enter still sends. */
-export function ModelSuggestions({ provider, models, index, onPick }: { provider: ProviderId; models: ProviderModel[]; index: number; onPick: (m: ProviderModel) => void }) {
+export function ModelSuggestions({ provider, models, index, onPick }: { provider: AgentId; models: ProviderModel[]; index: number; onPick: (m: ProviderModel) => void }) {
   if (!models.length) return null;
   const tone = PROVIDER_TONE[provider];
   return (
@@ -95,7 +103,7 @@ export function ModelSuggestions({ provider, models, index, onPick }: { provider
       <div className={cn("flex items-center justify-between gap-3 px-3 py-1.5 text-caption text-muted", tone.head)}>
         <span className="flex min-w-0 items-center gap-1.5">
           <ProviderLogo id={provider} />
-          <span className="truncate">{tm.pickModel(PROVIDER_NAMES[provider])}</span>
+          <span className="truncate">{tm.pickModel(AGENT_NAMES[provider])}</span>
         </span>
         <span className="flex shrink-0 items-center gap-1.5 text-subtle">
           <Kbd>Tab</Kbd> {t.chat.mention.accept}
@@ -103,7 +111,7 @@ export function ModelSuggestions({ provider, models, index, onPick }: { provider
           <Kbd>Esc</Kbd> {t.chat.mention.hide}
         </span>
       </div>
-      <div role="listbox" aria-label={tm.pickModel(PROVIDER_NAMES[provider])}>
+      <div role="listbox" aria-label={tm.pickModel(AGENT_NAMES[provider])}>
         {models.map((m, i) => (
           <button
             key={m.value}
@@ -127,7 +135,7 @@ export function ModelSuggestions({ provider, models, index, onPick }: { provider
 }
 
 /** In the composer: who takes over and with which model, before the message goes out. */
-export function ProviderChoiceBar({ named, onModel }: { named: NamedProviders; onModel: (provider: ProviderId, label: string | null) => void }) {
+export function ProviderChoiceBar({ named, onModel }: { named: NamedProviders; onModel: (provider: AgentId, label: string | null) => void }) {
   if (!named.choices.length && !named.off.length) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 pt-1.5">
@@ -138,16 +146,16 @@ export function ProviderChoiceBar({ named, onModel }: { named: NamedProviders; o
         return (
           <div key={c.provider} className={cn("flex h-8 animate-fade-in items-center gap-2 rounded-md border pl-2.5 pr-1 text-small", tone.border, tone.head)}>
             <ProviderLogo id={c.provider} className="h-4 w-4" />
-            <span className="font-semibold">{PROVIDER_NAMES[c.provider]}</span>
+            <span className="font-semibold">{AGENT_NAMES[c.provider]}</span>
             <DropdownMenu
               align="start"
-              header={tm.pickModel(PROVIDER_NAMES[c.provider])}
+              header={tm.pickModel(AGENT_NAMES[c.provider])}
               items={[
                 { label: t.providers.settings.modelDefault, checked: !c.model, onSelect: () => onModel(c.provider, null) },
                 ...models.map((m) => ({ label: m.label, checked: m.value === c.model, onSelect: () => onModel(c.provider, m.label) })),
               ]}
               trigger={
-                <button type="button" className="flex h-6 items-center gap-1 rounded-sm px-1.5 text-muted hover:bg-fg/10 hover:text-fg" aria-label={tm.modelOf(PROVIDER_NAMES[c.provider])}>
+                <button type="button" className="flex h-6 items-center gap-1 rounded-sm px-1.5 text-muted hover:bg-fg/10 hover:text-fg" aria-label={tm.modelOf(AGENT_NAMES[c.provider])}>
                   {named.loading(c.provider) ? tm.loadingModels : (label ?? tm.anyModel)}
                   <ChevronDown className="h-3 w-3" />
                 </button>
@@ -159,7 +167,7 @@ export function ProviderChoiceBar({ named, onModel }: { named: NamedProviders; o
       {named.off.map((id) => (
         <div key={id} className="flex h-8 animate-fade-in items-center gap-2 rounded-md border border-border bg-surface-2 pl-2.5 pr-1 text-small text-muted">
           <ProviderLogo id={id} className="h-4 w-4 opacity-60" />
-          <span>{tm.isOff(PROVIDER_NAMES[id])}</span>
+          <span>{tm.isOff(AGENT_NAMES[id])}</span>
           <Button size="sm" variant="ghost" className="h-6 px-2" onClick={() => useUi.getState().openSettings("providers")}>
             <Settings2 className="h-3.5 w-3.5" /> {tm.setUp}
           </Button>
@@ -178,7 +186,7 @@ export function ProviderRefs({ refs }: { refs: ProviderMessageRef[] }) {
         return (
           <div key={r.provider} className={cn("flex h-8 items-center gap-2 rounded-md border px-2.5 text-small leading-none", tone.border, tone.head)}>
             <ProviderLogo id={r.provider} className="h-4 w-4" />
-            <span className="font-semibold">{PROVIDER_NAMES[r.provider]}</span>
+            <span className="font-semibold">{AGENT_NAMES[r.provider]}</span>
             {r.label && (
               <span className={cn("flex items-center gap-1 border-l border-fg/10 pl-2", tone.text)}>
                 <Cpu aria-hidden className="h-3.5 w-3.5" /> {r.label}

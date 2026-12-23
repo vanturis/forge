@@ -119,6 +119,11 @@ export const chat = {
     fastConfirmText:
       "Claude antwortet bis zu 2,5-mal schneller, jedes Token kostet aber mehr. Mit einem Claude-Abo läuft Fast Mode nur über Nutzungsguthaben (Extra Usage), nicht über das Abo-Kontingent, auch wenn davon noch etwas übrig ist. Sind keine Nutzungsguthaben aktiviert, bleibt er aus.",
     fastConfirm: "Einschalten",
+    fastInPlan: {
+      on: "Fast Mode ist an: schnellere Antworten, dafür ist das Abo-Limit eher erreicht.",
+      cost: "verbraucht mehr vom Abo",
+      confirm: "Codex antwortet bis zu doppelt so schnell und verbraucht dabei mehr vom Limit deines ChatGPT-Abos. Zusätzliche Kosten entstehen nicht.",
+    },
     speed: "Tempo",
     send: "senden",
     newline: "Zeile",

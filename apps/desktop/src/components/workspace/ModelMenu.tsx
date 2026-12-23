@@ -61,7 +61,9 @@ export function ModelMenu({
   const older = models.filter((o) => o.section);
   const chosenOlder = older.find((o) => o.value === model);
   const text = effortLevels && effort ? `${label} · ${effort}` : label;
-  const tip = !fast ? null : cooldown ? c.fastCooldown : held ? c.fastHeld(held) : c.fastOn;
+  // Codex has its faster tier inside the plan, Claude Code bills it on top.
+  const words = agent === "claude" ? { on: c.fastOn, cost: c.fastCost, confirm: c.fastConfirmText } : c.fastInPlan;
+  const tip = !fast ? null : cooldown ? c.fastCooldown : held ? c.fastHeld(held) : words.on;
   return (
     <>
       <DropdownMenu
@@ -112,12 +114,12 @@ export function ModelMenu({
           ...(fastSession
             ? [
                 { heading: c.speed },
-                { label: c.fast, checked: fast, hint: fast ? undefined : c.fastCost, icon: <Zap className="h-3.5 w-3.5" />, onSelect: () => (fast ? void onFast(false) : setAsking(true)) },
+                { label: c.fast, checked: fast, hint: fast ? undefined : words.cost, icon: <Zap className="h-3.5 w-3.5" />, onSelect: () => (fast ? void onFast(false) : setAsking(true)) },
               ]
             : []),
         ]}
       />
-      <ConfirmDialog open={asking} onOpenChange={setAsking} title={c.fastConfirmTitle} description={c.fastConfirmText} confirmLabel={c.fastConfirm} onConfirm={() => onFast(true)} />
+      <ConfirmDialog open={asking} onOpenChange={setAsking} title={c.fastConfirmTitle} description={words.confirm} confirmLabel={c.fastConfirm} onConfirm={() => onFast(true)} />
     </>
   );
 }

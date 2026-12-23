@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { ForgeError, PROVIDER_NAMES, type FileDiff, type GeneratedImage, type ProviderFile, type ProviderId, type ProviderRun, type ProviderRunKind } from "@forge/protocol";
+import { AGENT_NAMES, ForgeError, providerOf, type AgentId, type FileDiff, type GeneratedImage, type ProviderFile, type ProviderId, type ProviderRun, type ProviderRunKind } from "@forge/protocol";
 import { imageSize } from "../claude/attachments.js";
 import { stripAnsi } from "../claude/setup.js";
 import type { GitEngine } from "../git/git.js";
@@ -30,7 +30,7 @@ const MAX_KEPT = 300;
 const MEDIA: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
 
 export interface RunRequest {
-  provider: ProviderId;
+  provider: AgentId;
   kind: ProviderRunKind;
   prompt: string;
   /** what the run shows as its prompt, when FORGE added instructions */
@@ -46,6 +46,8 @@ export interface RunRequest {
   references?: string[];
   signal?: AbortSignal;
 }
+
+type Helper = Awaited<ReturnType<ProviderService["helper"]>>;
 
 export interface ProviderRunsDeps {
   dir: string;
@@ -93,7 +95,7 @@ export class ProviderRuns {
 
   /** Starts a job and returns once the tool runs; `done` resolves with the finished run, also a failed one. */
   async start(req: RunRequest): Promise<{ run: ProviderRun; done: Promise<ProviderRun> }> {
-    const program = await this.d.service.ready(req.provider);
+    const helper = await this.d.service.helper(req.provider, req.model ?? null);
     if (req.signal?.aborted) throw new ForgeError("CONFLICT", tr().core.providers.stopped);
     const { writer, leave } = this.enter(req);
     const now = this.now();
@@ -105,7 +107,7 @@ export class ProviderRuns {
       toolUseId: req.toolUseId ?? null,
       projectId: req.projectId ?? null,
       prompt: (req.shownPrompt ?? req.prompt).slice(0, 8000),
-      model: req.model ?? this.d.service.settings(req.provider).model,
+      model: helper.model,
       status: "running",
       steps: [],
       stepCount: 0,
@@ -129,7 +131,7 @@ export class ProviderRuns {
       // No git, or a repository it cannot read: the files the tool reports have to do.
       const before = req.kind === "task" ? await this.d.git.worktreeTree(cwd).catch(() => null) : null;
       await this.write(run);
-      active.done = this.execute(active, program, req, cwd, references, before, writer).finally(() => {
+      active.done = this.execute(active, helper, req, cwd, references, before, writer).finally(() => {
         this.active.delete(run.id);
         leave();
       });
@@ -177,13 +179,11 @@ export class ProviderRuns {
     return names;
   }
 
-  private async execute(a: Active, program: string, req: RunRequest, cwd: string, references: string[], before: string | null, writer: Writer): Promise<ProviderRun> {
+  private async execute(a: Active, { program, adapter, env, effort, subagentEffort }: Helper, req: RunRequest, cwd: string, references: string[], before: string | null, writer: Writer): Promise<ProviderRun> {
     const { run } = a;
-    const adapter = this.d.service.adapter(req.provider);
-    const env = this.d.service.env();
     const logFile = path.join(this.folder(run.id), "tool.log");
     const { args, input } = adapter.run(
-      { prompt: req.prompt, write: req.kind === "task", image: req.kind === "image", model: run.model, effort: this.d.service.effortFor(req.provider, run.model), subagentEffort: this.d.service.settings(req.provider).subagentEffort ?? null, threadId: run.threadId, references },
+      { prompt: req.prompt, write: req.kind === "task", image: req.kind === "image", model: run.model, effort, subagentEffort, threadId: run.threadId, references },
       { platform: this.d.service.platform, home: this.d.service.home, cwd, env, logFile },
     );
     const m = tr().core.providers;
@@ -327,7 +327,7 @@ export class ProviderRuns {
       run.error = null;
     } else {
       const problem = adapter.needsLogin(stderr)
-        ? m.notSignedIn(PROVIDER_NAMES[req.provider])
+        ? m.notSignedIn(AGENT_NAMES[req.provider])
         : silent
           ? m.silent(Math.max(1, Math.round(silenceMs / 60_000)), reason)
         : timedOut
@@ -339,7 +339,7 @@ export class ProviderRuns {
               : req.kind !== "image" && !run.answer && run.denied.length
                 ? m.onlyDenied
                 : null;
-      if (adapter.needsLogin(stderr)) this.d.service.forget(req.provider);
+      if (adapter.needsLogin(stderr) && req.provider !== "claude") this.d.service.forget(req.provider);
       run.status = problem ? "failed" : "done";
       // Warnings on the way of a run that worked are no error.
       run.error = problem;
@@ -413,13 +413,15 @@ export class ProviderRuns {
 
   /** Copies an image file into the run's folder. */
   private async keepImage(run: ProviderRun, file: string): Promise<GeneratedImage | null> {
+    const provider = providerOf(run.provider);
+    if (!provider) return null;
     const mediaType = MEDIA[path.extname(file).toLowerCase()];
     const data = mediaType ? await readFile(file).catch(() => null) : null;
     const size = data && imageSize(data);
     if (!mediaType || !data || !size) return null;
     const id = `${run.id}-${run.images.length + 1}`;
     await writeFile(this.imagePath(id, mediaType), data);
-    return { id, provider: run.provider, projectId: run.projectId, prompt: run.prompt, mediaType, width: size.width, height: size.height, bytes: data.length, createdAt: new Date(this.now()).toISOString(), savedAs: null };
+    return { id, provider, projectId: run.projectId, prompt: run.prompt, mediaType, width: size.width, height: size.height, bytes: data.length, createdAt: new Date(this.now()).toISOString(), savedAs: null };
   }
 
   private imagePath(id: string, mediaType: string): string {
@@ -458,7 +460,7 @@ export class ProviderRuns {
   }
 
   /** The last conversation of the session with this provider, to go on with it. */
-  async lastThread(sessionId: string, provider: ProviderId): Promise<string | null> {
+  async lastThread(sessionId: string, provider: AgentId): Promise<string | null> {
     return (await this.all()).find((r) => r.sessionId === sessionId && r.provider === provider && r.kind !== "image" && r.status !== "running" && r.threadId)?.threadId ?? null;
   }
 

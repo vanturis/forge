@@ -394,9 +394,9 @@ export function createHandlers(s: Services): Handlers {
     "sessions.resume": ({ sessionId, prompt, attachments }) => s.sessions.resume(sessionId, prompt, attachments),
     "sessions.rewind": ({ sessionId, messageUuid, dryRun }) => s.sessions.rewind(sessionId, messageUuid, dryRun),
     "sessions.edit": ({ sessionId, seq, text }) => s.sessions.edit(sessionId, seq, text),
-    "system.commands": ({ projectId }) => {
+    "system.commands": ({ projectId, agent }) => {
       s.extensions.watch(dirOf(projectId));
-      return s.sessions.commands(projectId);
+      return s.sessions.commands(projectId, agent);
     },
     "sessions.stop": ({ sessionId }) => s.sessions.stop(sessionId),
     "sessions.cancelAutoContinue": ({ sessionId }) => s.sessions.cancelAutoContinue(sessionId),

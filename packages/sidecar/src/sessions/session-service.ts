@@ -18,7 +18,7 @@ import type {
   SlashCommand,
   PendingRequest,
 } from "@forge/protocol";
-import { EffortLevel, ForgeError, idleClosedDetail } from "@forge/protocol";
+import { AGENT_NAMES, EffortLevel, ForgeError, idleClosedDetail, providerOf } from "@forge/protocol";
 import { transcriptImages, transcriptToolImages } from "../claude/attachments.js";
 import type { ClaudeRuntime } from "../claude/runtime.js";
 import { UploadStore } from "../claude/uploads.js";
@@ -43,7 +43,10 @@ import { BUSY } from "./live-session.js";
 import { AgentRegistry, forgeSessionTools, type DailyReportText, type ProjectToolDeps } from "./forge-tools.js";
 import type { ConfirmRequest, ProjectAdminDeps, ProjectRpc } from "./project-admin.js";
 import { mentionedDirs, mentionNote } from "./project-refs.js";
+import { messageImages } from "../agents/agent-session.js";
+import { HISTORY_TYPES, replayText } from "../agents/history.js";
 import type { AgentRuntime } from "../agents/index.js";
+import { TurnSnapshots } from "../agents/snapshots.js";
 import { providerNote, type ProviderToolDeps } from "./provider-tools.js";
 import { WorktreeService } from "../automation/worktrees.js";
 import type { WorktreeSetup } from "../automation/worktree-setup.js";
@@ -118,7 +121,7 @@ export class SessionService {
   constructor(
     private readonly db: Db,
     private readonly projects: ProjectManager,
-    git: GitEngine,
+    private readonly git: GitEngine,
     private readonly runtime: ClaudeRuntime,
     emit: (e: ServerEvent) => void,
     /** wall clock; tests move it to simulate waiting and sleep */
@@ -175,7 +178,7 @@ export class SessionService {
       providers: (id, text) => {
         const rec = db.getSession(id);
         // Only Claude has the tools to hand work on.
-        return rec && !rec.agent && this.providers ? providerNote(text, this.providers.service, db.getProject(rec.projectId)?.tags ?? []) : Promise.resolve(null);
+        return rec && this.providers ? providerNote(text, this.providers.service, db.getProject(rec.projectId)?.tags ?? [], rec.agent) : Promise.resolve(null);
       },
     });
     this.agentReturn = new AgentReturn({
@@ -218,7 +221,7 @@ export class SessionService {
         record,
         publish: (id) => core.publish(db.getSession(id)),
         enabled: () => db.getSettings().autoContinueAfterLimit,
-        planUsage: () => this.catalog.planUsage(true),
+        planUsage: (id) => this.planUsageOf(db.getSession(id)?.agent, true),
         isBusy: (id) => [...BUSY, "stopping"].includes(db.getSession(id)?.status ?? "stopped"),
         send: (id, text) => this.lifecycle.resume(id, text, [], "auto"),
         track: (p) => this.automation.track(p),
@@ -294,8 +297,8 @@ export class SessionService {
           report: this.dailyReport,
           admin: this.projectAdmin,
           providers: this.providers,
-          usage: async () => describeUsage(await this.catalog.planUsage(false), this.limits.state()),
-          limitWarning: async () => limitWarning(await this.catalog.planUsage(false)),
+          usage: async () => describeUsage(await this.planUsageOf(rec.agent, false), rec.agent ? { status: "ok", limitType: null, resetsAt: null, utilization: null, updatedAt: null } : this.limits.state()),
+          limitWarning: async () => limitWarning(await this.planUsageOf(rec.agent, false)),
         }),
     });
   }
@@ -348,6 +351,10 @@ export class SessionService {
   useProviders(deps: ProviderToolDeps, agents: AgentRuntime | null = null) {
     this.providers = deps;
     this.lifecycle.agents = agents;
+    if (agents) agents.snapshots = new TurnSnapshots(this.db, this.git, (id) => {
+      const projectId = this.db.getSession(id)?.projectId;
+      return !!projectId && this.projects.all().find((p) => p.id === projectId)?.gitEnabled === true;
+    });
   }
 
   /** manage_projects and remove_project for sessions started from now on. */
@@ -536,11 +543,19 @@ export class SessionService {
     return this.catalog.planUsage(refresh);
   }
 
+  /** The plan a session runs on: Claude's, or that of the provider that leads it. */
+  private planUsageOf(agent: AgentId | undefined, refresh: boolean): Promise<PlanUsage> {
+    const provider = providerOf(agent);
+    return provider && this.lifecycle.agents ? this.lifecycle.agents.planUsage(provider, refresh) : this.catalog.planUsage(refresh);
+  }
+
   /** Tokens of the session and its estimated share of each usage window. */
   async sessionUsage(sessionId: string): Promise<SessionUsage> {
-    this.get(sessionId);
-    const plan = await this.catalog.planUsage(false);
+    const { agent } = this.get(sessionId);
     const at = this.clock();
+    // FORGE has no readings over time of the other plans, so it cannot tell the session's share.
+    if (agent) return { ...sessionUsage(this.db.agentUsageTotals(sessionId), await this.planUsageOf(agent, false), [], [], sessionId, at), shareUnknown: true };
+    const plan = await this.catalog.planUsage(false);
     const since = at - SAMPLE_MAX_AGE_MS;
     return sessionUsage(this.db.sessionUsageTotals(sessionId), plan, this.db.listUsageSamples(since), this.db.claudeCallsSince(new Date(since).toISOString()), sessionId, at);
   }
@@ -557,8 +572,10 @@ export class SessionService {
     return this.catalog.refreshLogin();
   }
 
-  commands(projectId: string | undefined): Promise<SlashCommand[]> {
-    return this.catalog.commands(projectId);
+  commands(projectId: string | undefined, agent: AgentId = "claude"): Promise<SlashCommand[]> {
+    if (agent === "claude") return this.catalog.commands(projectId);
+    if (!this.lifecycle.agents) return Promise.resolve([]);
+    return this.lifecycle.agents.commands(agent, projectId ? this.projects.requireExisting(projectId).path : process.cwd());
   }
 
   suggestCommitMessage(projectId: string, paths?: string[]) {
@@ -769,12 +786,16 @@ export class SessionService {
 
   /** Restores the files Claude changed after the given message (SDK file checkpointing). */
   async rewind(sessionId: string, messageUuid: string, dryRun: boolean) {
-    this.claudeOnly(this.get(sessionId));
-    if (!this.core.live.has(sessionId)) await this.resume(sessionId, null);
-    const live = this.core.live.get(sessionId);
-    if (!live) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notActive);
+    const { agent, cwd } = this.get(sessionId);
+    const claude = async () => {
+      if (!this.core.live.has(sessionId)) await this.resume(sessionId, null);
+      const live = this.core.live.get(sessionId);
+      if (!live) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notActive);
+      return live.rt;
+    };
+    const rt = agent ? null : await claude();
     if (this.db.getSession(sessionId)?.status === "running") throw new ForgeError("SESSION_BUSY", tr().core.sessions.stopBeforeReset);
-    const r = await live.rt.rewindFiles(messageUuid, dryRun);
+    const r = rt ? await rt.rewindFiles(messageUuid, dryRun) : await this.lifecycle.agents!.rewind(sessionId, messageUuid, cwd, dryRun);
     if (!dryRun && r.canRewind) this.core.record(sessionId, { type: "files.rewound", toMessageUuid: messageUuid, filesChanged: r.filesChanged });
     if (!dryRun) {
       const rec = this.db.getSession(sessionId);
@@ -790,9 +811,14 @@ export class SessionService {
   async images(sessionId: string, seq: number) {
     const rec = this.db.getSession(sessionId);
     if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
-    this.claudeOnly(rec);
     const ev = this.db.getEvent(sessionId, seq);
     const body = ev?.body;
+    if (rec.agent) {
+      const key = body?.type === "tool.result" ? body.toolUseId : body?.type === "user.message" && body.uuid ? messageImages(body.uuid) : null;
+      const images = key ? await this.lifecycle.agents?.images?.read(sessionId, key) : null;
+      if (!images) throw new ForgeError("NOT_FOUND", tr().core.sessions.imageMissing);
+      return images;
+    }
     if (body?.type === "tool.result" && body.toolUseId) {
       if (!rec.claudeSessionId) throw new ForgeError("NOT_FOUND", tr().core.sessions.imageNotYet);
       const images = transcriptToolImages(await this.runtime.sessionHistory(rec.claudeSessionId, rec.cwd), body.toolUseId);
@@ -813,17 +839,13 @@ export class SessionService {
   async toolImages(sessionId: string, toolUseId: string, agentToolUseId: string | null) {
     const rec = this.db.getSession(sessionId);
     if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
-    this.claudeOnly(rec);
     if (!rec.claudeSessionId) throw new ForgeError("NOT_FOUND", tr().core.sessions.imageNotYet);
-    const images = await transcriptImagesOf(claudeHome(), rec.claudeSessionId, rec.cwd, toolUseId, !!agentToolUseId);
+    const images = rec.agent
+      ? ((await this.lifecycle.agents?.images?.read(sessionId, toolUseId)) ?? null)
+      : await transcriptImagesOf(claudeHome(), rec.claudeSessionId, rec.cwd, toolUseId, !!agentToolUseId);
     // The result reaches the transcript a moment after the event; the frontend asks again.
     if (!images) throw new ForgeError("NOT_FOUND", tr().core.sessions.imageMissing);
     return images;
-  }
-
-  /** What works on Claude Code's own transcript or process; the interface does not offer it for other agents. */
-  private claudeOnly(rec: { agent?: AgentId }) {
-    if (rec.agent) throw new ForgeError("VALIDATION", tr().core.providers.onlyClaude);
   }
 
   /** Stops one background task or subagent of a running session. */
@@ -866,7 +888,6 @@ export class SessionService {
   /** A side question to the running session (/btw); stays out of the conversation and does not wait for the turn. */
   async sideQuestion(sessionId: string, question: string): Promise<{ answer: string | null }> {
     if (!this.db.getSession(sessionId)) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
-    this.claudeOnly(this.get(sessionId));
     const live = this.core.live.get(sessionId);
     if (!live) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.sideQuestionNotLive);
     return { answer: await live.rt.sideQuestion(question) };
@@ -888,9 +909,8 @@ export class SessionService {
   async fork(sessionId: string, opts: { beforeSeq?: number; rewindFiles?: boolean }): Promise<{ session: Session | null; prompt: string | null; filesChanged: string[] | null }> {
     const rec = this.db.getSession(sessionId);
     if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
-    this.claudeOnly(rec);
     if (BUSY.includes(rec.status)) throw new ForgeError("SESSION_BUSY", tr().core.sessions.stopBeforeFork);
-    if (!rec.claudeSessionId) throw new ForgeError("VALIDATION", tr().core.sessions.noClaudeHistory);
+    if (!rec.claudeSessionId && !rec.agent) throw new ForgeError("VALIDATION", tr().core.sessions.noClaudeHistory);
     let prompt: string | null = null;
     let promptUuid: string | null = null;
     /** undefined: copy everything; null: nothing before the prompt */
@@ -900,10 +920,13 @@ export class SessionService {
       if (ev?.body.type !== "user.message" || !ev.body.uuid) throw new ForgeError("VALIDATION", tr().core.sessions.cannotForkHere);
       prompt = ev.body.text;
       promptUuid = ev.body.uuid;
-      const messages = (await this.runtime.sessionHistory(rec.claudeSessionId, rec.cwd)) as Array<{ uuid?: unknown }>;
-      const i = messages.findIndex((m) => m.uuid === promptUuid);
-      if (i < 0) throw new ForgeError("VALIDATION", tr().core.sessions.messageGoneClear);
-      upTo = i > 0 ? String(messages[i - 1]!.uuid) : null;
+      if (rec.agent) upTo = this.saidBefore(sessionId, opts.beforeSeq) ? promptUuid : null;
+      else {
+        const messages = (await this.runtime.sessionHistory(rec.claudeSessionId!, rec.cwd)) as Array<{ uuid?: unknown }>;
+        const i = messages.findIndex((m) => m.uuid === promptUuid);
+        if (i < 0) throw new ForgeError("VALIDATION", tr().core.sessions.messageGoneClear);
+        upTo = i > 0 ? String(messages[i - 1]!.uuid) : null;
+      }
     }
     let filesChanged: string[] | null = null;
     if (opts.rewindFiles && promptUuid) {
@@ -912,11 +935,18 @@ export class SessionService {
     }
     if (upTo === null) return { session: null, prompt, filesChanged };
     const title = tr().core.sessions.forkTitle(rec.title ?? "Session");
-    const claudeSessionId = await this.runtime.forkTranscript(rec.claudeSessionId, rec.cwd, upTo ?? null, title);
+    // Without a copy by its program the branch goes on from FORGE's timeline (lifecycle.ts, history).
+    const provider = providerOf(rec.agent);
+    const claudeSessionId = provider
+      ? rec.claudeSessionId && this.lifecycle.agents
+        ? await this.lifecycle.agents.fork(provider, rec.claudeSessionId, rec.cwd, upTo ?? null)
+        : null
+      : await this.runtime.forkTranscript(rec.claudeSessionId!, rec.cwd, upTo ?? null, title);
     const now = new Date().toISOString();
     const branch = { ...rec, id: randomUUID(), claudeSessionId, title, archived: false, status: "stopped" as const, apiKeySource: null, createdAt: now, updatedAt: now, lastError: null };
     this.db.insertSession(branch);
     this.db.copyEvents(sessionId, branch.id, opts.beforeSeq);
+    if (rec.agent) this.db.copyTurnSnapshots(sessionId, branch.id);
     this.core.publish(branch);
     return { session: this.get(branch.id), prompt, filesChanged };
   }
@@ -931,13 +961,14 @@ export class SessionService {
   async handoff(sessionId: string): Promise<Session> {
     const rec = this.db.getSession(sessionId);
     if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
-    this.claudeOnly(rec);
     if (BUSY.includes(rec.status)) throw new ForgeError("SESSION_BUSY", tr().core.sessions.stopBeforeHandoff);
     if (!rec.claudeSessionId) throw new ForgeError("VALIDATION", tr().core.sessions.noClaudeHistory);
     const contextTokens = this.get(sessionId).context?.totalTokens ?? null;
     // A handoff of a handoff keeps one suffix, in whichever language the title got it.
     const title = tr().core.sessions.handoffTitle((rec.title ?? "Session").replace(/ \((?:Fortsetzung|continued)\)$/, ""));
-    const claudeSessionId = await this.runtime.forkTranscript(rec.claudeSessionId, rec.cwd, null, title);
+    const provider = providerOf(rec.agent);
+    const claudeSessionId = provider ? await this.lifecycle.agents!.fork(provider, rec.claudeSessionId, rec.cwd, null) : await this.runtime.forkTranscript(rec.claudeSessionId, rec.cwd, null, title);
+    if (!claudeSessionId) throw new ForgeError("CLAUDE_RUNTIME", tr().core.providers.notCopied(AGENT_NAMES[rec.agent ?? "claude"]));
     const now = new Date().toISOString();
     const next = { ...rec, id: randomUUID(), claudeSessionId, title, archived: false, status: "stopped" as const, apiKeySource: null, createdAt: now, updatedAt: now, lastError: null };
     this.db.insertSession(next);
@@ -954,13 +985,14 @@ export class SessionService {
   async edit(sessionId: string, seq: number, text: string): Promise<Session> {
     const rec = this.db.getSession(sessionId);
     if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
-    this.claudeOnly(rec);
     const ev = this.db.getEvent(sessionId, seq);
     if (ev?.body.type !== "user.message" || ev.body.source === "auto") throw new ForgeError("VALIDATION", tr().core.sessions.cannotEdit);
     if (!text.trim()) throw new ForgeError("VALIDATION", tr().core.sessions.messageEmpty);
     /** the transcript entry before the prompt; null: the prompt was the first, the conversation starts over */
     let resumeAt: string | null = null;
-    if (rec.claudeSessionId) {
+    // The program looks the message up itself; without it, it goes on from FORGE's timeline.
+    if (rec.agent) resumeAt = this.saidBefore(sessionId, seq) ? (ev.body.uuid ?? null) : null;
+    else if (rec.claudeSessionId) {
       const uuid = ev.body.uuid;
       const messages = (await this.runtime.sessionHistory(rec.claudeSessionId, rec.cwd)) as Array<{ uuid?: unknown }>;
       const i = uuid ? messages.findIndex((m) => m.uuid === uuid) : -1;
@@ -968,6 +1000,11 @@ export class SessionService {
       resumeAt = i > 0 ? String(messages[i - 1]!.uuid) : null;
     }
     return this.lifecycle.restartAt(sessionId, resumeAt, text, () => this.core.record(sessionId, { type: "message.edited", fromSeq: seq }));
+  }
+
+  /** The user wrote something before this event that still counts (not taken back by an edit). */
+  private saidBefore(sessionId: string, seq: number): boolean {
+    return replayText(this.db.listEventsOfTypes(sessionId, HISTORY_TYPES).filter((e) => e.seq < seq), null) !== null;
   }
 
   // ---------- settings of a session
@@ -988,7 +1025,6 @@ export class SessionService {
   }
 
   async setFastMode(sessionId: string, on: boolean): Promise<Session> {
-    this.claudeOnly(this.get(sessionId));
     const live = this.core.live.get(sessionId);
     if (live) await live.rt.setFastMode(on);
     this.core.publish(this.db.updateSession(sessionId, { fastMode: on }));
@@ -1027,6 +1063,7 @@ export class SessionService {
    */
   extensionsChanged(apply: boolean) {
     this.catalog.extensionsChanged();
+    this.lifecycle.agents?.extensionsChanged();
     for (const live of this.core.live.values()) {
       if (live.closing) continue;
       void live.rt.reloadPlugins(apply).then(

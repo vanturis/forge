@@ -57,6 +57,7 @@ function fullContext(): ActionContext {
     root: project,
     session,
     settings,
+    leadModels: [],
     models: [{ value: "opus", displayName: "Opus", description: "" }],
     devServer: { status: "stopped", effectiveCommand: "pnpm dev" } as ActionContext["devServer"],
     testDb: { status: "stopped" } as ActionContext["testDb"],

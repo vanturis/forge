@@ -276,10 +276,12 @@ export const forgeTools = {
   noAgentsInProject: "In diesem Projekt gibt es keine Agenten.",
   // start_agent
   startAgentDescription:
-    "Startet einen parallelen Agenten (eigene Claude-Code-Session) in einem neuen Git-Worktree auf eigenem Branch. Für unabhängige Teilaufgaben, die gleichzeitig laufen können. Der Agent sieht diesen Chat nicht: Der Auftrag muss für sich allein verständlich sein. Sein Branch beginnt beim letzten Commit deines aktuellen Branches. Nicht committete Änderungen sieht er nur mit with_changes=true: Dann beginnt sein Branch mit einem Commit dieses Stands (ohne .env, Schlüssel und Build-Ausgaben); dein Ordner bleibt unverändert.",
+    "Startet einen parallelen Agenten (eigene FORGE-Session) in einem neuen Git-Worktree auf eigenem Branch. Für unabhängige Teilaufgaben, die gleichzeitig laufen können. Der Agent sieht diesen Chat nicht: Der Auftrag muss für sich allein verständlich sein. Sein Branch beginnt beim letzten Commit deines aktuellen Branches. Nicht committete Änderungen sieht er nur mit with_changes=true: Dann beginnt sein Branch mit einem Commit dieses Stands (ohne .env, Schlüssel und Build-Ausgaben); dein Ordner bleibt unverändert.",
   agentsOffRefused:
     "In diesem Projekt hat der Nutzer parallele Agenten ausgeschaltet. Es wurde kein Agent gestartet. Erledige die Aufgabe selbst in dieser Session, eine nach der anderen.",
   startAgentTask: "Vollständiger Auftrag mit allem nötigen Kontext",
+  startAgentLead: "Wer den Agenten führt: claude, codex oder antigravity. Weglassen: derselbe wie hier. Nur abweichen, wenn der Nutzer es will",
+  startAgentModel: "Modell des Agenten, nur wenn der Nutzer eines nennt",
   startAgentName: "Kurzer Name für den Branch, z. B. csv-export",
   startAgentWithChanges: "true: der Agent bekommt auch den nicht committeten Stand deines Ordners",
   startAgentWithChangesNote: " Er hat deinen nicht committeten Stand als ersten Commit seines Branches.",

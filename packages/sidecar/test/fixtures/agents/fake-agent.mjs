@@ -14,15 +14,49 @@ const ask = (method, params) =>
   });
 const notify = (method, params) => send({ jsonrpc: "2.0", method, params });
 let cancel = null;
+/** FORGE's tools, as the program was told to reach them */
+let mcp = null;
+let calls = 0;
+const mcpCall = async (method, params) => {
+  const r = await fetch(mcp.url, { method: "POST", headers: { "content-type": "application/json", ...mcp.headers }, body: JSON.stringify({ jsonrpc: "2.0", id: ++calls, method, params }) });
+  return (await r.json()).result;
+};
+/** "TOOL name {json}" in a message calls that tool */
+const wanted = (text) => {
+  const m = /TOOL (\w+) (\{.*\})/.exec(text);
+  return m && { name: m[1], args: JSON.parse(m[2]) };
+};
 
 async function codexTurn(id, p) {
-  const text = p.input[0].text;
+  const { text } = p.input.find((i) => i.type === "text");
   const base = { threadId: "t-1", turnId: "u-1" };
   send({ id, result: { turn: { id: "u-1" } } });
   notify("turn/started", { threadId: "t-1", turn: { id: "u-1" } });
   if (text.includes("HANG")) {
     await new Promise((r) => (cancel = r));
     return notify("turn/completed", { threadId: "t-1", turn: { id: "u-1", status: "interrupted", error: null } });
+  }
+  const tool = wanted(text);
+  if (tool) {
+    const item = { type: "mcpToolCall", id: "i-1", server: "forge", tool: tool.name, arguments: tool.args };
+    notify("item/started", { ...base, item: { ...item, status: "inProgress" } });
+    const r = await mcpCall("tools/call", { name: tool.name, arguments: tool.args, _meta: { callId: "i-1" } });
+    notify("item/completed", { ...base, item: { ...item, status: "completed", result: r } });
+    notify("item/completed", { ...base, item: { type: "agentMessage", id: "m-3", text: `${r.isError ? "error" : "ok"}: ${r.content[0].text}` } });
+    return notify("turn/completed", { threadId: "t-1", turn: { id: "u-1", status: "completed", error: null } });
+  }
+  if (text.includes("LIMIT")) {
+    notify("error", { ...base, willRetry: false, error: { message: "You've hit your usage limit.", codexErrorInfo: "usageLimitExceeded" } });
+    return notify("turn/completed", { threadId: "t-1", turn: { id: "u-1", status: "failed", error: { message: "You've hit your usage limit.", codexErrorInfo: "usageLimitExceeded" } } });
+  }
+  if (text.includes("HELFER")) {
+    const child = { threadId: "t-5", turnId: "u-5" };
+    notify("item/started", { ...base, item: { type: "subAgentActivity", id: "sub-1", kind: "started", agentThreadId: "t-5", agentPath: "/root/git_version", model: "gpt-x" } });
+    notify("item/started", { ...child, item: { type: "commandExecution", id: "x-5", command: "git --version", status: "inProgress" } });
+    notify("item/completed", { ...child, item: { type: "commandExecution", id: "x-5", command: "git --version", status: "completed", aggregatedOutput: "git 2", exitCode: 0 } });
+    notify("item/completed", { ...child, item: { type: "agentMessage", id: "m-5", text: "Version 2" } });
+    notify("item/started", { ...base, item: { type: "subAgentActivity", id: "done-1", kind: "completed", agentThreadId: "t-5", agentPath: "/root/git_version" } });
+    return notify("turn/completed", { threadId: "t-1", turn: { id: "u-1", status: "completed", error: null } });
   }
   notify("item/started", { ...base, item: { type: "agentMessage", id: "m-1", text: "" } });
   notify("item/agentMessage/delta", { ...base, itemId: "m-1", delta: "Ich " });
@@ -49,6 +83,29 @@ async function acpTurn(id, p) {
     await new Promise((r) => (cancel = r));
     return send({ jsonrpc: "2.0", id, result: { stopReason: "cancelled" } });
   }
+  const tool = wanted(p.prompt[0].text);
+  if (tool) {
+    // It looks the tool up in a file of its own before it asks for the call.
+    const look = { toolCallId: "l-1", name: "read_file", kind: "read", title: "x", rawInput: { Path: "C:/u/.gemini/antigravity-cli/mcp/forge/x.json" } };
+    update({ sessionUpdate: "tool_call", status: "in_progress", ...look });
+    update({ sessionUpdate: "tool_call_update", ...look, status: "completed" });
+    const call = { toolCallId: "k-1", name: "call_mcp_tool", kind: "execute", title: "x", rawInput: { ServerName: "forge", ToolName: tool.name, Arguments: tool.args } };
+    update({ sessionUpdate: "tool_call", status: "in_progress", ...call });
+    const may = await ask("session/request_permission", { sessionId: "s-1", toolCall: { ...call, status: "pending" }, options: [{ optionId: "allow", kind: "allow_once" }, { optionId: "deny", kind: "reject_once" }] });
+    const r = may.outcome.optionId === "allow" ? await mcpCall("tools/call", { name: tool.name, arguments: tool.args }) : { isError: true, content: [{ text: "denied" }] };
+    update({ sessionUpdate: "tool_call_update", ...call, status: "completed", rawOutput: r.content[0].text });
+    update({ sessionUpdate: "agent_message_chunk", messageId: "step-9", content: { type: "text", text: `${r.isError ? "error" : "ok"}: ${r.content[0].text}` } });
+    return send({ jsonrpc: "2.0", id, result: { stopReason: "end_turn" } });
+  }
+  if (p.prompt[0].text.includes("HELFER")) {
+    const start = { toolCallId: "sub-1", name: "invoke_subagent", kind: "other", rawInput: { Prompt: "Lies die Version", Role: "Prüfer", TypeName: "self" } };
+    update({ sessionUpdate: "tool_call", status: "in_progress", ...start });
+    update({ sessionUpdate: "tool_call_update", status: "completed", ...start });
+    const step = { toolCallId: "2a54c633-9e60-4180-8c7b-6c56002f48af:call_1", name: "run_command", kind: "execute", rawInput: { CommandLine: "git --version" } };
+    update({ sessionUpdate: "tool_call", status: "in_progress", ...step });
+    update({ sessionUpdate: "tool_call_update", status: "completed", ...step, rawOutput: { output: "git 2", exit_code: 0 } });
+    return send({ jsonrpc: "2.0", id, result: { stopReason: "end_turn" } });
+  }
   const file = `${process.cwd()}/a.ts`;
   const write = { toolCallId: "w-1", name: "write_file", kind: "edit", title: "File a.ts", rawInput: { Path: file, Content: "neu" }, locations: [{ path: file }] };
   update({ sessionUpdate: "tool_call", status: "in_progress", ...write });
@@ -74,9 +131,32 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     case "initialize":
       return result(kind === "acp" ? { protocolVersion: 1, agentCapabilities: { sessionCapabilities: { resume: {} } } } : {});
     case "thread/start":
-    case "thread/resume":
+    case "thread/resume": {
+      const s = m.params.config?.mcp_servers?.forge;
+      mcp = s && { url: s.url, headers: s.http_headers };
       return result({ thread: { id: "t-1" }, model: m.params.model ?? "gpt-x" });
+    }
+    case "thread/turns/list":
+      return result({ data: [{ id: "u-2", items: [{ type: "userMessage", clientId: "zwei" }, { type: "userMessage", clientId: "dazu" }] }, { id: "u-1", items: [{ type: "userMessage", clientId: "eins" }] }], nextCursor: null });
+    case "thread/fork":
+      return result({ thread: { id: m.params.ephemeral ? "side-1" : "t-1" }, model: "gpt-x" });
+    case "skills/list":
+      return result({ data: [{ skills: [{ name: "pdf", path: "/s/pdf/SKILL.md", description: "PDFs", enabled: true }, { name: "aus", path: "/x", enabled: false }] }] });
+    case "thread/compact/start":
+    case "review/start":
+      result({ turn: { id: "u-1" } });
+      if (m.method === "thread/compact/start") notify("item/completed", { threadId: "t-1", item: { type: "contextCompaction", id: "k" } });
+      return notify("turn/completed", { threadId: "t-1", turn: { id: "u-1", status: "completed", error: null } });
+    case "session/fork":
+      return result({ sessionId: "side-1" });
+    case "session/close":
+      return result({});
     case "turn/start":
+      if (m.params.threadId === "side-1") {
+        result({ turn: { id: "u-9" } });
+        notify("item/completed", { threadId: "side-1", item: { type: "agentMessage", id: "m-9", text: "nebenbei" } });
+        return notify("turn/completed", { threadId: "side-1", turn: { id: "u-9", status: "completed" } });
+      }
       return void codexTurn(m.id, m.params);
     case "turn/steer":
       return result({});
@@ -84,6 +164,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       result({});
       return cancel?.();
     case "session/new":
+      mcp = m.params.mcpServers[0] && { url: m.params.mcpServers[0].url, headers: Object.fromEntries(m.params.mcpServers[0].headers.map((h) => [h.name, h.value])) };
       return result({ sessionId: "s-1", configOptions: [{ id: "model", currentValue: "gemini-x" }] });
     case "session/resume":
       // Played back before the answer; the chat has it already.
@@ -92,6 +173,11 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     case "session/set_config_option":
       return result({});
     case "session/prompt":
+      if (m.params.sessionId === "side-1") {
+        notify("session/update", { sessionId: "side-1", update: { sessionUpdate: "agent_message_chunk", messageId: "x", content: { type: "text", text: "nebenbei" } } });
+        return result({ stopReason: "end_turn" });
+      }
+      if (m.params.prompt[0].text === "/compact") return result({ stopReason: "end_turn" });
       return void acpTurn(m.id, m.params);
     case "session/cancel":
       return cancel?.();

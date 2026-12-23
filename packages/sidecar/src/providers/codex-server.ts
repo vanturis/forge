@@ -3,9 +3,9 @@ import type { ToolAccess } from "./types.js";
 
 const TIMEOUT_MS = 20_000;
 
-/** Says who is calling, which `codex app-server` wants before anything else. */
+/** Says who is calling, which `codex app-server` wants before anything else. Going back to a message counts as experimental there. */
 export async function greetCodex(rpc: JsonRpc) {
-  await rpc.call("initialize", { clientInfo: { name: "forge", title: "FORGE", version: "1" } }, TIMEOUT_MS);
+  await rpc.call("initialize", { clientInfo: { name: "forge", title: "FORGE", version: "1" }, capabilities: { experimentalApi: true } }, TIMEOUT_MS);
   rpc.notify("initialized");
 }
 

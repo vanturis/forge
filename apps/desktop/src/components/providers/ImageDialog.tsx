@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, ImagePlus, Paperclip, Save, Settings2, Sparkles, Square, Trash2, Wand2, X } from "lucide-react";
-import { IMAGE_ASPECTS, MAX_IMAGE_PROMPT, MAX_IMAGE_REFERENCES, PROVIDER_NAMES, PROVIDER_VENDORS, type GeneratedImage, type ImageAspect, type ProviderId, type ProviderRun } from "@forge/protocol";
+import { AGENT_NAMES, IMAGE_ASPECTS, MAX_IMAGE_PROMPT, MAX_IMAGE_REFERENCES, PROVIDER_NAMES, PROVIDER_VENDORS, type GeneratedImage, type ImageAspect, type ProviderId, type ProviderRun } from "@forge/protocol";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
@@ -217,13 +217,13 @@ function Running({ run, aspect }: { run: ProviderRun; aspect: ImageAspect }) {
   const [stopping, setStopping] = useState(false);
   return (
     <div className="flex flex-col gap-2">
-      <SkeletonRegion label={ti.generating(PROVIDER_NAMES[run.provider])} className="mx-auto max-h-80 max-w-full" style={{ aspectRatio: aspect.replace(":", " / "), height: "20rem" }}>
+      <SkeletonRegion label={ti.generating(AGENT_NAMES[run.provider])} className="mx-auto max-h-80 max-w-full" style={{ aspectRatio: aspect.replace(":", " / "), height: "20rem" }}>
         <Skeleton className="h-full w-full rounded-md" />
       </SkeletonRegion>
       <div className="flex items-center gap-3">
         <ProviderTile id={run.provider} size="md" />
         <div className="min-w-0 flex-1">
-          <div className="text-body">{ti.generating(PROVIDER_NAMES[run.provider])}</div>
+          <div className="text-body">{ti.generating(AGENT_NAMES[run.provider])}</div>
           <div className="text-small text-muted">{run.steps.at(-1)?.kind === "retry" ? t.providers.run.steps.retry : ti.generatingHint}</div>
         </div>
         <Button

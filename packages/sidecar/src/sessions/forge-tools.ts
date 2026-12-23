@@ -1,5 +1,5 @@
 import path from "node:path";
-import { isTmpChat, type KnowledgeMissingRef, type Project, type ServerEvent, type Session, type SessionEventBody } from "@forge/protocol";
+import { AGENT_NAMES, AgentId, isTmpChat, type KnowledgeMissingRef, type Project, type ServerEvent, type Session, type SessionEventBody } from "@forge/protocol";
 import { z } from "zod";
 import { slugify, type WorktreeService } from "../automation/worktrees.js";
 import type { AgentFinisher } from "../automation/agent-finish.js";
@@ -360,6 +360,16 @@ const statusText = (status: string) => tr().core.forgeTools.status[status] ?? st
  * with start_agent) get no start_agent themselves: one level of agents, no chains.
  */
 export function forgeSessionTools(rec: SessionRecord, d: ForgeToolDeps): { tools: SessionTool[]; context: string } {
+  if (!rec.agent) return toolsFor(rec, d);
+  // The texts speak to Claude Code; another program gets its own name and FORGE's stand-in for the question tool.
+  const name = AGENT_NAMES[rec.agent];
+  const say = (t: string) => t.replaceAll("Claude Code", name).replaceAll("AskUserQuestion", "mcp__forge__ask_user");
+  const admin = d.admin;
+  const own = toolsFor(rec, { ...d, ...(admin ? { admin: { ...admin, confirm: (id, req) => admin.confirm(id, { ...req, description: req.description?.replaceAll("Claude", name) ?? null }) } } : {}) });
+  return { tools: own.tools.map((t) => ({ ...t, description: say(t.description) })), context: say(own.context) };
+}
+
+function toolsFor(rec: SessionRecord, d: ForgeToolDeps): { tools: SessionTool[]; context: string } {
   const sessionId = rec.id;
   const m = tr().core.forgeTools;
   const parent = d.agents.parent(rec);
@@ -393,7 +403,7 @@ export function forgeSessionTools(rec: SessionRecord, d: ForgeToolDeps): { tools
   const usageStatus: SessionTool | null = usage
     ? {
         name: "usage_status",
-        description: limitWarnings ? m.usageStatusDescription : m.usageStatusDescriptionQuiet,
+        description: rec.agent ? tr().core.providers.usageDescription(AGENT_NAMES[rec.agent]) : limitWarnings ? m.usageStatusDescription : m.usageStatusDescriptionQuiet,
         shape: {},
         autoAllow: true,
         run: () => usage(),
@@ -522,6 +532,8 @@ export function forgeSessionTools(rec: SessionRecord, d: ForgeToolDeps): { tools
     shape: {
       task: z.string().min(10).describe(m.startAgentTask),
       name: z.string().max(40).optional().describe(m.startAgentName),
+      lead: AgentId.optional().describe(m.startAgentLead),
+      model: z.string().max(100).optional().describe(m.startAgentModel),
       with_changes: z.boolean().optional().describe(m.startAgentWithChanges),
     },
     autoAllow: false,
@@ -539,7 +551,10 @@ export function forgeSessionTools(rec: SessionRecord, d: ForgeToolDeps): { tools
       d.agents.reserve(wt.id, sessionId);
       let child: Session;
       try {
-        child = await d.start({ projectId: wt.id, prompt: task });
+        const lead = AgentId.safeParse(a.lead).data ?? rec.agent ?? "claude";
+        // Like its parent only when the same program leads it: every program has models of its own.
+        const model = typeof a.model === "string" && a.model.trim() ? a.model.trim() : null;
+        child = await d.start({ projectId: wt.id, prompt: task, ...(lead !== "claude" ? { agent: lead } : {}), ...(model ? { model } : {}) });
       } catch (e) {
         d.agents.release(wt.id);
         // Nothing was done in it yet: an empty worktree and branch would only be left to clean up by hand.

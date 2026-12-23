@@ -47,7 +47,7 @@ export function useModelChoice(session: Session | null, options: ReturnType<type
     model: value,
     // Unknown models of Claude keep the picker; listed ones only when Claude Code reports effort support.
     efforts: info ? (info.supportsEffort === true ? info.efforts : null) : agent === "claude" ? [...EFFORT_LEVELS] : null,
-    supportsFast: agent === "claude" && !!info && "supportsFastMode" in info && info.supportsFastMode === true,
+    supportsFast: !!info && "supportsFastMode" in info && info.supportsFastMode === true,
     others: agents.filter((a) => a !== agent).map((a): OtherAgent => ({ agent: a, models: a !== "claude" && !lists[a] ? null : choices(a) })),
     onOpen: () => setOpened(true),
   };

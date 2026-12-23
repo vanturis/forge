@@ -1,6 +1,6 @@
 /** What a call of a FORGE tool (mcp__forge__…) means, for its own card in the chat. */
 import type { DevToolsSection } from "@/stores/ui";
-import { PROVIDER_IDS, PROVIDER_NAMES, type ProviderId } from "@forge/protocol";
+import { AGENT_IDS, AGENT_NAMES, type AgentId } from "@forge/protocol";
 import { t } from "@/i18n";
 
 export type ForgeToolIcon =
@@ -40,7 +40,7 @@ export interface ForgeToolView {
   tone: "accent" | "warning" | "danger";
   target: ForgeTarget | null;
   /** the other AI provider that works, shown with its mark */
-  provider?: ProviderId | null;
+  provider?: AgentId | null;
   /** shown elsewhere already: a notification has its own card */
   hidden: boolean;
 }
@@ -77,14 +77,14 @@ export const PROVIDER_TOOLS: ReadonlySet<string> = new Set(["ask_provider", "del
 export const IN_BACKGROUND = /is still running after \d+s\. It was moved to the background/;
 
 /** The provider: from the call, else from the answer ("Codex ist fertig.", "Image made with Codex: …"). */
-export function providerOf(input: Record<string, unknown>, text = ""): ProviderId | null {
+export function providerOf(input: Record<string, unknown>, text = ""): AgentId | null {
   const first = text.split("\n", 1)[0]!;
-  return PROVIDER_IDS.find((p) => p === input.provider) ?? PROVIDER_IDS.find((p) => first.includes(PROVIDER_NAMES[p])) ?? null;
+  return AGENT_IDS.find((p) => p === input.provider) ?? AGENT_IDS.find((p) => first.includes(AGENT_NAMES[p])) ?? null;
 }
 
 function providerName(input: Record<string, unknown>, text: string): string | null {
   const id = providerOf(input, text);
-  return id && PROVIDER_NAMES[id];
+  return id && AGENT_NAMES[id];
 }
 
 /** What the user allows with a provider's tool, in place of its raw name; null for other tools. */

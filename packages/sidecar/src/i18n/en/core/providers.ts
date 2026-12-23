@@ -30,10 +30,10 @@ export const providers: typeof de = {
   imageGone: "This image is no longer stored.",
   targetOutside: "Images can only be saved inside the project folder, not in .git or next to credentials.",
   targetExists: (path) => `${path} already exists.`,
-  askPrompt: (task) =>
-    `You are answering a request from Claude Code, which works in this folder. You may only read: change no files and run nothing that changes anything. Ask no questions, nobody can answer. Answer completely in text and name files with path and line.\n\nRequest:\n${task}`,
-  taskPrompt: (task) =>
-    `You are doing a task for Claude Code, which works in this folder. Change only files in this folder. No commit, no push, no switching branches. Ask no questions, nobody can answer. If something is refused, go on without it and say so at the end. Finish with a short summary of what you changed and what is still open.\n\nTask:\n${task}`,
+  askPrompt: (task, lead) =>
+    `You are answering a request from ${lead}, which works in this folder. You may only read: change no files and run nothing that changes anything. Ask no questions, nobody can answer. Answer completely in text and name files with path and line.\n\nRequest:\n${task}`,
+  taskPrompt: (task, lead) =>
+    `You are doing a task for ${lead}, which works in this folder. Change only files in this folder. No commit, no push, no switching branches. Ask no questions, nobody can answer. If something is refused, go on without it and say so at the end. Finish with a short summary of what you changed and what is still open.\n\nTask:\n${task}`,
   imagePrompt: (prompt, aspect, references) =>
     [
       references.length ? `Make exactly one image with your image tool, based on ${references.join(", ")} in the current folder.` : "Make exactly one image with your image tool.",
@@ -82,8 +82,45 @@ export const providers: typeof de = {
   attachedAt: (path) => `Attached file: ${path}`,
   leadNote: (claudeMd, knowledge) =>
     ["[FORGE] You work in FORGE, a desktop interface. The user sees your answers as Markdown.", claudeMd && "The project rules are in CLAUDE.md. Read them before you change anything, and follow them.", knowledge && "Collected project knowledge is in .forge/knowledge as Markdown. Look there when you work in an area with a matching entry."].filter(Boolean).join(" "),
-  leadPlanNote: "[FORGE] Plan mode: change nothing. Look at what is needed and answer with a plan. It is only carried out once the user switches plan mode off.",
+  leadToolsNote:
+    "Ask questions with choices through mcp__forge__ask_user, the user sees them as a card. In plan mode, present your finished plan with mcp__forge__present_plan. You need not ask for permission to use FORGE's tools: FORGE asks the user itself where that is needed.",
+  leadPlanNote: (tool) =>
+    `[FORGE] Plan mode: change nothing. Look at what is needed, settle open points and write a plan. ${tool ? "Present it with mcp__forge__present_plan. It is only carried out once the user accepts it there." : "Answer with the plan. It is only carried out once the user switches plan mode off."}`,
   leadPlanOver: "[FORGE] Plan mode is off. You may make changes now.",
+  planNoEdits: "Nothing is changed in plan mode.",
+  planGo: "[FORGE] The user accepted the plan, plan mode is off. Carry it out now.",
+  planAccepted: "The user accepted the plan. End this answer now without further steps. FORGE then starts the work right away with the rights it needs.",
+  planRejected: (why) => `The user did not accept the plan: ${why}\nRevise it and present it again. Still change nothing.`,
+  presentPlanDescription: "Presents the finished plan to the user for approval in plan mode. They accept it or send it back with comments. Only in plan mode and only once the plan is complete.",
+  presentPlanPlan: "The whole plan as Markdown: goal, steps, affected files, how it is checked",
+  presentPlanNotNeeded: "Plan mode is off. No approval is needed, just do the work.",
+  askUserDescription: "Asks the user questions with choices when you can't go on without their decision. They can also answer freely. Not for things you can look up yourself or reasonably assume.",
+  askUserQuestion: "The complete question",
+  askUserHeader: "Keyword for it, two words at most",
+  askUserOptions: "Two to four answers. A recommendation comes first. FORGE adds \"Other\" itself",
+  askUserMulti: "true: several answers are possible",
+  askUserDeclined: "The user did not answer the questions. Go on with a sensible assumption and name it.",
+  askUserSkipped: "(not answered)",
+  nobodyAsked: "FORGE does not ask in this project (tag no-prompts). Whatever needs an approval is denied.",
+  refusedBecause: (tool, why) => `[FORGE] ${tool} was refused: ${why}`,
+  usageDescription: (name) => `Usage of the plan you run on (${name}): the limit windows in percent with their reset time. Only call it when the user asks or when a lot of work is ahead.`,
+  // conversations (agents/)
+  replayIntro: (cut) => `[FORGE] This conversation already took place, but your program no longer has it. ${cut ? "Here is its last part" : "Here it is"} as text. It has happened, do none of it again.`,
+  replayUser: "User:",
+  replayYou: "You:",
+  replayTool: (name) => `You used ${name}:`,
+  replayRewound: "(After that the user reset files to an earlier state.)",
+  replayEnd: "[FORGE] End of the conversation so far. Now the user writes:",
+  rewindNeedsGit: "In sessions with Codex and Antigravity, resetting files only works in projects with Git.",
+  rewindUnknown: "No state of the files is stored for this message.",
+  rewindNothing: "The session has not changed any files since this message.",
+  commandCompact: "Summarizes the conversation and frees up the context",
+  commandReview: "Reviews the changes in the project and lists problems by importance",
+  commandReviewHint: "[what to look for]",
+  notCopied: (name) => `${name} did not make a copy of the conversation. Try again.`,
+  noFastMode: "Antigravity has no fast mode.",
+  sideNote: (question) => `[FORGE] A side question from the user. Answer it briefly from what you know from this conversation. Use no tools and don't work on anything else.\n\n${question}`,
+  titlePrompt: (description) => `[FORGE] Give this conversation a title: six words at most, in the user's language, without quotes or a period. Answer with the title only. Use no tools.\n\n${description}`,
   mentionNote: (lines) =>
     `[FORGE] The user names another AI provider:\n${lines}\nIf it is meant as an instruction, the actual work belongs there, coding included. Hand it over with delegate_task (changing files), questions and reviews with ask_provider, images with generate_image, and don't do it yourself. Your part: gather the context needed, write a complete task, check the result. If they name several providers for different parts, start all jobs in one answer, then they run at the same time; no file may belong to two jobs. Send rework back to the same provider with continue: true. If you don't have these tools, tell the user that this needs a new session. If they only talk about the provider as a topic, ignore this note.`,
   mentionLine: (name, id, model) => `- ${name}: provider "${id}"${model ? `, model "${model}" (chosen by the user, use exactly this one)` : ""}`,

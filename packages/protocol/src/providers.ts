@@ -17,9 +17,13 @@ export const AGENT_IDS = ["claude", ...PROVIDER_IDS] as const;
 export const AgentId = z.enum(AGENT_IDS);
 export type AgentId = z.infer<typeof AgentId>;
 export const AGENT_NAMES: Record<AgentId, string> = { claude: "Claude Code", ...PROVIDER_NAMES };
+export const AGENT_VENDORS: Record<AgentId, string> = { claude: "Anthropic", ...PROVIDER_VENDORS };
+
+/** The provider that leads a session; null for Claude Code. */
+export const providerOf = (agent: AgentId | null | undefined): ProviderId | null => (agent && agent !== "claude" ? agent : null);
 
 /** A model with the reasoning efforts it knows, in the words of its vendor ("ultra"); none: it has no choice. */
-export const ProviderModel = z.object({ value: z.string(), label: z.string(), efforts: z.array(z.string()), defaultEffort: z.string().nullable() });
+export const ProviderModel = z.object({ value: z.string(), label: z.string(), efforts: z.array(z.string()), defaultEffort: z.string().nullable(), /** it has a faster tier for more usage */ fast: z.boolean().optional() });
 export type ProviderModel = z.infer<typeof ProviderModel>;
 
 /** A level in the words of the vendor. Letters only: it ends up in the program's configuration. */
@@ -110,7 +114,7 @@ export type GeneratedImage = z.infer<typeof GeneratedImage>;
 
 /** A provider the user named in a message, with the model as the user reads it. */
 export interface ProviderMessageRef {
-  provider: ProviderId;
+  provider: AgentId;
   model: string | null;
   label: string | null;
 }
@@ -118,10 +122,10 @@ export interface ProviderMessageRef {
 export const ProviderRunKind = z.enum(["ask", "task", "image"]);
 export type ProviderRunKind = z.infer<typeof ProviderRunKind>;
 
-/** One job a provider got, from Claude (sessionId, toolUseId) or from the image dialog. */
+/** One job a provider got, from whoever leads the session (sessionId, toolUseId) or from the image dialog. Claude Code takes jobs too, when another one leads. */
 export const ProviderRun = z.object({
   id: z.string(),
-  provider: ProviderId,
+  provider: AgentId,
   /** ask: read only; task: may change files in the session's folder */
   kind: ProviderRunKind,
   sessionId: z.string().nullable(),

@@ -1,12 +1,28 @@
-import type { PermissionMode } from "@forge/protocol";
+import type { PermissionMode, SlashCommand } from "@forge/protocol";
+import { FORGE_MCP } from "../claude/runtime.js";
 import { greetCodex } from "../providers/codex-server.js";
 import { innerCommand, sandboxArgs, subagentArgs } from "../providers/codex.js";
 import { obj, text } from "../providers/types.js";
 import { diffSides } from "./diff.js";
-import type { AgentDriver, DriverHost, DriverOptions, DriverPrompt, TurnEnd, TurnUsage } from "./driver.js";
+import { CannotGoBack, codexCommands, codexSkills, codexTurnOf, whenFree } from "./conversations.js";
+import type { AgentDriver, DriverExtras, DriverHost, DriverOptions, DriverPrompt, TurnEnd, TurnUsage } from "./driver.js";
 import { JsonRpc, type Json } from "./json-rpc.js";
+import type { ToolImage } from "./tool-images.js";
 
 const CONNECT_MS = 60_000;
+/** A call may wait for the user or for another provider's job; Codex gives up after a minute otherwise. */
+const TOOL_TIMEOUT_S = 3 * 60 * 60;
+
+/** what Codex calls its "fast" tier (model/list, serviceTiers) */
+const FAST_TIER = "priority";
+const LIMIT_ERROR = "usageLimitExceeded";
+const LIMIT_TEXT = /usage limit/i;
+
+/** Only for this conversation: nothing is written to the user's config.toml. */
+function forgeServerConfig(mcp: DriverExtras["mcp"]) {
+  if (!mcp) return {};
+  return { config: { mcp_servers: { [FORGE_MCP]: { url: mcp.url, http_headers: { Authorization: `Bearer ${mcp.token}` }, tool_timeout_sec: TOOL_TIMEOUT_S, default_tools_approval_mode: "approve" } } } };
+}
 
 /**
  * With "untrusted" Codex asks before every edit and every command that does more than read, in each
@@ -16,7 +32,8 @@ const CONNECT_MS = 60_000;
  * runs without it there.
  */
 export function codexAccess(mode: PermissionMode, platform: NodeJS.Platform) {
-  if (mode === "plan") return { sandbox: "read-only", approvalPolicy: "never", policy: { type: "readOnly", networkAccess: false } };
+  // Asks as well while planning: with "never" Codex refuses even "git status" on Windows. FORGE lets what reads through.
+  if (mode === "plan" && platform !== "win32") return { sandbox: "read-only", approvalPolicy: "untrusted", policy: { type: "readOnly", networkAccess: false } };
   if (mode === "bypassPermissions" || platform === "win32") return { sandbox: "danger-full-access", approvalPolicy: "untrusted", policy: { type: "dangerFullAccess" } };
   return { sandbox: "workspace-write", approvalPolicy: "untrusted", policy: { type: "workspaceWrite", writableRoots: [], networkAccess: true, excludeTmpdirEnvVar: false, excludeSlashTmp: false } };
 }
@@ -66,7 +83,13 @@ export class CodexDriver implements AgentDriver {
   private total = NOTHING;
   private atStart = NOTHING;
   private lastError: string | null = null;
+  private limitHit = false;
+  private compacting = false;
   private readonly shell: string;
+  /** helpers Codex started: their thread, and the call their steps belong to */
+  private readonly children = new Map<string, { call: string; said: string }>();
+  /** threads of side questions */
+  private readonly sides = new Map<string, { said: string; done(text: string | null): void }>();
 
   constructor(
     private readonly o: DriverOptions,
@@ -83,42 +106,74 @@ export class CodexDriver implements AgentDriver {
       onRequest: (method, params) => this.requested(method, params),
       onExit: (code, stderr) => {
         this.endTurn?.({ ok: false, error: stderr || null });
+        for (const s of this.sides.values()) s.done(null);
         host.exit(code === 0 ? null : new Error(stderr || `codex app-server: ${code ?? "?"}`));
       },
     });
   }
 
-  async open() {
+  async open({ mcp, instructions, before }: DriverExtras) {
     await greetCodex(this.rpc);
     const { sandbox, approvalPolicy } = codexAccess(this.o.mode, this.o.platform);
-    const params = { cwd: this.o.cwd, sandbox, approvalPolicy, ...(this.o.model ? { model: this.o.model } : {}) };
-    const r = this.o.resume ? await this.rpc.call("thread/resume", { threadId: this.o.resume, excludeTurns: true, ...params }, CONNECT_MS) : await this.rpc.call("thread/start", params, CONNECT_MS);
+    const params = { cwd: this.o.cwd, sandbox, approvalPolicy, ...forgeServerConfig(mcp), ...(instructions ? { developerInstructions: instructions } : {}), ...(this.o.model ? { model: this.o.model } : {}) };
+    let r: Json;
+    if (this.o.resume && before) {
+      const beforeTurnId = await codexTurnOf(this.rpc, this.o.resume, before);
+      if (!beforeTurnId) throw new CannotGoBack();
+      // A copy: the old conversation stays whole for a branch of it.
+      r = await this.rpc.call("thread/fork", { threadId: this.o.resume, beforeTurnId, excludeTurns: true, ...params }, CONNECT_MS);
+    } else if (this.o.resume) r = await whenFree(() => this.rpc.call("thread/resume", { threadId: this.o.resume, excludeTurns: true, ...params }, CONNECT_MS));
+    else r = await this.rpc.call("thread/start", params, CONNECT_MS);
     this.threadId = text(obj(r.thread).id);
     return { conversationId: this.threadId, model: text(r.model) || text(obj(r.thread).model) || this.o.model };
   }
 
-  private input({ text: t, images }: DriverPrompt) {
-    return [{ type: "text", text: t, text_elements: [] }, ...images.map((i) => ({ type: "image", url: `data:${i.mimeType};base64,${i.data}` }))];
+  private async input({ text: t, images, notes = [] }: DriverPrompt) {
+    const command = /^\/([\w:.-]+)(?=\s|$)/.exec(t)?.[1];
+    const skill = command ? codexSkills(await this.skills().catch(() => ({}))).find((s) => s.name === command) : undefined;
+    // Codex calls a skill with "$name"; the user types "/name" as everywhere in FORGE.
+    const typed = skill ? `$${t.slice(1)}` : t;
+    return [...(skill ? [{ type: "skill", name: skill.name, path: skill.path }] : []), { type: "text", text: [...notes, typed].join("\n\n"), text_elements: [] }, ...images.map((i) => ({ type: "image", url: `data:${i.mimeType};base64,${i.data}` }))];
+  }
+
+  private skills() {
+    return this.rpc.call("skills/list", { cwds: [this.o.cwd] }, 20_000);
   }
 
   async prompt(p: DriverPrompt): Promise<TurnEnd> {
+    const review = /^\/review(?:\s+([\s\S]*))?$/.exec(p.text.trim());
+    if (review) return this.turn("review/start", { threadId: this.threadId, delivery: "inline", target: review[1]?.trim() ? { type: "custom", instructions: review[1].trim() } : { type: "uncommittedChanges" } });
     const { approvalPolicy, policy } = codexAccess(this.o.mode, this.o.platform);
+    return this.turn("turn/start", {
+      threadId: this.threadId,
+      input: await this.input(p),
+      approvalPolicy,
+      sandboxPolicy: policy,
+      ...(p.uuid ? { clientUserMessageId: p.uuid } : {}),
+      ...(this.o.model ? { model: this.o.model } : {}),
+      ...(this.o.effort ? { effort: this.o.effort } : {}),
+      // Always named: left out, Codex keeps what the turn before had.
+      serviceTier: this.o.fast ? FAST_TIER : null,
+    });
+  }
+
+  compact() {
+    return this.turn("thread/compact/start", { threadId: this.threadId });
+  }
+
+  private async turn(method: string, params: Json): Promise<TurnEnd> {
     this.atStart = this.total;
     this.lastError = null;
+    this.limitHit = false;
+    this.compacting = method === "thread/compact/start";
     const done = new Promise<TurnEnd>((r) => (this.endTurn = r));
     try {
-      const r = await this.rpc.call("turn/start", {
-        threadId: this.threadId,
-        input: this.input(p),
-        approvalPolicy,
-        sandboxPolicy: policy,
-        ...(this.o.model ? { model: this.o.model } : {}),
-        ...(this.o.effort ? { effort: this.o.effort } : {}),
-      });
+      const r = await this.rpc.call(method, params);
       this.turnId ??= text(obj(r.turn).id) || null;
     } catch (e) {
       this.endTurn = null;
-      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+      const error = e instanceof Error ? e.message : String(e);
+      return { ok: false, error, limit: LIMIT_TEXT.test(error) };
     }
     const end = await done;
     this.endTurn = null;
@@ -129,7 +184,7 @@ export class CodexDriver implements AgentDriver {
   async steer(p: DriverPrompt) {
     if (!this.turnId) return false;
     try {
-      await this.rpc.call("turn/steer", { threadId: this.threadId, expectedTurnId: this.turnId, input: this.input(p) });
+      await this.rpc.call("turn/steer", { threadId: this.threadId, expectedTurnId: this.turnId, input: await this.input(p), ...(p.uuid ? { clientUserMessageId: p.uuid } : {}) });
       return true;
     } catch {
       // The turn ended in the meantime.
@@ -154,6 +209,37 @@ export class CodexDriver implements AgentDriver {
     this.o.mode = mode;
   }
 
+  async setFast(on: boolean) {
+    this.o.fast = on;
+    return true;
+  }
+
+  async side(question: string, signal?: AbortSignal): Promise<string | null> {
+    // A copy that is never written down. It may not do anything, so nothing asks.
+    const r = await this.rpc.call("thread/fork", { threadId: this.threadId, ephemeral: true, excludeTurns: true, sandbox: "read-only", approvalPolicy: "never" }, CONNECT_MS);
+    const threadId = text(obj(r.thread).id);
+    if (signal?.aborted) return null;
+    const answer = new Promise<string | null>((done) => this.sides.set(threadId, { said: "", done }));
+    const stop = () => this.sides.get(threadId)?.done(null);
+    signal?.addEventListener("abort", stop, { once: true });
+    try {
+      await this.rpc.call("turn/start", { threadId, input: [{ type: "text", text: question, text_elements: [] }], ...(this.o.model ? { model: this.o.model } : {}), ...(this.o.effort ? { effort: this.o.effort } : {}) });
+      return await answer;
+    } finally {
+      signal?.removeEventListener("abort", stop);
+      this.sides.delete(threadId);
+    }
+  }
+
+  async commands(): Promise<SlashCommand[]> {
+    return codexCommands(await this.skills());
+  }
+
+  async reload() {
+    await Promise.all([this.rpc.call("config/mcpServer/reload", {}, 20_000), this.rpc.call("skills/list", { cwds: [this.o.cwd], forceReload: true }, 20_000)]);
+    return true;
+  }
+
   title() {
     return null;
   }
@@ -163,8 +249,7 @@ export class CodexDriver implements AgentDriver {
   }
 
   private notified(method: string, p: Json) {
-    // Helpers Codex starts run in threads of their own.
-    if (typeof p.threadId === "string" && this.threadId && p.threadId !== this.threadId) return;
+    if (typeof p.threadId === "string" && this.threadId && p.threadId !== this.threadId) return this.elsewhere(method, p.threadId, p);
     switch (method) {
       case "turn/started":
         this.turnId = text(obj(p.turn).id) || this.turnId;
@@ -189,72 +274,109 @@ export class CodexDriver implements AgentDriver {
       }
       case "error": {
         const message = text(obj(p.error).message);
+        if (obj(p.error).codexErrorInfo === LIMIT_ERROR) this.limitHit = true;
         if (p.willRetry === true) this.host.retry(message);
         else this.lastError = message;
         break;
       }
       case "turn/completed": {
         const turn = obj(p.turn);
-        this.endTurn?.({ ok: turn.status === "completed", interrupted: turn.status === "interrupted", error: text(obj(turn.error).message) || this.lastError });
+        const error = text(obj(turn.error).message) || this.lastError;
+        this.endTurn?.({ ok: turn.status === "completed", interrupted: turn.status === "interrupted", error, limit: this.limitHit || obj(turn.error).codexErrorInfo === LIMIT_ERROR || LIMIT_TEXT.test(error ?? "") });
         break;
       }
     }
   }
 
-  private started(item: Json) {
+  /** Side questions and the helpers Codex starts run in threads of their own. */
+  private elsewhere(method: string, threadId: string, p: Json) {
+    const item = obj(p.item);
+    const said = method === "item/completed" && item.type === "agentMessage" ? text(item.text) : "";
+    const side = this.sides.get(threadId);
+    if (side) {
+      if (said) side.said = said;
+      if (method === "turn/completed") side.done(side.said || null);
+      return;
+    }
+    const child = this.children.get(threadId);
+    if (!child) return;
+    if (said) child.said = said;
+    if (method === "item/started") this.started(item, child.call);
+    else if (method === "item/completed") this.completed(item, child.call);
+  }
+
+  /** A helper as the card Claude Code's subagents have, with its steps inside. */
+  private subagent(item: Json) {
+    const thread = text(item.agentThreadId);
+    if (item.kind === "started") {
+      const call = text(item.id);
+      this.children.set(thread, { call, said: "" });
+      this.host.tool(call, "Agent", { description: text(item.agentPath).split("/").at(-1)!.replaceAll("_", " "), prompt: "", ...(text(item.model) ? { model: text(item.model) } : {}) });
+      return;
+    }
+    const child = this.children.get(thread);
+    if (!child) return;
+    this.children.delete(thread);
+    this.host.toolEnd(child.call, child.said, item.kind !== "completed");
+  }
+
+  private started(item: Json, parent?: string) {
     const id = text(item.id);
     switch (item.type) {
       case "reasoning":
-        this.host.thinking(id);
+        if (!parent) this.host.thinking(id);
+        break;
+      case "subAgentActivity":
+        this.subagent(item);
         break;
       case "commandExecution":
-        this.host.tool(id, this.shell, { command: innerCommand(text(item.command)) });
+        this.host.tool(id, this.shell, { command: innerCommand(text(item.command)) }, parent);
         break;
       case "fileChange": {
         const changes = codexChanges(item);
         this.changes.set(id, changes);
-        for (const c of changes) this.host.tool(c.id, c.name, c.input);
+        for (const c of changes) this.host.tool(c.id, c.name, c.input, parent);
         break;
       }
       case "mcpToolCall":
-        this.host.tool(id, `mcp__${text(item.server)}__${text(item.tool)}`, obj(item.arguments));
+        this.host.tool(id, `mcp__${text(item.server)}__${text(item.tool)}`, obj(item.arguments), parent);
         break;
       case "imageView":
-        this.host.tool(id, "Read", { file_path: text(item.path) });
+        this.host.tool(id, "Read", { file_path: text(item.path) }, parent);
         break;
     }
   }
 
-  private completed(item: Json) {
+  private completed(item: Json, parent?: string) {
     const id = text(item.id);
     const failed = item.status === "failed" || item.status === "declined";
     switch (item.type) {
       case "agentMessage":
-        if (text(item.text)) this.host.textEnd(id, text(item.text));
+        if (text(item.text)) this.host.textEnd(id, text(item.text), parent);
         break;
       case "commandExecution":
-        this.host.toolEnd(id, text(item.aggregatedOutput), failed || (typeof item.exitCode === "number" && item.exitCode !== 0));
+        this.host.toolEnd(id, text(item.aggregatedOutput), failed || (typeof item.exitCode === "number" && item.exitCode !== 0), [], parent);
         break;
       case "fileChange":
-        for (const c of this.changes.get(id) ?? []) this.host.toolEnd(c.id, "", failed);
+        for (const c of this.changes.get(id) ?? []) this.host.toolEnd(c.id, "", failed, [], parent);
         this.changes.delete(id);
         break;
       case "mcpToolCall":
-        this.host.toolEnd(id, text(obj(item.error).message) || contentText(obj(item.result).content), failed);
+        this.host.toolEnd(id, text(obj(item.error).message) || contentText(obj(item.result).content), failed || obj(item.result).isError === true, contentImages(obj(item.result).content), parent);
         break;
       case "imageView":
-        this.host.toolEnd(id, "", failed);
+        this.host.toolEnd(id, "", failed, [], parent);
         break;
       case "webSearch":
         // The query is only known at the end.
-        this.host.tool(id, "WebSearch", { query: text(item.query) });
-        this.host.toolEnd(id, "", failed);
+        this.host.tool(id, "WebSearch", { query: text(item.query) }, parent);
+        this.host.toolEnd(id, "", failed, [], parent);
         break;
       case "imageGeneration":
         if (text(item.savedPath)) this.host.image(id, text(item.savedPath), text(item.revisedPrompt));
         break;
       case "contextCompaction":
-        this.host.compacted();
+        if (!parent) this.host.compacted(this.compacting ? "manual" : "auto");
         break;
     }
   }
@@ -279,7 +401,21 @@ export class CodexDriver implements AgentDriver {
       );
       return { answers: Object.fromEntries(Object.entries(answers ?? {}).map(([k, v]) => [k, { answers: [v] }])) };
     }
+    if (method === "mcpServer/elicitation/request") return this.elicited(p);
     throw new Error("not supported");
+  }
+
+  /** A question of an MCP server, or Codex's own whether one of its tools may run. */
+  private async elicited(p: Json) {
+    const serverName = text(p.serverName);
+    const meta = obj(p._meta);
+    if (text(meta.codex_approval_kind) === "mcp_tool_call") {
+      const ok = serverName === FORGE_MCP || (await this.host.approve({ toolUseId: text(meta.call_id) || text(p.itemId), kind: "other", name: `mcp__${serverName}__${text(meta.tool_name)}`, input: obj(meta.tool_params) }));
+      return { action: ok ? "accept" : "decline", content: ok ? {} : null, _meta: null };
+    }
+    const mode = p.mode === "url" ? "url" : "form";
+    const r = await this.host.elicit({ serverName, mode, message: text(p.message), ...(mode === "url" ? { url: text(p.url) } : { schema: obj(p.requestedSchema) }) });
+    return { action: r.action, content: r.content ?? null, _meta: null };
   }
 }
 
@@ -292,6 +428,12 @@ function onlyReads(p: Json): boolean {
   return !p.reason && actions.length > 0 && actions.every((a) => READING.has(text(a.type)));
 }
 
+const blocks = (content: unknown) => (Array.isArray(content) ? content : []).map(obj);
+
 function contentText(content: unknown): string {
-  return (Array.isArray(content) ? content : []).map((c) => text(obj(c).text)).filter(Boolean).join("\n");
+  return blocks(content).map((c) => text(c.text)).filter(Boolean).join("\n");
+}
+
+function contentImages(content: unknown): ToolImage[] {
+  return blocks(content).flatMap((c) => (c.type === "image" && text(c.data) ? [{ data: text(c.data), mimeType: text(c.mimeType) }] : []));
 }

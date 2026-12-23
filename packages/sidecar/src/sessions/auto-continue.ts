@@ -36,7 +36,8 @@ export interface AutoContinueHost {
   record(sessionId: string, body: SessionEventBody): void;
   publish(sessionId: string): void;
   enabled(): boolean;
-  planUsage(): Promise<PlanUsage>;
+  /** of the plan the session runs on */
+  planUsage(sessionId: string): Promise<PlanUsage>;
   /** a turn runs or starts; a plan is stale then */
   isBusy(sessionId: string): boolean;
   /** sends the prompt as an automatic message; starts the CLI again when no process runs */
@@ -220,7 +221,7 @@ export class AutoContinue {
     }
     let reset = this.validReset(resetsAtSec === null ? null : resetsAtSec * 1000, this.now());
     if (reset === null) {
-      const usage = await this.host.planUsage().catch(() => null);
+      const usage = await this.host.planUsage(sessionId).catch(() => null);
       reset = usage ? this.validReset(resetFromUsage(usage, limitType, this.now()), this.now()) : null;
     }
     reset ??= this.validReset(resetFromText(text, this.now()), this.now());
@@ -245,7 +246,7 @@ export class AutoContinue {
       return;
     }
     if (!plan.resetsAt) {
-      const usage = await this.host.planUsage().catch(() => null);
+      const usage = await this.host.planUsage(id).catch(() => null);
       const now = this.now();
       const reset = usage ? this.validReset(resetFromUsage(usage, null, now), now) : null;
       if (this.db.getAutoContinue(id)?.dueAt !== plan.dueAt) return;

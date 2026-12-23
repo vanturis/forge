@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { ResultOf } from "@forge/protocol";
+import type { AgentId, ResultOf } from "@forge/protocol";
 import { call } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
@@ -47,11 +47,11 @@ const MAX_MATCHES = 8;
 export type SlashMatches = Command[] & { loading?: boolean };
 
 /** Slash commands matching the composer text while it is a single "/word". */
-export function useSlashCommands(projectId: string, text: string): SlashMatches {
+export function useSlashCommands(projectId: string, text: string, agent: AgentId): SlashMatches {
   const slashMode = /^\/[^\s]*$/.test(text);
   const commands = useQuery({
-    queryKey: ["commands", projectId],
-    queryFn: () => call("system.commands", { projectId }),
+    queryKey: ["commands", projectId, agent],
+    queryFn: () => call("system.commands", { projectId, agent }),
     enabled: slashMode,
     staleTime: 5 * 60_000,
   });

@@ -1,13 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { ContextUsage, PermissionMode, ProviderId } from "@forge/protocol";
-import type { OutgoingMessage, RuntimeSession, SessionSink, StartOptions } from "../claude/runtime.js";
+import type { ContextUsage, PermissionMode, ProviderId, SlashCommand } from "@forge/protocol";
+import { FORGE_MCP, type OutgoingMessage, type RuntimeSession, type SessionSink, type StartOptions } from "../claude/runtime.js";
 import { tr } from "../i18n/index.js";
+import { CannotGoBack } from "./conversations.js";
 import type { AgentDriver, DriverHost, DriverOptions, DriverPrompt, DriverQuestion, ToolRequest } from "./driver.js";
+import type { ForgeMcpAccess, ForgeMcpCall, ForgeMcpResult, ForgeMcpServer } from "./forge-mcp-server.js";
+import { ASK_USER, leadTools, PRESENT_PLAN } from "./lead-tools.js";
 import { readsOnly } from "./read-only.js";
+import type { ToolImage } from "./tool-images.js";
+
+/** They show themselves as the cards of AskUserQuestion and ExitPlanMode. */
+const OWN_CARDS = new Set([ASK_USER, PRESENT_PLAN].map((n) => `mcp__${FORGE_MCP}__${n}`));
+const IMAGE_TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
+const MAX_READ_IMAGE = 10 * 1024 * 1024;
 
 export interface AgentSessionDeps {
   agent: ProviderId;
@@ -17,6 +26,16 @@ export interface AgentSessionDeps {
   subagentEffort?: string | null;
   /** keeps an image the program made, so the chat shows it like one Claude ordered */
   image?(o: { toolUseId: string; file: string; prompt: string; model: string | null }): Promise<void>;
+  /** the conversation so far as text, when the program has none to go on with; without the message about to be sent */
+  history?(except: string | null): string | null;
+  /** notes the files around a turn, for going back to it */
+  snapshots?: { begin(uuid: string): Promise<void>; end(uuid: string): Promise<void> };
+  /** removes conversations made only for side questions, once the program is gone */
+  discard?(conversationIds: string[]): void;
+  /** where the program reaches FORGE's tools; without it the session has none */
+  mcp?: Pick<ForgeMcpServer, "offer">;
+  /** keeps the images of a tool result, so the chat can show them; says how many */
+  keepImages?(toolUseId: string, images: ToolImage[]): Promise<number>;
 }
 
 /**
@@ -25,6 +44,7 @@ export interface AgentSessionDeps {
  */
 export class AgentSession implements RuntimeSession, DriverHost {
   private readonly driver: AgentDriver;
+  private readonly options: DriverOptions;
   private readonly ready: Promise<void>;
   private readonly queue: OutgoingMessage[] = [];
   private mode: PermissionMode;
@@ -32,7 +52,6 @@ export class AgentSession implements RuntimeSession, DriverHost {
   private busy = false;
   private closed = false;
   private stopping = false;
-  private fresh: boolean;
   private planNoted = false;
   private lastText = "";
   private steps = 0;
@@ -42,6 +61,21 @@ export class AgentSession implements RuntimeSession, DriverHost {
   /** what the user allowed for the rest of the session */
   private readonly allowed = new Set<string>();
   private aborter = new AbortController();
+  private access: (ForgeMcpAccess & { release(): void }) | null = null;
+  /** what FORGE's tools gave back; the program may pass on less of it */
+  private readonly results = new Map<string, { text: string; images: ToolImage[]; isError: boolean }>();
+  /** calls shown elsewhere */
+  private readonly hidden = new Set<string>();
+  /** files whose content is shown as an image once the call is done */
+  private readonly imageReads = new Map<string, string>();
+  /** results still being written; the turn ends after them */
+  private readonly writing = new Set<Promise<void>>();
+  /** the user accepted the plan: the same turn goes on with doing it */
+  private planAccepted = false;
+  /** read once before the first message: the conversation the program does not know */
+  private replay: string | null = null;
+  /** the files as they were before this turn; nothing changes them until they are noted */
+  private noted: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly d: AgentSessionDeps,
@@ -50,12 +84,12 @@ export class AgentSession implements RuntimeSession, DriverHost {
   ) {
     this.mode = o.permissionMode;
     this.model = o.model;
-    this.fresh = !o.resume;
     if (o.firstMessage) {
       this.queue.push(o.firstMessage);
       this.busy = true;
     }
-    this.driver = d.driver({ program: o.claudePath, cwd: o.cwd, env: o.env, home: d.home, platform: d.platform, model: o.model, effort: o.effort, subagentEffort: d.subagentEffort ?? null, mode: o.permissionMode, resume: o.resume }, this);
+    this.options = { program: o.claudePath, cwd: o.cwd, env: o.env, home: d.home, platform: d.platform, model: o.model, effort: o.effort, subagentEffort: d.subagentEffort ?? null, mode: o.permissionMode, fast: o.fastMode === true, resume: o.resume };
+    this.driver = d.driver(this.options, this);
     this.ready = this.open();
     this.ready.then(
       () => void this.work(),
@@ -68,9 +102,29 @@ export class AgentSession implements RuntimeSession, DriverHost {
   }
 
   private async open() {
-    const { conversationId, model } = await this.driver.open();
+    const m = tr().core.providers;
+    const tools = this.d.mcp ? [...(this.o.tools ?? []), ...(this.o.denyPrompts ? [] : leadTools({ ask: (q) => this.ask(q), planning: () => this.mode === "plan", plan: (p) => this.present(p) }))] : [];
+    if (this.d.mcp && tools.length) this.access = await this.d.mcp.offer(tools, (c) => this.callTool(c));
+    if (this.closed) return this.release();
+    const has = (...p: string[]) => existsSync(path.join(this.o.cwd, ...p));
+    const instructions = [m.leadNote(has("CLAUDE.md") && !has("AGENTS.md"), !tools.length && has(".forge", "knowledge")), this.o.context, tools.length && !this.o.denyPrompts ? m.leadToolsNote : ""].filter(Boolean).join("\n\n");
+    const { conversationId, model } = await this.connect(instructions);
     this.model = model ?? this.model;
     this.emit({ type: "system", subtype: "init", session_id: conversationId, model: this.model ?? "", permissionMode: this.mode, cwd: this.o.cwd, tools: [], claude_code_version: null, apiKeySource: null });
+  }
+
+  private async connect(instructions: string) {
+    const extras = { mcp: this.access, instructions, before: this.o.resumeAt ?? null };
+    try {
+      if (!this.options.resume) this.replay = this.d.history?.(this.o.firstMessage?.uuid ?? null) ?? null;
+      return await this.driver.open(extras);
+    } catch (e) {
+      if (!(e instanceof CannotGoBack)) throw e;
+      // Anew, with the chat up to that point as text.
+      this.options.resume = null;
+      this.replay = this.d.history?.(this.o.firstMessage?.uuid ?? null) ?? null;
+      return this.driver.open({ ...extras, before: null });
+    }
   }
 
   private emit(m: Record<string, unknown>) {
@@ -81,7 +135,15 @@ export class AgentSession implements RuntimeSession, DriverHost {
     if (this.closed) return;
     this.closed = true;
     this.aborter.abort();
+    this.release();
+    const left = this.driver?.leftovers?.() ?? [];
+    if (left.length) this.d.discard?.([...left]);
     this.sink.onEnd(error);
+  }
+
+  private release() {
+    this.access?.release();
+    this.access = null;
   }
 
   // ---------- turns
@@ -122,11 +184,31 @@ export class AgentSession implements RuntimeSession, DriverHost {
     // Names the turn for the chat before its first word; needed for one that waited behind another.
     this.emit({ type: "stream_event", event: { type: "message_start", message: { id: `turn-${randomUUID()}` } } });
     const prompt = await this.promptOf(msg);
-    const end = await this.driver.prompt(prompt);
+    this.planAccepted = false;
+    this.noted = this.d.snapshots?.begin(msg.uuid) ?? Promise.resolve();
+    let end = /^\/compact(?:\s|$)/.test(msg.text) ? await this.driver.compact() : await this.driver.prompt(prompt);
+    // Like Claude Code after an accepted plan: it goes on by itself, with the rights it has now.
+    while (end.ok && this.planAccepted && !this.stopping && !this.closed) {
+      this.planAccepted = false;
+      const first = end.usage;
+      end = await this.driver.prompt({ text: tr().core.providers.planGo, images: [] });
+      this.planNoted = false;
+      if (first && end.usage) {
+        const u = end.usage;
+        end = { ...end, usage: { inputTokens: first.inputTokens + u.inputTokens, outputTokens: first.outputTokens + u.outputTokens, cacheReadTokens: first.cacheReadTokens + u.cacheReadTokens, cacheWriteTokens: first.cacheWriteTokens + u.cacheWriteTokens } };
+      }
+    }
+    await Promise.all(this.writing);
+    void this.d.snapshots?.end(msg.uuid);
     this.busy = false;
     this.texts.clear();
+    this.results.clear();
+    this.hidden.clear();
+    this.imageReads.clear();
     if (this.closed) return;
     const failed = !end.ok;
+    // Without a time: FORGE asks the provider for it (AutoContinue).
+    if (end.limit) this.emit({ type: "rate_limit_event", rate_limit_info: { status: "rejected" } });
     this.emit({
       type: "result",
       subtype: failed ? "error_during_execution" : "success",
@@ -141,12 +223,9 @@ export class AgentSession implements RuntimeSession, DriverHost {
   private async promptOf(msg: OutgoingMessage): Promise<DriverPrompt> {
     const m = tr().core.providers;
     const texts: string[] = [];
-    if (this.fresh) {
-      this.fresh = false;
-      const has = (...p: string[]) => existsSync(path.join(this.o.cwd, ...p));
-      texts.push(m.leadNote(has("CLAUDE.md") && !has("AGENTS.md"), has(".forge", "knowledge")));
-    }
-    if (this.mode === "plan" && !this.planNoted) texts.push(m.leadPlanNote);
+    if (this.replay) texts.push(this.replay);
+    this.replay = null;
+    if (this.mode === "plan" && !this.planNoted) texts.push(m.leadPlanNote(!!this.access && !this.o.denyPrompts));
     if (this.mode !== "plan" && this.planNoted) texts.push(m.leadPlanOver);
     this.planNoted = this.mode === "plan";
     const images: DriverPrompt["images"] = [];
@@ -155,7 +234,9 @@ export class AgentSession implements RuntimeSession, DriverHost {
       else if (b.type === "image" && b.source.type === "base64") images.push({ data: b.source.data, mimeType: b.source.media_type });
       else if (b.type === "document" && b.source.type === "base64") texts.push(m.attachedAt(await this.store(b.source.data)));
     }
-    return { text: [...texts, msg.text].join("\n\n"), images };
+    // The chat shows the images of a message again later.
+    if (images.length) await this.d.keepImages?.(messageImages(msg.uuid), images).catch(() => 0);
+    return { text: msg.text, notes: texts, images, uuid: msg.uuid };
   }
 
   /** A PDF goes as a file: not every program takes one inside a message. */
@@ -181,22 +262,44 @@ export class AgentSession implements RuntimeSession, DriverHost {
     this.emit({ type: "stream_event", event: { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: delta } } });
   }
 
-  textEnd(id: string, text: string) {
-    this.lastText = text;
-    this.emit({ type: "assistant", message: { id, content: [{ type: "text", text }] } });
+  textEnd(id: string, text: string, parent?: string) {
+    if (!parent) this.lastText = text;
+    this.emit({ type: "assistant", ...within(parent), message: { id, content: [{ type: "text", text }] } });
   }
 
   thinking(id: string) {
     this.opened(id, "thinking");
   }
 
-  tool(toolUseId: string, name: string, input: Record<string, unknown>) {
-    this.steps++;
-    this.emit({ type: "assistant", message: { id: `tool-${toolUseId}`, content: [{ type: "tool_use", id: toolUseId, name, input }] } });
+  tool(toolUseId: string, name: string, input: Record<string, unknown>, parent?: string) {
+    if (!parent) this.steps++;
+    if (OWN_CARDS.has(name)) return void this.hidden.add(toolUseId);
+    if (name === "Read" && IMAGE_TYPES[path.extname(String(input.file_path)).toLowerCase()]) this.imageReads.set(toolUseId, path.resolve(this.o.cwd, String(input.file_path)));
+    this.emit({ type: "assistant", ...within(parent), message: { id: `tool-${toolUseId}`, content: [{ type: "tool_use", id: toolUseId, name, input }] } });
   }
 
-  toolEnd(toolUseId: string, text: string, isError: boolean) {
-    this.emit({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: toolUseId, content: text, is_error: isError }] } });
+  toolEnd(toolUseId: string, text: string, isError: boolean, images: ToolImage[] = [], parent?: string) {
+    if (this.hidden.has(toolUseId)) return;
+    const own = this.results.get(toolUseId);
+    const file = isError ? undefined : this.imageReads.get(toolUseId);
+    const shown = own?.images.length ? own.images : images;
+    const result = (count: number) =>
+      this.emit({
+        type: "user",
+        ...within(parent),
+        message: {
+          content: [
+            { type: "tool_result", tool_use_id: toolUseId, content: count ? [{ type: "text", text: own?.text ?? text }, ...Array.from({ length: count }, () => ({ type: "image" }))] : (own?.text ?? text), is_error: own?.isError ?? isError },
+          ],
+        },
+      });
+    if (!this.d.keepImages || (!shown.length && !file)) return result(0);
+    // Kept first: the card asks for them as soon as the result is there.
+    const job = (async () => this.d.keepImages!(toolUseId, shown.length ? shown : await imageFile(file!)))()
+      .catch(() => 0)
+      .then(result)
+      .finally(() => this.writing.delete(job));
+    this.writing.add(job);
   }
 
   image(toolUseId: string, file: string, prompt: string) {
@@ -230,8 +333,8 @@ export class AgentSession implements RuntimeSession, DriverHost {
     };
   }
 
-  compacted() {
-    this.emit({ type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "auto" } });
+  compacted(trigger: "manual" | "auto" = "auto") {
+    this.emit({ type: "system", subtype: "compact_boundary", compact_metadata: { trigger } });
   }
 
   retry(error: string) {
@@ -245,19 +348,66 @@ export class AgentSession implements RuntimeSession, DriverHost {
   // ---------- questions
 
   async approve(req: ToolRequest): Promise<boolean> {
-    const blocked = await this.sink.preToolUse(req.name, req.input, req.toolUseId).catch(() => ({ rule: "guard-error" }));
-    if (blocked) return false;
+    const { ok, why } = await this.decide(req);
+    // The program only learns "refused" from its own question; the reason keeps it from trying again another way.
+    if (!ok && why && !this.stopping) void this.driver.steer({ text: tr().core.providers.refusedBecause(req.name, why), images: [] }).catch(() => false);
+    return ok;
+  }
+
+  private async decide(req: ToolRequest): Promise<{ ok: boolean; why?: string }> {
+    const m = tr().core.providers;
+    const yes = { ok: true };
+    await this.noted;
+    const blocked = await this.sink.preToolUse(req.name, req.input, req.toolUseId).catch(() => ({ rule: "guard-error", message: tr().core.sessions.guardError }));
+    if (blocked) return { ok: false, why: blocked.message };
     if (req.kind === "edit") {
-      if (this.mode === "plan") return false;
-      if (this.mode !== "default" && this.inside(req.input.file_path)) return true;
+      if (this.mode === "plan") return { ok: false, why: m.planNoEdits };
+      if (this.mode !== "default" && this.inside(req.input.file_path)) return yes;
     }
-    if (req.readOnly || (req.kind === "command" && readsOnly(String(req.input.command)))) return true;
+    if (req.readOnly || (req.kind === "command" && readsOnly(String(req.input.command)))) return yes;
     const key = req.kind === "command" ? `command:${String(req.input.command)}` : req.kind === "edit" ? "edit" : `tool:${req.name}`;
-    if (this.allowed.has(key) && (req.kind !== "edit" || this.inside(req.input.file_path))) return true;
+    if (this.allowed.has(key) && (req.kind !== "edit" || this.inside(req.input.file_path))) return yes;
+    if (this.o.denyPrompts && this.mode !== "bypassPermissions") return { ok: false, why: m.nobodyAsked };
     const d = await this.sink.onApproval({ requestId: randomUUID(), toolUseId: req.toolUseId, toolName: req.name, input: req.input, title: null, description: null, reason: req.reason ?? null, suppressAlwaysAllow: false }, this.aborter.signal);
-    if (d.behavior !== "allow") return false;
+    if (d.behavior !== "allow") return { ok: false, why: d.message };
     if (d.scope === "session") this.allowed.add(key);
-    return true;
+    return yes;
+  }
+
+  /** One of FORGE's own tools: checked and asked about here, whatever the program thinks of it. */
+  private async callTool({ tool, args, callId, signal }: ForgeMcpCall): Promise<ForgeMcpResult> {
+    const name = `mcp__${FORGE_MCP}__${tool.name}`;
+    const toolUseId = callId ?? this.driver.callIdOf?.(name, args) ?? `forge-${randomUUID()}`;
+    const done = (r: { text: string; images: ToolImage[]; isError: boolean }): ForgeMcpResult => {
+      this.results.set(toolUseId, r);
+      return { out: { text: r.text, images: r.images }, isError: r.isError };
+    };
+    const { ok, why } = await this.decide({ toolUseId, kind: "other", name, input: args, readOnly: tool.autoAllow });
+    if (!ok) return done({ text: why || tr().core.sessions.deniedByUser, images: [], isError: true });
+    try {
+      const out = await tool.run(args, { toolUseId, signal: AbortSignal.any([signal, this.aborter.signal]) });
+      return done(typeof out === "string" ? { text: out, images: [], isError: false } : { text: out.text, images: out.images ?? [], isError: false });
+    } catch (e) {
+      return done({ text: tr().core.claude.toolError(e instanceof Error ? e.message : String(e)), images: [], isError: true });
+    }
+  }
+
+  private async present(plan: string): Promise<string> {
+    const m = tr().core.providers;
+    const toolUseId = `plan-${randomUUID()}`;
+    this.tool(toolUseId, "ExitPlanMode", { plan });
+    const d = await this.sink.onApproval({ requestId: randomUUID(), toolUseId, toolName: "ExitPlanMode", input: { plan }, title: null, description: null, reason: null, suppressAlwaysAllow: true }, this.aborter.signal);
+    this.toolEnd(toolUseId, d.behavior === "allow" ? "" : d.message, d.behavior !== "allow");
+    if (d.behavior !== "allow") return m.planRejected(d.message);
+    await this.setPermissionMode(d.mode ?? "default");
+    this.planAccepted = true;
+    return m.planAccepted;
+  }
+
+  async elicit(q: Parameters<DriverHost["elicit"]>[0]): ReturnType<DriverHost["elicit"]> {
+    if (!this.sink.onElicitation || this.o.denyPrompts) return { action: "decline" };
+    const r = await this.sink.onElicitation({ serverName: q.serverName, message: q.message, mode: q.mode, ...(q.url ? { url: q.url } : {}), ...(q.schema ? { requestedSchema: q.schema } : {}) }, this.aborter.signal);
+    return { action: r.action, ...(r.content ? { content: r.content } : {}) };
   }
 
   private inside(file: unknown): boolean {
@@ -266,9 +416,9 @@ export class AgentSession implements RuntimeSession, DriverHost {
     return !!rel && !rel.startsWith("..") && !path.isAbsolute(rel);
   }
 
-  async ask(questions: DriverQuestion[]) {
+  async ask(questions: Array<DriverQuestion & { multiSelect?: boolean }>) {
     const toolUseId = `ask-${randomUUID()}`;
-    const input = { questions: questions.map((q) => ({ question: q.question, header: q.header, options: q.options, multiSelect: false })) };
+    const input = { questions: questions.map((q) => ({ question: q.question, header: q.header, options: q.options, multiSelect: q.multiSelect === true })) };
     this.tool(toolUseId, "AskUserQuestion", input);
     const d = await this.sink.onApproval({ requestId: randomUUID(), toolUseId, toolName: "AskUserQuestion", input, title: null, description: null, reason: null, suppressAlwaysAllow: true }, this.aborter.signal);
     const given = d.behavior === "allow" ? ((d.updatedInput?.answers ?? {}) as Record<string, unknown>) : null;
@@ -318,20 +468,45 @@ export class AgentSession implements RuntimeSession, DriverHost {
     return this.usage;
   }
 
-  async generateTitle() {
-    return this.driver.title();
+  async generateTitle(description: string) {
+    await this.ready;
+    return this.driver.title() ?? (await this.driver.side(tr().core.providers.titlePrompt(description)));
   }
 
-  // ---------- only Claude Code has these; the interface does not offer them for other agents
+  async sideQuestion(question: string, signal?: AbortSignal) {
+    await this.ready;
+    return this.driver.side(tr().core.providers.sideNote(question), signal);
+  }
+
+  async supportedCommands(): Promise<SlashCommand[]> {
+    await this.ready;
+    return this.driver.commands();
+  }
+
+  async setFastMode(on: boolean) {
+    await this.ready;
+    if (!(await this.driver.setFast(on)) && on) throw new Error(tr().core.providers.noFastMode);
+  }
+
+  /** Servers and skills of the program's own; FORGE's tools stay as they are. */
+  async reloadPlugins(apply: boolean | "idle") {
+    if (this.busy && apply !== true) return "busy" as const;
+    await this.ready;
+    await this.driver.reload();
+    return [];
+  }
+
+  async reconnectMcp() {
+    await this.reloadPlugins(true);
+  }
+
+  // ---------- only Claude Code has these; files go back through TurnSnapshots
 
   private unsupported(): never {
     throw new Error(tr().core.providers.onlyClaude);
   }
   async rewindFiles() {
     return { canRewind: false, error: tr().core.providers.onlyClaude, filesChanged: [], insertions: 0, deletions: 0 };
-  }
-  async supportedCommands() {
-    return [];
   }
   async stopTask() {
     this.unsupported();
@@ -342,16 +517,6 @@ export class AgentSession implements RuntimeSession, DriverHost {
   async toBackground() {
     return false;
   }
-  async setFastMode() {
-    this.unsupported();
-  }
-  async sideQuestion() {
-    return this.unsupported();
-  }
-  async reloadPlugins() {
-    return [];
-  }
-  async reconnectMcp() {}
   async setRemoteControl() {
     return null;
   }
@@ -360,3 +525,14 @@ export class AgentSession implements RuntimeSession, DriverHost {
     return this.unsupported();
   }
 }
+
+async function imageFile(file: string): Promise<ToolImage[]> {
+  if ((await stat(file)).size > MAX_READ_IMAGE) return [];
+  return [{ data: (await readFile(file)).toString("base64"), mimeType: IMAGE_TYPES[path.extname(file).toLowerCase()]! }];
+}
+
+/** The key under which the images of a user's message are kept. */
+export const messageImages = (uuid: string) => `message:${uuid}`;
+
+/** Marks a step of a subagent the way Claude Code's SDK does. */
+const within = (parent: string | undefined) => (parent ? { parent_tool_use_id: parent } : {});

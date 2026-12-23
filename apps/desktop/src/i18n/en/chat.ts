@@ -119,6 +119,11 @@ export const chat: typeof De = {
     fastConfirmText:
       "Claude answers up to 2.5 times faster, but every token costs more. With a Claude subscription, Fast Mode is billed from usage credits (extra usage) only, not from the plan's limits, even when some of those are left. Without usage credits enabled it stays off.",
     fastConfirm: "Turn on",
+    fastInPlan: {
+      on: "Fast Mode is on: faster answers, but the plan's limit is reached sooner.",
+      cost: "uses more of the plan",
+      confirm: "Codex answers up to twice as fast and uses more of your ChatGPT plan's limit. It costs nothing extra.",
+    },
     speed: "Speed",
     send: "send",
     newline: "new line",

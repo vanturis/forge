@@ -127,6 +127,7 @@ export const codex: ProviderAdapter = {
                 label: text(m.display_name) || text(m.slug),
                 efforts: (Array.isArray(m.supported_reasoning_levels) ? m.supported_reasoning_levels : []).map((l) => text(l) || text(obj(l).effort)).filter(Boolean),
                 defaultEffort: text(m.default_reasoning_level) || null,
+                ...(Array.isArray(m.additional_speed_tiers) && m.additional_speed_tiers.includes("fast") ? { fast: true } : {}),
               },
             ] : []));
     } catch {

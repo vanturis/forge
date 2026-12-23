@@ -1,13 +1,14 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
-import { ForgeError, PROVIDER_IDS, PROVIDER_NAMES, type ProviderId, type ProviderSettings, type ProviderSetup, type ProvidersSettings, type ProviderState, type ProviderUsage } from "@forge/protocol";
+import { ForgeError, PROVIDER_IDS, PROVIDER_NAMES, type AgentId, type ProviderId, type ProviderSettings, type ProviderSetup, type ProvidersSettings, type ProviderState, type ProviderUsage } from "@forge/protocol";
 import { sessionEnv } from "../claude/environment.js";
 import { stripAnsi } from "../claude/setup.js";
 import { GROUP_SPAWN, killTree, onFinished, run, which } from "../util/proc.js";
 import { tr } from "../i18n/index.js";
 import { ADAPTERS } from "./index.js";
-import type { ProviderAdapter } from "./types.js";
+import { claude } from "./claude.js";
+import type { ProviderAdapter, RunAdapter } from "./types.js";
 
 /**
  * Keys that would bill the vendor's API instead of the user's plan. The key for phone calls (phone settings)
@@ -36,6 +37,8 @@ export interface ProviderServiceDeps {
   saveSettings(next: ProvidersSettings): void;
   emit(state: ProviderState): void;
   adapters?: Record<ProviderId, ProviderAdapter>;
+  /** Claude Code, for jobs from sessions another provider leads; path null: not installed */
+  claude?: () => { path: string | null; model: string | null; effort: string | null; models(): Promise<ProviderState["models"]> };
   home?: string;
   platform?: NodeJS.Platform;
   env?: () => Record<string, string>;
@@ -68,6 +71,24 @@ export class ProviderService {
 
   adapter(id: ProviderId): ProviderAdapter {
     return (this.d.adapters ?? ADAPTERS)[id];
+  }
+
+  /** Whoever can take a job from the one that leads: the providers switched on, and Claude Code. */
+  helpers(lead: AgentId): AgentId[] {
+    const all: AgentId[] = [...(this.d.claude?.().path ? (["claude"] as const) : []), ...this.offered()];
+    return all.filter((id) => id !== lead);
+  }
+
+  /** What a job needs to run: the program checked, its adapter, its environment and the settings that apply. */
+  async helper(id: AgentId, model: string | null): Promise<{ program: string; adapter: RunAdapter; env: Record<string, string>; model: string | null; effort: string | null; subagentEffort: string | null }> {
+    if (id !== "claude") {
+      const program = await this.ready(id);
+      const chosen = model ?? this.settings(id).model;
+      return { program, adapter: this.adapter(id), env: this.env(), model: chosen, effort: this.effortFor(id, chosen), subagentEffort: this.settings(id).subagentEffort ?? null };
+    }
+    const c = this.d.claude?.();
+    if (!c?.path) throw new ForgeError("CLAUDE_NOT_INSTALLED", tr().core.sessions.claudeNotFound);
+    return { program: c.path, adapter: claude, env: sessionEnv(), model: model ?? c.model, effort: c.effort, subagentEffort: null };
   }
 
   get home() {
@@ -104,7 +125,8 @@ export class ProviderService {
    * The models of a provider. Its tool starts only when nobody asked for a day: a message that names the
    * provider needs them, and until one does nothing of it runs.
    */
-  async modelsOf(id: ProviderId): Promise<ProviderState["models"]> {
+  async modelsOf(id: AgentId): Promise<ProviderState["models"]> {
+    if (id === "claude") return (await this.d.claude?.().models()) ?? [];
     const stored = this.storedModels()[id];
     if (stored && this.now() - stored.at < MODELS_MAX_AGE_MS) return stored.models;
     const path = this.settings(id).enabled ? this.locate(id) : null;
@@ -209,6 +231,13 @@ export class ProviderService {
     await Promise.all(this.updating.values());
     const ready = await Promise.all(this.offered().map(async (id) => ((await this.state(id)).loggedIn ? id : null)));
     return Promise.all(ready.filter((id): id is ProviderId => !!id).map((id) => this.usageOf(id, refresh)));
+  }
+
+  /** Plan and limits of one provider, e.g. of the one that leads a session. */
+  async usageFor(id: ProviderId, refresh: boolean): Promise<ProviderUsage> {
+    await this.updating.get(id);
+    if (!this.locate(id)) return { provider: id, plan: null, account: null, windows: [], fetchedAt: new Date(this.now()).toISOString(), error: tr().core.providers.notInstalled(PROVIDER_NAMES[id]) };
+    return this.usageOf(id, refresh);
   }
 
   /** The last reading of the providers in use, also one from before a restart. */

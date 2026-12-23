@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { agentOf } from "@/lib/agents";
+import { agentOf, type asModelInfo } from "@/lib/agents";
 import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, ImagePlus, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, RotateCw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
 import { isTmpChat, mentionable } from "@forge/protocol";
 import { openTempChat } from "@/lib/temp-chat";
@@ -112,6 +112,8 @@ export interface ActionContext {
   session: Session | null;
   settings: Settings | undefined;
   models: ModelInfo[];
+  /** the models of the provider that leads the open session; empty when Claude Code does */
+  leadModels: ReturnType<typeof asModelInfo>[];
   devServer: DevServerState | undefined;
   testDb: TestDbState | undefined;
   phone: PhoneState | undefined;
@@ -313,9 +315,8 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
 
     if (session) {
       const s = session;
-      const claude = agentOf(s) === "claude";
       if (SESSION_BUSY.has(s.status)) act("session-stop", t.layout.actions.sessionStop, icon(Square), () => void stopSession(s.id), { keywords: "stoppen abbrechen anhalten stop cancel abort" });
-      if (claude && s.live && s.status === "idle") act("compact", t.layout.actions.compact, icon(Shrink), () => void compactSession(s.id), { keywords: "kontext komprimieren compact zusammenfassen context summarize" });
+      if (s.live && s.status === "idle") act("compact", t.layout.actions.compact, icon(Shrink), () => void compactSession(s.id), { keywords: "kontext komprimieren compact zusammenfassen context summarize" });
     }
 
     const dev = ctx.devServer;
@@ -378,15 +379,15 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
       );
       act("session-usage", t.usage.session.open, icon(Gauge), () => useSessionUsageDialog.getState().open(s.id, s.title), { keywords: t.usage.session.paletteKeywords });
       act("session-summary", t.layout.actions.sessionSummary, icon(NotebookText), () => ctx.openDialog({ kind: "summary", session: s }), { keywords: "session zusammenfassen wo war ich wiedereinstieg summary summarize where was i" });
-      if (claude) act("session-fork", t.layout.actions.sessionFork, icon(GitFork), () => void forkSession(qc, s), { keywords: "session verzweigen fork kopie zweig copy branch" });
-      if (claude && s.claudeSessionId && !SESSION_BUSY.has(s.status)) {
+      act("session-fork", t.layout.actions.sessionFork, icon(GitFork), () => void forkSession(qc, s), { keywords: "session verzweigen fork kopie zweig copy branch" });
+      if (s.claudeSessionId && !SESSION_BUSY.has(s.status)) {
         act("session-handoff", t.layout.actions.sessionHandoff, icon(MessageSquarePlus), () => void handoffSession(s), {
           hint: s.context ? t.layout.actions.handoffHint(formatTokens(s.context.totalTokens)) : undefined,
           keywords: "in neuer session weitermachen übergabe fortsetzen lange session kontext tokens sparen zusammenfassen wissen mitnehmen continue new session handoff long context save summarize carry over knowledge",
         });
       }
       const lastPrompt = lastEditablePrompt(s.id);
-      if (claude && lastPrompt !== null) {
+      if (lastPrompt !== null) {
         act("session-edit-last", t.layout.actions.editLast, icon(Pencil), () => useMessageEdit.getState().start(s.id, lastPrompt), {
           keywords: "letzte nachricht bearbeiten ändern korrigieren neu senden prompt edit last message change correct resend",
         });
@@ -397,24 +398,24 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
         act("session-archive", t.layout.actions.sessionArchive, icon(Archive), () => void archiveSession(s), { keywords: "archiv ausblenden aufräumen ablegen weglegen archive hide tidy put away" });
       }
       act("session-delete", t.layout.actions.sessionDelete, icon(Trash2), () => ctx.openDialog({ kind: "delete-session", session: s }), { keywords: "session löschen entfernen delete remove" });
-      for (const m of claude ? ctx.models : []) {
+      for (const m of claude ? ctx.models : ctx.leadModels) {
         if (m.value === "default" || m.value === s.model) continue;
         act(`session-model-${m.value}`, t.layout.actions.switchModel(m.displayName || m.value), icon(Cpu), () => {
           void updateSession(qc, s, { model: m.value }, () => call("sessions.setModel", { sessionId: s.id, model: m.value }), t.layout.actions.modelNotSwitched);
-        }, { keywords: "modell wechseln model switch", hint: s.model ? t.layout.actions.now(modelLabel(s.model, ctx.models)) : undefined });
+        }, { keywords: "modell wechseln model switch", hint: s.model ? t.layout.actions.now(claude ? modelLabel(s.model, ctx.models) : (findModel(s.model, ctx.leadModels)?.displayName ?? s.model)) : undefined });
       }
-      for (const level of claude ? EFFORT_LEVELS : []) {
+      for (const level of claude ? EFFORT_LEVELS : (findModel(s.model, ctx.leadModels)?.efforts ?? [])) {
         if (level === s.effort) continue;
         act(`session-effort-${level}`, t.layout.actions.effort(level), icon(Gauge), () => {
           void updateSession(qc, s, { effort: level }, () => call("sessions.setEffort", { sessionId: s.id, effort: level }), t.layout.actions.effortNotSwitched);
         }, { keywords: "denkaufwand effort aufwand thinking nachdenken", hint: s.effort ? t.layout.actions.now(s.effort) : undefined });
       }
-      if (claude && (s.fastMode || findModel(s.model, ctx.models)?.supportsFastMode === true)) {
+      if (s.fastMode || findModel(s.model, claude ? ctx.models : ctx.leadModels)?.supportsFastMode === true) {
         const on = s.fastMode === true;
         // Choosing it is the consent, like the button's dialog; the hint names the cost.
         act("session-fast-mode", on ? t.layout.actions.fastOff : t.layout.actions.fastOn, icon(on ? ZapOff : Zap), () => {
           void updateSession(qc, s, { fastMode: on ? undefined : true }, () => call("sessions.setFastMode", { sessionId: s.id, on: !on }), t.chat.send.fastNotChanged);
-        }, { keywords: "fast mode schnell schneller modus nutzungsguthaben extra usage faster speed", hint: on ? undefined : t.layout.actions.fastCost });
+        }, { keywords: "fast mode schnell schneller modus nutzungsguthaben extra usage faster speed", hint: on ? undefined : claude ? t.layout.actions.fastCost : t.chat.composer.fastInPlan.cost });
       }
       const mode: PermissionMode = s.permissionMode === "plan" ? PROFILE_MODE[s.profile] : "plan";
       act("session-mode", s.permissionMode === "plan" ? t.layout.actions.planOff : t.layout.actions.planOn, icon(ListChecks), () => {

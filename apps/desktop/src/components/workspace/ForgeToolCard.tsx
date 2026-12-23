@@ -22,7 +22,7 @@ import {
   Trash2,
   type LucideIcon,
 } from "lucide-react";
-import type { ProviderId } from "@forge/protocol";
+import type { AgentId } from "@forge/protocol";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
 import { Collapse } from "@/components/ui/collapse";
 import { Button } from "@/components/ui/button";
@@ -57,7 +57,7 @@ const ICONS: Record<ForgeToolIcon, LucideIcon> = {
   forge: Anvil,
 };
 
-export function forgeIcon(icon: ForgeToolIcon, className = EVENT_ICON, provider: ProviderId | null = null) {
+export function forgeIcon(icon: ForgeToolIcon, className = EVENT_ICON, provider: AgentId | null = null) {
   if (provider) return <ProviderLogo id={provider} className={className} />;
   const Icon = ICONS[icon];
   return <Icon className={className} />;

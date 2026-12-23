@@ -8,7 +8,7 @@ import { errorMessage } from "@/lib/rpc";
 import { formatTokens } from "@/lib/utils";
 import { Dialog } from "@/components/ui/dialog";
 import { ErrorBanner, Tooltip } from "@/components/ui/misc";
-import { usageTone } from "@/components/ui/meter";
+import { Meter, usageTone } from "@/components/ui/meter";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { useSessionUsageDialog } from "@/stores/session-usage";
 import { resetText, usageItems } from "./UsageWindows";
@@ -28,7 +28,8 @@ export function SessionUsageMeter({ sessionId, title }: { sessionId: string; tit
   if (!q.data) return q.isPending ? <Skeleton className="h-7 w-14 shrink-0 rounded-md" /> : null;
   const u = q.data;
   if (u.totalTokens === 0) return null;
-  const first = u.windows[0];
+  // Of other plans FORGE knows how full they are, not what this session took.
+  const first = u.shareUnknown ? undefined : u.windows[0];
   const m = t.usage.session;
   return (
     <Tooltip
@@ -37,7 +38,7 @@ export function SessionUsageMeter({ sessionId, title }: { sessionId: string; tit
           <div className="font-semibold">{m.tooltipHead(formatTokens(u.totalTokens))}</div>
           {u.windows.map((w) => (
             <div key={w.key} className="text-muted">
-              {m.tooltipWindow(w.label, percent(w.share))}
+              {u.shareUnknown ? m.tooltipWindowTotal(w.label, percent(w.utilization)) : m.tooltipWindow(w.label, percent(w.share))}
             </div>
           ))}
           <div className="pt-1 text-subtle">{m.tooltipHint}</div>
@@ -98,11 +99,11 @@ function UsageBreakdown({ u }: { u: SessionUsage }) {
       </div>
       {u.windows.length > 0 ? (
         <div className="space-y-3">
-          <div className="text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{m.windowsTitle}</div>
-          {u.windows.map((w) => (
-            <WindowShare key={w.key} w={w} />
-          ))}
-          <p className="text-caption text-subtle">{m.estimate}</p>
+          <div className="text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{u.shareUnknown ? m.windowsTitleTotal : m.windowsTitle}</div>
+          {u.windows.map((w) =>
+            u.shareUnknown ? <Meter key={w.key} label={w.label} value={w.utilization} detail={resetText(w.resetsAt)} toneOf={usageTone} precise /> : <WindowShare key={w.key} w={w} />,
+          )}
+          <p className="text-caption text-subtle">{u.shareUnknown ? m.estimateNone : m.estimate}</p>
         </div>
       ) : (
         u.planError && <p className="text-caption text-subtle">{m.noPlan(u.planError)}</p>

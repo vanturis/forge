@@ -121,7 +121,8 @@ export class SessionStream {
       } else if (body.type === "context.compacted") {
         this.refreshContext(id, live);
       } else if (body.type === "rate_limit") {
-        this.limits.note(body);
+        // The state FORGE shows for the account is that of Claude's plan.
+        if (live.agent === "claude") this.limits.note(body);
         this.autoContinue.noteRateLimit(id, body);
       } else if (body.type === "turn.result") {
         this.refreshContext(id, live);
@@ -146,11 +147,9 @@ export class SessionStream {
         });
         if (!wasInterrupt && !body.isError) this.automation.schedule(id);
         else this.automation.noteUnfinished(id);
-        // Both go by the limits and errors of Claude.
-        if (claude) {
-          this.autoContinue.onTurnResult(id, body, wasInterrupt);
-          this.recovery.onTurnResult(id, body, wasInterrupt);
-        }
+        this.autoContinue.onTurnResult(id, body, wasInterrupt);
+        // The other programs shorten a full conversation themselves.
+        if (claude) this.recovery.onTurnResult(id, body, wasInterrupt);
         if (live.pluginsMissing) this.reloadMissingPlugins(live);
         else if (live.reloadPending) this.reloadWhenIdle(live);
       }

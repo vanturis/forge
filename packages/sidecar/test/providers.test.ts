@@ -2,21 +2,23 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 import type { ProviderRun, ProvidersSettings } from "@forge/protocol";
 import { GitEngine } from "../src/git/git.js";
 import { antigravity, antigravityWindows } from "../src/providers/antigravity.js";
+import { claude } from "../src/providers/claude.js";
 import { codex, codexAccount, innerCommand } from "../src/providers/codex.js";
 import { resolveImageTarget } from "../src/providers/image-target.js";
 import { ProviderRuns, type RunRequest } from "../src/providers/provider-runs.js";
 import { providerEnv, ProviderService } from "../src/providers/provider-service.js";
-import type { ProviderAdapter, ProviderEvent, ProviderJob } from "../src/providers/types.js";
+import type { ProviderEvent, ProviderAdapter, ProviderJob, RunAdapter } from "../src/providers/types.js";
 import { providerNote, providerTools } from "../src/sessions/provider-tools.js";
 import { git, initRepo, tempDir } from "./helpers.js";
 
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "providers");
 const fixture = (name: string) => path.join(FIXTURES, `${name}.jsonl`);
 
-function replay(adapter: ProviderAdapter, name: string): ProviderEvent[] {
+function replay(adapter: RunAdapter, name: string): ProviderEvent[] {
   const read = adapter.reader();
   return readFileSync(fixture(name), "utf8").split("\n").filter(Boolean).flatMap((l) => read(JSON.parse(l) as Record<string, unknown>));
 }
@@ -325,6 +327,39 @@ describe("runs", () => {
     const quiet = new ProviderRuns({ dir: path.join(tmp.dir, "quiet"), service, git: new GitEngine(), emit: () => {}, silenceMs: 300 });
     const run = await (await quiet.start({ provider: "antigravity", kind: "ask", prompt: "eins", cwd })).done;
     expect(run).toMatchObject({ status: "failed", error: expect.stringMatching(/1/) });
+  });
+
+  it("reads what Claude Code did as a helper, without the steps of its subagents", () => {
+    const events = replay(claude, "claude-task");
+    expect(of(events, "thread")).toEqual([{ type: "thread", id: "c-1" }]);
+    expect(of(events, "file")).toEqual([{ type: "file", path: "/work/a.txt" }]);
+    expect(of(events, "denied")).toEqual([{ type: "denied", what: "Bash: node -e 1" }]);
+    expect(of(events, "step").filter((s) => s.kind !== "say").map((s) => [s.id, s.kind, s.failed ?? null])).toEqual([["t1", "read", null], ["t1", "read", false], ["t2", "edit", null], ["t2", "edit", false], ["t3", "command", null], ["t3", "command", true]]);
+    expect(events.at(-1)).toEqual({ type: "end", ok: true, answer: "a.txt enthält jetzt zwei." });
+  });
+
+  it("gives Claude Code only reading tools for a question", () => {
+    const ask = claude.run(JOB, CTX).args;
+    expect(ask[ask.indexOf("--tools") + 1]).toBe("Read,Grep,Glob,WebSearch,WebFetch");
+    expect(ask).toContain("--strict-mcp-config");
+    const task = claude.run({ ...JOB, write: true, model: "opus", threadId: "c-1" }, CTX).args;
+    expect(task).toEqual(expect.arrayContaining(["acceptEdits", "opus", "c-1"]));
+    expect(task.join(" ")).not.toMatch(/bypass|skip-permissions/);
+  });
+
+  it("offers a leading provider everybody but itself, and Claude to nobody but them", async () => {
+    settings.codex = { enabled: true, path: process.execPath, model: null };
+    const all = new ProviderService({ settings: () => settings, saveSettings: () => {}, emit: () => {}, home: tmp.dir, adapters: { antigravity, codex }, claude: () => ({ path: process.execPath, model: "opus", effort: null, models: async () => [{ value: "opus", label: "Opus 5.6", efforts: [], defaultEffort: null }] }) });
+    expect(all.helpers("claude")).toEqual(["antigravity", "codex"]);
+    expect(all.helpers("codex")).toEqual(["claude", "antigravity"]);
+    expect(await all.helper("claude", null)).toMatchObject({ program: process.execPath, model: "opus" });
+    const t = providerTools({ id: "s1", projectId: "p1", cwd, agent: "codex" }, () => [], () => false, { service: all, runs })!;
+    const choices = (name: string) => JSON.stringify(z.toJSONSchema(z.object(t.tools.find((x) => x.name === name)!.shape)));
+    expect(choices("ask_provider")).toContain('"claude","antigravity"');
+    expect(choices("generate_image")).toContain('"antigravity","codex"');
+    expect((await providerNote("Lass das Claude mit Opus 5.6 prüfen", all, [], "codex"))?.choices).toEqual([{ provider: "claude", model: "opus", label: "Opus 5.6" }]);
+    expect(await providerNote("Lass das Claude prüfen", all, [])).toBeNull();
+    expect(await providerNote("Mach das mit Codex", all, [], "codex")).toBeNull();
   });
 
   it("starts nothing of a provider until a message names it, and keeps its models", async () => {

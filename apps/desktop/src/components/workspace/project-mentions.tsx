@@ -1,6 +1,6 @@
 import { Fragment, useMemo, type ReactNode } from "react";
 import { AtSign, Copy, FolderOpen, FolderSearch } from "lucide-react";
-import { findProjectMentions, findProviderMentions, mentionable, PROVIDER_NAMES, PROVIDER_VENDORS, type ProjectMention, type ProjectWithStatus, type ProviderId, type ProviderMention, type ProviderMessageRef } from "@forge/protocol";
+import { findProjectMentions, findProviderMentions, mentionable, AGENT_NAMES, AGENT_VENDORS, type ProjectMention, type ProjectWithStatus, type AgentId, type ProviderMention, type ProviderMessageRef } from "@forge/protocol";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
 import { PROVIDER_TONE } from "@/components/providers/provider-tone";
 import { useProjects } from "@/lib/queries";
@@ -97,11 +97,11 @@ export function ProjectMentionMenu({
   onProvider,
   onPick,
 }: {
-  providers: ProviderId[];
+  providers: AgentId[];
   matches: ProjectWithStatus[];
   loading: boolean;
   index: number;
-  onProvider: (id: ProviderId) => void;
+  onProvider: (id: AgentId) => void;
   onPick: (project: ProjectWithStatus) => void;
 }) {
   if (!providers.length && !matches.length && !loading) return null;
@@ -131,9 +131,9 @@ export function ProjectMentionMenu({
           className={cn("flex w-full items-center gap-3 px-3 py-1.5 text-left", i === index ? "bg-surface-3" : "hover:bg-surface-3")}
         >
           <span className={cn("flex shrink-0 items-center gap-1.5 text-small font-semibold", PROVIDER_TONE[id].text)}>
-            <ProviderLogo id={id} /> @{PROVIDER_NAMES[id]}
+            <ProviderLogo id={id} /> @{AGENT_NAMES[id]}
           </span>
-          <span className="min-w-0 truncate text-small text-muted">{t.providers.mention.menuHint(PROVIDER_VENDORS[id])}</span>
+          <span className="min-w-0 truncate text-small text-muted">{t.providers.mention.menuHint(AGENT_VENDORS[id])}</span>
         </button>
       ))}
       {loading ? (

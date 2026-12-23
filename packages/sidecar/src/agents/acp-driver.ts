@@ -1,6 +1,8 @@
-import type { PermissionMode } from "@forge/protocol";
+import type { PermissionMode, SlashCommand } from "@forge/protocol";
+import { FORGE_MCP } from "../claude/runtime.js";
 import { obj, text } from "../providers/types.js";
-import type { AgentDriver, DriverHost, DriverOptions, DriverPrompt, ToolRequest, TurnEnd, TurnUsage } from "./driver.js";
+import { acpCommands, CannotGoBack } from "./conversations.js";
+import type { AgentDriver, DriverExtras, DriverHost, DriverOptions, DriverPrompt, ToolRequest, TurnEnd, TurnUsage } from "./driver.js";
 import { JsonRpc, type Json } from "./json-rpc.js";
 
 const CONNECT_MS = 60_000;
@@ -12,13 +14,24 @@ const plainPath = (p: string) => p.replace(/^\/(?=[A-Za-z]:[\\/])/, "");
 /** agy puts this before what the command printed; the card shows the exit code by its color */
 const OUTPUT_FRAME = /^Command exited with code -?\d+\.\s*(?:Command output:\r?\n)?/;
 
+/** agy looks up how an MCP tool is called in files of its own first; that is no step of the work */
+const TOOL_LOOKUP = /[\\/]antigravity-cli[\\/]mcp[\\/]/;
+
 interface Call {
   name: string;
   kind: ToolRequest["kind"];
   input: Record<string, unknown>;
   shown: boolean;
   ended: boolean;
+  /** a call of FORGE's tools has been matched with this card */
+  taken?: boolean;
+  parent?: string;
 }
+
+/** Google answers a used up plan with an error of its API. */
+const LIMIT_TEXT = /RESOURCE_EXHAUSTED|quota[^.]*(?:exhausted|exceeded|reached)|(?:reached|exceeded)[^.]*(?:quota|usage limit)/i;
+/** a step of a subagent: the id of its conversation, then the call */
+const NESTED = /^([0-9a-f-]{36}):/;
 
 /**
  * A program that speaks the Agent Client Protocol (https://agentclientprotocol.com), here `agy acp`. It
@@ -35,6 +48,12 @@ export class AcpDriver implements AgentDriver {
   private replaying = false;
   private name: string | null = null;
   private readonly shell: string;
+  private available: SlashCommand[] = [];
+  /** the subagents of this turn: their conversations, once the first step names one, and the calls that started them */
+  private readonly children = new Map<string, string>();
+  private readonly unnamed: string[] = [];
+  private readonly sides = new Map<string, string>();
+  private readonly left: string[] = [];
 
   constructor(
     args: string[],
@@ -48,16 +67,29 @@ export class AcpDriver implements AgentDriver {
       cwd: o.cwd,
       env: o.env,
       onNotify: (method, params) => {
-        if (method === "session/update" && !this.replaying) this.update(obj(params.update));
+        if (method !== "session/update" || this.replaying) return;
+        const u = obj(params.update);
+        const side = text(params.sessionId);
+        // Another conversation in the same program: a side question.
+        if (this.sessionId && side && side !== this.sessionId) {
+          if (u.sessionUpdate === "agent_message_chunk") this.sides.set(side, (this.sides.get(side) ?? "") + text(obj(u.content).text));
+          return;
+        }
+        this.update(u);
       },
       onRequest: (method, params) => this.requested(method, params),
       onExit: (code, stderr) => host.exit(code === 0 ? null : new Error(stderr || `exit ${code ?? "?"}`)),
     });
   }
 
-  async open() {
+  async open({ mcp, instructions, before }: DriverExtras) {
+    if (before) throw new CannotGoBack();
     const hello = await this.rpc.call("initialize", { protocolVersion: 1, clientInfo: { name: "forge", title: "FORGE", version: "1" }, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } }, CONNECT_MS);
-    const params = { cwd: this.o.cwd, mcpServers: [] };
+    const params = {
+      cwd: this.o.cwd,
+      mcpServers: mcp ? [{ type: "http", name: FORGE_MCP, url: mcp.url, headers: [{ name: "Authorization", value: `Bearer ${mcp.token}` }] }] : [],
+      ...(instructions ? { _meta: { antigravity: { systemPrompt: { append: instructions } } } } : {}),
+    };
     let r: Json;
     if (this.o.resume) {
       const can = obj(obj(hello.agentCapabilities).sessionCapabilities);
@@ -85,17 +117,61 @@ export class AcpDriver implements AgentDriver {
     try {
       const r = await this.rpc.call("session/prompt", {
         sessionId: this.sessionId,
-        prompt: [{ type: "text", text: p.text }, ...p.images.map((i) => ({ type: "image", data: i.data, mimeType: i.mimeType }))],
+        // A command counts only at the very beginning.
+        prompt: [...(p.text.startsWith("/") ? [p.text, ...(p.notes ?? [])] : [...(p.notes ?? []), p.text]).map((t) => ({ type: "text", text: t })), ...p.images.map((i) => ({ type: "image", data: i.data, mimeType: i.mimeType }))],
       });
       const reason = text(r.stopReason);
       return { ok: reason === "end_turn", interrupted: reason === "cancelled", error: reason === "end_turn" || reason === "cancelled" ? null : reason, usage: usageOf(obj(r.usage)) };
     } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+      const error = e instanceof Error ? e.message : String(e);
+      return { ok: false, error, limit: LIMIT_TEXT.test(error) };
     } finally {
       this.endMessage();
-      for (const [id, c] of this.calls) if (c.shown && !c.ended) this.host.toolEnd(id, "", true);
+      for (const [id, c] of this.calls) if (c.shown && !c.ended) this.host.toolEnd(id, "", c.name !== "Agent", [], c.parent);
       this.calls.clear();
+      this.children.clear();
+      this.unnamed.length = 0;
     }
+  }
+
+  async compact() {
+    const end = await this.prompt({ text: "/compact", images: [] });
+    if (end.ok) this.host.compacted("manual");
+    return end;
+  }
+
+  async side(question: string, signal?: AbortSignal): Promise<string | null> {
+    const sessionId = text((await this.rpc.call("session/fork", { sessionId: this.sessionId, cwd: this.o.cwd, mcpServers: [] }, CONNECT_MS)).sessionId);
+    this.left.push(sessionId);
+    const stop = () => this.rpc.notify("session/cancel", { sessionId });
+    signal?.addEventListener("abort", stop, { once: true });
+    try {
+      if (signal?.aborted) return null;
+      await this.rpc.call("session/set_config_option", { sessionId, configId: "mode", value: "plan" }, CONNECT_MS);
+      this.sides.set(sessionId, "");
+      const r = await this.rpc.call("session/prompt", { sessionId, prompt: [{ type: "text", text: question }] });
+      return text(r.stopReason) === "end_turn" ? this.sides.get(sessionId)?.trim() || null : null;
+    } finally {
+      signal?.removeEventListener("abort", stop);
+      this.sides.delete(sessionId);
+      void this.rpc.call("session/close", { sessionId }, CONNECT_MS).catch(() => {});
+    }
+  }
+
+  leftovers() {
+    return this.left;
+  }
+
+  async commands() {
+    return this.available;
+  }
+
+  async setFast() {
+    return false;
+  }
+
+  async reload() {
+    return false;
   }
 
   async steer() {
@@ -121,6 +197,15 @@ export class AcpDriver implements AgentDriver {
   async setMode(mode: PermissionMode) {
     this.o.mode = mode;
     await this.option("mode", mode === "plan" ? "plan" : "default");
+  }
+
+  callIdOf(name: string, args: Record<string, unknown>) {
+    const open = [...this.calls].filter(([, c]) => c.name === name && !c.ended && !c.taken);
+    const same = JSON.stringify(args);
+    // Two calls of one tool at the same time differ in what they were given.
+    const [id, call] = open.find(([, c]) => JSON.stringify(c.input) === same) ?? open[0] ?? [];
+    if (call) call.taken = true;
+    return id ?? null;
   }
 
   title() {
@@ -160,6 +245,9 @@ export class AcpDriver implements AgentDriver {
       case "usage_update":
         if (typeof u.used === "number" && typeof u.size === "number") this.host.context(u.used, u.size);
         break;
+      case "available_commands_update":
+        this.available = acpCommands(u);
+        break;
       case "session_info_update":
         this.name = text(u.title) || this.name;
         break;
@@ -171,6 +259,8 @@ export class AcpDriver implements AgentDriver {
     const raw = obj(u.rawInput);
     const file = plainPath(text(obj(list(u.locations)[0]).path) || text(raw.Path) || text(raw.path));
     const diffs = list(u.content).filter((c) => c.type === "diff");
+    if (u.name === "invoke_subagent") return { name: "Agent", kind: "other", input: { description: text(raw.Role), prompt: text(raw.Prompt), subagent_type: text(raw.TypeName) } };
+    if (text(raw.ServerName) && text(raw.ToolName)) return { name: `mcp__${text(raw.ServerName)}__${text(raw.ToolName)}`, kind: "other", input: argsOf(raw.Arguments) };
     switch (u.kind) {
       case "execute":
         return { name: this.shell, kind: "command", input: { command: text(raw.CommandLine) || text(raw.command) || text(u.title), ...(text(raw.toolSummary) ? { description: raw.toolSummary } : {}) } };
@@ -200,41 +290,70 @@ export class AcpDriver implements AgentDriver {
     const id = text(u.toolCallId);
     const old = this.calls.get(id);
     if (old?.ended) return;
-    const call: Call = old ?? { ...this.describe(u), shown: false, ended: false };
+    const call: Call = old ?? this.newCall(id, u);
     if (!call.shown && old) Object.assign(call, this.describe(u));
     this.calls.set(id, call);
+    if (call.name === "Read" && TOOL_LOOKUP.test(text(call.input.file_path))) return;
     const done = u.status === "completed" || u.status === "failed";
     // An edit shows its lines only once it asks or is done.
     if (call.kind !== "edit" || done) this.show(id, call);
-    if (!done) return;
+    // The call only starts the subagent; its steps come later, and its answer reaches the lead by itself.
+    if (!done || (call.name === "Agent" && u.status === "completed")) return;
     call.ended = true;
     const output = obj(u.rawOutput);
     const exit = output.exit_code;
-    this.host.toolEnd(id, call.kind === "edit" ? "" : text(output.output).replace(OUTPUT_FRAME, "") || list(u.content).map((c) => text(obj(c.content).text)).filter(Boolean).join("\n"), u.status === "failed" || (typeof exit === "number" && exit !== 0));
+    this.host.toolEnd(id, call.kind === "edit" ? "" : text(u.rawOutput) || text(output.output).replace(OUTPUT_FRAME, "") || list(u.content).map((c) => text(obj(c.content).text)).filter(Boolean).join("\n"), u.status === "failed" || (typeof exit === "number" && exit !== 0), [], call.parent);
   }
 
   private show(id: string, call: Call) {
     if (call.shown) return;
     call.shown = true;
     this.endMessage();
-    this.host.tool(id, call.name, call.input);
+    this.host.tool(id, call.name, call.input, call.parent);
+    if (call.name === "Agent") this.unnamed.push(id);
+  }
+
+  private newCall(id: string, u: Json): Call {
+    const conversation = NESTED.exec(id)?.[1];
+    if (conversation && !this.children.has(conversation)) {
+      const started = this.unnamed.shift();
+      if (started) this.children.set(conversation, started);
+    }
+    const parent = conversation && this.children.get(conversation);
+    return { ...this.describe(u), shown: false, ended: false, ...(parent ? { parent } : {}) };
   }
 
   private async requested(method: string, p: Json): Promise<unknown> {
     if (method !== "session/request_permission") throw new Error("not supported");
     const u = obj(p.toolCall);
+    // A side question answers from what it knows.
+    if (text(p.sessionId) !== this.sessionId) return { outcome: { outcome: "cancelled" } };
     const id = text(u.toolCallId);
-    const call: Call = this.calls.get(id) ?? { ...this.describe(u), shown: false, ended: false };
+    const call: Call = this.calls.get(id) ?? this.newCall(id, u);
     if (!call.shown) Object.assign(call, this.describe(u));
     this.calls.set(id, call);
     this.show(id, call);
+    const options = list(p.options);
+    const answer = (yes: boolean) => {
+      const wanted = options.find((x) => x.kind === (yes ? "allow_once" : "reject_once")) ?? options.find((x) => text(x.kind).startsWith(yes ? "allow" : "reject"));
+      return { outcome: wanted ? { outcome: "selected", optionId: wanted.optionId } : { outcome: "cancelled" } };
+    };
+    // FORGE asks about its own tools when the call arrives there.
+    if (call.name.startsWith(`mcp__${FORGE_MCP}__`)) return answer(true);
     let ok = await this.host.approve({ toolUseId: id, kind: call.kind, name: call.name, input: call.input });
     // Should a call ever touch further files, each of them has to pass as well.
     const others = new Set(list(u.content).filter((c) => c.type === "diff").map((d) => plainPath(text(d.path))).filter((f) => f && f !== call.input.file_path));
     for (const file_path of call.kind === "edit" ? others : []) ok &&= await this.host.approve({ toolUseId: id, kind: "edit", name: "Edit", input: { file_path } });
-    const options = list(p.options);
-    const wanted = options.find((x) => x.kind === (ok ? "allow_once" : "reject_once")) ?? options.find((x) => text(x.kind).startsWith(ok ? "allow" : "reject"));
-    return { outcome: wanted ? { outcome: "selected", optionId: wanted.optionId } : { outcome: "cancelled" } };
+    return answer(ok);
+  }
+}
+
+function argsOf(raw: unknown): Record<string, unknown> {
+  if (typeof raw !== "string") return obj(raw);
+  try {
+    return obj(JSON.parse(raw));
+  } catch {
+    return {};
   }
 }
 

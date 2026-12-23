@@ -39,8 +39,6 @@ import { AGENT_NAMES, SUBAGENT_EFFORT_PROVIDERS, type AgentId,
   colorSchemes,
   loginDaysLeft,
   isTmpChat,
-  PROVIDER_NAMES,
-  type ProviderId,
 } from "@forge/protocol";
 import type { Db } from "../persistence/db.js";
 import { limitWarning, percentText } from "../claude/usage.js";
@@ -3398,7 +3396,7 @@ export class PhoneService {
       providers: (action, o) =>
         run(true, async () => {
           const pm = tr().phone.providers;
-          const name = (id: ProviderId) => PROVIDER_NAMES[id];
+          const name = (id: AgentId) => AGENT_NAMES[id];
           const short = (s: string) => excerptData(s, 160);
           switch (action) {
             case "enable":

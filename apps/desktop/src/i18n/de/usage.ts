@@ -51,7 +51,10 @@ export const usage = {
     cacheWrite: "In den Cache geschrieben",
     turns: (n: number) => (n === 1 ? "1 Durchlauf" : `${n} Durchläufe`),
     apiValue: (usd: string) => `Entspricht ${usd} zu API-Preisen. Das Abo rechnet das nicht ab.`,
+    tooltipWindowTotal: (label: string, pct: string) => `${label}: insgesamt ${pct} % genutzt`,
     windowsTitle: "Anteil an den Limits",
+    windowsTitleTotal: "Limits des Abos",
+    estimateNone: "Die Werte gelten für das ganze Konto. Wie viel davon auf diese Session entfällt, meldet der Anbieter nicht.",
     windowShare: (pct: string) => `ca. ${pct} %`,
     windowDetail: (tokens: string, total: string) => `${tokens} Tokens in diesem Fenster, Fenster insgesamt ${total} % genutzt`,
     estimate:

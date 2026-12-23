@@ -1,4 +1,6 @@
-import type { PermissionMode } from "@forge/protocol";
+import type { PermissionMode, SlashCommand } from "@forge/protocol";
+import type { ForgeMcpAccess } from "./forge-mcp-server.js";
+import type { ToolImage } from "./tool-images.js";
 
 /** What a program needs to know for a conversation. */
 export interface DriverOptions {
@@ -12,12 +14,27 @@ export interface DriverOptions {
   /** for the helpers the program starts by itself */
   subagentEffort: string | null;
   mode: PermissionMode;
+  fast: boolean;
   /** the program's own conversation to go on with */
   resume: string | null;
 }
 
+/** What FORGE adds to the program for a conversation. */
+export interface DriverExtras {
+  /** FORGE's tools as an MCP server; FORGE decides there itself, so the program need not ask about them */
+  mcp: ForgeMcpAccess | null;
+  /** goes to the program's system instructions, so it outlasts a compaction */
+  instructions: string;
+  /** with `resume`: only what came before this message of the user; the program may throw CannotGoBack */
+  before: string | null;
+}
+
 export interface DriverPrompt {
   text: string;
+  /** what FORGE adds to the user's text; stays apart, because a command has to come first */
+  notes?: string[];
+  /** FORGE's id of the message, for going back to it later */
+  uuid?: string;
   images: Array<{ data: string; mimeType: string }>;
 }
 
@@ -32,6 +49,8 @@ export interface TurnEnd {
   ok: boolean;
   interrupted?: boolean;
   error?: string | null;
+  /** the plan's usage limit stopped it */
+  limit?: boolean;
   usage?: TurnUsage | null;
 }
 
@@ -57,27 +76,30 @@ export interface DriverQuestion {
 export interface DriverHost {
   /** another piece of an answer; `textEnd` closes it with the whole text */
   textDelta(id: string, delta: string): void;
-  textEnd(id: string, text: string): void;
+  /** `parent`: said or done by a subagent, the call that started it */
+  textEnd(id: string, text: string, parent?: string): void;
   thinking(id: string): void;
-  tool(toolUseId: string, name: string, input: Record<string, unknown>): void;
-  toolEnd(toolUseId: string, text: string, isError: boolean): void;
+  tool(toolUseId: string, name: string, input: Record<string, unknown>, parent?: string): void;
+  toolEnd(toolUseId: string, text: string, isError: boolean, images?: ToolImage[], parent?: string): void;
   /** an image the program made, as a file */
   image(toolUseId: string, file: string, prompt: string): void;
   todos(items: Array<{ content: string; status: "pending" | "in_progress" | "completed" }>): void;
   context(used: number, size: number): void;
-  compacted(): void;
+  compacted(trigger?: "manual" | "auto"): void;
   retry(error: string): void;
   /** false: refused, by the policy, the mode or the user */
   approve(req: ToolRequest): Promise<boolean>;
   /** the user's answers by question id; null when declined */
   ask(questions: DriverQuestion[]): Promise<Record<string, string> | null>;
+  /** an MCP server of the user asks for input; the answer in MCP's words */
+  elicit(q: { serverName: string; mode: "form" | "url"; message: string; url?: string; schema?: Record<string, unknown> }): Promise<{ action: "accept" | "decline" | "cancel"; content?: Record<string, unknown> }>;
   exit(error: Error | null): void;
 }
 
 /** One conversation with another provider's program. FORGE asks for one turn at a time. */
 export interface AgentDriver {
   /** connects and opens the conversation */
-  open(): Promise<{ conversationId: string; model: string | null }>;
+  open(extras: DriverExtras): Promise<{ conversationId: string; model: string | null }>;
   prompt(p: DriverPrompt): Promise<TurnEnd>;
   /** adds to the running turn; false when the program cannot, the message then waits for the next turn */
   steer(p: DriverPrompt): Promise<boolean>;
@@ -85,6 +107,19 @@ export interface AgentDriver {
   setModel(model: string): Promise<void>;
   setEffort(effort: string | null): Promise<void>;
   setMode(mode: PermissionMode): Promise<void>;
+  /** faster answers for more usage; false when the program has no such thing */
+  setFast(on: boolean): Promise<boolean>;
+  /** shortens the conversation to a summary, as a turn of its own */
+  compact(): Promise<TurnEnd>;
+  /** answered from the conversation without becoming part of it, also while a turn runs */
+  side(question: string, signal?: AbortSignal): Promise<string | null>;
+  commands(): Promise<SlashCommand[]>;
+  /** takes up changed servers and skills; false when only a new start does */
+  reload(): Promise<boolean>;
+  /** conversations made for side questions that the program did not remove itself */
+  leftovers?(): string[];
+  /** the id under which the program shows a call of FORGE's tools, where the call itself does not name it */
+  callIdOf?(name: string, args: Record<string, unknown>): string | null;
   /** the title the program gave the conversation */
   title(): string | null;
   kill(sync?: boolean): void;

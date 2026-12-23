@@ -253,10 +253,12 @@ export const forgeTools: typeof De = {
   agentNoWorktree: (id) => `Agent ${id} has no worktree anymore, it is already finished.`,
   noAgentsInProject: "There are no agents in this project.",
   startAgentDescription:
-    "Starts a parallel agent (its own Claude Code session) in a new Git worktree on its own branch. For independent subtasks that can run at the same time. The agent doesn't see this chat: the task must be understandable on its own. Its branch starts at the last commit of your current branch. It only sees uncommitted changes with with_changes=true: then its branch starts with a commit of that state (without .env, keys and build output); your folder stays unchanged.",
+    "Starts a parallel agent (its own FORGE session) in a new Git worktree on its own branch. For independent subtasks that can run at the same time. The agent doesn't see this chat: the task must be understandable on its own. Its branch starts at the last commit of your current branch. It only sees uncommitted changes with with_changes=true: then its branch starts with a commit of that state (without .env, keys and build output); your folder stays unchanged.",
   agentsOffRefused:
     "The user switched off parallel agents in this project. No agent was started. Do the task yourself in this session, one after another.",
   startAgentTask: "Complete task with all the context needed",
+  startAgentLead: "Who leads the agent: claude, codex or antigravity. Leave out: the same as here. Only choose another when the user wants it",
+  startAgentModel: "Model of the agent, only when the user names one",
   startAgentName: "Short name for the branch, e.g. csv-export",
   startAgentWithChanges: "true: the agent also gets the uncommitted state of your folder",
   startAgentWithChangesNote: " It has your uncommitted state as the first commit of its branch.",

@@ -42,4 +42,4 @@ export function defaultAgent(settings: Settings | undefined): AgentId {
 export const useAgentModels = (id: ProviderId, enabled: boolean) => useQuery({ queryKey: keys.providerModels(id), queryFn: () => call("providers.models", { provider: id }), staleTime: 10 * 60_000, enabled });
 
 /** The provider's model in the shape of Claude Code's, so menus and labels treat them alike. */
-export const asModelInfo = (m: ProviderModel): Omit<ModelInfo, "supportedEffortLevels"> & { efforts: string[] } => ({ value: m.value, displayName: m.label, description: "", supportsEffort: m.efforts.length > 0, efforts: m.efforts });
+export const asModelInfo = (m: ProviderModel): Omit<ModelInfo, "supportedEffortLevels"> & { efforts: string[] } => ({ value: m.value, displayName: m.label, description: "", supportsEffort: m.efforts.length > 0, efforts: m.efforts, supportsFastMode: m.fast === true });

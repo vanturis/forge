@@ -222,6 +222,23 @@ export class GitEngine {
     });
   }
 
+  /** Puts files back as a tree of worktreeTree has them; the index stays. Names the ones the tree does not have. */
+  async restoreFromTree(cwd: string, tree: string, files: string[]): Promise<{ missing: string[] }> {
+    for (const f of files) this.assertRelative(cwd, f);
+    const prefix = (await this.ok(cwd, ["rev-parse", "--show-prefix"])).trim();
+    const known = new Set((await this.ok(cwd, ["ls-tree", "-r", "-z", "--name-only", "--full-tree", tree])).split("\0"));
+    const there = files.filter((f) => known.has(prefix + f));
+    // The tree does not know which line ends the file had on disk; with core.autocrlf one with LF would come back with CRLF.
+    const plain = new Set<string>();
+    for (const f of there) if (await onlyLf(path.join(cwd, f))) plain.add(f);
+    const restore = async (list: string[], config: string[]) => {
+      if (list.length) await this.ok(cwd, [...config, "--literal-pathspecs", "restore", `--source=${tree}`, "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"], list.join("\0"));
+    };
+    await restore([...plain], ["-c", "core.autocrlf=false", "-c", "core.eol=lf"]);
+    await restore(there.filter((f) => !plain.has(f)), []);
+    return { missing: files.filter((f) => !known.has(prefix + f)) };
+  }
+
   /** What changed in one file between two trees of worktreeTree. */
   async treeDiff(cwd: string, from: string, to: string, file: string): Promise<FileDiff> {
     this.assertRelative(cwd, file);
@@ -776,4 +793,10 @@ export function validateCloneUrl(url: string): string | null {
 export function repoNameFromUrl(url: string): string {
   const last = url.trim().replace(/\/+$/, "").split(/[/:]/).pop() ?? "repo";
   return last.replace(/\.git$/, "") || "repo";
+}
+
+/** A file on disk with line ends, none of them CRLF. */
+async function onlyLf(file: string): Promise<boolean> {
+  const data = await readFile(file).catch(() => null);
+  return !!data && data.includes("\n") && !data.includes("\r\n");
 }

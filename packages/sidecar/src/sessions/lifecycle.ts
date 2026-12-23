@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { AGENT_NAMES, EffortLevel, ForgeError, isTmpChat, TMP_CHAT_TAG, type AgentId, type Attachment, type ProviderId, type Session } from "@forge/protocol";
+import { AGENT_NAMES, EffortLevel, ForgeError, isTmpChat, providerOf, TMP_CHAT_TAG, type AgentId, type Attachment, type ProviderId, type Session } from "@forge/protocol";
+import { HISTORY_TYPES, replayText } from "../agents/history.js";
 import type { AgentRuntime } from "../agents/index.js";
 import { PROVIDER_BLOCKING_TAGS } from "./provider-tools.js";
 import { fallbackFor, type ClaudeRuntime, type OutgoingMessage, type RuntimeSession, type SessionSink, type SessionTool, type StartOptions } from "../claude/runtime.js";
@@ -199,7 +200,8 @@ export class SessionLifecycle {
     const { db } = this.core;
     const rec = db.getSession(sessionId);
     if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
-    if (!rec.claudeSessionId) {
+    // Another provider's program goes on from FORGE's own timeline then (a branch it could not make).
+    if (!rec.claudeSessionId && !rec.agent) {
       throw new ForgeError("CLAUDE_RUNTIME", tr().core.sessions.noClaudeSessionId);
     }
     if (!existsSync(rec.cwd)) throw new ForgeError("PATH_NOT_ACCESSIBLE", tr().core.sessions.cwdGone(rec.cwd));
@@ -298,8 +300,7 @@ export class SessionLifecycle {
     const sink = this.sinkFor(rec.id, live);
     let extra: { tools: SessionTool[]; context: string } | null;
     try {
-      // FORGE's tools are an MCP server inside this process, which only Claude Code's SDK can reach.
-      extra = agent === "claude" ? (this.sessionTools?.(rec) ?? null) : null;
+      extra = this.sessionTools?.(rec) ?? null;
     } catch (e) {
       // Without FORGE tools the session still works as a plain Claude Code session; the timeline says why.
       extra = null;
@@ -369,7 +370,7 @@ export class SessionLifecycle {
   /** The runtime of whoever leads: everything after it works on the same messages. */
   private startProcess(agent: AgentId, rec: SessionRecord): (o: StartOptions, sink: SessionSink) => RuntimeSession {
     if (agent === "claude") return (o, sink) => this.runtime.startSession(o, sink);
-    return (o, sink) => this.agents!.startSession(agent satisfies ProviderId, { sessionId: rec.id, projectId: rec.projectId }, o, sink);
+    return (o, sink) => this.agents!.startSession(agent satisfies ProviderId, { sessionId: rec.id, projectId: rec.projectId, history: (except) => replayText(this.core.db.listEventsOfTypes(rec.id, HISTORY_TYPES), except) }, o, sink);
   }
 
   private sinkFor(id: string, live: LiveSession): SessionSink {
@@ -484,6 +485,12 @@ export class SessionLifecycle {
           throw new ForgeError("CLAUDE_RUNTIME", tr().core.sessions.transcriptNotDeleted(describeRuntimeError(e)));
         }
       }
+    }
+    if (rec.agent) await this.agents?.images?.forget(sessionId);
+    const provider = providerOf(rec.agent);
+    if (deleteTranscript && rec.claudeSessionId && provider && this.agents) {
+      // The program may be gone or signed out; the session goes all the same.
+      transcriptDeleted = await this.agents.deleteConversation(provider, rec.claudeSessionId, existsSync(rec.cwd) ? rec.cwd : process.cwd()).then(() => true, () => false);
     }
     this.automation.forget(sessionId);
     return { deleted: this.core.db.deleteSession(sessionId), transcriptDeleted };

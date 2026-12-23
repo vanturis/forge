@@ -1,4 +1,4 @@
-import type { ProviderId, ProviderModel, ProviderStepKind } from "@forge/protocol";
+import type { AgentId, ProviderId, ProviderModel, ProviderStepKind } from "@forge/protocol";
 
 export interface Command {
   command: string;
@@ -53,7 +53,21 @@ export interface ToolAccess {
 /** Turns the lines of one run into events; keeps state between lines. */
 export type LineReader = (line: Record<string, unknown>) => ProviderEvent[];
 
-export interface ProviderAdapter {
+/** How a job runs in a program and what its output says. Claude Code is one too, when another provider leads. */
+export interface RunAdapter {
+  id: AgentId;
+  /** the arguments of a run; `input` goes to stdin, so the prompt shows in no process list and has no length limit */
+  run(job: ProviderJob, ctx: { platform: NodeJS.Platform; home: string; cwd: string; env: NodeJS.ProcessEnv; /** the tool may write its log there; deleted after the run */ logFile: string }): { args: string[]; input: string };
+  reader(): LineReader;
+  /** where the tool leaves the images of a conversation */
+  imageDir(threadId: string, home: string, env: NodeJS.ProcessEnv): string;
+  /** why the vendor's service refused, from the tool's log */
+  reason?(log: string): string | null;
+  /** true for a line on stderr that says nobody is signed in */
+  needsLogin(stderr: string): boolean;
+}
+
+export interface ProviderAdapter extends RunAdapter {
   id: ProviderId;
   /** name of the program on PATH */
   program: string;
@@ -71,15 +85,6 @@ export interface ProviderAdapter {
   updateArgs: string[];
   /** plan and limits, from what the tool offers officially */
   account(tool: ToolAccess): Promise<ProviderAccount>;
-  /** the arguments of a run; `input` goes to stdin, so the prompt shows in no process list and has no length limit */
-  run(job: ProviderJob, ctx: { platform: NodeJS.Platform; home: string; cwd: string; env: NodeJS.ProcessEnv; /** the tool may write its log there; deleted after the run */ logFile: string }): { args: string[]; input: string };
-  reader(): LineReader;
-  /** where the tool leaves the images of a conversation */
-  imageDir(threadId: string, home: string, env: NodeJS.ProcessEnv): string;
-  /** why the vendor's service refused, from the tool's log */
-  reason?(log: string): string | null;
-  /** true for a line on stderr that says nobody is signed in */
-  needsLogin(stderr: string): boolean;
 }
 
 export const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});

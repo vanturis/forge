@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 function Bar({ text }: { text: string }) {
-  return <ProviderChoiceBar named={useNamedProviders(text)} onModel={() => {}} />;
+  return <ProviderChoiceBar named={useNamedProviders(text, "claude")} onModel={() => {}} />;
 }
 
 function show(text: string) {

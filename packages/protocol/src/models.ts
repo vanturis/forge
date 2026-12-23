@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Language, pick } from "./i18n.js";
 import { CustomScheme, MAX_CUSTOM_SCHEMES, Transparency } from "./design.js";
-import { AgentId, ProviderId, ProvidersSettings } from "./providers.js";
+import { AgentId, ProvidersSettings } from "./providers.js";
 
 /** "auto": Claude Code's auto mode, a classifier decides instead of asking (between balanced and autonomous). */
 export const ProfileId = z.enum(["safe", "balanced", "auto", "autonomous"]);
@@ -352,7 +352,7 @@ export const SessionEventBody = z.discriminatedUnion("type", [
     /** written to a background task: Claude got it with a note naming the task (and passes it on to a subagent) */
     task: TaskMessageRef.optional(),
     /** other AI providers the user named: Claude was told to hand them the work, with this model when one is given */
-    providers: z.array(z.object({ provider: ProviderId, model: z.string().nullable(), label: z.string().nullable() })).optional(),
+    providers: z.array(z.object({ provider: AgentId, model: z.string().nullable(), label: z.string().nullable() })).optional(),
     /** sent by FORGE ("auto") because parallel agents of this session were done; Claude got their results with it */
     agents: z.array(AgentReturnRef).optional(),
   }),
@@ -1011,6 +1011,8 @@ export const SessionUsage = z.object({
   costUsd: z.number(),
   turns: z.number(),
   windows: z.array(SessionUsageWindow),
+  /** another provider leads the session: FORGE knows the state of its windows, not what the session took of them */
+  shareUnknown: z.boolean().optional(),
   /** set when Claude Code reports no plan usage (API key, no claude.ai login); windows is empty then */
   planError: z.string().nullable(),
 });

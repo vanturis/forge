@@ -430,6 +430,17 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE sessions ADD COLUMN agent TEXT NOT NULL DEFAULT 'claude';
   `,
+  // The files before and after a turn as git trees, for going back in sessions Claude Code does not lead.
+  `
+  CREATE TABLE turn_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    uuid TEXT NOT NULL,
+    before_tree TEXT NOT NULL,
+    after_tree TEXT,
+    UNIQUE (session_id, uuid)
+  );
+  `,
 ];
 
 /** user_version once the agents_enabled migration ran */
@@ -1483,6 +1494,26 @@ export class Db {
     this.stmt("INSERT INTO events(session_id, seq, ts, type, body) SELECT ?, seq, ts, type, body FROM events WHERE session_id = ? AND seq < ?").run(toSessionId, fromSessionId, beforeSeq);
   }
 
+  addTurnSnapshot(sessionId: string, uuid: string, before: string) {
+    this.stmt("INSERT OR REPLACE INTO turn_snapshots(session_id, uuid, before_tree) VALUES (?, ?, ?)").run(sessionId, uuid, before);
+  }
+
+  endTurnSnapshot(sessionId: string, uuid: string, after: string) {
+    this.stmt("UPDATE turn_snapshots SET after_tree = ? WHERE session_id = ? AND uuid = ?").run(after, sessionId, uuid);
+  }
+
+  /** The turn of this message and all later ones, oldest first; empty without a snapshot of it. */
+  turnSnapshotsFrom(sessionId: string, uuid: string): Array<{ before: string; after: string | null }> {
+    return this.stmt(
+      `SELECT before_tree AS before, after_tree AS after FROM turn_snapshots
+       WHERE session_id = ? AND id >= (SELECT id FROM turn_snapshots WHERE session_id = ? AND uuid = ?) ORDER BY id`,
+    ).all(sessionId, sessionId, uuid) as Array<{ before: string; after: string | null }>;
+  }
+
+  copyTurnSnapshots(fromSessionId: string, toSessionId: string) {
+    this.stmt("INSERT INTO turn_snapshots(session_id, uuid, before_tree, after_tree) SELECT ?, uuid, before_tree, after_tree FROM turn_snapshots WHERE session_id = ? ORDER BY id").run(toSessionId, fromSessionId);
+  }
+
   /** One event by its number, or null. */
   getEvent(sessionId: string, seq: number): SessionEvent | null {
     const r = this.stmt("SELECT seq, ts, body FROM events WHERE session_id = ? AND seq = ?").get(sessionId, seq) as { seq: number; ts: string; body: string } | undefined;
@@ -1563,6 +1594,16 @@ export class Db {
          COALESCE(SUM(cache_write_tokens), 0) AS cw, COALESCE(SUM(cost_usd), 0) AS cost FROM claude_usage WHERE kind = 'session' AND session_id = ?`,
     ).get(sessionId) as { turns: number; i: number; o: number; cr: number; cw: number; cost: number };
     return { inputTokens: r.i, outputTokens: r.o, cacheReadTokens: r.cr, cacheWriteTokens: r.cw, costUsd: r.cost, turns: r.turns };
+  }
+
+  /** Tokens of a session another provider leads, from its turns: claude_usage only counts Claude's calls. */
+  agentUsageTotals(sessionId: string): SessionTotals {
+    const r = this.stmt(
+      `SELECT COUNT(*) AS turns, COALESCE(SUM(json_extract(body, '$.inputTokens')), 0) AS i, COALESCE(SUM(json_extract(body, '$.outputTokens')), 0) AS o,
+         COALESCE(SUM(json_extract(body, '$.cacheReadTokens')), 0) AS cr, COALESCE(SUM(json_extract(body, '$.cacheWriteTokens')), 0) AS cw
+       FROM events WHERE session_id = ? AND type = 'turn.result'`,
+    ).get(sessionId) as { turns: number; i: number; o: number; cr: number; cw: number };
+    return { inputTokens: r.i, outputTokens: r.o, cacheReadTokens: r.cr, cacheWriteTokens: r.cw, costUsd: 0, turns: r.turns };
   }
 
   /** All Claude calls since `since` (ISO), sessions and the rest, for sharing out the plan's usage windows. */

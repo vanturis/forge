@@ -47,6 +47,7 @@ import { SyncKey } from "./sync/crypto.js";
 import { TemplateService } from "./templates/templates.js";
 import { TemplateLearner } from "./templates/learner.js";
 import { AgentRuntime } from "./agents/index.js";
+import { ToolImageStore } from "./agents/tool-images.js";
 import { ProviderService } from "./providers/provider-service.js";
 import { ProviderRuns } from "./providers/provider-runs.js";
 
@@ -217,6 +218,11 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     settings: () => db.getSettings().providers,
     saveSettings: (next) => emit({ event: "settings.updated", payload: db.updateSettings({ providers: next }) }),
     emit: (payload) => emit({ event: "provider.updated", payload }),
+    claude: () => {
+      const s = db.getSettings();
+      const models = async () => ((await sessions.runtimeInfo().catch(() => null))?.models ?? []).filter((m) => m.value !== "default").map((m) => ({ value: m.value, label: m.displayName, efforts: m.supportedEffortLevels ?? [], defaultEffort: null }));
+      return { path: locateClaude(s.claudePath), model: s.defaultModel, effort: s.defaultEffort, models };
+    },
     modelsFile: path.join(opts.dataDir, "provider-models.json"),
     usageFile: path.join(opts.dataDir, "provider-usage.json"),
   });
@@ -227,7 +233,10 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     emit: (payload) => emit({ event: "provider.run", payload }),
   });
   void providerRuns.prune().catch(() => null);
-  sessions.useProviders({ service: providers, runs: providerRuns }, new AgentRuntime(providers, providerRuns));
+  const toolImages = new ToolImageStore(path.join(opts.dataDir, "tool-images"));
+  void toolImages.prune().catch(() => null);
+  const agentRuntime = new AgentRuntime(providers, providerRuns, toolImages);
+  sessions.useProviders({ service: providers, runs: providerRuns }, agentRuntime);
   const notifyProject = (projectId: string) => emit({ event: "project.updated", payload: { projectId } });
   const agentFinish = new AgentFinisher({ db, git, projects, sessions, worktrees, devServers, notifyProject });
   sessions.useAgentFinisher(agentFinish);
@@ -562,6 +571,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
       devServers.shutdown();
       worktreeSetup.shutdown();
       preview.shutdown();
+      agentRuntime.shutdown();
       void providerRuns.shutdown();
       providers.shutdown();
       testDb.shutdown();

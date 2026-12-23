@@ -15,9 +15,9 @@ const RAYS = [
   [336, 0.88],
 ] as const;
 
-export function ClaudeMark({ size = 18 }: { size?: number }) {
+export function ClaudeMark({ size = 18, className }: { size?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="-50 -50 100 100" aria-label="Claude" role="img">
+    <svg width={size} height={size} className={className} viewBox="-50 -50 100 100" aria-label="Claude" role="img">
       {RAYS.map(([angle, len]) => (
         <path
           key={angle}

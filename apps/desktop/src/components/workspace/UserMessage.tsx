@@ -1,4 +1,4 @@
-import { agentOf } from "@/lib/agents";
+import { useAgentText } from "@/lib/agents";
 import { useState } from "react";
 import { Bot, Copy, ExternalLink, FilePlus2, FileText, GitBranch, ImageIcon, Pencil, Smartphone, SquareSlash, SquareTerminal, TimerReset, Undo2 } from "lucide-react";
 import { contextItems, copyText } from "@/lib/context-menu";
@@ -32,8 +32,7 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
   const [forkFiles, setForkFiles] = useState(false);
   const session = useSession(sessionId).data;
   const projectId = session?.projectId ?? null;
-  // Editing, branching and rewinding go through Claude Code's transcript.
-  const claude = agentOf(session) === "claude";
+  const say = useAgentText();
   const slot = useChatSlot();
   const qc = useQueryClient();
   const fork = async () => {
@@ -63,7 +62,7 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
     setLoading(true);
     try {
       const r = await call("sessions.rewind", { sessionId, messageUuid: item.uuid, dryRun: true });
-      if (!r.canRewind) toast.info(t.chat.user.nothingToRewind, r.error ?? t.chat.user.nothingToRewindDetail);
+      if (!r.canRewind) toast.info(t.chat.user.nothingToRewind, r.error ?? say(t.chat.user.nothingToRewindDetail));
       else setPreview(r);
     } catch (e) {
       toast.error(t.chat.user.checkFailed, errorMessage(e));
@@ -73,7 +72,7 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
   };
   const editing = useMessageEdit((s) => s.target?.sessionId === sessionId && s.target.seq === item.seq);
   // Editing would send the text again without the note that names the task.
-  const canEdit = claude && !!item.uuid && !item.auto && !item.task;
+  const canEdit = !!item.uuid && !item.auto && !item.task;
   const taskView = item.task ? taskViewFor(item.task, sessionId) : null;
   // Images show as name chips: loading them back from the transcript was slow or failed.
   const chips = item.attachments;
@@ -91,7 +90,7 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
               ...(taskView ? [{ label: t.chat.user.openTask, icon: taskIcon(taskView.kind), onSelect: () => useUi.getState().openTask(taskView) }] : []),
               ...(item.text.trim() ? [{ label: t.chat.user.saveAsTemplate, icon: <FilePlus2 className="h-3.5 w-3.5" />, onSelect: () => useTemplateDialogs.getState().openEdit({ id: null, text: item.text }) }] : []),
               ...(canEdit ? [{ label: t.chat.user.edit, icon: <Pencil className="h-3.5 w-3.5" />, onSelect: () => useMessageEdit.getState().start(sessionId, item.seq) }] : []),
-              ...(claude && item.uuid
+              ...(item.uuid
                 ? [
                     { label: t.chat.user.fork, icon: <GitBranch className="h-3.5 w-3.5" />, onSelect: () => setForkOpen(true) },
                     { label: t.chat.user.rewind, icon: <Undo2 className="h-3.5 w-3.5" />, onSelect: () => void check() },
@@ -147,7 +146,7 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
                 </Button>
               </Tooltip>
             )}
-            {claude && item.uuid && (
+            {item.uuid && (
               <Tooltip content={t.chat.user.forkTooltip}>
                 <Button
                   size="icon-sm"
@@ -160,7 +159,7 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
                 </Button>
               </Tooltip>
             )}
-            {claude && item.uuid && (
+            {item.uuid && (
               <Tooltip content={t.chat.user.rewindTooltip}>
                 <Button
                   size="icon-sm"
@@ -189,14 +188,14 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
         onConfirm={fork}
       >
         <ToggleRow checked={forkFiles} onChange={setForkFiles} label={t.chat.user.forkRewindFiles}>
-          {t.chat.user.forkRewindFilesHint}
+          {say(t.chat.user.forkRewindFilesHint)}
         </ToggleRow>
       </ConfirmDialog>
       <ConfirmDialog
         open={!!preview}
         onOpenChange={(o) => !o && setPreview(null)}
         title={t.chat.user.rewindConfirmTitle}
-        description={t.chat.user.rewindConfirmDescription}
+        description={say(t.chat.user.rewindConfirmDescription)}
         confirmLabel={t.chat.user.rewindConfirm}
         danger
         onConfirm={async () => {

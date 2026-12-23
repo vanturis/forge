@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowUp, ImagePlus, ListTodo, Paperclip, Square } from "lucide-react";
-import { findProjectMentions, findTemplates, matchMentionTargets, matchModels, modelQueryAt, PROVIDER_NAMES, mentionQueryAt, mentionText, suggestTemplates, templatePlaceholders, type Project, type ProjectWithStatus, type PromptTemplate, type ProviderId, type Session } from "@forge/protocol";
+import { findProjectMentions, findTemplates, matchMentionTargets, matchModels, modelQueryAt, AGENT_NAMES, mentionQueryAt, mentionText, suggestTemplates, templatePlaceholders, type Project, type ProjectWithStatus, type PromptTemplate, type AgentId, type Session } from "@forge/protocol";
 import { useSettings, useTemplates } from "@/lib/queries";
 import { isWorking } from "@/lib/working";
 import { cn } from "@/lib/utils";
@@ -41,7 +41,7 @@ import { t } from "@/i18n";
 /** Words of the trade the speech service should expect; the project adds its name and stack. */
 const DICTATION_TERMS = ["FORGE", "Claude", "Claude Code", "Commit", "Branch", "Pull Request", "Merge", "Deploy", "Worktree", "TypeScript", "JavaScript", "React", "Next.js", "Node", "pnpm", "API", "Endpoint", ...t.chat.composer.dictationTerms, "Refactoring", "Bug", "Diff", "Session"];
 const NO_TEMPLATES: PromptTemplate[] = [];
-const NO_PROVIDERS: ProviderId[] = [];
+const NO_PROVIDERS: AgentId[] = [];
 const NO_MODELS: ProviderModel[] = [];
 /** "#" and a word: the user asks for templates directly. */
 const TEMPLATE_PREFIX = /^#[^\s#]*$/;
@@ -111,8 +111,6 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   const attachments = useAttachments(key, { within: frame });
   const { files } = attachments;
   const options = useComposerOptions(project, session, key, !!resumeClaudeSessionId);
-  /** slash commands, /btw and handing work on to another provider are Claude Code's */
-  const claude = options.agent === "claude";
   const say = (text: string) => agentText(text, options.agent);
   const { send, sending: onItsWay } = useSendMessage({ project, session, draftKey: key, resumeClaudeSessionId, options, slot });
   /** a message waits for its pasted files; a second Enter must not send it twice */
@@ -140,7 +138,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   const working = isWorking(session?.status);
   const waiting = session?.status === "waiting_approval";
 
-  const matches = useSlashCommands(project.id, claude ? text : "");
+  const matches = useSlashCommands(project.id, text, options.agent);
   useEffect(() => setCmdIndex(0), [text]);
   /** a user or project command picked from the menu that is named like an info dialog; it goes to Claude */
   const [custom, setCustom] = useState<string | null>(null);
@@ -188,9 +186,9 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   const [mentionIndex, setMentionIndex] = useState(0);
   useEffect(() => setMentionIndex(0), [text]);
   /** Other AI providers: named in plain words or with "@", colored like a project, their models offered right behind the name. */
-  const named = useNamedProviders(claude ? text : "");
-  const nameable = useNameableProviders();
-  const providerMatches = useMemo(() => (mentionAt && claude ? nameable.filter((id) => PROVIDER_NAMES[id].toLowerCase().startsWith(mentionAt.query.toLowerCase()) && PROVIDER_NAMES[id].toLowerCase() !== mentionAt.query.toLowerCase()) : NO_PROVIDERS), [mentionAt, claude, nameable]);
+  const named = useNamedProviders(text, options.agent);
+  const nameable = useNameableProviders(options.agent);
+  const providerMatches = useMemo(() => (mentionAt ? nameable.filter((id) => AGENT_NAMES[id].toLowerCase().startsWith(mentionAt.query.toLowerCase()) && AGENT_NAMES[id].toLowerCase() !== mentionAt.query.toLowerCase()) : NO_PROVIDERS), [mentionAt, nameable]);
   const mentions = useMemo(() => mergeMentions(findProjectMentions(text, targets.list), named.mentions), [text, targets.list, named.mentions]);
   const modelAt = useMemo(() => (cursor && cursor.text === text && !matches.length && dismissedFor !== text ? modelQueryAt(text, cursor.at, named.mentions) : null), [cursor, text, matches.length, dismissedFor, named.mentions]);
   const modelMatches = modelAt ? matchModels(modelAt.query, named.models(modelAt.provider)) : NO_MODELS;
@@ -210,9 +208,9 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
     setText(tidy);
     placeCaret(caret, tidy);
   };
-  const pickProvider = (id: ProviderId) => {
+  const pickProvider = (id: AgentId) => {
     if (!mentionAt || !cursor) return;
-    const { text: next, caret } = insertMention(text, mentionAt.start, cursor.at, `@${PROVIDER_NAMES[id]}`);
+    const { text: next, caret } = insertMention(text, mentionAt.start, cursor.at, `@${AGENT_NAMES[id]}`);
     setText(next);
     placeCaret(caret, next);
   };
@@ -222,7 +220,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
     setText(next);
     placeCaret(modelAt.start + m.label.length + 2, next);
   };
-  const setModel = (provider: ProviderId, label: string | null) => {
+  const setModel = (provider: AgentId, label: string | null) => {
     const next = withModel(text, named.mentions, provider, label);
     setText(next.text);
     placeCaret(next.caret, next.text);
@@ -451,9 +449,9 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   };
 
   const clearTyped = isClearCommand(text);
-  const typedInfo = claude ? infoCommand(text, customTyped ? custom : null) : null;
+  const typedInfo = infoCommand(text, customTyped ? custom : null);
   // "/btw <question>": answered beside the conversation, also while Claude works or waits for an answer.
-  const sideTyped = claude ? sideQuestionText(text) : null;
+  const sideTyped = sideQuestionText(text);
   const side = useSideQuestion(session?.id ?? null);
   const localTyped = clearTyped || !!typedInfo || sideTyped !== null;
   // The field still holds live words or waits for the finished text; sent now, the rest would land in an empty draft.
@@ -584,7 +582,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
         />
       )}
       <InfoCommandDialog command={info} project={project} session={session} onClose={() => setInfo(null)} />
-      {session && claude && <LongSessionHint session={session} draftKey={key} disabled={waiting || sending} />}
+      {session && <LongSessionHint session={session} draftKey={key} disabled={waiting || sending} />}
       {side.side && (
         <SideAnswerCard
           side={side.side}
@@ -830,11 +828,9 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
         {/* The shortcuts in the empty second line while the field has focus; absolute, so nothing moves. */}
         {!text && placeholder === say(t.chat.composer.placeholder.idle) && (
           <div aria-hidden className="pointer-events-none absolute left-5 right-5 top-[39px] flex items-center gap-3 overflow-hidden whitespace-nowrap text-caption text-subtle opacity-0 transition-opacity duration-150 peer-focus:opacity-100">
-            {claude && (
-              <span>
-                <Kbd>/</Kbd> {t.chat.composer.hints.commands}
-              </span>
-            )}
+            <span>
+              <Kbd>/</Kbd> {t.chat.composer.hints.commands}
+            </span>
             <span>
               <Kbd>#</Kbd> {t.chat.composer.hints.templates}
             </span>
@@ -895,7 +891,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
                 <SessionUsageMeter sessionId={session.id} title={session.title} />
               </div>
             )}
-            {session?.context && session.context.percentage >= CONTEXT_SHOWN_FROM && <ContextMeter usage={session.context} onCompact={claude ? () => void compactSession(session.id) : null} disabled={working || waiting || sending} />}
+            {session?.context && session.context.percentage >= CONTEXT_SHOWN_FROM && <ContextMeter usage={session.context} onCompact={() => void compactSession(session.id)} disabled={working || waiting || sending} />}
           </div>
           {showKeyHints() && (
             <span className="hidden shrink-0 whitespace-nowrap text-caption text-subtle @5xl/composer:inline">

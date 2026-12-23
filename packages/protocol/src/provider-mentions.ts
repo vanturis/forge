@@ -1,23 +1,24 @@
 /** Other AI providers and their models named in a message: "mach das mit Codex", "Gemini Helium", "GPT-6.3-Astra". */
-import type { ProviderId } from "./providers.js";
+import type { AgentId } from "./providers.js";
 
 export interface ProviderCatalogEntry {
-  id: ProviderId;
+  id: AgentId;
   models: ReadonlyArray<{ value: string; label: string }>;
 }
 
 export interface ProviderMention {
   start: number;
   end: number;
-  provider: ProviderId;
+  provider: AgentId;
   /** the model's value when this part of the text names a model */
   model: string | null;
 }
 
 /** The words people use for a provider. Not the vendors: "Google Analytics" is no job for Antigravity. */
-const NAMES: Record<ProviderId, readonly string[]> = {
+const NAMES: Record<AgentId, readonly string[]> = {
   codex: ["codex", "chatgpt", "gpt"],
   antigravity: ["antigravity", "gemini"],
+  claude: ["claude code", "claude"],
 };
 
 const BEFORE = /[\s([{<"'„“‚‘«»,;:@]/;
@@ -39,7 +40,7 @@ const loose = (parts: string[]) => parts.map(escape).join("[\\s\\-_(]*") + "\\)?
 
 interface Pattern {
   re: RegExp;
-  provider: ProviderId;
+  provider: AgentId;
   model: string | null;
   length: number;
 }
@@ -61,14 +62,14 @@ function patterns(catalog: readonly ProviderCatalogEntry[]): Pattern[] {
     }
     // "Gemini Helium" without its level is the first one listed, the vendor's own order.
     for (const m of models) if (/\([^)]*\)\s*$/.test(m.label)) add(words(m.label.replace(/\([^)]*\)\s*$/, "")), m.value);
-    for (const n of NAMES[id]) add([n], null);
+    for (const n of NAMES[id]) add(words(n), null);
   }
   return out.sort((a, b) => b.length - a.length);
 }
 
 /** Short names of a provider's models, good only right after the provider: "Astra", "6.3", "Helium low". */
 function shortNames(entry: ProviderCatalogEntry): Array<{ parts: string[]; model: string }> {
-  const own = new Set(NAMES[entry.id]);
+  const own = new Set(NAMES[entry.id].flatMap(words));
   const out: Array<{ parts: string[]; model: string }> = [];
   for (const m of entry.models) {
     const parts = words(m.label).filter((w) => !own.has(w));
@@ -80,9 +81,12 @@ function shortNames(entry: ProviderCatalogEntry): Array<{ parts: string[]; model
   return out;
 }
 
-/** Providers whose words are in the text at all, before their models are known: only these are looked up. */
-export function providersHinted(text: string): ProviderId[] {
-  return [...(/codex|gpt/i.test(text) ? (["codex"] as const) : []), ...(/antigravity|gemini/i.test(text) ? (["antigravity"] as const) : [])];
+/**
+ * Providers whose words are in the text at all, before their models are known: only these are looked up.
+ * Whoever leads the session is no one to hand work to; the caller leaves it out.
+ */
+export function providersHinted(text: string): AgentId[] {
+  return [...(/codex|gpt/i.test(text) ? (["codex"] as const) : []), ...(/antigravity|gemini/i.test(text) ? (["antigravity"] as const) : []), ...(/claude|opus|sonnet|haiku|fable/i.test(text) ? (["claude"] as const) : [])];
 }
 
 export function findProviderMentions(text: string, catalog: readonly ProviderCatalogEntry[]): ProviderMention[] {
@@ -121,13 +125,13 @@ export function findProviderMentions(text: string, catalog: readonly ProviderCat
 }
 
 export interface ProviderChoice {
-  provider: ProviderId;
+  provider: AgentId;
   model: string | null;
 }
 
 /** Each provider the text names once, with the first model named for it. */
 export function providerChoices(mentions: readonly ProviderMention[]): ProviderChoice[] {
-  const out = new Map<ProviderId, ProviderChoice>();
+  const out = new Map<AgentId, ProviderChoice>();
   for (const m of mentions) {
     const cur = out.get(m.provider);
     if (!cur) out.set(m.provider, { provider: m.provider, model: m.model });
@@ -140,11 +144,11 @@ export function providerChoices(mentions: readonly ProviderMention[]): ProviderC
  * The provider name the caret stands right behind while no model is chosen for it yet, and what was
  * typed since: the moment to offer its models.
  */
-export function modelQueryAt(text: string, caret: number, mentions: readonly ProviderMention[]): { provider: ProviderId; start: number; query: string } | null {
+export function modelQueryAt(text: string, caret: number, mentions: readonly ProviderMention[]): { provider: AgentId; start: number; query: string } | null {
   const named = mentions.filter((m) => m.end <= caret).at(-1);
   if (!named || named.model || providerChoices(mentions).find((c) => c.provider === named.provider)?.model) return null;
   const query = text.slice(named.end, caret);
-  return /^(?: [\p{L}\p{N}.\-]{0,20})?$/u.test(query) ? { provider: named.provider, start: named.end, query: query.trim() } : null;
+  return /^(?: [\p{L}\p{N}.-]{0,20})?$/u.test(query) ? { provider: named.provider, start: named.end, query: query.trim() } : null;
 }
 
 export function matchModels<T extends { value: string; label: string }>(query: string, models: readonly T[], max = 8): T[] {
