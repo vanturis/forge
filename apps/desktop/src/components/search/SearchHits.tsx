@@ -3,7 +3,7 @@ import { Wrench } from "lucide-react";
 import { SEARCH_MARK_END, SEARCH_MARK_START, type SearchHit } from "@forge/protocol";
 import { cn, relativeTime } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
-import { AgentMark, agentText } from "@/lib/agents";
+import { AgentMark, agentText, SessionMark } from "@/lib/agents";
 import { t } from "@/i18n";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 
@@ -47,6 +47,7 @@ export function SearchHitRow({ hit, active, onSelect }: { hit: SearchHit; active
       <span className="min-w-0 flex-1">
         <Snippet text={hit.snippet} className="line-clamp-2 block break-words text-body" />
         <span className="mt-0.5 block truncate text-caption text-subtle">
+          {hit.role !== "assistant" && <SessionMark agent={hit.agent} size={12} className="mr-1 align-[-2px]" />}
           {hit.sessionTitle ?? t.search.untitled} · {hit.projectName} · {relativeTime(hit.ts)}
           {hit.archived ? ` · ${t.search.archived}` : ""}
         </span>

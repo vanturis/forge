@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from "react-dom";
 import { useShallow } from "zustand/react/shallow";
 import { EyeOff, FolderX, GripHorizontal, LayoutGrid } from "lucide-react";
+import { SessionMark } from "@/lib/agents";
 import { useLiveSessions, useProject } from "@/lib/queries";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
 import { paneCapacity, paneRows, SPLIT_BAR_HEIGHT } from "@/lib/split-view";
@@ -291,6 +292,7 @@ function PanePicker({ pane }: { pane: SplitPane }) {
                     key={s.id}
                     iconId={s.projectId}
                     iconName={s.projectName}
+                    mark={<SessionMark agent={s.agent} />}
                     label={s.title ?? t.workspace.split.untitled}
                     hint={`${s.projectName}, ${sessionStatusLabel(s.status, s.live, s.autoContinueAt)}`}
                     onPick={() => setPane(pane.id, s.projectId, s.id)}
@@ -327,10 +329,11 @@ function PickerSection({ title, children }: { title: string; children: ReactNode
   );
 }
 
-function PickerRow({ iconId, iconName, label, hint, onPick }: { iconId: string; iconName: string; label: string; hint: string; onPick: () => void }) {
+function PickerRow({ iconId, iconName, mark, label, hint, onPick }: { iconId: string; iconName: string; mark?: ReactNode; label: string; hint: string; onPick: () => void }) {
   return (
     <button type="button" onClick={onPick} className="flex h-9 min-w-0 items-center gap-2.5 rounded-lg px-2 text-left text-body text-muted transition-colors duration-120 hover:bg-surface-2 hover:text-fg">
       <ProjectIcon id={iconId} name={iconName} size={18} className="rounded-md" />
+      {mark}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       <span className="max-w-[45%] shrink-0 truncate text-caption text-subtle">{hint}</span>
     </button>

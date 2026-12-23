@@ -920,6 +920,18 @@ export const chat: typeof De = {
     noneInProject: "Nothing like that in any session of this project.",
     noneAnywhere: "Nothing like that in any session.",
   },
+  questions: {
+    label: "Your questions in this session",
+    loading: "Loading older questions",
+    noText: "Message without text",
+    noAnswer: "No answer yet",
+    jump: "Go to this question",
+    previous: "Previous question",
+    next: "Next question",
+    palettePrevious: "Chat: Go to the previous question",
+    paletteNext: "Chat: Go to the next question",
+    keywords: "questions prompts messages rail jump previous next history fragen nachrichten leiste springen vorherige nächste verlauf",
+  },
   view: {
     group: "Chat view",
     all: "All",

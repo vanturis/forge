@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { CalendarDays, CheckCircle2, ChevronRight, Database, Download, ExternalLink, FolderOpen, FolderPlus, GitBranch, GitPullRequestArrow, MessageSquare, MessageSquareDashed, Phone, Play, RotateCcw, Server, ShieldQuestion, Sparkles, SquareTerminal } from "lucide-react";
 import type { ResultOf } from "@forge/protocol";
-import { AgentMark, useOtherAgentReady } from "@/lib/agents";
+import { SessionMark, useOtherAgentReady } from "@/lib/agents";
 import { call, keys, useAppUpdate, useClaudeSetup, useDiagnostics, useLiveSessions, usePhoneState, useProjects } from "@/lib/queries";
 import { useModelLabel } from "@/lib/models";
 import { splitProjects } from "@/lib/project-tree";
@@ -166,7 +166,7 @@ function RunningNow() {
   const sessionRow = (s: LiveSession) => (
     <StatusRow
       key={s.id}
-      icon={<Sparkles className="h-4 w-4" />}
+      icon={<SessionMark agent={s.agent} size={16} />}
       tone="accent"
       pulse
       title={s.title ?? t.views.common.untitled}
@@ -412,7 +412,7 @@ function ResumeSection() {
         {items.map((s) => (
           <div key={s.id} className="flex items-center gap-3 px-4 py-2.5 transition-colors duration-120 first:rounded-t-xl last:rounded-b-xl hover:bg-surface-2/60">
             <IconTile size="sm">
-              {s.agent ? <AgentMark agent={s.agent} size={16} /> : <MessageSquare className="h-3.5 w-3.5" />}
+              <SessionMark agent={s.agent} size={16} />
             </IconTile>
             <div className="min-w-0 flex-1">
               <div className="truncate text-body">{s.title ?? t.views.common.untitled}</div>

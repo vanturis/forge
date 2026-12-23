@@ -12,7 +12,6 @@ import { IconTile } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { providerPlan, refreshProviderUsage, useProviderUsage } from "@/components/usage/ProviderUsage";
 import { usageItems } from "@/components/usage/UsageWindows";
-import { ClaudeMark } from "@/components/workspace/ClaudeMark";
 import { contextItems } from "@/lib/context-menu";
 import { call, useClaudeSetup, useClaudeUpdate, useDiagnostics, useGitHubAccount, useSettings, useUsage } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
@@ -130,7 +129,7 @@ function Mark({ owner, large }: { owner: UsageCardOwner; large: boolean }) {
   return (
     <IconTile>
       <span key={owner} className="grid animate-pop-in place-items-center">
-        {owner === "claude" ? <ClaudeMark size={large ? 28 : 24} /> : <ProviderLogo id={owner} className={large ? "h-6 w-6" : "h-5 w-5"} />}
+        <ProviderLogo id={owner} className={large ? "h-6 w-6" : "h-5 w-5"} />
       </span>
     </IconTile>
   );

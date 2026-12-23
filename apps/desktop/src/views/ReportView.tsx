@@ -1,4 +1,4 @@
-import { writerName } from "@/lib/agents";
+import { SessionMark, writerName } from "@/lib/agents";
 import { useEffect, useState, type ReactNode } from "react";
 import { keepPreviousData, useMutation, useQuery, type UseMutationResult } from "@tanstack/react-query";
 import {
@@ -325,7 +325,12 @@ function OpenSection({ items, refetch }: { items: DailyReportOpen[]; refetch: ()
           key={`${x.kind}:${x.sessionId}:${x.requestId ?? ""}`}
           label={`${OPEN_KIND[x.kind].label}: ${x.text}`}
           icon={OPEN_KIND[x.kind].icon}
-          title={x.text}
+          title={
+            <>
+              <SessionMark agent={x.lead} className="mr-1.5 align-[-2px]" />
+              {x.text}
+            </>
+          }
           sub={rp.open.sub(OPEN_KIND[x.kind].label, x.sessionTitle ?? rp.untitled, x.projectName)}
           right={x.kind === "autoContinue" ? rp.open.at(clockTime(x.at)) : clockTime(x.at)}
           onOpen={() => open.session(x.projectId, x.sessionId)}
@@ -349,7 +354,12 @@ function SessionsSection({ items, showProject }: { items: DailyReportSession[]; 
           key={s.id}
           label={rp.sessions.openLabel(s.title ?? rp.untitled)}
           icon={s.agent ? <Bot className={`${ICON} text-muted`} /> : <MessageSquare className={`${ICON} text-muted`} />}
-          title={s.title ?? rp.untitled}
+          title={
+            <>
+              <SessionMark agent={s.lead} className="mr-1.5 align-[-2px]" />
+              {s.title ?? rp.untitled}
+            </>
+          }
           sub={[showProject || s.agent ? s.projectName : "", rp.turns(s.turns), s.errors ? rp.withErrors(s.errors) : ""].filter(Boolean).join(" · ")}
           right={
             <>

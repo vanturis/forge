@@ -427,6 +427,7 @@ export function createHandlers(s: Services): Handlers {
     "sessions.toBackground": ({ sessionId, toolUseId }) => s.sessions.toBackground(sessionId, toolUseId),
     "sessions.fork": ({ sessionId, beforeSeq, rewindFiles }) => s.sessions.fork(sessionId, { beforeSeq, rewindFiles }),
     "sessions.events": ({ sessionId, afterSeq, beforeSeq }) => s.sessions.events(sessionId, afterSeq, beforeSeq),
+    "sessions.questions": ({ sessionId }) => s.sessions.questions(sessionId),
     "attachments.upload": (p) => s.uploads.put(p),
     "sessions.images": ({ sessionId, seq }) => s.sessions.images(sessionId, seq),
     "sessions.toolImages": ({ sessionId, toolUseId, agentToolUseId }) => s.sessions.toolImages(sessionId, toolUseId, agentToolUseId ?? null),

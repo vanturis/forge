@@ -1,5 +1,4 @@
-import { AGENT_NAMES } from "@forge/protocol";
-import { AgentMark } from "@/lib/agents";
+import { SessionMark } from "@/lib/agents";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Archive, ArchiveRestore, History, MessageSquare, Power, Search, Trash2 } from "lucide-react";
@@ -135,11 +134,7 @@ export function SessionsView() {
                 >
                   <td className="max-w-80 px-4 py-2">
                     <button className="block w-full truncate text-left" onClick={() => openProject(s.projectId, s.id)}>
-                      {s.agent && (
-                        <span className="mr-1.5 inline-block align-[-2px]" title={AGENT_NAMES[s.agent]}>
-                          <AgentMark agent={s.agent} size={14} />
-                        </span>
-                      )}
+                      <SessionMark agent={s.agent} className="mr-1.5 align-[-2px]" />
                       {s.title ?? t.views.common.untitled}
                     </button>
                     <div className="truncate font-mono text-2xs text-subtle">{s.claudeSessionId ?? sv.noClaudeId}</div>

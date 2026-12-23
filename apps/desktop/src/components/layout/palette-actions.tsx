@@ -56,6 +56,7 @@ import { SETTING_OPTIONS, SETTING_TOGGLES, togglePatch } from "@/components/sett
 import { idleCloseLabel } from "@/components/settings/idle-close";
 import { handoffSession, longSessionLabel } from "@/components/workspace/handoff";
 import { CHAT_VIEWS, chatView, setChatView } from "@/components/workspace/chat-view";
+import { questionStepper } from "@/components/workspace/QuestionRail";
 import { formatTokens } from "@/lib/utils";
 import { SECTIONS as DEV_TOOLS_SECTION_DEFS } from "@/components/devtools/DevToolsTab";
 import { runGitSync } from "@/components/git/Sync";
@@ -307,6 +308,17 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
           ui.setWorkspaceTab("chat");
           setChatView(s.id, v.id);
         }, { keywords: t.chat.view.keywords });
+      }
+      const step = questionStepper(s.id);
+      if (step) {
+        act("chat-question-previous", t.chat.questions.palettePrevious, icon(ArrowUp), () => {
+          ui.setWorkspaceTab("chat");
+          step(-1);
+        }, { keywords: t.chat.questions.keywords });
+        act("chat-question-next", t.chat.questions.paletteNext, icon(ArrowDown), () => {
+          ui.setWorkspaceTab("chat");
+          step(1);
+        }, { keywords: t.chat.questions.keywords });
       }
     }
     act("ui-compare-latest", t.layout.actions.uiCompareLatest, icon(GitCompareArrows), () => ctx.openDialog({ kind: "ui-compare", sessionId: session?.id ?? null, projectId: project.id }), {

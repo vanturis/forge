@@ -925,6 +925,18 @@ export const chat = {
     noneInProject: "In keiner Session dieses Projekts steht das.",
     noneAnywhere: "In keiner Session steht das.",
   },
+  questions: {
+    label: "Deine Fragen in dieser Session",
+    loading: "Ältere Fragen werden geladen",
+    noText: "Nachricht ohne Text",
+    noAnswer: "Noch keine Antwort",
+    jump: "Zu dieser Frage springen",
+    previous: "Vorherige Frage",
+    next: "Nächste Frage",
+    palettePrevious: "Chat: Zur vorherigen Frage",
+    paletteNext: "Chat: Zur nächsten Frage",
+    keywords: "fragen prompts nachrichten leiste springen vorherige nächste verlauf questions jump previous next rail messages history",
+  },
   view: {
     group: "Ansicht des Chats",
     all: "Alles",

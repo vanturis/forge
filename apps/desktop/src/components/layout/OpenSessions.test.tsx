@@ -240,6 +240,13 @@ describe("OpenSessions tree", () => {
     expect(useUi.getState().activeProjectId).toBe("wt");
   });
 
+  it("shows who leads a session, Claude Code included", async () => {
+    live = [tab(session("a1", "app", "2026-10-11T10:01:00Z")), tab(session("a2", "app", "2026-10-11T10:02:00Z", { agent: "codex" }))];
+    setup();
+    const tabs = await screen.findAllByRole("tab");
+    expect(tabs.map((t) => t.querySelector("[data-lead]")?.getAttribute("data-lead"))).toEqual(["claude", "codex"]);
+  });
+
   it("lists the sessions under their project", async () => {
     live = [tab(session("w1", "web", "2026-10-11T10:02:00Z")), tab(session("a1", "app", "2026-10-11T10:01:00Z"))];
     setup();

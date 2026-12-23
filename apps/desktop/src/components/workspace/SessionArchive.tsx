@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Archive, ArchiveRestore, Eye, Trash2 } from "lucide-react";
 import type { Session } from "@forge/protocol";
+import { SessionMark } from "@/lib/agents";
 import { contextItems } from "@/lib/context-menu";
 import { useArchivedSessions, useProjects } from "@/lib/queries";
 import { relativeTime } from "@/lib/utils";
@@ -77,7 +78,10 @@ function ArchiveList({ projectId, enabled, onLeave }: { projectId: string | null
               ])}
             >
               <button className="min-w-0 flex-1 rounded-md py-0.5 text-left" onClick={() => open(s)} title={m.openOf(title)}>
-                <span className="block truncate text-body">{title}</span>
+                <span className="flex min-w-0 items-center gap-1.5 text-body">
+                  <SessionMark agent={s.agent} />
+                  <span className="truncate">{title}</span>
+                </span>
                 <span className="block truncate text-caption text-subtle">{projectId ? relativeTime(s.updatedAt) : `${s.projectName} · ${relativeTime(s.updatedAt)}`}</span>
               </button>
               <Tooltip content={m.open}>
@@ -115,7 +119,8 @@ function ArchiveSkeleton() {
         {[56, 40, 64, 48].map((w) => (
           <div key={w} className="flex items-center gap-1 bg-surface py-1.5 pl-3 pr-2">
             <div className="min-w-0 flex-1 py-0.5">
-              <div className="flex h-5 items-center">
+              <div className="flex h-5 items-center gap-1.5">
+                <Skeleton className="h-3.5 w-3.5 shrink-0 rounded-sm" />
                 <Skeleton className="h-3 rounded-sm" style={{ width: `${w}%` }} />
               </div>
               <div className="flex h-4 items-center">

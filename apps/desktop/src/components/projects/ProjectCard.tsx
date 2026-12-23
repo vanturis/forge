@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Bot, CalendarDays, Code2, Copy, FileStack, FolderInput, FolderMinus, FolderSearch, Folders, GitBranch, GitCompareArrows, History, Link, MessageSquarePlus, MoreHorizontal, Settings2, Shield, ShieldAlert, ShieldCheck, ShieldHalf, Star, Tag, Trash2 } from "lucide-react";
 import type { ProjectWithStatus } from "@forge/protocol";
+import { SessionMark } from "@/lib/agents";
 import { call, keys } from "@/lib/queries";
 import { contextItems, copyText } from "@/lib/context-menu";
 import { revealPath } from "@/components/workspace/file-links";
@@ -251,6 +252,7 @@ function AgentList({ agents }: { agents: ProjectWithStatus[] }) {
                   aria-label={waiting ? t.projects.card.waitingApproval : working ? t.projects.card.agentWorking : t.projects.card.ready}
                 />
                 <span className="shrink-0 font-mono text-fg">{agentLabel(a)}</span>
+                {a.lastSession && <SessionMark agent={a.lastSession.agent} size={12} />}
                 <span className="min-w-0 flex-1 truncate text-muted">{a.lastSession?.title ?? t.projects.card.noSessionYet}</span>
                 {(a.git?.changedCount ?? 0) > 0 && <span className="shrink-0 tabular-nums text-warning">{a.git!.changedCount}</span>}
                 {a.lastSession && <span className="shrink-0 text-subtle">{relativeTime(a.lastSession.updatedAt)}</span>}

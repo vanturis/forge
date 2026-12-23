@@ -163,6 +163,7 @@ export class DailyReportService {
       firstAt: a.firstAt,
       lastAt: a.lastAt,
       agent: !!a.projectParentId,
+      lead: a.session.agent,
       lastError: a.session.lastError,
     }));
     sessions.sort((x, y) => y.lastAt.localeCompare(x.lastAt));
@@ -358,7 +359,7 @@ export class DailyReportService {
             : kind === "plan"
               ? firstLine(typeof body.input.plan === "string" ? body.input.plan : "") || t.open.plan
               : `${body.toolName}${requestSubject(body) ? `: ${firstLine(requestSubject(body))}` : ""}`;
-        out.push({ kind, sessionId: s.id, projectId: s.projectId, projectName: s.projectName, sessionTitle: s.title, text, at: ts, requestId: body.requestId });
+        out.push({ kind, sessionId: s.id, projectId: s.projectId, projectName: s.projectName, sessionTitle: s.title, lead: s.agent, text, at: ts, requestId: body.requestId });
       }
     }
     for (const a of activity) {
@@ -369,6 +370,7 @@ export class DailyReportService {
         projectId: a.session.projectId,
         projectName: a.projectName,
         sessionTitle: a.session.title,
+        lead: a.session.agent,
         text: firstLine(a.session.lastError ?? "") || t.open.error,
         at: a.session.updatedAt,
         requestId: null,
@@ -383,6 +385,7 @@ export class DailyReportService {
         projectId: s.projectId,
         projectName: nameOf(s.projectId),
         sessionTitle: s.title,
+        lead: s.agent,
         text: plan.resetsAt ? t.autoContinueAtReset : t.autoContinueWaiting,
         at: plan.dueAt,
         requestId: null,

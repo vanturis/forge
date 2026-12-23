@@ -1,6 +1,6 @@
 import { MessageSquare } from "lucide-react";
 import { ELICITATION_TOOL, type ResultOf } from "@forge/protocol";
-import { AgentContext } from "@/lib/agents";
+import { AgentContext, SessionMark } from "@/lib/agents";
 import { usePendingRequests } from "@/lib/queries";
 import { contextItems } from "@/lib/context-menu";
 import { clockTime } from "@/lib/utils";
@@ -45,7 +45,10 @@ function PendingCard({ pending: p }: { pending: Pending }) {
       <header className="mb-2.5 flex min-w-0 items-center gap-2.5">
         <ProjectIcon id={p.projectId} name={p.projectName} size={24} className="rounded-md" />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-body font-semibold">{p.title ?? t.views.common.untitled}</div>
+          <div className="flex min-w-0 items-center gap-1.5 text-body font-semibold">
+            <SessionMark agent={p.agent} />
+            <span className="truncate">{p.title ?? t.views.common.untitled}</span>
+          </div>
           <div className="truncate text-caption text-subtle">
             {p.projectName} · {t.views.home.since(clockTime(p.ts))}
           </div>

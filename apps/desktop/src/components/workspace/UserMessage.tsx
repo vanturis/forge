@@ -81,7 +81,8 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
   if (item.agents) return <AgentReturnMessage item={item} agents={item.agents} />;
   return (
     <div
-      className={cn("group -mx-3 rounded-md px-3 py-2.5", item.remote ? "border border-accent/30 bg-accent-soft" : "bg-surface-2")}
+      data-message-box
+      className={cn("group -mx-3 rounded-md px-3 py-2.5 transition-shadow duration-500", item.remote ? "border border-accent/30 bg-accent-soft" : "bg-surface-2")}
       onContextMenu={contextItems(() =>
         editing
           ? []

@@ -11,7 +11,6 @@ import { Select } from "@/components/ui/select";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { providerPlan, UsageLines, useProviderUsage } from "@/components/usage/ProviderUsage";
-import { ClaudeMark } from "@/components/workspace/ClaudeMark";
 import { AgentMark, defaultAgent, leadingAgents } from "@/lib/agents";
 import { openExternal } from "@/lib/native";
 import { call, keys, useDiagnostics, useProviders, useRuntimeInfo, useUsage } from "@/lib/queries";
@@ -146,7 +145,7 @@ function ClaudeCard({ s, save, lead }: PageProps & { lead: boolean }) {
     <AgentCard
       mark={
         <IconTile>
-          <ClaudeMark size={24} />
+          <AgentMark agent="claude" size={24} />
         </IconTile>
       }
       name="Claude Code"

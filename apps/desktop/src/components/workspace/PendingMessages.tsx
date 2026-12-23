@@ -7,7 +7,7 @@ import { t } from "@/i18n";
 /** Messages on their way to Claude: they look like sent ones, a little dimmer, until the real one arrives. */
 export function PendingMessages({ items }: { items: PendingMessage[] }) {
   return (
-    <div className="flex w-full flex-col gap-3 px-6 pt-8">
+    <div className="flex w-full flex-col gap-3 pl-6 pr-9 pt-8">
       {items.map((m) => (
         <div key={m.id} className="-mx-3 animate-slide-up-in rounded-md bg-surface-2 px-3 py-2.5 opacity-70" aria-busy>
           <ChatRow className="text-ui leading-[1.65]" marker={<UserAvatar />}>

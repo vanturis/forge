@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Archive, ChevronDown, ChevronRight, FolderOpen, Hourglass, KeyRound, ListTodo, MessageSquarePlus, MoreHorizontal, NotebookText, Pin, PinOff, Plus, Power, ShieldAlert, SquareArrowOutDownLeft, SquareArrowOutUpRight, Terminal, Trash2 } from "lucide-react";
+import { Archive, ChevronDown, ChevronRight, FolderOpen, Hourglass, KeyRound, ListTodo, MessageSquarePlus, MoreHorizontal, NotebookText, Pin, PinOff, Plus, Power, ShieldAlert, SquareArrowOutDownLeft, SquareArrowOutUpRight, Trash2 } from "lucide-react";
 import { isTmpChat, type ExternalSession, type Project, type Session } from "@forge/protocol";
 import { TempChatBadge } from "./TempChat";
 import { openChatWindow, reattachChatWindow } from "@/lib/chat-windows";
@@ -14,7 +14,7 @@ import { EXTERNAL_PREFIX, type SplitPane } from "@/stores/ui";
 import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, type MenuItem } from "@/components/ui/dropdown";
-import { Bar, BAR_CHIP, BarNote } from "@/components/ui/bar";
+import { Bar, BarNote } from "@/components/ui/bar";
 import { InBarSlot, useHasBarSlots } from "./bar-slots";
 import { Tooltip } from "@/components/ui/misc";
 import { ProjectIcon } from "@/components/projects/ProjectIcon";
@@ -24,8 +24,12 @@ import { SummaryButton, SummaryDialog } from "./SummaryButton";
 import { CHAT_VIEWS, chatView, ChatViewToggle, setChatView } from "./chat-view";
 import { DeleteSessionDialog } from "./DeleteSessionDialog";
 import { useSplitLayout } from "./chat-slot";
-import { AgentMark } from "@/lib/agents";
+import { SessionMark } from "@/lib/agents";
 import { t } from "@/i18n";
+
+/** The session in the bar: lower than the controls around it and without a box, a step in the path behind the project (owner's wish). */
+const SESSION_CHIP =
+  "flex h-7 min-w-14 max-w-52 shrink items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 text-small font-medium transition-colors duration-120 hover:bg-surface-3 data-[state=open]:bg-surface-3";
 
 /**
  * The session of a chat in the bar above it: picker and state next to the project, the actions on the
@@ -63,6 +67,8 @@ export function SessionBar({
   // Same query as the chat's session list; the archive of the project comes along with it.
   const archivedCount = useSessions(detached ? null : project.id).data?.archived?.length ?? 0;
   const title = session?.title ?? (external ? external.summary : m.newSession);
+  // A new session has no mark yet: who will lead it is still being picked in the input bar.
+  const shownLead = session ?? external;
   // Captured when the dialog opens: the shown session may change behind it (Strg+Tab, a notification).
   const [deleting, setDeleting] = useState<Session | null>(null);
   const [summary, setSummary] = useState(false);
@@ -116,6 +122,7 @@ export function SessionBar({
           <ProjectIcon id={project.parentId ?? project.id} name={project.name} size={22} className="shrink-0 rounded-md" />
           <span className="min-w-0 max-w-40 truncate text-muted">{project.name}</span>
           <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0 text-subtle" />
+          {shownLead && <SessionMark agent={shownLead.agent} />}
           <span className="min-w-0 shrink-[4] truncate font-medium">{title}</span>
         </div>
       ) : (
@@ -124,12 +131,13 @@ export function SessionBar({
           header={sessions.length || externals.length ? m.sessionsHeader : m.noSessions}
           trigger={
             <button
-              className={cn(BAR_CHIP, "min-w-16 max-w-60 shrink pr-2")}
+              className={SESSION_CHIP}
               aria-label={m.pickSession}
               title={title}
             >
+              {shownLead && <SessionMark agent={shownLead.agent} size={13} />}
               <span className="truncate">{title}</span>
-              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted" />
+              <ChevronDown className="h-3 w-3 shrink-0 text-subtle" />
             </button>
           }
           items={[
@@ -138,14 +146,19 @@ export function SessionBar({
               label: s.title ?? m.untitled,
               hint: taken(s.id) ? m.openBeside : relativeTime(s.updatedAt),
               disabled: taken(s.id),
-              icon: <span className={cn("h-1.5 w-1.5 rounded-full", s.live ? "bg-accent" : "bg-subtle")} />,
+              icon: (
+                <>
+                  <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", s.live ? "bg-accent" : "bg-subtle")} />
+                  <SessionMark agent={s.agent} />
+                </>
+              ),
               onSelect: () => onSelect(s.id),
             })),
             ...externals.slice(0, 15).map((e) => ({
               label: e.summary,
               hint: taken(EXTERNAL_PREFIX + e.claudeSessionId) ? m.openBeside : m.terminal,
               disabled: taken(EXTERNAL_PREFIX + e.claudeSessionId),
-              icon: e.agent ? <AgentMark agent={e.agent} size={14} /> : <Terminal className="h-3.5 w-3.5 text-muted" />,
+              icon: <SessionMark agent={e.agent} />,
               onSelect: () => onSelect(EXTERNAL_PREFIX + e.claudeSessionId),
             })),
             // The archive stays folded: one entry with the count, the list opens in its own dialog.
@@ -202,7 +215,20 @@ export function SessionBar({
     </div>
   );
 
-  // On the right: what can be done with the session, and the way to a new one.
+  // Before the permission profile: what can be done with the session (owner's wish: not between the profile and "Neu").
+  const menu = session && (
+    <DropdownMenu
+      header={title}
+      trigger={
+        <Button size="icon" variant="ghost" className="shrink-0" aria-label={m.more} title={m.more}>
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      }
+      items={moreItems}
+    />
+  );
+
+  // On the right: the view of the chat, and the way to a new session.
   const actions = (
     <div className="flex shrink-0 animate-fade-in items-center gap-1">
       {isTmpChat(project) && <TempChatBadge compact={compact} />}
@@ -229,17 +255,6 @@ export function SessionBar({
         </>
       ) : (
         <>
-          {session && (
-            <DropdownMenu
-              header={title}
-              trigger={
-                <Button size="icon" variant="ghost" aria-label={m.more} title={m.more}>
-                  <MoreHorizontal className="h-4 w-4" />
-                </Button>
-              }
-              items={moreItems}
-            />
-          )}
           <Button size={compact ? "icon" : "md"} variant="primary" className={cn("ml-1 h-9", compact ? "w-9" : "gap-1.5 px-2.5 @3xl:px-3.5")} aria-label={m.newSession} onClick={() => onSelect(null)} title={pane ? m.newInPane : m.newSessionTitle}>
             <Plus className="h-4 w-4" />
             {/* Its word goes first when the bar gets narrow; the button itself always stays. */}
@@ -257,6 +272,7 @@ export function SessionBar({
     return (
       <>
         <InBarSlot name="lead">{lead}</InBarSlot>
+        <InBarSlot name="menu">{menu}</InBarSlot>
         <InBarSlot name="actions">{actions}</InBarSlot>
       </>
     );

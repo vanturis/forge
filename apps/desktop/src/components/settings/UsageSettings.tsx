@@ -5,7 +5,7 @@ import { refreshUsage, useUsage } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
 import { UsageWindows, UsageWindowsSkeleton, usageItems, usageUnavailableText } from "@/components/usage/UsageWindows";
 import { Badge } from "@/components/ui/misc";
-import { ClaudeMark } from "@/components/workspace/ClaudeMark";
+import { AgentMark } from "@/lib/agents";
 import { planLabel } from "@/lib/utils";
 import { contextItems } from "@/lib/context-menu";
 import { t } from "@/i18n";
@@ -26,7 +26,7 @@ export function UsageSettings() {
     <Group
       title={
         <span className="flex items-center gap-2">
-          <ClaudeMark size={16} /> Claude Code {plan && <Badge>{plan}</Badge>}
+          <AgentMark agent="claude" size={16} /> Claude Code {plan && <Badge>{plan}</Badge>}
         </span>
       }
       description={t.settings.usage.description}

@@ -101,7 +101,7 @@ export type Project = z.infer<typeof Project>;
 export const ProjectWithStatus = Project.extend({
   git: GitSummary.nullable(),
   lastSession: z
-    .object({ id: z.string(), title: z.string().nullable(), updatedAt: z.string(), status: z.string() })
+    .object({ id: z.string(), /** who leads it; missing: Claude Code */ agent: AgentId.optional(), title: z.string().nullable(), updatedAt: z.string(), status: z.string() })
     .nullable(),
 });
 export type ProjectWithStatus = z.infer<typeof ProjectWithStatus>;
@@ -1450,6 +1450,10 @@ export const SearchHit = z.object({
 });
 export type SearchHit = z.infer<typeof SearchHit>;
 
+/** A prompt of the user in a session, with excerpts of it and of the end of its answer. */
+export const SessionQuestion = z.object({ seq: z.number().int(), text: z.string(), answer: z.string().nullable() });
+export type SessionQuestion = z.infer<typeof SessionQuestion>;
+
 /** Narrows a full-text search; without fields it covers every session, best matches first. */
 export const SearchFilter = z.object({
   /** only this session */
@@ -2006,6 +2010,8 @@ export const DailyReportSession = z.object({
   lastAt: z.string(),
   /** runs in an agent's worktree */
   agent: z.boolean(),
+  /** who leads it; missing: Claude Code */
+  lead: AgentId.optional(),
   lastError: z.string().nullable(),
 });
 export type DailyReportSession = z.infer<typeof DailyReportSession>;
@@ -2064,6 +2070,8 @@ export const DailyReportOpen = z.object({
   projectId: z.string(),
   projectName: z.string(),
   sessionTitle: z.string().nullable(),
+  /** who leads the session; missing: Claude Code */
+  lead: AgentId.optional(),
   /** the questions, the plan's first line, the tool and its command, the error */
   text: z.string(),
   /** since when; for autoContinue the planned time */

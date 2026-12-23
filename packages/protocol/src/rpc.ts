@@ -73,6 +73,7 @@ import {
   ProfileId,
   PendingRequest,
   PlanUsage,
+  SessionQuestion,
   SessionUsage,
   Project,
   ProjectGroup,
@@ -500,6 +501,8 @@ export const methods = {
     params: sessionRef.extend({ afterSeq: z.number().int().optional(), beforeSeq: z.number().int().optional() }),
     result: z.array(SessionEvent),
   },
+  /** everything the user asked in the session, however long it is, oldest first */
+  "sessions.questions": { params: sessionRef, result: z.array(SessionQuestion) },
   /**
    * A file pasted into the composer, uploaded in chunks so no protocol line gets large. The last chunk
    * returns the path of the stored file; from then on it is attached like a file from disk.

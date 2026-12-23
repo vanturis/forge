@@ -2,8 +2,8 @@ import { createContext, useContext } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AGENT_NAMES, PROVIDER_IDS, type AgentId, type ModelInfo, type ProviderId, type ProviderModel, type Session, type Settings } from "@forge/protocol";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
-import { ClaudeMark } from "@/components/workspace/ClaudeMark";
 import { call, keys, useProviders } from "@/lib/queries";
+import { cn } from "@/lib/utils";
 
 export const agentOf = (s: Pick<Session, "agent"> | null | undefined): AgentId => s?.agent ?? "claude";
 
@@ -19,11 +19,19 @@ export function useAgentText(): (text: string) => string {
 }
 
 export function AgentMark({ agent, size = 18 }: { agent: AgentId; size?: number }) {
-  return agent === "claude" ? (
-    <ClaudeMark size={size} />
-  ) : (
+  return (
     <span className="grid shrink-0 place-items-center" style={{ width: size, height: size }}>
       <ProviderLogo id={agent} className="h-full w-full" />
+    </span>
+  );
+}
+
+/** The mark of who leads a session, for the front of its title: in every list, for Claude Code too. Its name is only a tooltip, so the title stays the label. */
+export function SessionMark({ agent, size = 14, className }: { agent: AgentId | undefined; size?: number; className?: string }) {
+  const lead = agentOf({ agent });
+  return (
+    <span aria-hidden data-lead={lead} title={AGENT_NAMES[lead]} className={cn("inline-flex shrink-0", className)}>
+      <AgentMark agent={lead} size={size} />
     </span>
   );
 }

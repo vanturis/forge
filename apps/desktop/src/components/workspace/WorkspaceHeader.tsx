@@ -367,6 +367,7 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
             <span className="hidden @6xl:inline">{m.finishAgent}</span>
           </Button>
         )}
+        <BarSlot name="menu" />
         {!temp && (
           <DropdownMenu
             header={m.profileHeader}

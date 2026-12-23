@@ -40,6 +40,8 @@ export const keys = {
   diagnostics: ["diagnostics"] as const,
   runtimeInfo: ["runtimeInfo"] as const,
   usage: ["usage"] as const,
+  /** `edited`: the last edited prompt, after which older questions may be gone */
+  sessionQuestions: (id: string, edited: number) => ["sessionQuestions", id, edited] as const,
   sessionUsage: (id: string) => ["sessionUsage", id] as const,
   rateLimit: ["rateLimit"] as const,
   githubAccount: ["githubAccount"] as const,

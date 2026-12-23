@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Blocks, Bot, FolderOpen, GitBranch, GitMerge, Globe, Plus, RotateCcw, Square, Trash2, Users } from "lucide-react";
 import type { DevServerState, Project, ProjectWithStatus, SessionStatus } from "@forge/protocol";
+import { SessionMark } from "@/lib/agents";
 import { call, keys, useProjects } from "@/lib/queries";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
 import { chatWindowsOfProject, closeChatWindows } from "@/lib/chat-windows";
@@ -165,6 +166,7 @@ export function AgentsTab({ project }: { project: ProjectWithStatus }) {
                     {w.lastSession ? (
                       <>
                         <SessionStatusBadge status={w.lastSession.status as SessionStatus} />
+                        <SessionMark agent={w.lastSession.agent} />
                         <span className="min-w-0 flex-1 truncate text-muted">{w.lastSession.title ?? t.workspace.agents.untitled}</span>
                         <span className="shrink-0 text-subtle">{relativeTime(w.lastSession.updatedAt)}</span>
                       </>

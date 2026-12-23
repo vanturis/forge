@@ -106,7 +106,7 @@ export class ProjectManager {
     return {
       ...p,
       git,
-      lastSession: s ? { id: s.id, title: s.title, updatedAt: s.updatedAt, status: s.status } : null,
+      lastSession: s ? { id: s.id, agent: s.agent, title: s.title, updatedAt: s.updatedAt, status: s.status } : null,
     };
   }
 

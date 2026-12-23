@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, BookOpen, Blocks, CheckCheck, FileText, Folder, FolderInput, FolderMinus, FolderPlus, Folders, GitBranch, GitCommitHorizontal, History, ListPlus, PackageSearch, Pencil, PenLine, Server, Sparkles } from "lucide-react";
+import { BookOpen, Blocks, CheckCheck, FileText, Folder, FolderInput, FolderMinus, FolderPlus, Folders, GitBranch, GitCommitHorizontal, ListPlus, PackageSearch, Pencil, PenLine, Server, Sparkles } from "lucide-react";
 import { AGENT_NAMES, type AgentId, type ProjectWithStatus } from "@forge/protocol";
 import { AGENT_KEYWORDS, extensionKeys } from "@/components/extensions/sections";
-import { leadingAgents } from "@/lib/agents";
+import { leadingAgents, SessionMark } from "@/lib/agents";
 import { call, keys, useArchivedSessions, useKnowledgeStale, useProjects, useSettings } from "@/lib/queries";
 import { relativeTime } from "@/lib/utils";
 import { knowledgeFixRequest, useUi } from "@/stores/ui";
@@ -156,7 +156,7 @@ export function usePaletteSources(query: string, project: ProjectWithStatus | nu
         label: s.title ?? t.layout.sources.untitled,
         keywords: s.projectName,
         hint: `${s.projectName} · ${relativeTime(s.updatedAt)}`,
-        icon: <History className="h-4 w-4" />,
+        icon: <SessionMark agent={s.agent} size={16} />,
         run: () => ui.openProject(s.projectId, s.id),
       });
     }
@@ -167,7 +167,7 @@ export function usePaletteSources(query: string, project: ProjectWithStatus | nu
         label: s.title ?? t.layout.sources.untitled,
         keywords: `${s.projectName} archiv archiviert archive archived`,
         hint: `${t.layout.sources.archived} · ${s.projectName} · ${relativeTime(s.updatedAt)}`,
-        icon: <Archive className="h-4 w-4" />,
+        icon: <SessionMark agent={s.agent} size={16} />,
         run: () => ui.openProject(s.projectId, s.id),
       });
     }

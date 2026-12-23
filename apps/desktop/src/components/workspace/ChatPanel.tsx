@@ -20,6 +20,7 @@ import { addContextItems } from "@/lib/context-menu";
 import { PendingMessages } from "./PendingMessages";
 import { ChatFindBar, type FindRequest } from "./ChatFindBar";
 import { CHAT_VIEWS, chatView, filterChatItems, setChatView, useChatView } from "./chat-view";
+import { questionMenuItems, QuestionRail } from "./QuestionRail";
 import { InChatWindowPane } from "./InChatWindowPane";
 import { LatestFileView } from "./LatestFileView";
 import { appendStreaming, IncrementalItems, itemIndexForSeq, lastUserPrompt, reuseStableItems, rowSpacing, startsAnswer, type ChatItem, type RowSpacing } from "./chat-items";
@@ -39,6 +40,10 @@ import { LeadMarker } from "./ChatRow";
 import { AgentContext, agentOf, AgentMark, defaultAgent } from "@/lib/agents";
 import { t } from "@/i18n";
 import { PROFILE_INFO } from "@/components/projects/ProfileBadge";
+
+/** Around the row jumped to. The user's messages are wider than their row: there the ring belongs to the box itself. */
+const HIGHLIGHT =
+  "[&_[data-message-box]]:ring-2 [&_[data-message-box]]:ring-accent/60 [&:not(:has([data-message-box]))]:ring-2 [&:not(:has([data-message-box]))]:ring-accent/60 [&:not(:has([data-message-box]))]:ring-offset-4 [&:not(:has([data-message-box]))]:ring-offset-bg";
 
 /** The mark of whoever leads, in the gutter of the first entry of each answer, like the avatar of a chat. */
 const LEADS = Object.fromEntries(AGENT_IDS.map((id) => [id, <AgentMark key={id} agent={id} size={20} />]));
@@ -129,6 +134,7 @@ export function ChatPanel({ project, detached = false, pane }: { project: Projec
           ...(sessionId && current
             ? CHAT_VIEWS.filter((v) => v.id !== current).map((v) => ({ label: viewMenu[v.id], icon: <v.Icon className="h-3.5 w-3.5" />, onSelect: () => setChatView(sessionId, v.id) }))
             : []),
+          ...(sessionId ? questionMenuItems(sessionId) : []),
         ]);
       }}
     >
@@ -275,6 +281,21 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
     initialMeasurementsCache: saved?.measurements,
     initialOffset: saved && !saved.pinned ? saved.offset : undefined,
   });
+  /** The questions on screen for the rail, by seq: the one the topmost row belongs to, to the last one visible. */
+  const visibleQuestions = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return null;
+    const rows = virtualizer.getVirtualItems().filter((v) => v.end > el.scrollTop && v.start < el.scrollTop + el.clientHeight);
+    const asked = (from: number | undefined) => {
+      for (let i = from ?? -1; i >= 0; i--) {
+        const it = items[i];
+        if (it?.kind === "user" && !it.auto) return it.seq;
+      }
+      return null;
+    };
+    const to = asked(rows.at(-1)?.index);
+    return to === null ? null : { from: asked(rows[0]?.index) ?? to, to };
+  }, [items, virtualizer]);
   // Leaving the thread: keep position and row heights for the next visit. The position comes from
   // onScroll: React has already detached scrollRef when this cleanup runs on unmount.
   const offset = useRef(saved && !saved.pinned ? saved.offset : 0);
@@ -307,6 +328,8 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
   // The row of the last hit stays marked for the search in the chat (stronger marks inside it).
   const [focused, setFocused] = useState<string | null>(null);
   const oldestSeq = events[0]?.seq;
+  /** The jump asked for last: one that had to load older pages must not take the chat back from a later one. */
+  const wanted = useRef(focus);
   useEffect(() => {
     if (!focus || focus.sessionId !== sessionId || !buffer?.loaded) return;
     // A hit may be a row the view hides: back to the whole chat, then this runs again with all rows.
@@ -315,10 +338,12 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
       return;
     }
     useUi.getState().setFocusEvent(null);
+    wanted.current = focus;
     follow.unpin();
     if (oldestSeq !== undefined && focus.seq < oldestSeq) {
       // The hit is older than the loaded pages: page back to it, then focus it again.
       void loadUntil(focus.seq).then((found) => {
+        if (wanted.current !== focus) return;
         if (found) useUi.getState().setFocusEvent(focus);
         else if (found === false) toastNotFound();
       });
@@ -465,14 +490,14 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
                   key={v.key}
                   data-index={v.index}
                   ref={virtualizer.measureElement}
-                  className={cn("group/row absolute left-0 right-0 px-6", ROW_SPACING[turnStart && v.index > 0 ? "turn" : rowSpacing(items[v.index - 1], item)])}
+                  className={cn("group/row absolute left-0 right-0 pl-6 pr-9", ROW_SPACING[turnStart && v.index > 0 ? "turn" : rowSpacing(items[v.index - 1], item)])}
                   style={{ transform: `translateY(${v.start}px)` }}
                 >
                   <div
                     data-find-current={focused === item.key || undefined}
                     className={cn(
                       "relative rounded-md transition-shadow duration-500",
-                      highlight === item.key && "ring-2 ring-accent/60 ring-offset-4 ring-offset-bg",
+                      highlight === item.key && HIGHLIGHT,
                       arrivals.isNew(String(v.key)) && "animate-slide-up-in",
                     )}
                   >
@@ -502,6 +527,8 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
           {!!session?.background.length && <BackgroundIndicator tasks={session.background} sessionId={sessionId} />}
         </div>
       </div>
+      {/* In the prompts view the questions are the rows themselves. */}
+      {view === "all" && <QuestionRail sessionId={sessionId} items={eventItems} hasOlder={hasOlder} oldestSeq={oldestSeq} scrollRef={scrollRef} visible={visibleQuestions} onEnd={jumpToEnd} />}
       {jump && <JumpToEnd kind={jump} onClick={jumpToEnd} />}
       </div>
       {/* Outside the scroll area: the line stays right above the composer, however short the chat is. */}

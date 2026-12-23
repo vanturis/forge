@@ -27,6 +27,7 @@ import { SAMPLE_MAX_AGE_MS } from "../claude/usage-forecast.js";
 import { sessionUsage } from "../claude/session-usage.js";
 import { ContextRecovery } from "./context-recovery.js";
 import { findTask, TASK_EVENT_TYPES, taskNote, type TaskQuery } from "./task-message.js";
+import { QUESTION_EVENT_TYPES, sessionQuestions } from "./session-questions.js";
 import { subagentEvents } from "./subagent-history.js";
 import { transcriptImagesOf } from "./transcript-images.js";
 import { claudeHome } from "../config/claude-config.js";
@@ -543,6 +544,11 @@ export class SessionService {
   events(id: string, afterSeq?: number, beforeSeq?: number) {
     this.get(id);
     return this.db.listEvents(id, afterSeq, { beforeSeq, limit: HISTORY_PAGE_LIMIT });
+  }
+
+  questions(id: string) {
+    this.get(id);
+    return sessionQuestions(this.db.listEventsOfTypes(id, QUESTION_EVENT_TYPES));
   }
 
   /** Current context usage of a running session; without a process the last value measured. */

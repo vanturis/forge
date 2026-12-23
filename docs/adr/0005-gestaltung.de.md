@@ -13,8 +13,8 @@ Datum: 2026-10-10 · Status: angenommen (auf Wunsch des Nutzers)
   `src/assets/logo-mark.svg` ist die Bildmarke, `src/assets/logo.svg` das App-Icon (Marke auf dunkler Kachel
   mit orangem Leuchtrand). App-Icons erzeugt `pnpm tauri icon src/assets/logo.svg` (im Ordner `apps/desktop`).
   Die Wortmarke `src/assets/forge-logo.png` setzt die Marke vor den Schriftzug.
-- **Claude-Marke:** Assistenten-Nachrichten zeigen eine nachgezeichnete Claude-Strahlenmarke in Terrakotta
-  (`ClaudeMark.tsx`, Token `--color-claude`). Hinweis: Die Marke gehört Anthropic. Für den internen Gebrauch
+- **Claude-Marke:** Das Original-Logo von Claude (`src/assets/providers/claude.svg`, gezeichnet von `ProviderLogo.tsx`)
+  kennzeichnet Antworten und Sessions; bis Dezember 2026 war es eine nachgezeichnete Strahlenmarke. Hinweis: Die Marke gehört Anthropic. Für den internen Gebrauch
   unproblematisch; vor einer öffentlichen Verteilung die Anthropic-Markenrichtlinien prüfen. Das
   ursprüngliche Master-Prompt wollte fremde Marken vermeiden, der Nutzer hat sich ausdrücklich dafür entschieden.
 - **Akzentfarbe** leicht von Violett zu Indigo verschoben (`#6e6bf7`), passend zum Logo.

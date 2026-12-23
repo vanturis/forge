@@ -13,8 +13,8 @@ Date: 2026-10-10 · Status: accepted (at the user's request)
   `src/assets/logo-mark.svg` is the mark, `src/assets/logo.svg` the app icon (mark on a dark tile with an
   orange glowing rim). App icons are generated with `pnpm tauri icon src/assets/logo.svg` (in `apps/desktop`).
   The wordmark `src/assets/forge-logo.png` puts the mark in front of the lettering.
-- **Claude mark:** assistant messages show a traced Claude starburst mark in terracotta
-  (`ClaudeMark.tsx`, token `--color-claude`). Note: the mark belongs to Anthropic. Unproblematic for internal
+- **Claude mark:** Claude's original logo (`src/assets/providers/claude.svg`, drawn by `ProviderLogo.tsx`)
+  marks answers and sessions; until December 2026 it was a traced starburst. Note: the mark belongs to Anthropic. Unproblematic for internal
   use; check the Anthropic trademark guidelines before public distribution. The
   original master prompt wanted to avoid third-party marks; the user explicitly decided in favor of it.
 - **Accent color** shifted slightly from violet to indigo (`#6e6bf7`), to match the logo.
