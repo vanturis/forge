@@ -62,10 +62,13 @@ const ReportView = lazy(() => loadReport().then((m) => ({ default: m.ReportView 
 const SettingsDialog = lazy(loadSettings);
 const ExtensionsDialog = lazy(loadExtensions);
 
-function preloadViews() {
-  const run = () => void Promise.all([loadSessions(), loadReport(), loadSettings(), loadExtensions()]).catch(() => {});
+function whenIdle(run: () => void) {
   if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 5000 });
   else setTimeout(run, 2000);
+}
+
+function preloadViews() {
+  whenIdle(() => void Promise.all([loadSessions(), loadReport(), loadSettings(), loadExtensions()]).catch(() => {}));
 }
 
 type Boot = { state: "starting" } | { state: "up" } | { state: "down"; detail?: string } | { state: "no-tauri" };
@@ -137,10 +140,15 @@ function Screen({ boot, chatWindow }: { boot: Boot; chatWindow: ChatWindowTarget
   );
 }
 
-/** Settings and extensions lie over whatever is open. Their code loads with the first look; from then on they stay mounted, so closing can fade out. */
+/**
+ * Settings and extensions lie over whatever is open. They mount closed in idle time after the start and
+ * stay mounted: closing can fade out, and the first look finds them ready. Loaded code alone is not
+ * enough for that, `lazy` still suspends on its first render and React then keeps the skeleton for 300 ms.
+ */
 function WindowHost({ shown, title, onClose, children }: { shown: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const [used, setUsed] = useState(shown);
   if (shown && !used) setUsed(true);
+  useEffect(() => whenIdle(() => setUsed(true)), []);
   return used ? (
     <ErrorBoundary>
       <Suspense fallback={shown ? <MenuDialogSkeleton title={title} onClose={onClose} /> : null}>{children}</Suspense>

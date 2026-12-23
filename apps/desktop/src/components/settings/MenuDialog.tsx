@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronRight, Search, X } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -16,8 +16,16 @@ export interface MenuGroup<Id extends string> {
 
 const SIZE = "h-[min(56rem,92vh)] max-h-none w-[min(78rem,95vw)] max-w-none";
 
+// Important: tailwind-merge does not know the own animations, so both classes stay and their order decides.
+const NO_ENTRY = "data-[state=open]:animate-none!";
+let skeletons = 0;
+
 /** The window while its code still loads: same size and columns, so nothing jumps. */
 export function MenuDialogSkeleton({ title, onClose }: { title: string; onClose: () => void }) {
+  useEffect(() => {
+    skeletons++;
+    return () => void skeletons--;
+  }, []);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} title={title} hideHeader className={SIZE}>
       <div className="flex min-h-0 flex-1">
@@ -69,6 +77,12 @@ export function MenuDialog<Id extends string>({
   children: ReactNode;
 }) {
   const field = useRef<HTMLInputElement>(null);
+  // Taking the place of its skeleton the window is already there: a second entry would flash.
+  const [replaces, setReplaces] = useState(() => open && skeletons > 0);
+  if (!open && replaces) setReplaces(false);
+  // The window opens with its page in place; only a page chosen afterwards rises in.
+  const [seen, setSeen] = useState({ open, current, switched: false });
+  if (seen.open !== open || seen.current !== current) setSeen({ open, current, switched: open && seen.open });
   return (
     <Dialog
       open={open}
@@ -80,7 +94,8 @@ export function MenuDialog<Id extends string>({
       }}
       title={title}
       hideHeader
-      className={SIZE}
+      className={cn(SIZE, replaces && NO_ENTRY)}
+      overlayClassName={replaces ? NO_ENTRY : undefined}
     >
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-bg">
@@ -108,7 +123,7 @@ export function MenuDialog<Id extends string>({
           </header>
           {/* Keyed per page: each starts at its top, its cards rise in one after the other. */}
           <div key={current ?? ""} className="min-h-0 flex-1 overflow-y-auto px-8 pb-8">
-            <div className="stagger flex flex-col gap-6">{children}</div>
+            <div className={cn("flex flex-col gap-6", seen.switched && "stagger")}>{children}</div>
           </div>
         </main>
       </div>
