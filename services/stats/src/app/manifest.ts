@@ -11,8 +11,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     description: t.meta.description,
     start_url: "/",
     display: "browser",
-    background_color: "#111112",
-    theme_color: "#111112",
+    background_color: "#0b0b0c",
+    theme_color: "#0b0b0c",
     icons: [
       { src: "/icon.svg", type: "image/svg+xml", sizes: "any" },
       { src: "/apple-icon.png", type: "image/png", sizes: "256x256" },

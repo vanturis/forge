@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import ogDe from "@/assets/og-de.png";
 import ogEn from "@/assets/og-en.png";
-import shotDe from "@/assets/app-de-1600.webp";
-import shotEn from "@/assets/app-en-1600.webp";
+import shotDe from "@/assets/shots/start-de-1600.webp";
+import shotEn from "@/assets/shots/start-en-1600.webp";
 import { DOWNLOAD_PAGE, REPO_URL } from "./constants";
 import { LOCALES, localePath, type Locale, type LocaleBase, type SitePage } from "./i18n";
 import { i18n } from "./messages";
@@ -13,7 +13,7 @@ const PUBLISHER = { name: "Vanturis UG (haftungsbeschränkt)", url: "https://van
 
 export type PagePath = SitePage;
 
-/** Link previews (scripts/og-images.mjs), 1200 x 630. */
+/** Link previews, 1200 x 630. */
 const OG_IMAGES = { de: ogDe, en: ogEn } as const;
 const SCREENSHOTS = { de: shotDe, en: shotEn } as const;
 const OG_LOCALE = { de: "de_DE", en: "en_US" } as const;

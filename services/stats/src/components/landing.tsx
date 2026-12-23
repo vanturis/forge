@@ -1,179 +1,137 @@
-import { BarChart3, Bot, ChevronDown, Download, Folder, GitBranch, MessageCircle, Monitor, Settings } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-import smithy960 from "@/assets/smithy-960.webp";
-import smithy1536 from "@/assets/smithy-1536.webp";
-import { DOWNLOAD_PAGE } from "@/lib/constants";
+import { ArrowRight, Download } from "lucide-react";
+import type { Totals } from "@/lib/db";
+import { DOWNLOAD_PAGE, REPO_URL } from "@/lib/constants";
 import { localePath, type Locale, type LocaleBase } from "@/lib/i18n";
-import { i18n, type Messages } from "@/lib/messages";
-import { Feature } from "./blocks";
-import { Pixels, STEPS } from "./pixels";
+import { i18n } from "@/lib/messages";
+import { Faq } from "./landing/faq";
+import { Appear, LitCard, RisingWords } from "./landing/scroll";
+import { Smithy } from "./landing/smithy";
+import { AgentsGraph, Approval, Call, Palette, Profiles, Schemes } from "./landing/visuals";
+import { CountUp } from "./motion";
+import { GithubMark } from "./nav";
 
-/** The owner's pixel-art smithy (1536 x 1024) behind the right half of the hero, in two widths. */
-const SMITHY = [smithy960, smithy1536] as const;
-
-type FeatureKey = keyof Messages["landing"]["features"];
-
-const FEATURES: { key: FeatureKey; icon: LucideIcon }[] = [
-  { key: "projects", icon: Folder },
-  { key: "ui", icon: MessageCircle },
-  { key: "git", icon: GitBranch },
-  { key: "workflow", icon: Settings },
-];
-
-/** Dots of the commit list and states of the agents in the two showcase graphics. */
-const COMMIT_TONES = ["blue", "green", "accent"] as const;
-const AGENT_BRANCHES = ["agent/testimonials", "agent/faq", "agent/trusted-by"] as const;
-const AGENT_TONES = ["accent", "green", "muted"] as const;
-
-/** The start page: title, lead and buttons in front of the smithy picture, four cards, the questions and the download once more. */
-export function Landing({ locale, base }: { locale: Locale; base: LocaleBase }) {
+/** The start page: the title above a living smithy, agents, four parts, the color schemes, figures, questions. */
+export function Landing({ locale, base, totals }: { locale: Locale; base: LocaleBase; totals: Totals | null }) {
   const { t } = i18n(locale);
   const l = t.landing;
-  const stats = localePath("/stats", base);
+  const c = totals?.counters;
   return (
     <main className="landing">
       <section className="hero">
-        <div className="container">
-          <div className="hero-text">
-            <h1 className="hero-title">
-              <span>{l.title}</span>
-              <span className="hero-title-accent">{l.titleAccent}</span>
-            </h1>
-            <p className="hero-lead">{l.lead}</p>
-            <div className="hero-actions">
-              <a className="btn btn-primary btn-lg" href={DOWNLOAD_PAGE}>
-                <Download aria-hidden />
-                {l.download}
-              </a>
-              <a className="btn btn-outline btn-lg" href={stats}>
-                <BarChart3 aria-hidden />
-                {l.liveStats}
-              </a>
-            </div>
-            <ul className="hero-facts">
-              <li>
-                <Monitor aria-hidden />
-                {l.facts.platforms}
-              </li>
-              <li>{l.facts.openSource}</li>
-              <li>{l.facts.earlyAccess}</li>
-            </ul>
-          </div>
-        </div>
-        {/* Decoration: fades into the page toward the text and the bottom (pages.css). */}
-        <div className="hero-art" aria-hidden>
-          <img
-            src={smithy1536.src}
-            srcSet={SMITHY.map((s) => `${s.src} ${s.width}w`).join(", ")}
-            sizes="(max-width: 1080px) 100vw, 62vw"
-            width={smithy1536.width}
-            height={smithy1536.height}
-            alt=""
-            fetchPriority="high"
-          />
-        </div>
-        <Pixels rows={STEPS} size={14} flip className="hero-pixels hero-pixels-left" />
-        <Pixels rows={STEPS} size={14} className="hero-pixels hero-pixels-right" />
-      </section>
-
-      <section className="container landing-features" aria-labelledby="features-title">
-        <h2 id="features-title" className="landing-h2">
-          {l.featuresTitle}
-        </h2>
-        <div className="features features-plain">
-          {FEATURES.map(({ key, icon }, i) => (
-            <Feature key={key} icon={icon} title={l.features[key].title} text={l.features[key].text} index={i} />
-          ))}
-        </div>
-      </section>
-
-      <section className="container landing-showcases">
-        <article className="showcase" aria-labelledby="showcase-git">
-          <div className="mock" aria-hidden>
-            <div className="mock-head">
-              <span className="mock-title">Git</span>
-              <span className="mock-count">22</span>
-            </div>
-            <ul className="mock-commits">
-              {l.showcase.git.commits.map((commit, i) => (
-                <li key={commit} data-tone={COMMIT_TONES[i % COMMIT_TONES.length]}>
-                  {commit}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="showcase-text">
-            <h2 id="showcase-git" className="landing-h2">
-              {l.showcase.git.title}
-            </h2>
-            <p>{l.showcase.git.text}</p>
-          </div>
-          <Pixels rows={STEPS} className="showcase-pixels" />
-        </article>
-
-        <article className="showcase showcase-flip" aria-labelledby="showcase-agents">
-          <div className="mock" aria-hidden>
-            <div className="mock-head">
-              <span className="mock-title">{l.showcase.agents.panel}</span>
-              <span className="mock-count">{AGENT_BRANCHES.length}</span>
-            </div>
-            <ul className="mock-agents">
-              {AGENT_BRANCHES.map((branch, i) => (
-                <li key={branch}>
-                  <Bot />
-                  <span className="mock-branch">{branch}</span>
-                  <span className="mock-state" data-tone={AGENT_TONES[i]}>
-                    {l.showcase.agents.states[i]}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="showcase-text">
-            <h2 id="showcase-agents" className="landing-h2">
-              {l.showcase.agents.title}
-            </h2>
-            <p>{l.showcase.agents.text}</p>
-          </div>
-          <Pixels rows={STEPS} flip className="showcase-pixels" />
-        </article>
-      </section>
-
-      <section className="container landing-faq" id="faq" aria-labelledby="faq-title">
-        <header className="section-head">
-          <h2 id="faq-title">{l.faq.title}</h2>
-          <p>{l.faq.lead}</p>
-        </header>
-        <div className="faq">
-          {l.faq.items.map((item) => (
-            <details key={item.q} className="faq-item">
-              <summary>
-                <h3>{item.q}</h3>
-                <span className="faq-toggle" aria-hidden>
-                  <ChevronDown />
-                </span>
-              </summary>
-              <p>{item.a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-
-      <section className="container landing-closing" aria-labelledby="closing-title">
-        <div className="closing">
-          <h2 id="closing-title">{t.download.title}</h2>
-          <p>{t.download.lead}</p>
-          <div className="closing-actions">
-            <a className="btn btn-primary btn-lg" href={DOWNLOAD_PAGE}>
+        <div className="container hero-text">
+          <h1 className="hero-title">
+            <span>
+              <RisingWords text={l.title} />
+            </span>
+            <span>
+              <RisingWords text={l.titleAccent} delay={140} />
+            </span>
+          </h1>
+          <p className="hero-lead rise" style={{ animationDelay: "420ms" }}>
+            {l.lead}
+          </p>
+          <div className="hero-actions rise" style={{ animationDelay: "520ms" }}>
+            <a className="btn btn-light btn-lg" href={DOWNLOAD_PAGE}>
               <Download aria-hidden />
               {l.download}
             </a>
-            <a className="btn btn-outline btn-lg" href={stats}>
-              <BarChart3 aria-hidden />
-              {l.liveStats}
+            <a className="btn btn-lg" href={REPO_URL}>
+              <GithubMark />
+              {l.source}
             </a>
           </div>
         </div>
+        <Smithy />
+      </section>
+
+      <section className="landing-section landing-agents band" aria-labelledby="agents-title">
+        <Appear className="container landing-head">
+          <h2 id="agents-title">{l.agents.title}</h2>
+          <p>{l.agents.text}</p>
+        </Appear>
+        <div className="container">
+          <AgentsGraph />
+        </div>
+      </section>
+
+      <section className="container landing-section" aria-labelledby="control-title">
+        <Appear className="landing-head">
+          <h2 id="control-title">{l.control.title}</h2>
+          <p>{l.control.text}</p>
+        </Appear>
+        <div className="lits">
+          {[
+            { id: "approval", title: l.approval.title, text: l.approval.text, visual: <Approval /> },
+            { id: "profiles", title: l.profiles.title, text: l.profiles.text, visual: <Profiles /> },
+            { id: "search", title: l.search.title, text: l.search.text, visual: <Palette /> },
+            { id: "phone", title: l.phone.title, text: l.phone.text, visual: <Call /> },
+          ].map(({ id, title, text, visual }, i) => (
+            <Appear key={id} className={`lit-${id}`} delay={(i % 2) * 0.1}>
+              <LitCard>
+                <h3>{title}</h3>
+                <p>{text}</p>
+                <div className="lit-visual">{visual}</div>
+              </LitCard>
+            </Appear>
+          ))}
+        </div>
+      </section>
+
+      <section className="container landing-section band" aria-labelledby="schemes-title">
+        <Appear className="landing-head">
+          <h2 id="schemes-title">{l.schemes.title}</h2>
+          <p>{l.schemes.text}</p>
+        </Appear>
+        <Schemes />
+      </section>
+
+      {c && c.sessions > 0 && (
+        <section className="container landing-section" aria-labelledby="numbers-title">
+          <h2 id="numbers-title" className="sr-only">
+            {l.numbers.title}
+          </h2>
+          <dl className="numbers">
+            {[
+              [l.numbers.tokens, c.tokensInput + c.tokensOutput + c.tokensCacheRead + c.tokensCacheWrite],
+              [l.numbers.tools, c.toolCalls],
+              [l.numbers.agents, c.agentsMerged],
+            ].map(([label, value]) => (
+              <div key={label as string}>
+                <dd>
+                  <CountUp value={value as number} />
+                </dd>
+                <dt>{label}</dt>
+              </div>
+            ))}
+          </dl>
+          <a className="landing-link" href={localePath("/stats", base)}>
+            {l.liveStats} <ArrowRight aria-hidden />
+          </a>
+        </section>
+      )}
+
+      <section className="container landing-section band" id="faq" aria-labelledby="faq-title">
+        <Appear className="landing-head">
+          <h2 id="faq-title">{l.faq.title}</h2>
+        </Appear>
+        <Faq />
+      </section>
+
+      <section className="container landing-section" aria-labelledby="closing-title">
+        <Appear>
+          <div className="closing">
+            <svg viewBox="0 0 744 559" aria-hidden>
+              <path d="M158 194H337Q343 194 347 190L396 131Q410 114 432 114H644L736 10Q740 4 732 4H462Q447 4 432 9L267 64Q255 68 248 78L154 186Q149 194 158 194Z" />
+              <path d="M14 218H638Q647 218 652 226L694 302Q700 314 688 315L512 316C484 320 474 340 478 355C481 370 487 382 495 392L620 545Q627 555 614 555H126Q112 555 122 546L242 453C262 437 271 420 269 402C267 375 247 350 207 338C152 322 82 302 42 274C17 256 4 240 4 228Q4 218 14 218Z" />
+            </svg>
+            <h2 id="closing-title">{t.download.title}</h2>
+            <p>{t.download.lead}</p>
+            <a className="btn btn-light btn-lg" href={DOWNLOAD_PAGE}>
+              <Download aria-hidden />
+              {l.download}
+            </a>
+          </div>
+        </Appear>
       </section>
     </main>
   );

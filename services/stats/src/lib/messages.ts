@@ -4,6 +4,9 @@ import type { Locale } from "./i18n";
 // Every visible text of the page. German is the source; `en` must have exactly the same keys (typeof de).
 // Texts with values are functions that get them already formatted and solve the plural themselves.
 
+/** Which symbol stands in front of a result in the search of the start page. */
+export type SearchIcon = "action" | "git" | "project";
+
 const de = {
   meta: {
     title: "FORGE: Desktop-App und Oberfläche für Claude Code unter Windows, macOS und Linux",
@@ -38,6 +41,8 @@ const de = {
   header: {
     home: "FORGE, zur Startseite",
     nav: "Seiten",
+    menu: "Menü",
+    top: "Nach oben",
     changelog: "Was ist neu",
     liveStats: "Live Stats",
     github: "GitHub",
@@ -46,37 +51,63 @@ const de = {
   landing: {
     title: "Deine AI",
     titleAccent: "Entwicklungszentrale",
-    lead: "Forge ist ein modernes Desktop-Tool für Claude Code. Verwalte Projekte, Sessions und Git, mit einer intuitiven Oberfläche statt Terminal.",
+    lead: "Die Desktop-App für Claude Code. Kostenlos und Open Source.",
     download: "Jetzt herunterladen",
-    liveStats: "Live Stats ansehen",
-    facts: { platforms: "Windows, macOS, Linux", openSource: "Open Source", earlyAccess: "Early Access" },
-    features: {
-      projects: { title: "Projekte verwalten", text: "Alle Sessions, Dateien und Einstellungen an einem Ort." },
-      ui: { title: "Intuitive Oberfläche", text: "Chat, Agenten und Tools übersichtlich vereint." },
-      git: { title: "Git Integration", text: "Automatische Commits, Branches und PRs." },
-      workflow: { title: "Dein Workflow", text: "Anpassbar, erweiterbar\nund auf dich zugeschnitten." },
+    source: "Auf GitHub ansehen",
+    liveStats: "Alle Live Stats ansehen",
+    smithy: "Eine kleine Pixel-Schmiede: Roboter nehmen Aufträge an, schmieden sie am Amboss, fragen nach Freigaben und hängen das fertige Stück als Commit an die Wand.",
+    agents: {
+      title: "Mehrere Agenten. Kein Durcheinander.",
+      text: "Ein Branch pro Aufgabe. FORGE führt sie wieder zusammen.",
+      merged: "zusammengeführt",
     },
-    featuresTitle: "Alles für deinen AI-Workflow.",
-    showcase: {
-      git: {
-        title: "Git direkt in FORGE.",
-        text: "Commits, Branches und Pull Requests verwaltest du im selben Fenster wie deine Sessions.",
-        commits: ["feat: neues Layout", "fix: Button-Verhalten", "refactor: Komponenten"],
-      },
-      agents: {
-        title: "Mehrere Agenten gleichzeitig.",
-        text: "Jeder Agent arbeitet in einem eigenen Git-Worktree auf eigenem Branch. Fertige Arbeit führt FORGE auf Wunsch automatisch zusammen.",
-        panel: "Agenten",
-        states: ["arbeitet", "fertig", "zusammengeführt"],
-      },
+    control: { title: "Du behältst die Kontrolle.", text: "Wie weit Claude geht, legst du fest." },
+    approval: {
+      title: "Freigaben",
+      text: "Ein Klick, und Claude macht weiter.",
+      question: "Darf ich?",
+      allowed: "Erlaubt",
     },
+    profiles: {
+      title: "Rechteprofile",
+      text: "Vier Stufen, für jedes Projekt einzeln.",
+      items: [
+        { name: "Safe", text: "Claude fragt jedes Mal." },
+        { name: "Balanced", text: "Befehle brauchen dein Okay." },
+        { name: "Auto", text: "Claude fragt nur, wenn etwas unklar ist." },
+        { name: "Autonomous", text: "Keine Nachfragen, die Sperrliste gilt." },
+      ],
+    },
+    search: {
+      title: "Alles über eine Suche",
+      text: "Strg K findet es.",
+      key: "Strg K",
+      items: [
+        { icon: "action" as SearchIcon, label: "Neue Session in nimbus", hint: "Aktion" },
+        { icon: "git" as SearchIcon, label: "Alles auf GitHub pushen", hint: "Aktion" },
+        { icon: "project" as SearchIcon, label: "api-gateway", hint: "Projekt" },
+        { icon: "action" as SearchIcon, label: "Projekt von GitHub klonen", hint: "Aktion" },
+        { icon: "git" as SearchIcon, label: "Einstellungen: GitHub", hint: "Einstellung" },
+      ],
+    },
+    phone: {
+      title: "Ruf FORGE an",
+      text: "Aufträge per Telefon. Optional, über SIP.",
+      you: "Wie weit ist nimbus?",
+      forge: "Fertig und committet.",
+    },
+    schemes: { title: "Such dir eine Farbe aus.", text: "Klick eins an. Die Seite macht mit." },
+    numbers: { title: "Jeden Tag im Einsatz.", tokens: "Tokens über FORGE", tools: "Werkzeugaufrufe von Claude", agents: "zusammengeführte Agenten" },
     faq: {
       title: "Häufige Fragen",
-      lead: "Was FORGE ist, was es kostet und was du dafür brauchst.",
       items: [
         {
           q: "Was ist FORGE?",
           a: "FORGE ist eine Desktop-App für Windows, macOS und Linux, die Claude Code eine grafische Oberfläche gibt. Sie startet echte Claude-Code-Sessions in deinen Projekten, zeigt die Antworten live, fragt Freigaben ab und bringt Git, parallele Agenten, Vorschau und Projektwissen in ein Fenster.",
+        },
+        {
+          q: "Wurde FORGE mit Claude Code gebaut?",
+          a: "Ja. FORGE ist für Claude Code gemacht und wird damit entwickelt: Claude Code schreibt Code, Tests und Dokumentation. Vanturis entscheidet, was gebaut wird, und verantwortet das Ergebnis. Der Quellcode und der ganze Verlauf liegen offen auf GitHub.",
         },
         {
           q: "Ist FORGE kostenlos?",
@@ -87,20 +118,8 @@ const de = {
           a: "Ein Claude-Abo und Windows 10 oder 11 (x64), macOS ab 13.5 oder Linux (x64, glibc 2.35 oder neuer). Unter Windows bringt der Installer Node.js, Git, die GitHub CLI und Python mit. Unter macOS und Linux bringt FORGE Node.js und die GitHub CLI mit, Git und Python kommen vom System. Fehlt Claude Code, installiert FORGE es beim ersten Start über den offiziellen Installer von Anthropic.",
         },
         {
-          q: "Wie arbeiten parallele Agenten?",
-          a: "Jeder Agent arbeitet in einem eigenen Git-Worktree auf einem eigenen Branch. Mehrere Aufgaben laufen so gleichzeitig, ohne sich gegenseitig Dateien zu ändern. Fertige Arbeit führt FORGE auf Wunsch automatisch zusammen.",
-        },
-        {
-          q: "Was kann FORGE mit Git?",
-          a: "Diffs ansehen, nur ausgewählte Dateien committen, Branches wechseln, Push und Pull, Pull Requests anlegen. Commit-Nachrichten schreibt Claude auf Wunsch selbst.",
-        },
-        {
           q: "Bleiben meine Daten auf meinem Rechner?",
           a: "Projekte, Chatverläufe und Einstellungen liegen lokal auf deinem Rechner: unter Windows in %APPDATA%\\forge, unter macOS in ~/Library/Application Support/forge, unter Linux in ~/.config/forge. Die anonyme Nutzungsstatistik ist standardmäßig an und lässt sich jederzeit ausschalten. Sie sendet nur Zählerstände, nie Inhalte, Dateien oder Projektnamen.",
-        },
-        {
-          q: "Gibt es FORGE für macOS oder Linux?",
-          a: "Ja. FORGE läuft unter macOS ab 13.5 (Apple Silicon und Intel) und unter Linux (x64). Die Download-Seite zeigt den Befehl zum Installieren und die Dateien der neuesten Version.",
         },
         {
           q: "Wie bekomme ich Updates?",
@@ -112,7 +131,9 @@ const de = {
   stats: {
     title: "FORGE in",
     titleAccent: "Zahlen",
-    lead: "Aktuelle Statistiken zur anonymen Nutzung von Forge.\nGezählt wird seit dem 17. Oktober 2026.",
+    lead: "Anonyme Nutzung aller Installationen seit dem 17. Oktober 2026.",
+    online: (n: string): string => `${n} gerade online`,
+    days: (n: number): string => `${n} Tage`,
     live: "Live",
     liveTitle: "Die Zahlen aktualisieren sich von selbst",
     updated: (at: string) => `Letzte Aktualisierung: ${at} Uhr`,
@@ -138,6 +159,7 @@ const de = {
       agentsSub: (merged: string): string => `${merged} zusammengeführt`,
       sparkTitle: "Verlauf der letzten 7 Tage",
     },
+    groups: { users: "Wer FORGE nutzt", claude: "Womit Claude arbeitet", time: "Wann gearbeitet wird", more: "Im Detail" },
     charts: {
       empty: "Noch keine Daten",
       today: (day: string) => `${day}, heute`,
@@ -291,7 +313,11 @@ const de = {
   },
   footer: {
     license: "FORGE ist ein Open-Source-Produkt der Vanturis UG (haftungsbeschränkt), lizenziert unter AGPL-3.0.",
+    builtWith: "Gebaut mit Claude Code.",
     disclaimer: "FORGE ist ein unabhängiges Projekt und nicht mit Anthropic verbunden. Claude und Claude Code sind Marken von Anthropic, PBC.",
+    project: "Projekt",
+    docs: "Anleitung",
+    feedback: "Idee oder Fehler melden",
     imprint: "Impressum",
     privacy: "Datenschutz",
   },
@@ -323,7 +349,7 @@ const de = {
     copy: "Kopieren",
     copied: "Kopiert",
     macosText: "Der Befehl lädt FORGE für Apple silicon oder Intel, prüft die Prüfsumme, legt FORGE in den Ordner Programme und startet es.",
-    macosNote: "Ab macOS 13.5. FORGE braucht git: Fehlt es, hilft xcode-select --install. Für Screenshots fragt macOS einmal nach der Erlaubnis für Bildschirmaufnahmen.",
+    macosNote: "Ab macOS 13.5. FORGE braucht git: Fehlt es, hilft xcode-select --install. Für das Diktat fragt macOS einmal nach dem Mikrofon.",
     linuxText: "Der Befehl lädt die AppImage, prüft die Prüfsumme und legt FORGE als ~/.local/bin/forge mit Eintrag im Anwendungsmenü ab.",
     linuxNote: "64 Bit (x86_64) mit WebKitGTK 4.1. FORGE braucht git und python3 vom System.",
     script: "Skript ansehen",
@@ -381,6 +407,8 @@ const en: Messages = {
   header: {
     home: "FORGE, to the home page",
     nav: "Pages",
+    menu: "Menu",
+    top: "Back to top",
     changelog: "What's new",
     liveStats: "Live Stats",
     github: "GitHub",
@@ -389,37 +417,63 @@ const en: Messages = {
   landing: {
     title: "Your AI",
     titleAccent: "Development Hub",
-    lead: "Forge is a modern desktop tool for Claude Code. Manage projects, sessions and Git, with an intuitive interface instead of the terminal.",
+    lead: "The desktop app for Claude Code. Free and open source.",
     download: "Download now",
-    liveStats: "View live stats",
-    facts: { platforms: "Windows, macOS, Linux", openSource: "Open Source", earlyAccess: "Early Access" },
-    features: {
-      projects: { title: "Manage projects", text: "All sessions, files and settings in one place." },
-      ui: { title: "Intuitive interface", text: "Chat, agents and tools clearly combined." },
-      git: { title: "Git integration", text: "Automatic commits, branches and PRs." },
-      workflow: { title: "Your workflow", text: "Adaptable, extensible and tailored to you." },
+    source: "View on GitHub",
+    liveStats: "See all live stats",
+    smithy: "A small pixel smithy: robots take orders, forge them on the anvil, ask for permission and hang the finished piece on the wall as a commit.",
+    agents: {
+      title: "Several agents. No mess.",
+      text: "One branch per task. FORGE brings them back together.",
+      merged: "merged",
     },
-    featuresTitle: "Everything for your AI workflow.",
-    showcase: {
-      git: {
-        title: "Git right inside FORGE.",
-        text: "Manage commits, branches and pull requests in the same window as your sessions.",
-        commits: ["feat: new layout", "fix: button behavior", "refactor: components"],
-      },
-      agents: {
-        title: "Several agents at once.",
-        text: "Each agent works in its own Git worktree on its own branch. FORGE merges finished work automatically if you want.",
-        panel: "Agents",
-        states: ["working", "done", "merged"],
-      },
+    control: { title: "You stay in control.", text: "How far Claude goes is up to you." },
+    approval: {
+      title: "Approvals",
+      text: "One click and Claude carries on.",
+      question: "May I?",
+      allowed: "Allowed",
     },
+    profiles: {
+      title: "Permission profiles",
+      text: "Four levels, set for each project.",
+      items: [
+        { name: "Safe", text: "Claude asks every time." },
+        { name: "Balanced", text: "Commands need your okay." },
+        { name: "Auto", text: "Claude only asks when something is unclear." },
+        { name: "Autonomous", text: "No questions, the blocklist applies." },
+      ],
+    },
+    search: {
+      title: "One search for everything",
+      text: "Ctrl K finds it.",
+      key: "Ctrl K",
+      items: [
+        { icon: "action", label: "New session in nimbus", hint: "Action" },
+        { icon: "git", label: "Push everything to GitHub", hint: "Action" },
+        { icon: "project", label: "api-gateway", hint: "Project" },
+        { icon: "action", label: "Clone project from GitHub", hint: "Action" },
+        { icon: "git", label: "Settings: GitHub", hint: "Setting" },
+      ],
+    },
+    phone: {
+      title: "Call FORGE",
+      text: "Hand out tasks by phone. Optional, over SIP.",
+      you: "How far is nimbus?",
+      forge: "Done and committed.",
+    },
+    schemes: { title: "Pick a color.", text: "Click one. The page follows." },
+    numbers: { title: "In use every day.", tokens: "tokens through FORGE", tools: "tool calls by Claude", agents: "merged agents" },
     faq: {
       title: "Frequently asked questions",
-      lead: "What FORGE is, what it costs and what you need for it.",
       items: [
         {
           q: "What is FORGE?",
           a: "FORGE is a desktop app for Windows, macOS and Linux that gives Claude Code a graphical interface. It starts real Claude Code sessions in your projects, shows the answers live, asks for approvals and brings Git, parallel agents, preview and project knowledge into one window.",
+        },
+        {
+          q: "Was FORGE built with Claude Code?",
+          a: "Yes. FORGE is made for Claude Code and developed with it: Claude Code writes code, tests and documentation. Vanturis decides what gets built and is responsible for the result. The source code and the whole history are public on GitHub.",
         },
         {
           q: "Is FORGE free?",
@@ -430,20 +484,8 @@ const en: Messages = {
           a: "A Claude subscription and Windows 10 or 11 (x64), macOS 13.5 or later, or Linux (x64, glibc 2.35 or later). On Windows the installer brings Node.js, Git, the GitHub CLI and Python. On macOS and Linux FORGE brings Node.js and the GitHub CLI, Git and Python come from the system. If Claude Code is missing, FORGE installs it on first start with the official installer from Anthropic.",
         },
         {
-          q: "How do parallel agents work?",
-          a: "Each agent works in its own Git worktree on its own branch. Several tasks run at the same time without changing each other's files. On request, FORGE merges finished work automatically.",
-        },
-        {
-          q: "What can FORGE do with Git?",
-          a: "View diffs, commit only the files you select, switch branches, push and pull, open pull requests. On request, Claude writes the commit messages.",
-        },
-        {
           q: "Does my data stay on my computer?",
           a: "Projects, chat history and settings stay on your computer: on Windows in %APPDATA%\\forge, on macOS in ~/Library/Application Support/forge, on Linux in ~/.config/forge. The anonymous usage statistics are on by default and can be turned off at any time. They send only counter values, never contents, files or project names.",
-        },
-        {
-          q: "Is FORGE available for macOS or Linux?",
-          a: "Yes. FORGE runs on macOS 13.5 or later (Apple silicon and Intel) and on Linux (x64). The download page shows the command to install it and the files of the newest version.",
         },
         {
           q: "How do I get updates?",
@@ -455,7 +497,9 @@ const en: Messages = {
   stats: {
     title: "FORGE in",
     titleAccent: "numbers",
-    lead: "Current statistics on the anonymous use of Forge.\nCounting since October 17, 2026.",
+    lead: "Anonymous use of all installations since October 17, 2026.",
+    online: (n: string): string => `${n} online now`,
+    days: (n: number): string => `${n} days`,
     live: "Live",
     liveTitle: "The numbers update on their own",
     updated: (at: string) => `Last update: ${at}`,
@@ -481,6 +525,7 @@ const en: Messages = {
       agentsSub: (merged: string) => `${merged} merged`,
       sparkTitle: "Last 7 days",
     },
+    groups: { users: "Who uses FORGE", claude: "What Claude works with", time: "When people work", more: "In detail" },
     charts: {
       empty: "No data yet",
       today: (day: string) => `${day}, today`,
@@ -633,7 +678,11 @@ const en: Messages = {
   },
   footer: {
     license: "FORGE is an open-source product of Vanturis UG (haftungsbeschränkt), licensed under AGPL-3.0.",
+    builtWith: "Built with Claude Code.",
     disclaimer: "FORGE is an independent project and not affiliated with Anthropic. Claude and Claude Code are trademarks of Anthropic, PBC.",
+    project: "Project",
+    docs: "Readme",
+    feedback: "Idea or bug report",
     imprint: "Legal notice",
     privacy: "Privacy policy",
   },
@@ -670,7 +719,7 @@ const en: Messages = {
     copy: "Copy",
     copied: "Copied",
     macosText: "The command downloads FORGE for Apple silicon or Intel, checks its checksum, puts FORGE in the Applications folder and starts it.",
-    macosNote: "macOS 13.5 or later. FORGE needs git: if it is missing, run xcode-select --install. For screenshots, macOS asks once for permission to record the screen.",
+    macosNote: "macOS 13.5 or later. FORGE needs git: if it is missing, run xcode-select --install. macOS asks for the microphone once, for dictation.",
     linuxText: "The command downloads the AppImage, checks its checksum and installs FORGE as ~/.local/bin/forge with an entry in the application menu.",
     linuxNote: "64-bit (x86_64) with WebKitGTK 4.1. FORGE needs git and python3 from the system.",
     script: "View the script",

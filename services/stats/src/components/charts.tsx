@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Activity, Box, CalendarDays, Check, ChevronDown, Clock, CreditCard, Download, Gauge, GitBranch, Languages, Layers, LayoutGrid, Monitor, MonitorDown, Tag } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { useEffect, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { localHours, weekdayMeans } from "@/lib/activity";
 import type { Platform, Totals } from "@/lib/db";
 import { DOWNLOAD_KINDS } from "@/lib/downloads";
@@ -11,16 +9,15 @@ import { groupModels } from "@/lib/models";
 import { compareVersions, newestVersion } from "@/lib/versions";
 import { Skeleton } from "./blocks";
 import { useI18n } from "./locale";
-import { Reveal } from "./motion";
+import { AnimatedNumber, Reveal } from "./motion";
 
-// The cards of the live stats, two in a row: the history per day (columns, any counter) and the
-// installations (area), the activity by time of day and by weekday, the models and token kinds as share
-// bars, the platforms as a ring, versions, Claude plans, languages and downloads as share bars, and the
-// project facts, feature counters and averages as figures.
+// The live stats, from the whole to the detail: one panel with the six main figures, of which the chosen one is drawn
+// per day; below it four groups of panels: who uses FORGE, what Claude works with, when, and the rest as lists.
 
-/** Height of the plot area; the x-axis band comes below. */
-const PLOT_H = 116;
-/** Periods of the two day charts; the totals carry 30 days. */
+/** Height of the plot area; the x-axis band comes below. The history across the page is taller. */
+const PLOT_H = 150;
+const HISTORY_H = 260;
+/** Periods of the history; the totals carry 30 days. */
 const RANGES = [7, 14, 30] as const;
 type Range = (typeof RANGES)[number];
 /** Models with their own row; the rest is one row "Andere". */
@@ -29,11 +26,9 @@ const TOP_MODELS = 3;
 const TOP_SHARES = 4;
 /** Legend order of the platforms; all four are always listed. */
 const PLATFORMS: Platform[] = ["windows", "macos", "linux", "other"];
-/** What the history chart can show, in the order of its menu. */
-const DAY_METRICS = ["tokens", "cost", "turns", "sessions", "workTime", "prompts", "agents", "toolCalls", "commits", "downloads"] as const;
-type DayMetric = (typeof DAY_METRICS)[number];
-const INSTALL_METRICS = ["active", "total"] as const;
-type InstallMetric = (typeof INSTALL_METRICS)[number];
+/** The main figures, each also the history that can be drawn. */
+const MAIN = ["tokens", "sessions", "turns", "agents", "workTime", "cost"] as const;
+type Main = (typeof MAIN)[number];
 /** Days behind the weekday chart: four of every weekday. */
 const WEEKDAY_DAYS = 28;
 
@@ -50,86 +45,23 @@ export function niceTicks(max: number): number[] {
   return ticks;
 }
 
-function ChartCard({ icon: Icon, title, sub, action, children }: { icon: LucideIcon; title: string; sub: ReactNode; action?: ReactNode; children: ReactNode }) {
+function Panel({ title, sub, wide, children }: { title: string; sub?: ReactNode; wide?: boolean; children: ReactNode }) {
   return (
-    <section className="chart-card" aria-label={title}>
-      <div className="chart-head">
-        <span className="icon-tile" aria-hidden>
-          <Icon />
-        </span>
-        <div className="chart-title">
-          <h3>{title}</h3>
-          <p>{sub}</p>
-        </div>
-        {action && <div className="chart-actions">{action}</div>}
-      </div>
-      {children}
+    <section className={wide ? "panel panel-wide" : "panel"} aria-label={title}>
+      <h3>{title}</h3>
+      {sub && <p className="panel-sub">{sub}</p>}
+      <div className="panel-body">{children}</div>
     </section>
   );
 }
 
-/** A pill with the current choice and a small menu of the others; closes on a click outside and on Escape. */
-function MenuSelect<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: Array<{ value: T; label: string }>; onChange: (v: T) => void }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const menuId = useId();
-  const current = options.find((o) => o.value === value)?.label ?? "";
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+function Group({ title, band, children }: { title: string; band?: boolean; children: ReactNode }) {
   return (
-    <div className="range" ref={root}>
-      <button
-        type="button"
-        className="range-button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        aria-label={`${label}: ${current}`}
-        onClick={() => setOpen((o) => !o)}
-      >
-        {current}
-        <ChevronDown aria-hidden />
-      </button>
-      {open && (
-        <div id={menuId} role="menu" className="range-menu" aria-label={label}>
-          {options.map((o) => (
-            <button
-              key={o.value}
-              type="button"
-              role="menuitemradio"
-              aria-checked={o.value === value}
-              className="range-item"
-              onClick={() => {
-                onChange(o.value);
-                setOpen(false);
-              }}
-            >
-              {o.label}
-              {o.value === value && <Check aria-hidden />}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <section className={band ? "group band" : "group"} aria-label={title}>
+      <h2>{title}</h2>
+      <div className="panels">{children}</div>
+    </section>
   );
-}
-
-function RangeSelect({ value, onChange }: { value: Range; onChange: (r: Range) => void }) {
-  const m = useI18n().t.stats.charts;
-  return <MenuSelect label={m.range} value={value} onChange={onChange} options={RANGES.map((r) => ({ value: r, label: m.lastDays(r) }))} />;
 }
 
 interface Point {
@@ -142,14 +74,14 @@ interface Point {
 }
 
 /** Axis frame with gridlines both ways and a tooltip; inside either columns or a line with the area below it. */
-function DayPlot({ points, kind, label }: { points: Point[]; kind: "columns" | "area"; label: string }) {
+function DayPlot({ points, kind, label, height = PLOT_H }: { points: Point[]; kind: "columns" | "area"; label: string; height?: number }) {
   const [hover, setHover] = useState<number | null>(null);
   const { t, f } = useI18n();
   const n = points.length;
   const max = Math.max(0, ...points.map((p) => p.value));
   const ticks = niceTicks(max);
   const top = ticks[ticks.length - 1]! || 1;
-  const y = (v: number) => PLOT_H - (v / top) * PLOT_H;
+  const y = (v: number) => height - (v / top) * height;
   const x = (i: number) => ((i + 0.5) / n) * 100;
   const tip = hover !== null ? points[hover] : null;
   const align = hover === null ? "" : hover < n * 0.15 ? " tip-start" : hover >= n * 0.85 ? " tip-end" : "";
@@ -160,7 +92,7 @@ function DayPlot({ points, kind, label }: { points: Point[]; kind: "columns" | "
   };
   return (
     <div className="day-plot">
-      <div className="y-axis" style={{ height: PLOT_H }} aria-hidden>
+      <div className="y-axis" style={{ height: height }} aria-hidden>
         {ticks.map((v) => (
           <span key={v} style={{ top: y(v) }}>
             {f.axis(v)}
@@ -170,7 +102,7 @@ function DayPlot({ points, kind, label }: { points: Point[]; kind: "columns" | "
       <div className="plot-wrap">
         <div
           className="plot"
-          style={{ height: PLOT_H }}
+          style={{ height: height }}
           onPointerMove={kind === "area" && max > 0 ? onAreaMove : undefined}
           onPointerLeave={() => setHover(null)}
         >
@@ -193,13 +125,13 @@ function DayPlot({ points, kind, label }: { points: Point[]; kind: "columns" | "
                   onFocus={() => setHover(i)}
                   onBlur={() => setHover(null)}
                 >
-                  <span className="col-bar" style={{ height: p.value > 0 ? Math.max(2, (p.value / top) * PLOT_H) : 0, "--i": i } as CSSProperties} />
+                  <span className="col-bar" style={{ height: p.value > 0 ? Math.max(2, (p.value / top) * height) : 0, "--i": i } as CSSProperties} />
                 </div>
               ))}
             </div>
           ) : (
             <>
-              <svg className="area" viewBox={`0 0 100 ${PLOT_H}`} preserveAspectRatio="none" role="img" aria-label={label}>
+              <svg className="area" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" role="img" aria-label={label}>
                 <defs>
                   <linearGradient id="area-fill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0" className="area-stop" stopOpacity="0.22" />
@@ -208,7 +140,7 @@ function DayPlot({ points, kind, label }: { points: Point[]; kind: "columns" | "
                 </defs>
                 <path
                   className="area-fill"
-                  d={`M${x(0)},${PLOT_H} ${points.map((p, i) => `L${x(i)},${y(p.value)}`).join(" ")} L${x(n - 1)},${PLOT_H} Z`}
+                  d={`M${x(0)},${height} ${points.map((p, i) => `L${x(i)},${y(p.value)}`).join(" ")} L${x(n - 1)},${height} Z`}
                   fill="url(#area-fill)"
                 />
                 <path className="area-line" d={points.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.value)}`).join(" ")} vectorEffect="non-scaling-stroke" />
@@ -389,15 +321,14 @@ interface Figure {
   sub: string;
 }
 
-/** Figures on quiet tiles, three in a row or two. */
-function FigureGrid({ items, two }: { items: Figure[]; two?: boolean }) {
+/** Figures as rows: what it is on the left, the number on the right; more about it on hover. */
+function FigureList({ items }: { items: Figure[] }) {
   return (
-    <dl className={two ? "figures figures-two" : "figures"}>
+    <dl className="figures">
       {items.map((it) => (
-        <div key={it.key} className="figure">
+        <div key={it.key} className="figure" title={it.sub}>
           <dt>{it.label}</dt>
-          <dd className="figure-value">{it.value}</dd>
-          <dd className="figure-sub">{it.sub}</dd>
+          <dd>{it.value}</dd>
         </div>
       ))}
     </dl>
@@ -410,7 +341,7 @@ function Features({ totals }: { totals: Totals }) {
   const m = t.stats.charts.figures;
   const c = totals.counters;
   return (
-    <FigureGrid
+    <FigureList
       items={[
         { key: "prompts", value: f.count(c.userTurns), label: m.prompts, sub: m.promptsSub },
         { key: "projects", value: f.count(c.projectsCreated), label: m.projects, sub: m.projectsSub },
@@ -431,7 +362,7 @@ function Averages({ totals }: { totals: Totals }) {
   const c = totals.counters;
   const per = (a: number, b: number) => (b > 0 ? a / b : 0);
   return (
-    <FigureGrid
+    <FigureList
       items={[
         { key: "tokens", value: f.count(Math.round(per(tokenSum(c), c.claudeTurns))), label: m.tokensPerTurn, sub: m.tokensPerTurnSub },
         { key: "cost", value: f.usd(per(c.costUsdCents, c.claudeTurns)), label: m.costPerTurn, sub: m.costPerTurnSub },
@@ -451,8 +382,7 @@ function ProjectFacts({ totals }: { totals: Totals }) {
   const p = totals.project;
   if (!p) return <p className="chart-empty card-empty">{m.unavailable}</p>;
   return (
-    <FigureGrid
-      two
+    <FigureList
       items={[
         { key: "stars", value: f.count(p.stars), label: m.stars, sub: m.starsSub },
         ...(p.commits !== null ? [{ key: "commits", value: f.count(p.commits), label: m.commits, sub: m.commitsSub }] : []),
@@ -496,9 +426,8 @@ function Platforms({ totals }: { totals: Totals }) {
             );
           })}
         </svg>
-        <div className="ring-center">
+        <div className="ring-center" title={`${f.count(total)} ${m.platformTotal(total)}`}>
           <span className="ring-value">{f.count(total)}</span>
-          <span className="ring-label">{m.platformTotal(total)}</span>
         </div>
       </div>
       <ul className="legend">
@@ -524,205 +453,188 @@ function useUtcOffset(): number {
   return offset;
 }
 
+/** The last days of the history as points of a plot. */
+function usePoints(history: HistoryDay[]) {
+  const { t, f } = useI18n();
+  const today = history[history.length - 1]?.day;
+  const dayName = (day: string) => (day === today ? t.stats.charts.today(f.dayLong(day)) : f.dayLong(day));
+  return (range: Range, value: (d: HistoryDay) => number, tip: (d: HistoryDay) => string): Point[] => {
+    const days = history.slice(-range);
+    return days.map((d, i) => ({ key: d.day, value: value(d), tip: [tip(d), dayName(d.day)], axis: (days.length - 1 - i) % axisStep(range) === 0 ? f.dayShort(d.day) : null }));
+  };
+}
+
+/** The six main figures as tabs, and the history of the chosen one below them. */
+export function Overview({ totals }: { totals: Totals }) {
+  const { t, f } = useI18n();
+  const m = t.stats.charts;
+  const c = totals.counters;
+  const [main, setMain] = useState<Main>("tokens");
+  const [range, setRange] = useState<Range>(30);
+  const points = usePoints(totals.history);
+  // The sum with its format, what a column is worth (dollars and hours for the axis) and what its tooltip says.
+  const mains: Record<Main, { sum: number; format: (n: number) => string; unit?: string; value: (d: HistoryDay) => number; tip: (d: HistoryDay) => string }> = {
+    // every token Claude processed through FORGE, whatever started it, cache included
+    tokens: { sum: tokenSum(c), format: f.count, value: (d) => d.tokens, tip: (d) => m.tokens(f.count(d.tokens)) },
+    sessions: { sum: c.sessions, format: f.count, value: (d) => d.sessions, tip: (d) => m.units.sessions(d.sessions, f.count(d.sessions)) },
+    turns: { sum: c.claudeTurns, format: f.count, value: (d) => d.claudeTurns, tip: (d) => m.turns(d.claudeTurns, f.count(d.claudeTurns)) },
+    agents: { sum: c.agentsStarted, format: f.count, value: (d) => d.agentsStarted, tip: (d) => m.units.agents(d.agentsStarted, f.count(d.agentsStarted)) },
+    workTime: { sum: c.claudeWorkMs, format: f.hours, unit: t.stats.tiles.hoursUnit, value: (d) => d.claudeWorkMs / 3_600_000, tip: (d) => m.units.hours(f.hours(d.claudeWorkMs)) },
+    // what the SDK reports per run: the price of the tokens at API rates, also for subscriptions
+    cost: { sum: c.costUsdCents, format: f.usd, value: (d) => d.costUsdCents / 100, tip: (d) => f.usd(d.costUsdCents) },
+  };
+  return (
+    <section className="overview" aria-label={m.perDay}>
+      <div className="mains">
+        {MAIN.map((key) => (
+          <button key={key} type="button" aria-pressed={main === key} onClick={() => setMain(key)}>
+            <span>{m.metrics[key]}</span>
+            <strong>
+              <AnimatedNumber value={mains[key].sum} format={mains[key].format} />
+              {mains[key].unit && <small>{mains[key].unit}</small>}
+            </strong>
+          </button>
+        ))}
+      </div>
+      <Reveal>
+        <div className="overview-head">
+          <p>
+            {m.metrics[main]}, {m.perDay}
+            {main === "cost" && <span> ({t.stats.tiles.costSub})</span>}
+          </p>
+          <div className="ranges" role="group" aria-label={m.range}>
+            {RANGES.map((r) => (
+              <button key={r} type="button" aria-pressed={range === r} onClick={() => setRange(r)}>
+                {t.stats.days(r)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <DayPlot height={HISTORY_H} kind="columns" label={`${m.perDay}: ${m.metrics[main]}`} points={points(range, mains[main].value, mains[main].tip)} />
+      </Reveal>
+    </section>
+  );
+}
+
 export function StatsCharts({ totals }: { totals: Totals }) {
   const { t, f } = useI18n();
   const m = t.stats.charts;
-  const [dayMetric, setDayMetric] = useState<DayMetric>("tokens");
-  const [dayRange, setDayRange] = useState<Range>(30);
-  const [installMetric, setInstallMetric] = useState<InstallMetric>("active");
-  const [installsRange, setInstallsRange] = useState<Range>(30);
+  const g = t.stats.groups;
   const offset = useUtcOffset();
-  const history = totals.history;
-  const today = history[history.length - 1]?.day;
-  const dayName = (day: string) => (day === today ? m.today(f.dayLong(day)) : f.dayLong(day));
-  const points = (range: Range, value: (d: HistoryDay) => number, tip: (d: HistoryDay) => Point["tip"]): Point[] => {
-    const days = history.slice(-range);
-    return days.map((d, i) => ({ key: d.day, value: value(d), tip: tip(d), axis: (days.length - 1 - i) % axisStep(range) === 0 ? f.dayShort(d.day) : null }));
-  };
-
-  // What a column is worth and what its tooltip says; cost in dollars and working time in hours for the axis.
-  const dayMetrics: Record<DayMetric, { value: (d: HistoryDay) => number; tip: (d: HistoryDay) => string }> = {
-    tokens: { value: (d) => d.tokens, tip: (d) => m.tokens(f.count(d.tokens)) },
-    cost: { value: (d) => d.costUsdCents / 100, tip: (d) => f.usd(d.costUsdCents) },
-    turns: { value: (d) => d.claudeTurns, tip: (d) => m.turns(d.claudeTurns, f.count(d.claudeTurns)) },
-    sessions: { value: (d) => d.sessions, tip: (d) => m.units.sessions(d.sessions, f.count(d.sessions)) },
-    workTime: { value: (d) => d.claudeWorkMs / 3_600_000, tip: (d) => m.units.hours(f.hours(d.claudeWorkMs)) },
-    prompts: { value: (d) => d.userTurns, tip: (d) => m.units.prompts(d.userTurns, f.count(d.userTurns)) },
-    agents: { value: (d) => d.agentsStarted, tip: (d) => m.units.agents(d.agentsStarted, f.count(d.agentsStarted)) },
-    toolCalls: { value: (d) => d.toolCalls, tip: (d) => m.units.toolCalls(d.toolCalls, f.count(d.toolCalls)) },
-    commits: { value: (d) => d.commits, tip: (d) => m.units.commits(d.commits, f.count(d.commits)) },
-    downloads: { value: (d) => d.downloads, tip: (d) => m.units.downloads(d.downloads, f.count(d.downloads)) },
-  };
-  const metric = dayMetrics[dayMetric];
-
+  const points = usePoints(totals.history);
   const hours = localHours(
     Array.from({ length: 24 }, (_, h) => totals.hours[h] ?? { tokens: 0, turns: 0 }),
     offset,
   );
-  const weekdays = weekdayMeans(history.slice(-WEEKDAY_DAYS).map((d) => ({ day: d.day, value: d.tokens })));
+  const weekdays = weekdayMeans(totals.history.slice(-WEEKDAY_DAYS).map((d) => ({ day: d.day, value: d.tokens })));
 
   return (
-    <Reveal className="charts">
-      <ChartCard
-        icon={Activity}
-        title={m.perDay}
-        sub={m.perDaySub}
-        action={
-          <>
-            <MenuSelect label={m.metric} value={dayMetric} onChange={setDayMetric} options={DAY_METRICS.map((k) => ({ value: k, label: m.metrics[k] }))} />
-            <RangeSelect value={dayRange} onChange={setDayRange} />
-          </>
-        }
-      >
-        <DayPlot
-          kind="columns"
-          label={`${m.perDay}: ${m.metrics[dayMetric]}`}
-          points={points(dayRange, metric.value, (d) => [metric.tip(d), dayMetric === "tokens" ? `${dayName(d.day)} · ${m.turns(d.claudeTurns, f.count(d.claudeTurns))}` : dayName(d.day)])}
-        />
-      </ChartCard>
-      <ChartCard
-        icon={MonitorDown}
-        title={m.installsChart}
-        sub={installMetric === "active" ? m.installsSubActive : m.installsSubTotal}
-        action={
-          <>
-            <MenuSelect label={m.metric} value={installMetric} onChange={setInstallMetric} options={INSTALL_METRICS.map((k) => ({ value: k, label: m.installMetrics[k] }))} />
-            <RangeSelect value={installsRange} onChange={setInstallsRange} />
-          </>
-        }
-      >
-        <DayPlot
-          kind="area"
-          label={`${m.installsChart}: ${m.installMetrics[installMetric]}`}
-          points={
-            installMetric === "active"
-              ? points(
-                  installsRange,
-                  (d) => d.activeInstalls,
-                  (d) => [m.installs(d.activeInstalls, f.count(d.activeInstalls)), dayName(d.day)],
-                )
-              : points(
-                  installsRange,
-                  (d) => d.totalInstalls,
-                  (d) => [m.installs(d.totalInstalls, f.count(d.totalInstalls)), d.newInstalls > 0 ? `${dayName(d.day)} · ${m.units.newInstalls(f.count(d.newInstalls))}` : dayName(d.day)],
-                )
-          }
-        />
-        <dl className="chart-facts">
-          {(
-            [
-              ["day", totals.activeInstalls24h],
-              ["week", totals.activeInstalls7d],
-              ["month", totals.activeInstalls30d],
-            ] as const
-          ).map(([key, n]) => (
-            <div key={key}>
-              <dt>{m.activeFacts[key]}</dt>
-              <dd>{f.count(n)}</dd>
-            </div>
-          ))}
-        </dl>
-      </ChartCard>
-      <ChartCard icon={Clock} title={m.hours} sub={m.hoursSub}>
-        <DayPlot
-          kind="columns"
-          label={m.hours}
-          points={hours.map((h, i) => ({
-            key: String(i),
-            value: h.tokens,
-            tip: [m.tokens(f.count(h.tokens)), `${m.hourRange(f.hour(i), f.hour((i + 1) % 24))} · ${m.turns(h.turns, f.count(h.turns))}`],
-            axis: i % 6 === 0 ? f.hour(i) : null,
-          }))}
-        />
-      </ChartCard>
-      <ChartCard icon={CalendarDays} title={m.weekdays} sub={m.weekdaysSub}>
-        <DayPlot
-          kind="columns"
-          label={m.weekdays}
-          points={weekdays.map((v, i) => ({ key: String(i), value: v, tip: [m.tokens(f.count(Math.round(v))), m.weekdayAverage(f.weekday(i, true))], axis: f.weekday(i) }))}
-        />
-      </ChartCard>
-      <ChartCard icon={Box} title={m.topModels} sub={m.topModelsSub}>
-        <TopModels totals={totals} />
-      </ChartCard>
-      <ChartCard icon={Layers} title={m.tokenKinds} sub={m.tokenKindsSub}>
-        <TokenKinds totals={totals} />
-      </ChartCard>
-      <ChartCard icon={Monitor} title={m.platforms} sub={m.platformsSub}>
-        <Platforms totals={totals} />
-      </ChartCard>
-      <ChartCard icon={Tag} title={m.versions} sub={m.versionsSub}>
-        <Versions totals={totals} />
-      </ChartCard>
-      <ChartCard icon={CreditCard} title={m.plans} sub={m.plansSub}>
-        <Plans totals={totals} />
-      </ChartCard>
-      <ChartCard icon={Languages} title={m.languages} sub={m.languagesSub}>
-        <LanguageShares totals={totals} />
-      </ChartCard>
-      <ChartCard icon={Download} title={m.downloads} sub={m.downloadsSub}>
-        <DownloadShares totals={totals} />
-      </ChartCard>
-      <ChartCard icon={GitBranch} title={m.project.title} sub={m.project.sub}>
-        <ProjectFacts totals={totals} />
-      </ChartCard>
-      <ChartCard icon={LayoutGrid} title={m.figures.title} sub={m.figures.sub}>
-        <Features totals={totals} />
-      </ChartCard>
-      <ChartCard icon={Gauge} title={m.averages.title} sub={m.averages.sub}>
-        <Averages totals={totals} />
-      </ChartCard>
+    <Reveal>
+      <Group title={g.users} band>
+        <Panel title={m.installMetrics.active} wide>
+          <DayPlot kind="area" label={m.installMetrics.active} points={points(30, (d) => d.activeInstalls, (d) => m.installs(d.activeInstalls, f.count(d.activeInstalls)))} />
+          <dl className="chart-facts">
+            {(
+              [
+                [m.installsChart, totals.installs],
+                [m.activeFacts.day, totals.activeInstalls24h],
+                [m.activeFacts.week, totals.activeInstalls7d],
+                [m.activeFacts.month, totals.activeInstalls30d],
+              ] as const
+            ).map(([label, n]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{f.count(n)}</dd>
+              </div>
+            ))}
+          </dl>
+        </Panel>
+        <Panel title={m.platforms}>
+          <Platforms totals={totals} />
+        </Panel>
+        <Panel title={m.versions}>
+          <Versions totals={totals} />
+        </Panel>
+        <Panel title={m.languages}>
+          <LanguageShares totals={totals} />
+        </Panel>
+        <Panel title={m.downloads}>
+          <DownloadShares totals={totals} />
+        </Panel>
+      </Group>
+      <Group title={g.claude}>
+        <Panel title={m.topModels}>
+          <TopModels totals={totals} />
+        </Panel>
+        <Panel title={m.tokenKinds}>
+          <TokenKinds totals={totals} />
+        </Panel>
+        <Panel title={m.plans}>
+          <Plans totals={totals} />
+        </Panel>
+      </Group>
+      <Group title={g.time} band>
+        <Panel title={m.hours} sub={m.hoursSub} wide>
+          <DayPlot
+            kind="columns"
+            label={m.hours}
+            points={hours.map((h, i) => ({
+              key: String(i),
+              value: h.tokens,
+              tip: [m.tokens(f.count(h.tokens)), m.hourRange(f.hour(i), f.hour((i + 1) % 24))],
+              axis: i % 6 === 0 ? f.hour(i) : null,
+            }))}
+          />
+        </Panel>
+        <Panel title={m.weekdays} sub={m.weekdaysSub}>
+          <DayPlot
+            kind="columns"
+            label={m.weekdays}
+            points={weekdays.map((v, i) => ({ key: String(i), value: v, tip: [m.tokens(f.count(Math.round(v))), m.weekdayAverage(f.weekday(i, true))], axis: f.weekday(i) }))}
+          />
+        </Panel>
+      </Group>
+      <Group title={g.more}>
+        <Panel title={m.figures.title}>
+          <Features totals={totals} />
+        </Panel>
+        <Panel title={m.averages.title}>
+          <Averages totals={totals} />
+        </Panel>
+        <Panel title={m.project.title}>
+          <ProjectFacts totals={totals} />
+        </Panel>
+      </Group>
     </Reveal>
   );
 }
 
-/** Placeholder in the shape of the cards: same icons and titles, columns, bars, the ring and the figures in gray. */
-export function ChartsSkeleton() {
+const SkeletonPlot = ({ seed, columns = 30, height = PLOT_H }: { seed: number; columns?: number; height?: number }) => (
+  <div className="day-plot">
+    <div className="y-axis" style={{ height }} />
+    <div className="plot-wrap">
+      <div className="plot" style={{ height }}>
+        <div className={columns <= 12 ? "bars bars-few" : "bars"}>
+          {Array.from({ length: columns }, (_, i) => (
+            <div key={i} className="col">
+              <span className="col-bar skeleton-bar" style={{ height: `${12 + ((i * 37 + seed * 11) % 70)}%` }} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="x-axis" />
+    </div>
+  </div>
+);
+
+/** Placeholders in the shape of the page: same titles, figures, columns, bars and lists in gray. */
+export function StatsSkeleton() {
   const { t } = useI18n();
   const m = t.stats.charts;
-  const card = (Icon: LucideIcon, title: string, body: ReactNode, selects = 0) => (
-    <section className="chart-card" aria-label={title}>
-      <div className="chart-head">
-        <span className="icon-tile" aria-hidden>
-          <Icon />
-        </span>
-        <div className="chart-title">
-          <h3>{title}</h3>
-          <p>
-            <Skeleton width="11rem" />
-          </p>
-        </div>
-        {selects > 0 && (
-          <div className="chart-actions">
-            {Array.from({ length: selects }, (_, i) => (
-              <Skeleton key={i} width={i === selects - 1 ? "136px" : "104px"} style={{ height: 36, borderRadius: 9999 }} />
-            ))}
-          </div>
-        )}
-      </div>
-      {body}
-    </section>
-  );
-  const plot = (seed: number, columns = 30) => (
-    <div className="day-plot">
-      <div className="y-axis" style={{ height: PLOT_H }} />
-      <div className="plot-wrap">
-        <div className="plot" style={{ height: PLOT_H }}>
-          <div className={columns <= 12 ? "bars bars-few" : "bars"}>
-            {Array.from({ length: columns }, (_, i) => (
-              <div key={i} className="col">
-                <span className="col-bar skeleton-bar" style={{ height: `${12 + ((i * 37 + seed * 11) % 70)}%` }} />
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="x-axis" />
-      </div>
-    </div>
-  );
-  const shares = (rows: number) => (
+  const g = t.stats.groups;
+  const rows = (n: number) => (
     <ul className="shares">
-      {Array.from({ length: rows }, (_, i) => (
+      {Array.from({ length: n }, (_, i) => (
         <li key={i} className="share">
           <span className="share-label">
             <Skeleton width={`${55 + ((i * 13) % 30)}%`} />
@@ -737,77 +649,58 @@ export function ChartsSkeleton() {
       ))}
     </ul>
   );
-  const figures = (count: number, two = false) => (
-    <dl className={two ? "figures figures-two" : "figures"}>
-      {Array.from({ length: count }, (_, i) => (
+  const figures = (n: number) => (
+    <dl className="figures">
+      {Array.from({ length: n }, (_, i) => (
         <div key={i} className="figure">
           <dt>
             <Skeleton width={`${50 + ((i * 17) % 35)}%`} />
           </dt>
-          <dd className="figure-value">
+          <dd>
             <Skeleton width="3.5rem" />
-          </dd>
-          <dd className="figure-sub">
-            <Skeleton width="70%" />
           </dd>
         </div>
       ))}
     </dl>
   );
+  const lists = (titles: string[], body: () => ReactNode) => titles.map((title) => <Panel key={title} title={title}>{body()}</Panel>);
   return (
-    <div className="charts" aria-busy>
-      {card(Activity, m.perDay, plot(0), 2)}
-      {card(
-        MonitorDown,
-        m.installsChart,
-        <>
-          {plot(1)}
+    <div aria-busy>
+      <section className="overview">
+        <div className="mains">
+          {MAIN.map((key) => (
+            <div key={key}>
+              <span>{m.metrics[key]}</span>
+              <strong>
+                <Skeleton width="70%" />
+              </strong>
+            </div>
+          ))}
+        </div>
+        <div className="overview-head">
+          <Skeleton width="9rem" />
+        </div>
+        <SkeletonPlot seed={0} height={HISTORY_H} />
+      </section>
+      <Group title={g.users} band>
+        <Panel title={m.installMetrics.active} wide>
+          <SkeletonPlot seed={1} />
           <dl className="chart-facts">
-            {(["day", "week", "month"] as const).map((key) => (
-              <div key={key}>
-                <dt>{m.activeFacts[key]}</dt>
-                <dd>
-                  <Skeleton width="1.5rem" />
-                </dd>
-              </div>
-            ))}
+            <Skeleton width="60%" />
           </dl>
-        </>,
-        2,
-      )}
-      {card(Clock, m.hours, plot(2, 24))}
-      {card(CalendarDays, m.weekdays, plot(3, 7))}
-      {card(Box, m.topModels, shares(4))}
-      {card(Layers, m.tokenKinds, shares(4))}
-      {card(
-        Monitor,
-        m.platforms,
-        <div className="platforms">
-          <div className="ring">
-            <svg viewBox="0 0 42 42" aria-hidden>
-              <circle className="ring-track skeleton-ring" cx="21" cy="21" r={RING_R} />
-            </svg>
-          </div>
-          <ul className="legend">
-            {PLATFORMS.map((p) => (
-              <li key={p}>
-                <i className="legend-dot" aria-hidden />
-                <span className="legend-label">{m.platformNames[p]}</span>
-                <span className="legend-value">
-                  <Skeleton width="2rem" />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>,
-      )}
-      {card(Tag, m.versions, shares(4))}
-      {card(CreditCard, m.plans, shares(4))}
-      {card(Languages, m.languages, shares(3))}
-      {card(Download, m.downloads, shares(4))}
-      {card(GitBranch, m.project.title, figures(4, true))}
-      {card(LayoutGrid, m.figures.title, figures(6))}
-      {card(Gauge, m.averages.title, figures(6))}
+        </Panel>
+        {lists([m.platforms, m.versions, m.languages, m.downloads], () => rows(4))}
+      </Group>
+      <Group title={g.claude}>{lists([m.topModels, m.tokenKinds, m.plans], () => rows(4))}</Group>
+      <Group title={g.time} band>
+        <Panel title={m.hours} sub={m.hoursSub} wide>
+          <SkeletonPlot seed={2} columns={24} />
+        </Panel>
+        <Panel title={m.weekdays} sub={m.weekdaysSub}>
+          <SkeletonPlot seed={3} columns={7} />
+        </Panel>
+      </Group>
+      <Group title={g.more}>{lists([m.figures.title, m.averages.title, m.project.title], () => figures(5))}</Group>
     </div>
   );
 }
