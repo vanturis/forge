@@ -143,6 +143,7 @@ export const providers: typeof de = {
   titlePrompt: (description) => `[FORGE] Give this conversation a title: six words at most, in the user's language, without quotes or a period. Answer with the title only. Use no tools.\n\n${description}`,
   mentionNote: (lines) =>
     `[FORGE] The user names another AI provider:\n${lines}\nIf it is meant as an instruction, the actual work belongs there, coding included. Hand it over with delegate_task (changing files), questions and reviews with ask_provider, images with generate_image, and don't do it yourself. Your part: gather the context needed, write a complete task, check the result. If they name several providers for different parts, start all jobs in one answer, then they run at the same time; no file may belong to two jobs. Send rework back to the same provider with continue: true. If you don't have these tools, tell the user that this needs a new session. If they only talk about the provider as a topic, ignore this note.`,
+  onlyWords: (names) => `[FORGE] The user has decided for this message: ${names} is only a word here. Hand over no work because of it.`,
   mentionLine: (name, id, model) => `- ${name}: provider "${id}"${model ? `, model "${model}" (chosen by the user, use exactly this one)` : ""}`,
   intro: (names) =>
     `- ask_provider, delegate_task, generate_image: other AI providers (${names}), only when the user names one or needs an image.`,

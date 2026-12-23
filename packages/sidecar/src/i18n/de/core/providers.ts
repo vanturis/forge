@@ -146,6 +146,7 @@ export const providers = {
   // start context, and the note with a message that names a provider
   mentionNote: (lines: string) =>
     `[FORGE] Der Nutzer nennt einen anderen KI-Anbieter:\n${lines}\nMeint er das als Auftrag, gehört die eigentliche Arbeit dorthin, auch das Programmieren. Gib sie mit delegate_task ab (Dateien ändern), Fragen und Prüfungen mit ask_provider, Bilder mit generate_image, und mach sie nicht selbst. Deine Aufgabe: kurz den nötigen Zusammenhang sammeln, einen vollständigen Auftrag schreiben, das Ergebnis prüfen. Nennt er mehrere Anbieter für verschiedene Teile, starte alle Aufträge in einer Antwort, dann laufen sie gleichzeitig; keine Datei darf zu zwei Aufträgen gehören. Nacharbeit gibst du mit continue: true an denselben Anbieter zurück. Fehlen dir diese Werkzeuge, sag dem Nutzer, dass er dafür eine neue Session starten muss. Spricht er nur über den Anbieter als Thema, ignoriere diesen Hinweis.`,
+  onlyWords: (names: string) => `[FORGE] Der Nutzer hat für diese Nachricht festgelegt: ${names} ist hier nur ein Wort. Gib dafür keine Arbeit ab.`,
   mentionLine: (name: string, id: string, model: string | null) => `- ${name}: provider "${id}"${model ? `, model "${model}" (vom Nutzer gewählt, genau dieses verwenden)` : ""}`,
   intro: (names: string) =>
     `- ask_provider, delegate_task, generate_image: andere KI-Anbieter (${names}), nur wenn der Nutzer einen nennt oder ein Bild braucht.`,

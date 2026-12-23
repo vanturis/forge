@@ -16,6 +16,7 @@ export const phoneTools: typeof De = {
     description: "Sends an instruction to a session; Claude Code then keeps working. A closed session is reopened for it.",
     params: {
       text: "Instruction for Claude Code, fully written out. When the caller refers to another project (\"as in project cento\"), write it as @projectname in the text: Claude then gets its folder",
+      provider_is_word: "true when an AI provider (Codex, Antigravity, Gemini, Claude) in the text is only a word and should get no work",
     },
   },
   side_question: {
@@ -34,6 +35,7 @@ export const phoneTools: typeof De = {
       plan_only: "true if Claude should make a plan first",
       agent: "true if the task should run in parallel as its own agent (own worktree and branch from the last commit of the named project or worktree); not in projects where parallel agents are switched off",
       with_changes: "only with agent: true if the agent should also get the uncommitted state of the project",
+      provider_is_word: "true when an AI provider (Codex, Antigravity, Gemini, Claude) in the text is only a word and should get no work",
     },
   },
   providers: {

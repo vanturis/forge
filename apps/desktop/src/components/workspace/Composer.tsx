@@ -1,11 +1,12 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowUp, ImagePlus, ListTodo, Paperclip, Square } from "lucide-react";
-import { findProjectMentions, findTemplates, matchMentionTargets, matchModels, modelQueryAt, AGENT_NAMES, mentionQueryAt, mentionText, suggestTemplates, templatePlaceholders, type Project, type ProjectWithStatus, type PromptTemplate, type AgentId, type Session, takesMessagesWhileWorking } from "@forge/protocol";
+import { findProjectMentions, findTemplates, matchMentionTargets, matchModels, modelQueryAt, AGENT_NAMES, mentionQueryAt, mentionText, suggestTemplates, templatePlaceholders, type Project, type ProjectWithStatus, type PromptTemplate, type AgentId, type Session, type TextSpan, takesMessagesWhileWorking } from "@forge/protocol";
 import { useSettings, useTemplates } from "@/lib/queries";
 import { isWorking } from "@/lib/working";
 import { cn } from "@/lib/utils";
 import { COMPOSER_HISTORY_EVENT, composerHistory, rememberSent, searchComposerHistory, showKeyHints } from "@/stores/composer-history";
-import { draftKey, useDrafts } from "@/stores/drafts";
+import { addContextItems } from "@/lib/context-menu";
+import { draftKey, NO_PLAIN, useDrafts } from "@/stores/drafts";
 import { useImageDialog } from "@/stores/image-dialog";
 import { Button } from "@/components/ui/button";
 
@@ -27,7 +28,7 @@ import { useDictation } from "./useDictation";
 import { compactSession, stopSession, useComposerOptions, useSendMessage } from "./useSendMessage";
 import { takesFocus, composerInputId, useChatSlot } from "./chat-slot";
 import { hasUltrathink } from "./ultrathink";
-import { ModelSuggestions, ProviderChoiceBar, providerMark, useNameableProviders, useNamedProviders, withModel, type ProviderModel } from "./provider-mentions";
+import { ModelSuggestions, nameMenu, plainMark, ProviderChoiceBar, providerMark, useNameableProviders, useNamedProviders, withModel, withPlain, type ProviderModel } from "./provider-mentions";
 import { composerMention, mergeMentions, ProjectMentionMenu, useMentionTargets, withMentions } from "./project-mentions";
 import { insertMention, MENTION_INSERT_EVENT } from "@/lib/project-mention";
 import { ArchivedBar } from "./SessionArchive";
@@ -192,7 +193,12 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   const [mentionIndex, setMentionIndex] = useState(0);
   useEffect(() => setMentionIndex(0), [text]);
   /** Other AI providers: named in plain words or with "@", colored like a project, their models offered right behind the name. */
-  const named = useNamedProviders(text, options.agent);
+  const plain = useDrafts((s) => s.drafts[key]?.plain ?? NO_PLAIN);
+  const setPlain = (next: TextSpan[]) => {
+    useDrafts.getState().setPlain(key, next);
+    requestAnimationFrame(() => ref.current?.focus());
+  };
+  const named = useNamedProviders(text, options.agent, plain);
   const nameable = useNameableProviders(options.agent);
   const providerMatches = useMemo(() => (mentionAt ? nameable.filter((id) => AGENT_NAMES[id].toLowerCase().startsWith(mentionAt.query.toLowerCase()) && AGENT_NAMES[id].toLowerCase() !== mentionAt.query.toLowerCase()) : NO_PROVIDERS), [mentionAt, nameable]);
   const mentions = useMemo(() => mergeMentions(findProjectMentions(text, targets.list), named.mentions), [text, targets.list, named.mentions]);
@@ -268,7 +274,8 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
    * and a copy behind it, laid out the same way, shows the text with the colored word.
    */
   const mirror = useRef<HTMLDivElement>(null);
-  const decorated = hasUltrathink(text) || mentions.length > 0;
+  const marked = useMemo(() => (plain.length ? [...mentions, ...plain.filter((p) => p.end <= text.length && !mentions.some((m) => m.start < p.end && p.start < m.end)).map((p) => ({ ...p, plain: true as const }))].sort((a, b) => a.start - b.start) : mentions), [mentions, plain, text.length]);
+  const decorated = hasUltrathink(text) || marked.length > 0;
 
   useEffect(() => {
     const el = ref.current;
@@ -627,7 +634,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
         <div className="relative">
         {decorated && (
           <div ref={mirror} aria-hidden className="pointer-events-none absolute inset-0 overflow-y-auto whitespace-pre-wrap break-words px-5 pt-4 text-ui text-fg">
-            {withMentions(text, mentions, (label, m) => ("provider" in m ? providerMark(label, m) : composerMention(label)))}
+            {withMentions(text, marked, (label, m) => ("provider" in m ? providerMark(label, m) : "projectId" in m ? composerMention(label) : plainMark(label, m)))}
             {"​"}
           </div>
         )}
@@ -641,6 +648,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
             noteCursor(e.target);
           }}
           onSelect={(e) => noteCursor(e.currentTarget)}
+          onContextMenu={(e) => addContextItems(e, nameMenu(e, mirror.current, text, named.mentions, plain, setPlain))}
           onScroll={(e) => {
             if (mirror.current) mirror.current.scrollTop = e.currentTarget.scrollTop;
           }}
@@ -861,7 +869,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
           </Tooltip>
         )}
         </div>
-        <ProviderChoiceBar named={named} onModel={setModel} />
+        <ProviderChoiceBar named={named} onModel={setModel} onOnlyWord={(names) => setPlain(withPlain(plain, names))} />
         <div className="flex items-center gap-2 px-4 pb-3.5 pt-2">
           <Tooltip content={t.chat.composer.attachTooltip}>
             <Button size="icon-sm" variant="ghost" onClick={() => void attachments.pick()} aria-label={t.chat.composer.attach} disabled={attachments.full}>

@@ -73,6 +73,7 @@ import {
   ProfileId,
   PendingRequest,
   PlanUsage,
+  PlainSpans,
   SessionQuestion,
   SessionUsage,
   Project,
@@ -540,6 +541,7 @@ export const methods = {
       planOnly: z.boolean().optional(),
       resumeClaudeSessionId: z.string().max(100).optional(),
       attachments: z.array(Attachment).max(10).default([]),
+      plain: PlainSpans.optional(),
     }),
     result: Session,
   },
@@ -551,7 +553,7 @@ export const methods = {
     params: sessionRef.extend({ question: z.string().min(1).max(MAX_PROMPT_CHARS) }),
     result: z.object({ answer: z.string().nullable() }),
   },
-  "sessions.send": { params: sessionRef.extend({ text: z.string().min(1).max(MAX_PROMPT_CHARS), attachments: z.array(Attachment).max(10).default([]) }), result: Session },
+  "sessions.send": { params: sessionRef.extend({ text: z.string().min(1).max(MAX_PROMPT_CHARS), attachments: z.array(Attachment).max(10).default([]), plain: PlainSpans.optional() }), result: Session },
   "sessions.rewind": { params: sessionRef.extend({ messageUuid: z.string().max(100), dryRun: z.boolean().default(false) }), result: RewindResult },
   /**
    * Replaces the prompt with seq `seq` by `text`: a running turn stops, Claude's conversation goes back

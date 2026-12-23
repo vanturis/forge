@@ -514,6 +514,11 @@ describe("runs", () => {
       expect(out?.choices).toEqual([{ provider: "antigravity", model: "model-a", label: "Model A" }]);
       expect(out?.note).toMatch(/provider "antigravity", model "model-a"/);
       expect(out?.note).toContain("delegate_task");
+      expect((await providerNote("Bau das mit Anti-Gravty", service, []))?.choices).toMatchObject([{ provider: "antigravity" }]);
+      // Taken out by the user: nobody is chosen, and Claude is told so.
+      const word = await providerNote("Schreib über Antigravity", service, [], "claude", [{ start: 13, end: 24 }]);
+      expect(word?.choices).toEqual([]);
+      expect(word?.note).toContain("Antigravity ist hier nur ein Wort");
       expect(await providerNote("Bau das mit Codex", service, [])).toBeNull();
       expect(await providerNote("Bau das mit Antigravity", service, ["no-network"])).toBeNull();
       expect(await providerNote("Bau das", service, [])).toBeNull();

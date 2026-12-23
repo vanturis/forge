@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { AGENT_NAMES, EffortLevel, ForgeError, isTmpChat, providerDefaults, providerOf, TMP_CHAT_TAG, type AgentId, type Attachment, type Project, type ProviderId, type Session } from "@forge/protocol";
+import { AGENT_NAMES, EffortLevel, ForgeError, isTmpChat, providerDefaults, providerOf, TMP_CHAT_TAG, type AgentId, type Attachment, type Project, type ProviderId, type Session, type TextSpan } from "@forge/protocol";
 import { HISTORY_TYPES, replayText } from "../agents/history.js";
 import type { AgentRuntime } from "../agents/index.js";
 import { PROVIDER_BLOCKING_TAGS } from "./provider-tools.js";
@@ -33,6 +33,8 @@ export interface StartParams {
   planOnly?: boolean;
   resumeClaudeSessionId?: string;
   attachments?: Attachment[];
+  /** names of providers in the prompt that are only words */
+  plain?: TextSpan[];
 }
 
 export interface LifecycleParts {
@@ -182,7 +184,7 @@ export class SessionLifecycle {
       const others = [...this.core.live.entries()].filter(([id, l]) => l.projectDir === project.path && BUSY.includes(db.getSession(id)?.status ?? "stopped")).length;
       let first: BuiltTurn | null;
       try {
-        first = params.prompt ? await this.turns.build(rec.id, params.prompt, params.attachments ?? [], true) : null;
+        first = params.prompt ? await this.turns.build(rec.id, params.prompt, params.attachments ?? [], true, undefined, params.plain?.length ? { plain: params.plain } : undefined) : null;
       } catch (e) {
         db.updateSession(rec.id, { status: "error", lastError: e instanceof Error ? e.message : String(e) });
         throw e;
@@ -235,7 +237,7 @@ export class SessionLifecycle {
    * resumes the transcript up to `resumeAt` and gets the prompt. Without `resumeAt` the conversation
    * starts over. `beforePrompt` runs right before the prompt reaches the timeline.
    */
-  async restartAt(sessionId: string, resumeAt: string | null, prompt: string, beforePrompt: () => void): Promise<Session> {
+  async restartAt(sessionId: string, resumeAt: string | null, prompt: string, beforePrompt: () => void, plain: TextSpan[] = []): Promise<Session> {
     const held = this.startHold?.();
     if (held) await held;
     for (let p = this.attaching.get(sessionId); p; p = this.attaching.get(sessionId)) await p.catch(() => {});
@@ -261,7 +263,7 @@ export class SessionLifecycle {
       const claudePath = await this.programOf(rec.agent ?? "claude", project.tags, tr().core.sessions.claudeNotFound);
       beforePrompt();
       const hold = this.automation.isBusy(sessionId);
-      const first = await this.turns.build(sessionId, prompt, [], !hold);
+      const first = await this.turns.build(sessionId, prompt, [], !hold, undefined, plain.length ? { plain } : undefined);
       this.turns.record(sessionId, first);
       db.updateSession(sessionId, { status: "starting", lastError: null, permissionMode, ...(resume ? {} : { claudeSessionId: null }) });
       const next = { ...rec, claudeSessionId: resume, permissionMode, profile: profile.id };

@@ -1,12 +1,13 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, type MouseEvent, type ReactNode } from "react";
 import { useQueries } from "@tanstack/react-query";
-import { ChevronDown, Cpu, Settings2 } from "lucide-react";
-import { AGENT_IDS, AGENT_NAMES, type AgentId, findProviderMentions, PROVIDER_IDS, providerChoices, providersHinted, type ProviderCatalogEntry, type ProviderChoice, type ProviderMention, type ProviderMessageRef, type ProviderState } from "@forge/protocol";
+import { ChevronDown, Cpu, MessageSquareOff, MessageSquareShare, Settings2, X } from "lucide-react";
+import { AGENT_IDS, AGENT_NAMES, type AgentId, findProviderMentions, PROVIDER_IDS, providerChoices, providersHinted, type ProviderCatalogEntry, type ProviderChoice, type ProviderMention, type ProviderMessageRef, type ProviderState, type TextSpan } from "@forge/protocol";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
 import { PROVIDER_TONE } from "@/components/providers/provider-tone";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu } from "@/components/ui/dropdown";
 import { Kbd } from "@/components/ui/misc";
+import { contextItems, type ContextGroup } from "@/lib/context-menu";
 import { call, keys, useRuntimeInfo, useSettings } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
@@ -23,7 +24,11 @@ export interface NamedProviders {
   loading: (id: AgentId) => boolean;
   /** named, but switched off or not set up */
   off: AgentId[];
+  /** where those stand, for taking them out */
+  offMentions: ProviderMention[];
 }
+
+const NO_SPANS: readonly TextSpan[] = [];
 
 /** Who can be named to take work: everybody ready to use but the one that leads. Nothing of them runs for this. */
 export function useNameableProviders(lead: AgentId): AgentId[] {
@@ -35,7 +40,7 @@ export function useNameableProviders(lead: AgentId): AgentId[] {
  * The providers and models a text names. Only once a word hints at a provider are its models asked for;
  * a text without one costs nothing.
  */
-export function useNamedProviders(text: string, lead: AgentId): NamedProviders {
+export function useNamedProviders(text: string, lead: AgentId, plain: readonly TextSpan[] = NO_SPANS): NamedProviders {
   const on = useNameableProviders(lead);
   const hinted = providersHinted(text).filter((id) => id !== lead);
   const asked = AGENT_IDS.filter((id) => on.includes(id) && hinted.includes(id));
@@ -60,25 +65,65 @@ export function useNamedProviders(text: string, lead: AgentId): NamedProviders {
   const askedKey = asked.join();
   const mentions = useMemo(() => {
     const catalog: ProviderCatalogEntry[] = AGENT_IDS.filter((id) => askedKey.split(",").includes(id)).map((id) => ({ id, models: lists[id] }));
-    return findProviderMentions(text, catalog);
-  }, [text, askedKey, lists]);
+    return findProviderMentions(text, catalog, plain);
+  }, [text, askedKey, lists, plain]);
   const offIds = hinted.filter((id) => !on.includes(id));
   // Its models are unknown while it is off; its own name is enough to say so.
-  const off = offIds.length ? providerChoices(findProviderMentions(text, offIds.map((id) => ({ id, models: [] })))).map((c) => c.provider) : [];
+  const offMentions = offIds.length ? findProviderMentions(text, offIds.map((id) => ({ id, models: [] })), plain) : [];
   return {
     mentions,
     choices: useMemo(() => providerChoices(mentions), [mentions]),
     models: (id) => lists[id],
     loading: (id) => (id === "claude" ? !claudeModels : (queries[PROVIDER_IDS.indexOf(id)]?.isLoading ?? false)),
-    off,
+    off: providerChoices(offMentions).map((c) => c.provider),
+    offMentions,
   };
 }
 
 /** Color only, nothing that changes the width of a letter: the composer lays this copy under what is typed. */
 export function providerMark(label: string, m: ProviderMention): ReactNode {
   const tone = PROVIDER_TONE[m.provider];
-  return <span className={cn("rounded-sm", tone.mark, tone.text)}>{label}</span>;
+  return (
+    <span data-name-at={m.start} className={cn("rounded-sm", tone.mark, tone.text)}>
+      {label}
+    </span>
+  );
 }
+
+/** A name the user took out: an ordinary word again, a faint line below it says it can be put back. */
+export function plainMark(label: string, s: TextSpan): ReactNode {
+  return (
+    <span data-name-at={s.start} className="underline decoration-subtle/60 decoration-dotted underline-offset-4">
+      {label}
+    </span>
+  );
+}
+
+const ICON = "h-3.5 w-3.5";
+
+/**
+ * The name under a right click in the composer. The field covers the colored copy, so the place is looked up
+ * in the copy; opened with the keyboard, the menu is about the name at the cursor.
+ */
+function nameAt<T extends TextSpan>(e: MouseEvent<HTMLTextAreaElement>, copy: HTMLElement | null, spans: readonly T[]): T | undefined {
+  if (e.button !== 2) return spans.find((s) => s.start <= e.currentTarget.selectionStart && e.currentTarget.selectionStart <= s.end);
+  for (const el of copy?.querySelectorAll<HTMLElement>("[data-name-at]") ?? []) {
+    for (const r of el.getClientRects()) if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return spans.find((s) => s.start === Number(el.dataset.nameAt));
+  }
+  return undefined;
+}
+
+/** The entry of the right click on a provider's name: only a word here, or its work again. */
+export function nameMenu(e: MouseEvent<HTMLTextAreaElement>, copy: HTMLElement | null, text: string, mentions: readonly ProviderMention[], plain: readonly TextSpan[], onPlain: (next: TextSpan[]) => void): ContextGroup {
+  const label = (s: TextSpan) => text.slice(s.start, s.end);
+  const word = nameAt(e, copy, plain);
+  if (word) return [{ label: tm.useAgain(label(word)), icon: <MessageSquareShare className={ICON} />, onSelect: () => onPlain(plain.filter((p) => p !== word)) }];
+  const named = nameAt(e, copy, mentions);
+  return named ? [{ label: tm.onlyWord(label(named)), icon: <MessageSquareOff className={ICON} />, onSelect: () => onPlain(withPlain(plain, [named])) }] : [];
+}
+
+/** The names taken out so far and these. */
+export const withPlain = (plain: readonly TextSpan[], names: readonly TextSpan[]): TextSpan[] => [...plain, ...names.map(({ start, end }) => ({ start, end }))].sort((a, b) => a.start - b.start);
 
 /** Writes a model into the text: over the one named so far, else right behind the provider's name. */
 export function withModel(text: string, mentions: readonly ProviderMention[], provider: AgentId, label: string | null): { text: string; caret: number } {
@@ -135,8 +180,15 @@ export function ModelSuggestions({ provider, models, index, onPick }: { provider
 }
 
 /** In the composer: who takes over and with which model, before the message goes out. */
-export function ProviderChoiceBar({ named, onModel }: { named: NamedProviders; onModel: (provider: AgentId, label: string | null) => void }) {
+export function ProviderChoiceBar({ named, onModel, onOnlyWord }: { named: NamedProviders; onModel: (provider: AgentId, label: string | null) => void; /** these names are only words */ onOnlyWord: (names: ProviderMention[]) => void }) {
   if (!named.choices.length && !named.off.length) return null;
+  const takeOut = (id: AgentId) => onOnlyWord([...named.mentions, ...named.offMentions].filter((m) => m.provider === id));
+  const menu = (id: AgentId) => contextItems(() => [{ label: tm.notHere(AGENT_NAMES[id]), icon: <MessageSquareOff className={ICON} />, onSelect: () => takeOut(id) }]);
+  const out = (id: AgentId) => (
+    <button type="button" className="grid h-6 w-6 place-items-center rounded-sm text-muted hover:bg-fg/10 hover:text-fg" aria-label={tm.notHere(AGENT_NAMES[id])} title={tm.notHere(AGENT_NAMES[id])} onClick={() => takeOut(id)}>
+      <X className="h-3 w-3" />
+    </button>
+  );
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 pt-1.5">
       {named.choices.map((c) => {
@@ -144,7 +196,7 @@ export function ProviderChoiceBar({ named, onModel }: { named: NamedProviders; o
         const models = named.models(c.provider);
         const label = models.find((m) => m.value === c.model)?.label ?? c.model;
         return (
-          <div key={c.provider} className={cn("flex h-8 animate-fade-in items-center gap-2 rounded-md border pl-2.5 pr-1 text-small", tone.border, tone.head)}>
+          <div key={c.provider} onContextMenu={menu(c.provider)} className={cn("flex h-8 animate-fade-in items-center gap-2 rounded-md border pl-2.5 pr-1 text-small", tone.border, tone.head)}>
             <ProviderLogo id={c.provider} className="h-4 w-4" />
             <span className="font-semibold">{AGENT_NAMES[c.provider]}</span>
             <DropdownMenu
@@ -161,16 +213,18 @@ export function ProviderChoiceBar({ named, onModel }: { named: NamedProviders; o
                 </button>
               }
             />
+            {out(c.provider)}
           </div>
         );
       })}
       {named.off.map((id) => (
-        <div key={id} className="flex h-8 animate-fade-in items-center gap-2 rounded-md border border-border bg-surface-2 pl-2.5 pr-1 text-small text-muted">
+        <div key={id} onContextMenu={menu(id)} className="flex h-8 animate-fade-in items-center gap-2 rounded-md border border-border bg-surface-2 pl-2.5 pr-1 text-small text-muted">
           <ProviderLogo id={id} className="h-4 w-4 opacity-60" />
           <span>{tm.isOff(AGENT_NAMES[id])}</span>
           <Button size="sm" variant="ghost" className="h-6 px-2" onClick={() => useUi.getState().openSettings("providers")}>
             <Settings2 className="h-3.5 w-3.5" /> {tm.setUp}
           </Button>
+          {out(id)}
         </div>
       ))}
     </div>

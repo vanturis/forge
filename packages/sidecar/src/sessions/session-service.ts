@@ -17,8 +17,9 @@ import type {
   SessionUsage,
   SlashCommand,
   PendingRequest,
+  TextSpan,
 } from "@forge/protocol";
-import { AGENT_NAMES, EffortLevel, ForgeError, hasFastMode, idleClosedDetail, providerOf } from "@forge/protocol";
+import { AGENT_NAMES, EffortLevel, ForgeError, hasFastMode, idleClosedDetail, providerOf, shiftSpans } from "@forge/protocol";
 import { transcriptImages, transcriptToolImages } from "../claude/attachments.js";
 import type { ClaudeRuntime } from "../claude/runtime.js";
 import { UploadStore } from "../claude/uploads.js";
@@ -180,10 +181,10 @@ export class SessionService {
         const rec = db.getSession(id);
         return rec ? mentionNote(projects, rec.projectId, text) : null;
       },
-      providers: (id, text) => {
+      providers: (id, text, plain) => {
         const rec = db.getSession(id);
         // Only Claude has the tools to hand work on.
-        return rec && this.providers ? providerNote(text, this.providers.service, db.getProject(rec.projectId)?.tags ?? [], rec.agent) : Promise.resolve(null);
+        return rec && this.providers ? providerNote(text, this.providers.service, db.getProject(rec.projectId)?.tags ?? [], rec.agent, plain) : Promise.resolve(null);
       },
     });
     this.agentReturn = new AgentReturn({
@@ -658,9 +659,9 @@ export class SessionService {
     return this.lifecycle.resume(sessionId, prompt, attachments);
   }
 
-  async send(sessionId: string, text: string, attachments: Attachment[] = [], source?: MessageSource): Promise<Session> {
+  async send(sessionId: string, text: string, attachments: Attachment[] = [], source?: MessageSource, plain?: TextSpan[]): Promise<Session> {
     if (this.db.getSession(sessionId)?.archived) await this.archive(sessionId, false);
-    return this.turns.send(sessionId, text, attachments, source);
+    return this.turns.send(sessionId, text, attachments, source, plain?.length ? { plain } : undefined);
   }
 
   // ---------- archive
@@ -1036,7 +1037,7 @@ export class SessionService {
       if (i < 0) throw new ForgeError("VALIDATION", tr().core.sessions.messageGoneCompact);
       resumeAt = i > 0 ? String(messages[i - 1]!.uuid) : null;
     }
-    return this.lifecycle.restartAt(sessionId, resumeAt, text, () => this.core.record(sessionId, { type: "message.edited", fromSeq: seq }));
+    return this.lifecycle.restartAt(sessionId, resumeAt, text, () => this.core.record(sessionId, { type: "message.edited", fromSeq: seq }), shiftSpans(ev.body.text, text, ev.body.plain ?? [], true));
   }
 
   /** The user wrote something before this event that still counts (not taken back by an edit). */

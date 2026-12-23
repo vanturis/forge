@@ -1,6 +1,6 @@
 import { Fragment, useMemo, type ReactNode } from "react";
 import { AtSign, Copy, FolderOpen, FolderSearch } from "lucide-react";
-import { findProjectMentions, findProviderMentions, mentionable, AGENT_NAMES, AGENT_VENDORS, type ProjectMention, type ProjectWithStatus, type AgentId, type ProviderMention, type ProviderMessageRef } from "@forge/protocol";
+import { findProjectMentions, findProviderMentions, mentionable, AGENT_NAMES, AGENT_VENDORS, type ProjectMention, type ProjectWithStatus, type AgentId, type ProviderMention, type ProviderMessageRef, type TextSpan } from "@forge/protocol";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
 import { PROVIDER_TONE } from "@/components/providers/provider-tone";
 import { useProjects } from "@/lib/queries";
@@ -57,12 +57,12 @@ export function mergeMentions(projects: readonly ProjectMention[], providers: re
 }
 
 /** A sent message with its project mentions as links to the project and the providers it names in their color. */
-export function MentionedText({ text, projectId, providers }: { text: string; projectId: string | null; providers?: ProviderMessageRef[] | null }) {
+export function MentionedText({ text, projectId, providers, plain }: { text: string; projectId: string | null; providers?: ProviderMessageRef[] | null; plain?: TextSpan[] }) {
   const { list } = useMentionTargets(projectId);
   const mentions = useMemo(() => {
     const catalog = (providers ?? []).map((p) => ({ id: p.provider, models: p.model ? [{ value: p.model, label: p.label ?? p.model }] : [] }));
-    return mergeMentions(findProjectMentions(text, list), findProviderMentions(text, catalog));
-  }, [text, list, providers]);
+    return mergeMentions(findProjectMentions(text, list), findProviderMentions(text, catalog, plain));
+  }, [text, list, providers, plain]);
   const parts = withMentions(text, mentions, (label, m) => {
     if ("provider" in m) return providerMark(label, m);
     const p = list.find((x) => x.id === m.projectId);

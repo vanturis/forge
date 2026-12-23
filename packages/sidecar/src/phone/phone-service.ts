@@ -553,6 +553,9 @@ function settingText(s: Settings, key: keyof ForgeSettingsPatch | "alwaysOnTop")
   }
 }
 
+/** No name in it hands work to another AI provider. */
+const wholeText = (text: string) => [{ start: 0, end: text.length }];
+
 /**
  * The phone line of FORGE: registers at the user's PBX, takes calls from allowed numbers and calls
  * the user when a session is done, needs an approval or failed. In a call Claude (haiku, via the
@@ -1994,11 +1997,11 @@ export class PhoneService {
             .filter(Boolean)
             .join("\n");
         }),
-      sendMessage: (ref, text) =>
+      sendMessage: (ref, text, onlyWords) =>
         run(true, async () => {
           const s = resolve(ref);
           if (!text.trim()) return tr().phone.session.emptyMessage;
-          await sessions.send(s.id, text);
+          await sessions.send(s.id, text, [], undefined, onlyWords ? wholeText(text) : undefined);
           return tr().phone.session.sent(refFor(s.id));
         }),
       sideQuestion: (ref, question) =>
@@ -2031,7 +2034,7 @@ export class PhoneService {
           if (o?.agent && !found.gitEnabled) return m.agentNeedsGit(gitOff(found));
           if (o?.agent && !(found.parentId ? this.d.projects.get(found.parentId) : found).agentsEnabled) return m.agentsOff(found.name);
           if (!o?.agent) {
-            const s = await sessions.start({ projectId: found.id, prompt, agent, model, effort, planOnly: o?.planOnly });
+            const s = await sessions.start({ projectId: found.id, prompt, agent, model, effort, planOnly: o?.planOnly, plain: o?.onlyWords ? wholeText(prompt) : undefined });
             a.focus = s.id;
             return m.started(refFor(s.id), found.name);
           }
@@ -2043,7 +2046,7 @@ export class PhoneService {
           projectChanged(wt.id);
           let s;
           try {
-            s = await sessions.start({ projectId: wt.id, prompt, agent, model, effort, planOnly: o?.planOnly });
+            s = await sessions.start({ projectId: wt.id, prompt, agent, model, effort, planOnly: o?.planOnly, plain: o?.onlyWords ? wholeText(prompt) : undefined });
           } catch (e) {
             // Nothing was done in it yet: an empty worktree and branch would only be left to clean up by hand.
             await removeWorktree(wt.id, true, removal, { deleteBranch: true }).catch((err: unknown) => this.d.log(`Telefon: Worktree ${wt.name} nicht entfernt: ${errorText(err)}`));

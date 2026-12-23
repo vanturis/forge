@@ -156,6 +156,9 @@ export const BackgroundTask = z.object({
 });
 export type BackgroundTask = z.infer<typeof BackgroundTask>;
 
+/** Parts of a message that name an AI provider but mean only the word: nobody is asked for them. */
+export const PlainSpans = z.array(z.object({ start: z.number().int().min(0), end: z.number().int().min(0) })).max(200);
+
 /** The background task (subagent or command) a user message was written to. */
 export const TaskMessageRef = z.object({
   /** the CLI's task id; for a subagent also its agentId, the address SendMessage takes */
@@ -360,6 +363,8 @@ export const SessionEventBody = z.discriminatedUnion("type", [
     task: TaskMessageRef.optional(),
     /** other AI providers the user named: Claude was told to hand them the work, with this model when one is given */
     providers: z.array(z.object({ provider: AgentId, model: z.string().nullable(), label: z.string().nullable() })).optional(),
+    /** names of providers the user took out: only words here */
+    plain: PlainSpans.optional(),
     /** sent by FORGE ("auto") because parallel agents of this session were done; Claude got their results with it */
     agents: z.array(AgentReturnRef).optional(),
   }),

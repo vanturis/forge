@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { AgentId, Attachment } from "@forge/protocol";
+import { shiftSpans, type AgentId, type Attachment, type TextSpan } from "@forge/protocol";
 import { splitActive } from "./ui";
 
 export interface PendingFile {
@@ -24,11 +24,14 @@ interface Draft {
   text: string;
   files: PendingFile[];
   options: DraftOptions;
+  /** names of AI providers in the text that are only words here; they move along while the text changes */
+  plain?: TextSpan[];
 }
 
 interface DraftState {
   drafts: Record<string, Draft>;
   setText: (key: string, text: string) => void;
+  setPlain: (key: string, plain: TextSpan[]) => void;
   updateFiles: (key: string, fn: (cur: PendingFile[]) => PendingFile[]) => void;
   setOptions: (key: string, patch: DraftOptions) => void;
   clear: (key: string) => void;
@@ -52,11 +55,17 @@ export function activeDraftKey(projectId: string, active: string | null | undefi
 
 export const NO_FILES: PendingFile[] = [];
 export const NO_OPTIONS: DraftOptions = {};
+export const NO_PLAIN: TextSpan[] = [];
 
 /** Unsent composer input per session, so switching sessions does not lose it. Kept in memory only. */
 export const useDrafts = create<DraftState>((set) => ({
   drafts: {},
-  setText: (key, text) => set((s) => ({ drafts: { ...s.drafts, [key]: { ...(s.drafts[key] ?? EMPTY), text } } })),
+  setText: (key, text) =>
+    set((s) => {
+      const cur = s.drafts[key] ?? EMPTY;
+      return { drafts: { ...s.drafts, [key]: { ...cur, text, ...(cur.plain?.length ? { plain: shiftSpans(cur.text, text, cur.plain) } : {}) } } };
+    }),
+  setPlain: (key, plain) => set((s) => ({ drafts: { ...s.drafts, [key]: { ...(s.drafts[key] ?? EMPTY), plain } } })),
   updateFiles: (key, fn) =>
     set((s) => {
       const cur = s.drafts[key] ?? EMPTY;

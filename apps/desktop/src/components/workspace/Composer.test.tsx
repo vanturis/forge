@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { offeredGroups } from "@/lib/context-menu";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import type { Project, ProjectWithStatus, PromptTemplate, ServerEvent, Session } from "@forge/protocol";
@@ -123,6 +124,39 @@ describe("Composer", () => {
     callMock.mockImplementation(async (method: string) => (method === "sessions.archive" ? { ...session, archived: false } : []));
     fireEvent.click(screen.getByRole("button", { name: "Aus dem Archiv holen" }));
     await waitFor(() => expect(callMock).toHaveBeenCalledWith("sessions.archive", { sessionId: "s1", archived: false }));
+  });
+
+  it("takes a provider's name out with a right click, sends it as a plain word and can put it back", async () => {
+    const plainCall = callMock.getMockImplementation()!;
+    callMock.mockImplementation(async (method: string, params: unknown) => {
+      if (method === "settings.get") return { enterToSend: true, providers: { antigravity: { enabled: true }, codex: { enabled: false } } };
+      if (method === "providers.models") return [];
+      return plainCall(method, params);
+    });
+    setup(<Composer project={project("p1")} session={session} />);
+    const box = screen.getByRole("textbox") as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "  Text über Anti-Gravity" } });
+    await waitFor(() => expect(document.querySelector("[data-name-at]")?.textContent).toBe("Anti-Gravity"));
+    const menu = () => {
+      box.setSelectionRange(14, 14);
+      const e = createEvent.contextMenu(box);
+      fireEvent(box, e);
+      return offeredGroups(e).flat().filter((i) => /Anti-Gravity/.test(i.label));
+    };
+    const [out] = menu();
+    expect(out!.label).toBe("„Anti-Gravity“ hier nur als Wort verwenden");
+    act(() => out!.onSelect!());
+    expect(screen.queryByRole("button", { name: "Antigravity hier nicht verwenden" })).toBeNull();
+    const [back] = menu();
+    expect(back!.label).toBe("„Anti-Gravity“ wieder als KI-Anbieter verwenden");
+    act(() => back!.onSelect!());
+    expect(await screen.findByRole("button", { name: "Antigravity hier nicht verwenden" })).toBeTruthy();
+    act(() => menu()[0]!.onSelect!());
+    // Typing on in front of it carries the mark along; what is sent counts without the spaces around it.
+    fireEvent.change(box, { target: { value: "  Kurzer Text über Anti-Gravity" } });
+    fireEvent.change(box, { target: { value: "  Kurzer Text über Anti-Gravity " } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() => expect(callMock).toHaveBeenCalledWith("sessions.send", { sessionId: "s1", text: "Kurzer Text über Anti-Gravity", attachments: [], plain: [{ start: 17, end: 29 }] }));
   });
 
   it("brings back what was sent with the arrow keys, and what was typed at the end", async () => {

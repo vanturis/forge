@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { AGENT_NAMES, ForgeError, takesMessagesWhileWorking, type AgentReturnRef, type Attachment, type Session, type ProviderMessageRef, type TaskMessageRef } from "@forge/protocol";
+import { AGENT_NAMES, ForgeError, takesMessagesWhileWorking, type AgentReturnRef, type Attachment, type Session, type ProviderMessageRef, type TaskMessageRef, type TextSpan } from "@forge/protocol";
 import { buildAttachmentBlocks, fitMessageText, type Spill } from "../claude/attachments.js";
 import type { OutgoingMessage } from "../claude/runtime.js";
 import { BUSY, endLive, isRemotePlaceholderTitle, titleFrom, type LiveSession } from "./live-session.js";
@@ -18,7 +18,7 @@ export interface TurnHost {
   /** a further note for Claude with the next message (returned agents); null: none */
   note?: (sessionId: string) => string | null;
   /** other AI providers the text names: the note that hands them the work, and who; null: none */
-  providers?: (sessionId: string, text: string) => Promise<{ note: string; choices: ProviderMessageRef[] } | null>;
+  providers?: (sessionId: string, text: string, plain: readonly TextSpan[]) => Promise<{ note: string; choices: ProviderMessageRef[] } | null>;
   /** where the other projects lie that the text mentions with "@Name"; null: it mentions none */
   mentions?: (sessionId: string, text: string) => string | null;
 }
@@ -29,11 +29,13 @@ export type MessageSource = "auto";
 /**
  * Claude reads `note` before the text; the timeline shows only the text, and names what it is about:
  * a message written to a background task (`ref`), or finished parallel agents FORGE reports (`agents`).
+ * Without a note it is an ordinary message of the user, `plain` the names of providers in it that are only words.
  */
 export interface TaskTurn {
   ref?: TaskMessageRef;
   agents?: AgentReturnRef[];
-  note: string;
+  note?: string;
+  plain?: readonly TextSpan[];
 }
 
 /** A user turn built for sending; recorded in the timeline only right before it is handed to the CLI. */
@@ -44,6 +46,7 @@ export interface BuiltTurn {
   task?: TaskMessageRef;
   agents?: AgentReturnRef[];
   providers?: ProviderMessageRef[];
+  plain?: TextSpan[];
 }
 
 /**
@@ -92,8 +95,11 @@ export class TurnDispatch {
     // The timeline shows what Claude got: a shortened text names the file with the full one.
     const fitted = await fitMessageText(text, this.host.spill);
     // Only what the user wrote refers to projects; an agent's answer or an automatic message does not.
-    const mentions = task || source ? null : this.mentionNote(sessionId, text);
-    const named = task || source ? null : await this.providerNote(sessionId, text);
+    const fromUser = !task?.note && !source;
+    const mentions = !fromUser ? null : this.mentionNote(sessionId, text);
+    const named = fromUser ? await this.providerNote(sessionId, text, task?.plain ?? []) : null;
+    // A long text is shortened for the timeline: only what still stands there can be marked.
+    const plain = (task?.plain ?? []).filter((p) => p.end <= fitted.length);
     const notes = [task?.note, mentions, named?.note].filter((n): n is string => !!n).map((n) => ({ type: "text" as const, text: n }));
     return {
       msg: { text: fitted, blocks: [...notes, ...blocks], uuid: randomUUID(), ...(source === "auto" ? { synthetic: true } : {}) },
@@ -101,13 +107,14 @@ export class TurnDispatch {
       ...(source ? { source } : {}),
       ...(task?.ref ? { task: task.ref } : {}),
       ...(task?.agents?.length ? { agents: task.agents } : {}),
-      ...(named ? { providers: named.choices } : {}),
+      ...(named?.choices.length ? { providers: named.choices } : {}),
+      ...(plain.length ? { plain } : {}),
     };
   }
 
-  private async providerNote(sessionId: string, text: string) {
+  private async providerNote(sessionId: string, text: string, plain: readonly TextSpan[]) {
     try {
-      return (await this.host.providers?.(sessionId, text)) ?? null;
+      return (await this.host.providers?.(sessionId, text, plain)) ?? null;
     } catch {
       return null;
     }
@@ -133,7 +140,7 @@ export class TurnDispatch {
 
   record(sessionId: string, t: BuiltTurn) {
     this.core.live.get(sessionId)?.seenUuids.add(t.msg.uuid);
-    this.core.record(sessionId, { type: "user.message", text: t.msg.text, uuid: t.msg.uuid, ...(t.meta.length ? { attachments: t.meta } : {}), ...(t.source ? { source: t.source } : {}), ...(t.task ? { task: t.task } : {}), ...(t.agents ? { agents: t.agents } : {}), ...(t.providers ? { providers: t.providers } : {}) });
+    this.core.record(sessionId, { type: "user.message", text: t.msg.text, uuid: t.msg.uuid, ...(t.meta.length ? { attachments: t.meta } : {}), ...(t.source ? { source: t.source } : {}), ...(t.task ? { task: t.task } : {}), ...(t.agents ? { agents: t.agents } : {}), ...(t.providers ? { providers: t.providers } : {}), ...(t.plain ? { plain: t.plain } : {}) });
     this.sinceResult.set(sessionId, [...(this.sinceResult.get(sessionId) ?? []), t]);
     this.titleFromFirstMessage(sessionId, t.msg.text);
     this.host.userMessage(sessionId, t.msg.text, t.source);

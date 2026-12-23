@@ -19,6 +19,8 @@ export interface StartSessionOptions {
   agent?: boolean;
   /** an agent also gets the uncommitted state of the project it starts from */
   withChanges?: boolean;
+  /** AI providers named in the prompt are only words, nobody gets work */
+  onlyWords?: boolean;
 }
 
 /** Project tools may name a session instead of a project; then the session's project (also an agent's worktree) is meant. */
@@ -373,7 +375,7 @@ export interface PhoneToolset {
   status(): Promise<string>;
   /** `summary`: a summary of the whole history, written by Claude */
   details(session: string, o?: { summary?: boolean }): Promise<string>;
-  sendMessage(session: string, text: string): Promise<string>;
+  sendMessage(session: string, text: string, onlyWords?: boolean): Promise<string>;
   /** a side question (/btw): answered from the conversation so far, also while Claude works; not part of it */
   sideQuestion(session: string, question: string): Promise<string>;
   startSession(project: string, prompt: string, o?: StartSessionOptions): Promise<string>;
@@ -541,8 +543,8 @@ const TOOL_DEFS: readonly ToolDef[] = [
   },
   {
     name: "send_message",
-    params: { session, text: { type: "string" } },
-    run: (t, a) => t.sendMessage(str(a.session), str(a.text)),
+    params: { session, text: { type: "string" }, provider_is_word: { type: "boolean", optional: true } },
+    run: (t, a) => t.sendMessage(str(a.session), str(a.text), optBool(a.provider_is_word)),
   },
   {
     name: "side_question",
@@ -560,6 +562,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
       plan_only: { type: "boolean", optional: true },
       agent: { type: "boolean", optional: true },
       with_changes: { type: "boolean", optional: true },
+      provider_is_word: { type: "boolean", optional: true },
     },
     run: (t, a) =>
       t.startSession(str(a.project), str(a.prompt), {
@@ -569,6 +572,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
         planOnly: optBool(a.plan_only),
         agent: optBool(a.agent),
         withChanges: optBool(a.with_changes),
+        onlyWords: optBool(a.provider_is_word),
       }),
   },
   {

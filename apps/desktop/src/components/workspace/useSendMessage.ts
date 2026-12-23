@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { MAX_PROMPT_CHARS, providerDefaults, type AgentId, type PermissionMode, type Project, type Session } from "@forge/protocol";
+import { MAX_PROMPT_CHARS, providerDefaults, shiftSpans, type AgentId, type PermissionMode, type Project, type Session } from "@forge/protocol";
 import { call, keys, queryClient, useSettings } from "@/lib/queries";
 import { agentOf, defaultAgent } from "@/lib/agents";
 import { uploadFile } from "@/lib/attachments";
 import { errorMessage } from "@/lib/rpc";
 import { toast } from "@/stores/toast";
 import { uiSound } from "@/lib/ui-sounds";
-import { NO_OPTIONS, useDrafts, type PendingFile } from "@/stores/drafts";
+import { NO_OPTIONS, NO_PLAIN, useDrafts, type PendingFile } from "@/stores/drafts";
 import { usePendingMessages } from "@/stores/pending-messages";
 import { useSessionEvents } from "@/stores/session-events";
 import { isClearCommand } from "./SlashCommandMenu";
@@ -100,6 +100,10 @@ export function useSendMessage({
     }
     let prompt = text.trim() || (files.length ? t.chat.send.seeAttachment : "");
     if (!prompt || sending) return false;
+    // Names the user took out, where they stand in what is sent (without the spaces around it).
+    const draft = useDrafts.getState().drafts[draftKey];
+    const kept = draft?.plain?.length ? shiftSpans(draft.text, text, draft.plain) : NO_PLAIN;
+    let plain = shiftSpans(text, prompt, kept, true);
     setSending(true);
     const attachments = files.map((f) => f.attachment);
     if (prompt.length > MAX_PROMPT_CHARS) {
@@ -107,6 +111,7 @@ export function useSendMessage({
       try {
         attachments.push({ kind: "path", path: await uploadFile(new Blob([prompt], { type: "text/plain" }), t.chat.send.longMessageFile) });
         prompt = t.chat.send.longMessagePrompt(t.chat.send.longMessageFile);
+        plain = [];
       } catch (e) {
         setSending(false);
         toast.error(t.chat.task.messageNotSent, errorMessage(e));
@@ -128,7 +133,7 @@ export function useSendMessage({
     let sessionId = session?.id ?? null;
     try {
       if (!session) {
-        const s = await call("sessions.start", { projectId: project.id, prompt, agent: options.agent, model: options.model, effort: options.effort, planOnly: options.planOnly, resumeClaudeSessionId, attachments });
+        const s = await call("sessions.start", { projectId: project.id, prompt, agent: options.agent, model: options.model, effort: options.effort, planOnly: options.planOnly, resumeClaudeSessionId, attachments, ...(plain.length ? { plain } : {}) });
         qc.setQueryData(keys.session(s.id), s);
         void qc.invalidateQueries({ queryKey: keys.sessions(project.id) });
         // The next new session starts from the project defaults again.
@@ -140,6 +145,7 @@ export function useSendMessage({
         const sent = new Set(files.map((f) => f.id));
         if (rest?.text) {
           useDrafts.getState().setText(s.id, rest.text);
+          useDrafts.getState().setPlain(s.id, rest.plain ?? NO_PLAIN);
           useDrafts.getState().setText(draftKey, "");
         }
         const unsent = rest?.files.filter((f) => !sent.has(f.id)) ?? [];
@@ -150,7 +156,7 @@ export function useSendMessage({
         if (composerFocused(slot)) handFocusTo(s.id);
         slot.select(project.id, s.id);
       } else {
-        const s = await call("sessions.send", { sessionId: session.id, text: prompt, attachments });
+        const s = await call("sessions.send", { sessionId: session.id, text: prompt, attachments, ...(plain.length ? { plain } : {}) });
         qc.setQueryData(keys.session(s.id), s);
       }
       if (pendingId !== null) settleDelivered(sessionId, pendingId);
@@ -162,7 +168,10 @@ export function useSendMessage({
     } catch (e) {
       if (pendingId !== null) usePendingMessages.getState().remove(pendingKey, pendingId);
       // The text comes back, unless the user started typing something new meanwhile.
-      if (!(useDrafts.getState().drafts[draftKey]?.text ?? "")) useDrafts.getState().setText(draftKey, text);
+      if (!(useDrafts.getState().drafts[draftKey]?.text ?? "")) {
+        useDrafts.getState().setText(draftKey, text);
+        useDrafts.getState().setPlain(draftKey, kept);
+      }
       toast.error(t.chat.task.messageNotSent, errorMessage(e));
       return false;
     } finally {

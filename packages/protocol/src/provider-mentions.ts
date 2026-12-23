@@ -14,12 +14,73 @@ export interface ProviderMention {
   model: string | null;
 }
 
-/** The words people use for a provider. Not the vendors: "Google Analytics" is no job for Antigravity. */
+/** A part of a text, `end` behind its last letter. */
+export interface TextSpan {
+  start: number;
+  end: number;
+}
+
+/**
+ * The words people use for a provider, with any separators between them ("Anti-Gravity", "ChatGPT"), and what
+ * dictation makes of them. Not the vendors: "Google Analytics" is no job for Antigravity.
+ */
 const NAMES: Record<AgentId, readonly string[]> = {
-  codex: ["codex", "chatgpt", "gpt"],
-  antigravity: ["antigravity", "gemini"],
-  claude: ["claude code", "claude"],
+  codex: ["codex", "kodex", "chat gpt", "chat gbt", "chat gtp", "gpt"],
+  antigravity: ["anti gravity", "agy", "gemini", "jemini"],
+  claude: ["claude code", "claude", "cloud code", "klaude", "klaud"],
 };
+
+/** Names long enough to be known with a slip of the keyboard, by what is no slip but another word. */
+const TYPED: ReadonlyArray<{ provider: AgentId; name: string; slips: number; not: RegExp }> = [
+  { provider: "antigravity", name: "antigravity", slips: 2, not: /^antigravit[aä]/ },
+  { provider: "antigravity", name: "gemini", slips: 1, not: /^$/ },
+  // "code", "codec" and "coder" are one letter away: without its x it is not meant.
+  { provider: "codex", name: "codex", slips: 1, not: /^[^x]*$/ },
+  { provider: "codex", name: "chatgpt", slips: 1, not: /^$/ },
+  { provider: "claude", name: "claude", slips: 1, not: /^(?:clause|clade|claudi|claudel)$/ },
+];
+/** "helium" in "Gemini Helim"; shorter words are too close to others. */
+const MODEL_WORD_MIN = 6;
+
+/** Letters added, left out, swapped or mistyped between two words; counting stops above `max`. */
+function slips(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let before: number[] = [];
+  let last = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      let n = Math.min(last[j]! + 1, row[j - 1]! + 1, last[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) n = Math.min(n, before[j - 2]! + 1);
+      row.push(n);
+    }
+    before = last;
+    last = row;
+  }
+  return last[b.length]!;
+}
+
+/** The same first letter, otherwise nearly the word: people slip inside a word, rarely at its start. */
+const nearly = (typed: string, word: string, max: number) => typed[0] === word[0] && slips(typed, word, max) <= max;
+
+const LETTERS = /\p{L}+/uy;
+const SECOND = /[\s\-_]{1,2}(\p{L}+)/uy;
+
+/** A provider's name with typing mistakes at `at`: "Antigravty", "Anti-Gravty", "Gemni", "codx". */
+function typedNameAt(text: string, at: number): { provider: AgentId; end: number } | null {
+  if (!/[acg]/i.test(text[at] ?? "")) return null;
+  LETTERS.lastIndex = at;
+  const first = LETTERS.exec(text)?.[0].toLowerCase();
+  if (!first || first.length > 14) return null;
+  const end = at + first.length;
+  if (nearly(first, "anti", 1)) {
+    SECOND.lastIndex = end;
+    const second = SECOND.exec(text);
+    if (second && nearly(second[1]!.toLowerCase(), "gravity", 1)) return { provider: "antigravity", end: end + second[0].length };
+  }
+  const hit = first.length > 3 && TYPED.find((n) => nearly(first, n.name, n.slips) && !n.not.test(first));
+  return hit ? { provider: hit.provider, end } : null;
+}
 
 const BEFORE = /[\s([{<"'„“‚‘«»,;:@]/;
 /** "codex.ts", "gpt-client" and "gemini/api" are names of files and packages. */
@@ -86,10 +147,80 @@ function shortNames(entry: ProviderCatalogEntry): Array<{ parts: string[]; model
  * Whoever leads the session is no one to hand work to; the caller leaves it out.
  */
 export function providersHinted(text: string): AgentId[] {
-  return [...(/codex|gpt/i.test(text) ? (["codex"] as const) : []), ...(/antigravity|gemini/i.test(text) ? (["antigravity"] as const) : []), ...(/claude|opus|sonnet|haiku|fable/i.test(text) ? (["claude"] as const) : [])];
+  const out = new Set<AgentId>();
+  if (/codex|kodex|gpt|chat[\s\-_]*g(?:bt|tp)/i.test(text)) out.add("codex");
+  if (/anti[\s\-_(]*gravity|gemini|jemini|\bagy\b/i.test(text)) out.add("antigravity");
+  if (/claude|klaud|cloud[\s\-_(]*code|opus|sonnet|haiku|fable/i.test(text)) out.add("claude");
+  if (out.size < TYPED_PROVIDERS) {
+    for (const m of text.matchAll(/(?<!\p{L})[acg]\p{L}{2,13}(?!\p{L})/giu)) {
+      const typed = typedNameAt(text, m.index);
+      if (typed) out.add(typed.provider);
+    }
+  }
+  return (["codex", "antigravity", "claude"] as const).filter((id) => out.has(id));
 }
 
-export function findProviderMentions(text: string, catalog: readonly ProviderCatalogEntry[]): ProviderMention[] {
+const TYPED_PROVIDERS = new Set(TYPED.map((n) => n.provider)).size;
+
+/** The model named at `from`, right behind its provider; first as it is written, then with a slip in a long word. */
+function shortNameAt(text: string, from: number, entry: ProviderCatalogEntry): { end: number; model: string } | null {
+  const names = shortNames(entry);
+  for (const s of names) {
+    const re = new RegExp(loose(s.parts), "iy");
+    re.lastIndex = from;
+    const m = re.exec(text);
+    if (m && endsWell(text, from + m[0].length)) return { end: from + m[0].length, model: s.model };
+  }
+  for (const s of names) {
+    if (!s.parts.some((p) => p.length >= MODEL_WORD_MIN)) continue;
+    const re = /[\s\-_(]*([\p{L}\p{N}.]*[\p{L}\p{N}])/uy;
+    re.lastIndex = from;
+    const same = s.parts.every((p) => {
+      const typed = re.exec(text)?.[1]?.toLowerCase();
+      return !!typed && (typed === p || (p.length >= MODEL_WORD_MIN && /^\p{L}+$/u.test(p) && nearly(typed, p, 1)));
+    });
+    if (!same) continue;
+    const end = re.lastIndex + (text[re.lastIndex] === ")" ? 1 : 0);
+    if (endsWell(text, end)) return { end, model: s.model };
+  }
+  return null;
+}
+
+const touches = (a: TextSpan, b: TextSpan) => a.start < b.end && b.start < a.end;
+
+/**
+ * Carries marked parts of a text over a change of it (typing, pasting, dictation): what stands before or behind
+ * the change moves along, what was changed itself is no longer marked. `byWord`: the same text edited in several
+ * places at once; a word between them keeps its mark when it stands there as often as before.
+ */
+export function shiftSpans(before: string, after: string, spans: readonly TextSpan[], byWord = false): TextSpan[] {
+  if (!spans.length || before === after) return [...spans];
+  const max = Math.min(before.length, after.length);
+  let head = 0;
+  while (head < max && before[head] === after[head]) head++;
+  let tail = 0;
+  while (tail < max - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
+  const by = after.length - before.length;
+  return spans.flatMap((s) => {
+    if (s.end <= head) return [s];
+    if (s.start >= before.length - tail) return [{ start: s.start + by, end: s.end + by }];
+    if (!byWord) return [];
+    const word = before.slice(s.start, s.end);
+    const was = placesOf(before, word);
+    const now = placesOf(after, word);
+    const start = was.length === now.length ? now[was.indexOf(s.start)] : undefined;
+    return start === undefined ? [] : [{ start, end: start + word.length }];
+  });
+}
+
+function placesOf(text: string, word: string): number[] {
+  const out: number[] = [];
+  if (word) for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + word.length)) out.push(at);
+  return out;
+}
+
+/** `plain`: parts of the text the user took out, where a name is only a word. */
+export function findProviderMentions(text: string, catalog: readonly ProviderCatalogEntry[], plain: readonly TextSpan[] = []): ProviderMention[] {
   if (!catalog.length || !providersHinted(text).length) return [];
   const all = patterns(catalog);
   const out: ProviderMention[] = [];
@@ -103,23 +234,24 @@ export function findProviderMentions(text: string, catalog: readonly ProviderCat
       hit = { start: text[at - 1] === "@" ? at - 1 : at, end: at + m[0].length, provider: p.provider, model: p.model };
       break;
     }
+    if (!hit) {
+      const typed = typedNameAt(text, at);
+      if (typed && catalog.some((c) => c.id === typed.provider) && endsWell(text, typed.end)) hit = { start: text[at - 1] === "@" ? at - 1 : at, end: typed.end, provider: typed.provider, model: null };
+    }
     if (!hit) continue;
-    out.push(hit);
     at = hit.end - 1;
+    if (plain.some((p) => touches(p, hit))) continue;
+    out.push(hit);
     if (hit.model) continue;
     const bridge = BRIDGE.exec(text.slice(hit.end));
     if (!bridge) continue;
     const from = hit.end + bridge[0].length;
     const entry = catalog.find((c) => c.id === hit.provider)!;
-    for (const s of shortNames(entry)) {
-      const re = new RegExp(loose(s.parts), "iy");
-      re.lastIndex = from;
-      const m = re.exec(text);
-      if (!m || !endsWell(text, from + m[0].length)) continue;
-      out.push({ start: from, end: from + m[0].length, provider: hit.provider, model: s.model });
-      at = from + m[0].length - 1;
-      break;
-    }
+    const named = shortNameAt(text, from, entry);
+    if (!named) continue;
+    at = named.end - 1;
+    const model = { start: from, end: named.end, provider: hit.provider, model: named.model };
+    if (!plain.some((p) => touches(p, model))) out.push(model);
   }
   return out;
 }

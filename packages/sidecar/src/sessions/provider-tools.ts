@@ -1,5 +1,5 @@
 import path from "node:path";
-import { AGENT_IDS, AGENT_NAMES, type AgentId, findProviderMentions, IMAGE_ASPECTS, ImageAspect, MAX_IMAGE_PROMPT, MAX_IMAGE_REFERENCES, PROVIDER_IDS, providerChoices, providersHinted, type ProviderId, type ProviderMessageRef, type ProviderRun, type ProviderRunKind } from "@forge/protocol";
+import { AGENT_IDS, AGENT_NAMES, type AgentId, findProviderMentions, IMAGE_ASPECTS, ImageAspect, MAX_IMAGE_PROMPT, MAX_IMAGE_REFERENCES, PROVIDER_IDS, providerChoices, providersHinted, type ProviderId, type ProviderMessageRef, type ProviderRun, type ProviderRunKind, type TextSpan } from "@forge/protocol";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import type { SessionTool, ToolCallInfo, ToolOutput } from "../claude/runtime.js";
@@ -172,17 +172,20 @@ export function imageRequest(provider: ProviderId, prompt: string, aspect: strin
  * What Claude reads before a message that names other providers: that the work is theirs, and with which
  * model. `choices` also goes into the timeline, so the message shows who was picked.
  */
-export async function providerNote(text: string, service: Pick<ProviderService, "helpers" | "modelsOf">, tags: readonly string[], lead: AgentId = "claude"): Promise<{ note: string; choices: ProviderMessageRef[] } | null> {
+export async function providerNote(text: string, service: Pick<ProviderService, "helpers" | "modelsOf">, tags: readonly string[], lead: AgentId = "claude", plain: readonly TextSpan[] = []): Promise<{ note: string; choices: ProviderMessageRef[] } | null> {
   if (tags.some((t) => PROVIDER_BLOCKING_TAGS.includes(t))) return null;
   const hinted = providersHinted(text);
   if (!hinted.length) return null;
   const offered = service.helpers(lead).filter((id) => hinted.includes(id));
   const catalog = await Promise.all(offered.map(async (id) => ({ id, models: await service.modelsOf(id).catch(() => []) })));
-  const choices = providerChoices(findProviderMentions(text, catalog)).map((c) => ({
+  const choices = providerChoices(findProviderMentions(text, catalog, plain)).map((c) => ({
     ...c,
     label: c.model ? (catalog.find((e) => e.id === c.provider)?.models.find((m) => m.value === c.model)?.label ?? c.model) : null,
   }));
-  if (!choices.length) return null;
+  // Taken out by the user: said as well, the name still stands in the text and the tools are there.
+  const words = plain.length ? providerChoices(findProviderMentions(text, catalog)).filter((c) => !choices.some((x) => x.provider === c.provider)) : [];
   const m = tr().core.providers;
-  return { note: m.mentionNote(choices.map((c) => m.mentionLine(AGENT_NAMES[c.provider], c.provider, c.model)).join("\n")), choices };
+  const only = words.length ? m.onlyWords(words.map((c) => AGENT_NAMES[c.provider]).join(", ")) : null;
+  if (!choices.length) return only ? { note: only, choices } : null;
+  return { note: (only ? `${only}\n\n` : "") + m.mentionNote(choices.map((c) => m.mentionLine(AGENT_NAMES[c.provider], c.provider, c.model)).join("\n")), choices };
 }

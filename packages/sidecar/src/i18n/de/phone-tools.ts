@@ -15,6 +15,7 @@ export const phoneTools = {
     description: "Schickt einer Session eine Anweisung; Claude Code arbeitet dann weiter. Eine geschlossene Session wird dafür wieder geöffnet.",
     params: {
       text: "Anweisung an Claude Code, vollständig ausformuliert. Verweist der Anrufer auf ein anderes Projekt („wie im Projekt cento“), schreibe es als @Projektname in den Text: Claude bekommt dann dessen Ordner",
+      provider_is_word: "true, wenn ein KI-Anbieter (Codex, Antigravity, Gemini, Claude) im Text nur als Wort vorkommt und keine Arbeit bekommen soll",
     },
   },
   side_question: {
@@ -33,6 +34,7 @@ export const phoneTools = {
       plan_only: "true, wenn Claude erst einen Plan machen soll",
       agent: "true, wenn die Aufgabe parallel als eigener Agent laufen soll (eigener Worktree und Branch ab dem letzten Commit des genannten Projekts oder Worktrees); nicht in Projekten, in denen parallele Agenten ausgeschaltet sind",
       with_changes: "nur mit agent: true, wenn der Agent auch den noch nicht committeten Stand des Projekts bekommen soll",
+      provider_is_word: "true, wenn ein KI-Anbieter (Codex, Antigravity, Gemini, Claude) im Text nur als Wort vorkommt und keine Arbeit bekommen soll",
     },
   },
   providers: {

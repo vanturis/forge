@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { agentOf, leadingAgents, type asModelInfo } from "@/lib/agents";
-import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, ImagePlus, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, RotateCw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
-import { AGENT_NAMES, isTmpChat, mentionable, type AgentId } from "@forge/protocol";
+import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, ImagePlus, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquareOff, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, RotateCw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
+import { AGENT_IDS, AGENT_NAMES, findProviderMentions, isTmpChat, mentionable, type AgentId } from "@forge/protocol";
 import { openTempChat } from "@/lib/temp-chat";
 import { insertMentionSoon } from "@/lib/project-mention";
 import type {
@@ -56,6 +56,7 @@ import { SETTING_OPTIONS, SETTING_TOGGLES, togglePatch } from "@/components/sett
 import { idleCloseLabel } from "@/components/settings/idle-close";
 import { handoffSession, longSessionLabel } from "@/components/workspace/handoff";
 import { CHAT_VIEWS, chatView, setChatView } from "@/components/workspace/chat-view";
+import { withPlain } from "@/components/workspace/provider-mentions";
 import { questionStepper } from "@/components/workspace/QuestionRail";
 import { formatTokens } from "@/lib/utils";
 import { SECTIONS as DEV_TOOLS_SECTION_DEFS } from "@/components/devtools/DevToolsTab";
@@ -298,6 +299,15 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
     act("image-generate", t.providers.image.palette, icon(ImagePlus), () => useImageDialog.getState().show({ projectId: project.id, draftKey: activeDraftKey(project.id, ui.activeSession[project.id]) }), {
       keywords: t.providers.image.paletteKeywords,
     });
+    const draft = activeDraftKey(project.id, ui.activeSession[project.id]);
+    const typed = useDrafts.getState().drafts[draft];
+    const names = typed?.text ? findProviderMentions(typed.text, AGENT_IDS.filter((id) => id !== agentOf(session)).map((id) => ({ id, models: [] })), typed.plain) : [];
+    if (names.length) {
+      act("draft-only-words", t.providers.mention.paletteOnlyWords, icon(MessageSquareOff), () => {
+        ui.setWorkspaceTab("chat");
+        useDrafts.getState().setPlain(draft, withPlain(typed!.plain ?? [], names));
+      }, { keywords: t.providers.mention.paletteKeywords });
+    }
     if (session) {
       const s = session;
       const current = chatView(s.id);

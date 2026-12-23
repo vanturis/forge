@@ -481,7 +481,7 @@ export function createHandlers(s: Services): Handlers {
     },
     "sessions.start": (p) => s.sessions.start(p),
     "sessions.sideQuestion": ({ sessionId, question }) => s.sessions.sideQuestion(sessionId, question),
-    "sessions.send": ({ sessionId, text, attachments }) => s.sessions.send(sessionId, text, attachments),
+    "sessions.send": ({ sessionId, text, attachments, plain }) => s.sessions.send(sessionId, text, attachments, undefined, plain),
     "sessions.resume": ({ sessionId, prompt, attachments }) => s.sessions.resume(sessionId, prompt, attachments),
     "sessions.rewind": ({ sessionId, messageUuid, dryRun }) => s.sessions.rewind(sessionId, messageUuid, dryRun),
     "sessions.edit": ({ sessionId, seq, text }) => s.sessions.edit(sessionId, seq, text),

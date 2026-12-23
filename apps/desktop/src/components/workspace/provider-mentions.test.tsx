@@ -19,8 +19,9 @@ afterEach(() => {
   callMock.mockReset();
 });
 
+const onOnlyWord = vi.fn();
 function Bar({ text }: { text: string }) {
-  return <ProviderChoiceBar named={useNamedProviders(text, "claude")} onModel={() => {}} />;
+  return <ProviderChoiceBar named={useNamedProviders(text, "claude")} onModel={() => {}} onOnlyWord={onOnlyWord} />;
 }
 
 function show(text: string) {
@@ -48,6 +49,12 @@ describe("providers named while typing", () => {
     expect(await screen.findByText("Codex")).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Modell für Codex wählen" })).toHaveProperty("textContent", "GPT-6-Luna");
     expect(callMock).toHaveBeenCalledWith("providers.models", { provider: "codex" });
+  });
+
+  it("takes a name out from its chip, also a mistyped one", async () => {
+    show("Bau das mit Kodex");
+    fireEvent.click(await screen.findByRole("button", { name: "Codex hier nicht verwenden" }));
+    expect(onOnlyWord).toHaveBeenCalledWith([expect.objectContaining({ start: 12, end: 17, provider: "codex" })]);
   });
 
   it("leads to the settings for a provider that is off", async () => {

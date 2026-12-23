@@ -111,6 +111,11 @@ export const providers = {
     loadingModels: "Lädt Modelle",
     isOff: (name: string) => `${name} ist nicht eingeschaltet`,
     setUp: "Einrichten",
+    onlyWord: (word: string) => `„${word}“ hier nur als Wort verwenden`,
+    useAgain: (word: string) => `„${word}“ wieder als KI-Anbieter verwenden`,
+    notHere: (name: string) => `${name} hier nicht verwenden`,
+    paletteOnlyWords: "Genannte KI-Anbieter im Entwurf nicht verwenden",
+    paletteKeywords: "codex antigravity gemini claude chatgpt anbieter nur wort ignorieren nicht verwenden entwurf markierung provider only word ignore draft",
   },
   run: {
     other: "Anderer Anbieter",

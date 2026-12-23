@@ -108,7 +108,7 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
             {editing ? (
               <MessageEditor item={item} sessionId={sessionId} />
             ) : (
-              <div className="whitespace-pre-wrap break-words">{item.text.includes("@") || item.providers ? <MentionedText text={item.text} projectId={projectId} providers={item.providers} /> : withUltrathink(item.text)}</div>
+              <div className="whitespace-pre-wrap break-words">{item.text.includes("@") || item.providers ? <MentionedText text={item.text} projectId={projectId} providers={item.providers} plain={item.plain} /> : withUltrathink(item.text)}</div>
             )}
             {item.providers && !editing && <ProviderRefs refs={item.providers} />}
             {hasMeta && (

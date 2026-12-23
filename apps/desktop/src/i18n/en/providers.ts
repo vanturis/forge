@@ -109,6 +109,11 @@ export const providers: typeof de = {
     loadingModels: "Loading models",
     isOff: (name) => `${name} is not switched on`,
     setUp: "Set up",
+    onlyWord: (word) => `Use “${word}” only as a word here`,
+    useAgain: (word) => `Use “${word}” as an AI provider again`,
+    notHere: (name) => `Don't use ${name} here`,
+    paletteOnlyWords: "Don't use the AI providers named in the draft",
+    paletteKeywords: "codex antigravity gemini claude chatgpt provider only word ignore don't use draft anbieter nur wort ignorieren nicht verwenden entwurf",
   },
   run: {
     other: "Another provider",

@@ -343,6 +343,19 @@ describe("SessionService", () => {
     await expect(svc.edit(s.id, 9999, "x")).rejects.toThrow(/nicht bearbeiten/);
   });
 
+  it("keeps a provider's name that is only a word one when the prompt is edited", async () => {
+    const plainOf = () => db.listEvents(s.id).flatMap((e) => (e.body.type === "user.message" ? [e.body.plain] : [])).at(-1);
+    const s = await svc.start({ projectId, prompt: "Text über Codex", plain: [{ start: 10, end: 15 }] });
+    expect(plainOf()).toEqual([{ start: 10, end: 15 }]);
+    rt.replay();
+    await svc.send(s.id, "Codex noch mal", [], undefined, [{ start: 0, end: 5 }]);
+    expect(plainOf()).toEqual([{ start: 0, end: 5 }]);
+    const sent = db.listEvents(s.id).findLast((e) => e.body.type === "user.message")!;
+    rt.history = db.listEvents(s.id).flatMap((e) => (e.body.type === "user.message" ? [{ uuid: e.body.uuid! }] : []));
+    await svc.edit(s.id, sent.seq, "Schreib Codex noch einmal");
+    expect(plainOf()).toEqual([{ start: 8, end: 13 }]);
+  });
+
   it("takes before/after screenshots around a turn that edits UI files, and only around those", async () => {
     const captures: string[] = [];
     const ui = svc.useUiCompare({
