@@ -1,8 +1,8 @@
 ---
-title: "Einstellungen und Erweiterungen als Fenster (MenuDialog, SettingsDialog, ExtensionsDialog, sections.ts, UsageCard)"
-summary: "Seit 2026-12-23 sind Einstellungen und Erweiterungen große Fenster statt Ansichten: Aufbau, Öffnen, Töne, wo neue Einstellungen hingehören, dazu die umschaltbare Nutzungskarte und das Windows-Icon."
-tags: ["ui","einstellungen","konvention","stolperfalle","branding"]
-updated: "2026-12-23T16:38:28.479Z"
+title: "Einstellungen und Erweiterungen als Fenster, sofort offen (MenuDialog, mcp.list known, providers.usage, UsageCard)"
+summary: "Seit 2026-12-23 sind Einstellungen und Erweiterungen große Fenster: Aufbau, Töne, wo neue Einstellungen hingehören, warum MCP-Liste und Nutzung zweistufig laden, dazu Nutzungskarte und Windows-Icon."
+tags: ["ui","einstellungen","konvention","performance","stolperfalle","branding"]
+updated: "2026-12-23T16:57:44.035Z"
 ---
 
 # Einstellungen und Erweiterungen als Fenster (Wunsch des Besitzers, 2026-12-23)
@@ -10,14 +10,22 @@ Geht dem Absatz „Einstellungen“ im Eintrag zum Shell-Redesign vor.
 
 - Gemeinsamer Rahmen `components/settings/MenuDialog.tsx`: Menü links mit gleitender Markierung, Seite rechts, `stagger` je Seite. `SettingsDialog.tsx` und `extensions/ExtensionsDialog.tsx` füllen ihn.
 - Beide sind keine `View` mehr. Öffnen über `openSettings(section)` und `openExtensions(tab)`, Zustand `settingsOpen` und `extensionsOpen` in `stores/ui.ts`. `setView`, `openProject` und `openReport` schließen sie, sonst läge das Ziel verdeckt darunter.
-- `WindowHost` in `App.tsx` lädt den Code beim ersten Öffnen und lässt das Fenster danach gemountet, damit das Schließen ausblenden kann. Nicht auf bedingtes Rendern umstellen.
-- Töne hängen am Zustand (`lib/ui-sounds.ts`): öffnen, schließen, Seitenwechsel. Nichts an Knöpfe hängen.
+- `WindowHost` in `App.tsx` lädt den Code beim ersten Öffnen (bis dahin `MenuDialogSkeleton`) und lässt das Fenster danach gemountet, damit das Schließen ausblenden kann. Nicht auf bedingtes Rendern umstellen.
+- Töne hängen am Zustand (`lib/ui-sounds.ts`), nicht an Knöpfen.
 - Chat-Fenster haben keine Einstellungen: Ein `openSettings` dort öffnet sie im Hauptfenster (`OPEN_SETTINGS` in `lib/chat-windows.ts`).
-- Menügruppen in `components/settings/sections.ts`, Seiten in `components/settings/pages/`. Neue Seite: Id in `SETTINGS_SECTIONS` (`stores/ui.ts`), Symbol und Gruppe in `sections.ts`, Texte unter `views.settings.sections`, Fall in `Page()`. Suchwörter wie bisher in `settings-index.ts`.
-- Alles zu einer KI (Anmeldung, Standardmodell, Aufwand, Pfad) steht in ihrer Karte unter „Anbieter“, die Limits aller unter „Nutzung“, nicht unter „Sessions“.
+- Menügruppen in `components/settings/sections.ts`, Seiten in `components/settings/pages/`. Neue Seite: Id in `SETTINGS_SECTIONS` (`stores/ui.ts`), Symbol und Gruppe in `sections.ts`, Texte unter `views.settings.sections`, Fall in `Page()`. Suchwörter in `settings-index.ts`.
+- Alles zu einer KI (Anmeldung, Standardmodell, Aufwand, Aufwand der Subagenten, Pfad) steht in ihrer Karte unter „Anbieter“, die Limits aller unter „Nutzung“, nicht unter „Sessions“.
+- Subagenten-Aufwand: Claude Code über `CLAUDE_CODE_SUBAGENT_EFFORT`, Codex über `agents.default_subagent_reasoning_effort`, Antigravity 1.6.3 hat nichts (`SUBAGENT_EFFORT_PROVIDERS`).
+- Einen API-Key für Claude gibt es nicht: `sessionEnv()` entfernt `ANTHROPIC_API_KEY` immer, ohne Einstellung.
+
+# Sofort zeigen, dann nachladen (Vorgabe: Öffnen und Umschalten „so gut wie instant“)
+Gemessen am 2026-12-23: `claude mcp list` 8 bis 10 s bei zehn Servern (fragt jeden an), Nutzung der Anbieter 2 s, `plugins.catalog` 1,4 s, alles andere Millisekunden.
+- `mcp.list { known: true }` liest nur Konfigurationsdateien und den letzten Status, die normale Abfrage läuft dahinter. Server von claude.ai und Plugins stehen in keiner Datei: ihre Namen und Adressen merkt sich `mcp-seen.json` im Datenordner, keine Befehlszeilen (können Geheimnisse enthalten).
+- `providers.usage { known: true }` liefert den letzten Stand (`provider-usage.json`, ohne Konto-Adresse). `UsageCard` lädt nach dem Start einmal vor, danach nur für die gezeigte Karte alle 5 Minuten. Das ist die gewollte Ausnahme von „Anbieter starten erst, wenn man sie nennt“, und nur für eingeschaltete.
+- `ProviderService.shownFacts` gibt alte Angaben sofort zurück und meldet Änderungen als `provider.updated`.
 
 # Nutzungskarte unten links (`layout/UsageCard.tsx`)
-Klick auf das Logo wechselt zwischen Claude und den eingeschalteten Anbietern (`usageCard`, in den lokalen Prefs). Wer zur Wahl steht, kommt aus den Einstellungen und nicht aus `useProviders()`, sonst startete FORGE beim Öffnen die fremden Programme.
+Klick auf das Logo wechselt zwischen Claude und den eingeschalteten Anbietern (`usageCard`, in den lokalen Prefs). Wer zur Wahl steht, kommt aus den Einstellungen und nicht aus `useProviders()`.
 
 # App-Icon unter Windows
 Freigestelltes Zeichen ohne Kachel: Quelle `src/assets/logo-windows.svg` (Formen aus `logo-mark.svg` plus dünne dunkle Kontur für helle Taskleisten; bei Änderungen beide ziehen). Erzeugen: `pnpm tauri icon src/assets/logo-windows.svg -o <Temp-Ordner>` und nur `icon.ico`, `Square*.png` und `StoreLogo.png` übernehmen. `icon.icns` und die PNGs für macOS und Linux behalten die Kachel (`logo.svg`): `tauri icon` ohne `-o` überschriebe beides.
