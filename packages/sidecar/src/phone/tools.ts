@@ -146,7 +146,10 @@ export interface ProjectOptions extends TargetOptions {
   profile?: ProfileId;
   /** "" or "default" clears it */
   defaultModel?: string;
-  defaultEffort?: EffortLevel | "default";
+  /** a level in the words of whose sessions it is for */
+  defaultEffort?: string;
+  /** whose model and effort; unset: Claude Code's */
+  provider?: ProviderId;
   testCommand?: string;
   devCommand?: string;
 }
@@ -833,7 +836,8 @@ const TOOL_DEFS: readonly ToolDef[] = [
       move_folder: { type: "boolean", optional: true },
       profile: { type: "string", optional: true, enum: ProfileId.options },
       default_model: { type: "string", optional: true },
-      default_effort: { type: "string", optional: true, enum: [...EffortLevel.options, "default"] },
+      default_effort: { type: "string", optional: true, enum: [...EffortLevel.options, "ultra", "default"] },
+      provider: { type: "string", optional: true, enum: PROVIDER_IDS },
       test_command: { type: "string", optional: true },
       dev_command: { type: "string", optional: true },
     },
@@ -854,7 +858,8 @@ const TOOL_DEFS: readonly ToolDef[] = [
         moveFolder: optBool(a.move_folder),
         profile: ProfileId.options.find((x) => x === a.profile),
         defaultModel: opt(a.default_model),
-        defaultEffort: [...EffortLevel.options, "default" as const].find((x) => x === a.default_effort),
+        defaultEffort: opt(a.default_effort),
+        provider: PROVIDER_IDS.find((x) => x === a.provider),
         testCommand: opt(a.test_command),
         devCommand: opt(a.dev_command),
       }),

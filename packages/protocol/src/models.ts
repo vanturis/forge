@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { Language, pick } from "./i18n.js";
 import { CustomScheme, MAX_CUSTOM_SCHEMES, Transparency } from "./design.js";
-import { AgentId, ProvidersSettings } from "./providers.js";
+import { AgentId, ProjectProviders, ProvidersSettings } from "./providers.js";
+import { UsageWindow } from "./usage-window.js";
 
 /** "auto": Claude Code's auto mode, a classifier decides instead of asking (between balanced and autonomous). */
 export const ProfileId = z.enum(["safe", "balanced", "auto", "autonomous"]);
@@ -76,6 +77,8 @@ export const Project = z.object({
   profile: ProfileId,
   defaultModel: z.string().nullable(),
   defaultEffort: EffortLevel.nullable(),
+  /** the same for sessions other providers lead */
+  providerModels: ProjectProviders.optional(),
   createdAt: z.string(),
   lastOpenedAt: z.string().nullable(),
   /** command run by the auto-test tag, e.g. "pnpm test" */
@@ -938,28 +941,6 @@ export const ModelInfo = z.object({
   older: z.boolean().optional(),
 });
 export type ModelInfo = z.infer<typeof ModelInfo>;
-
-/**
- * Where a usage window is heading at the recent pace. "limit": it runs full at `limitAt`, before its
- * reset; "enough": it lasts until the reset. Missing when there are too few readings or no rise.
- */
-export const UsageForecast = z.object({
-  outcome: z.enum(["limit", "enough"]),
-  limitAt: z.string().nullable(),
-  /** percentage points per hour, weighted toward recent readings */
-  perHour: z.number(),
-});
-export type UsageForecast = z.infer<typeof UsageForecast>;
-
-export const UsageWindow = z.object({
-  key: z.string(),
-  label: z.string(),
-  /** percent used, 0-100 */
-  utilization: z.number(),
-  resetsAt: z.string().nullable(),
-  forecast: UsageForecast.optional(),
-});
-export type UsageWindow = z.infer<typeof UsageWindow>;
 
 /**
  * Display name of a Claude plan. Since 2026-10-30 the former Max 20x is called Ultra and Max 5x just Max,

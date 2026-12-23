@@ -305,6 +305,7 @@ export const workspace = {
     nameDescription: "So heißt das Projekt in FORGE. Der Ordner bleibt, wie er ist.",
     model: "Modell",
     modelDescription: "Leer gilt die globale Einstellung.",
+    providerDescription: (name: string) => `Für neue Sessions, die ${name} in diesem Projekt führt.`,
     global: (value: string) => `Global (${value})`,
     claudeDefault: "Claude-Code-Standard",
     effort: "Aufwand",

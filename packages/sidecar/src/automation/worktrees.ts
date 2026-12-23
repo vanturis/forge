@@ -140,6 +140,7 @@ export class WorktreeService {
       devCommand: parent.devCommand,
       defaultModel: parent.defaultModel,
       defaultEffort: parent.defaultEffort,
+      providerModels: parent.providerModels,
     });
     const created = this.projects.get(project.id);
     // Beside the agent's session, which starts right after: its context says what still runs.

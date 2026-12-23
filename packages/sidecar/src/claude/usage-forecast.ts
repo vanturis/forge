@@ -28,6 +28,14 @@ export function forecastTuning(key: string): Tuning {
   return key === "five_hour" ? FIVE_HOURS : WEEK;
 }
 
+/** For the windows of other providers, which name their length; null: they do not say. */
+export function tuningOf(minutes: number | null): Tuning {
+  if (!minutes) return WEEK;
+  const like = minutes <= 24 * 60 ? FIVE_HOURS : WEEK;
+  const factor = (minutes * MINUTE) / like.length;
+  return { length: like.length * factor, halfLife: like.halfLife * factor, minSpan: like.minSpan * factor };
+}
+
 /** Readings older than this are not needed by any window. */
 export const SAMPLE_MAX_AGE_MS = WEEK.length + HOUR;
 /** Reset times can differ by a moment between readings of the same window. */
@@ -39,11 +47,10 @@ const MIN_SAMPLES = 3;
  * how recent each stretch is. Null without a reset time, after the reset, with too few readings of
  * this window, without any rise or when the window is full already (the limit itself says that).
  */
-export function forecastWindow(w: UsageWindow, samples: UsageSample[], now: number): UsageForecast | null {
+export function forecastWindow(w: UsageWindow, samples: UsageSample[], now: number, t = forecastTuning(w.key)): UsageForecast | null {
   if (!w.resetsAt) return null;
   const reset = Date.parse(w.resetsAt);
   if (!(reset > now)) return null;
-  const t = forecastTuning(w.key);
   let points = samples
     .filter((s) => s.key === w.key && Math.abs(s.resetsAt - reset) <= SAME_WINDOW_MS && s.at >= reset - t.length && s.at <= now)
     .sort((a, b) => a.at - b.at);
@@ -89,7 +96,7 @@ export function withForecasts(usage: PlanUsage, samples: UsageSample[], now: num
 }
 
 /** The readings of a usage as fetched; windows without a reset time have no identity to track. */
-export function samplesOf(usage: PlanUsage, at: number): UsageSample[] {
+export function samplesOf(usage: Pick<PlanUsage, "windows">, at: number): UsageSample[] {
   return usage.windows.flatMap((w) => {
     const resetsAt = w.resetsAt ? Date.parse(w.resetsAt) : NaN;
     return Number.isFinite(resetsAt) ? [{ key: w.key, resetsAt, at, utilization: w.utilization }] : [];

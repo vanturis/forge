@@ -239,7 +239,7 @@ describe("usage statistics", () => {
       expect(db.claudeCallsSince("2026-01-01T00:00:00.000Z")).toEqual([]);
       expect(db.claudeUsageBetween("2026-01-01T00:00:00.000Z", "2099-01-01T00:00:00.000Z", null)).toHaveLength(2);
       // An install from before: the turns are only in the events.
-      db.sql.exec("DELETE FROM claude_usage; ALTER TABLE claude_usage DROP COLUMN agent");
+      db.sql.exec("DELETE FROM claude_usage; ALTER TABLE claude_usage DROP COLUMN agent; ALTER TABLE projects DROP COLUMN provider_models");
       db.sql.exec(`PRAGMA user_version = ${MIGRATIONS.findIndex((m) => m.includes("claude_usage ADD COLUMN agent"))}`);
       db.close();
       db = new Db(file);

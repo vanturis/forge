@@ -1,7 +1,7 @@
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import type { SessionTotals, UsageCall } from "../claude/session-usage.js";
 import type { UsageSample } from "../claude/usage-forecast.js";
-import { DEFAULT_DISABLED_POLICY_RULES, DEFAULT_SCHEME_ID,SEARCH_MARK_END, SEARCH_MARK_START, type AgentId, type ContextUsage, type EffortLevel, type ModelTokens, type ForgeUsagePurpose, type PermissionMode, type ProfileId, type Project, type PhoneCallRecord, type PromptTemplate, type SearchFilter, type SearchHit, type Session, type SessionEvent, type SessionEventBody, type SessionStatus, type Settings } from "@forge/protocol";
+import { DEFAULT_DISABLED_POLICY_RULES, DEFAULT_SCHEME_ID,SEARCH_MARK_END, SEARCH_MARK_START, type AgentId, type ContextUsage, type EffortLevel, type ModelTokens, type ForgeUsagePurpose, type PermissionMode, type ProfileId, type Project, type ProjectProviders, type PhoneCallRecord, type PromptTemplate, type SearchFilter, type SearchHit, type Session, type SessionEvent, type SessionEventBody, type SessionStatus, type Settings } from "@forge/protocol";
 
 // Append only: an install stores how many it ran (user_version), so inserting one shifts the rest.
 export const MIGRATIONS: string[] = [
@@ -455,6 +455,10 @@ export const MIGRATIONS: string[] = [
       FROM events e JOIN sessions s ON s.id = e.session_id JOIN projects p ON p.id = s.project_id LEFT JOIN projects r ON r.id = p.parent_id
       WHERE e.type = 'turn.result' AND s.agent <> 'claude');
   `,
+  // Model and effort of a project for each other provider, as JSON.
+  `
+  ALTER TABLE projects ADD COLUMN provider_models TEXT NOT NULL DEFAULT '{}';
+  `,
 ];
 
 /** user_version once the agents_enabled migration ran */
@@ -602,6 +606,7 @@ interface ProjectRow {
   profile: string;
   default_model: string | null;
   default_effort: string | null;
+  provider_models: string;
   created_at: string;
   last_opened_at: string | null;
   test_command: string | null;
@@ -801,6 +806,7 @@ function toProject(r: ProjectRow): ProjectRecord {
     profile: r.profile as ProfileId,
     defaultModel: r.default_model,
     defaultEffort: (r.default_effort as EffortLevel | null) ?? null,
+    providerModels: JSON.parse(r.provider_models) as ProjectProviders,
     createdAt: r.created_at,
     lastOpenedAt: r.last_opened_at,
     testCommand: r.test_command,
@@ -1082,8 +1088,8 @@ export class Db {
   insertProject(p: ProjectRecord, pathKey: string, restored = false) {
     this.sql
       .prepare(
-        `INSERT INTO projects(id, name, path, path_key, favorite, tags, technologies, profile, default_model, default_effort, created_at, last_opened_at, test_command, dev_command, parent_id, git_enabled, group_name, agents_enabled)
-         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO projects(id, name, path, path_key, favorite, tags, technologies, profile, default_model, default_effort, created_at, last_opened_at, test_command, dev_command, parent_id, git_enabled, group_name, agents_enabled, provider_models)
+         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         p.id,
@@ -1104,6 +1110,7 @@ export class Db {
         p.gitEnabled ? 1 : 0,
         p.group,
         p.agentsEnabled ? 1 : 0,
+        JSON.stringify(p.providerModels ?? {}),
       );
     // Agent worktrees are projects too, but they count as agents.
     if (!p.parentId && !restored) this.bumpCounter("projectsCreated");
@@ -1188,6 +1195,7 @@ export class Db {
     if (patch.profile !== undefined) cols.profile = patch.profile;
     if (patch.defaultModel !== undefined) cols.default_model = patch.defaultModel;
     if (patch.defaultEffort !== undefined) cols.default_effort = patch.defaultEffort;
+    if (patch.providerModels !== undefined) cols.provider_models = JSON.stringify(patch.providerModels);
     if (patch.lastOpenedAt !== undefined) cols.last_opened_at = patch.lastOpenedAt;
     if (patch.testCommand !== undefined) cols.test_command = patch.testCommand;
     if (patch.devCommand !== undefined) cols.dev_command = patch.devCommand;

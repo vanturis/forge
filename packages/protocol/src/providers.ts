@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { UsageWindow } from "./usage-window.js";
 
 /**
  * Other AI providers Claude can hand work to (tools ask_provider, delegate_task, generate_image). Each
@@ -54,6 +55,21 @@ export type ProviderSettings = z.infer<typeof ProviderSettings>;
 export const ProvidersSettings = z.object({ antigravity: ProviderSettings, codex: ProviderSettings });
 export type ProvidersSettings = z.infer<typeof ProvidersSettings>;
 
+/** What a project sets for the sessions of a provider; null: as set for all projects. */
+export const ProjectProviderChoice = z.object({ model: z.string().max(100).nullable(), effort: EffortName.nullable() });
+export type ProjectProviderChoice = z.infer<typeof ProjectProviderChoice>;
+export const ProjectProviders = z.partialRecord(ProviderId, ProjectProviderChoice);
+export type ProjectProviders = z.infer<typeof ProjectProviders>;
+
+/**
+ * Model and effort with which new sessions of a provider start in a project. The effort set for all projects
+ * was chosen for the model set there: a model of the project's own starts with its own default level.
+ */
+export function providerDefaults(id: ProviderId, project: { providerModels?: ProjectProviders }, settings: ProvidersSettings): ProjectProviderChoice {
+  const own = project.providerModels?.[id];
+  return { model: own?.model ?? settings[id].model, effort: own?.effort ?? (own?.model ? null : (settings[id].effort ?? null)) };
+}
+
 export const ProviderSetup = z.object({
   task: z.enum(["install", "login"]).nullable(),
   phase: z.enum(["idle", "running", "done", "error", "cancelled"]),
@@ -87,7 +103,7 @@ export const ProviderUsage = z.object({
   plan: z.string().nullable(),
   /** the account signed in */
   account: z.string().nullable(),
-  windows: z.array(z.object({ key: z.string(), label: z.string(), /** percent used, 0-100 */ utilization: z.number(), resetsAt: z.string().nullable() })),
+  windows: z.array(UsageWindow),
   fetchedAt: z.string(),
   error: z.string().nullable(),
 });

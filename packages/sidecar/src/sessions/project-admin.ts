@@ -1,8 +1,9 @@
-import { EffortLevel, isTmpChat, ProfileId, type MethodName, type ParamsOf, type Project, type ResultOf, type ServerEvent } from "@forge/protocol";
+import { AGENT_NAMES, EffortLevel, isTmpChat, ProfileId, PROVIDER_IDS, type MethodName, type ParamsOf, type Project, type ResultOf, type ServerEvent } from "@forge/protocol";
 import { z } from "zod";
 import type { SessionTool } from "../claude/runtime.js";
 import type { ProjectManager } from "../projects/project-manager.js";
 import { byName } from "./project-refs.js";
+import { modelNamed } from "../providers/types.js";
 import { tr } from "../i18n/index.js";
 
 /** The RPC handlers, called like the UI calls them: same checks, defaults and side effects. */
@@ -73,6 +74,10 @@ export function projectAdminTools(sessionId: string, ownProjectId: string, host:
       profile: p.profile,
       model: p.defaultModel,
       effort: p.defaultEffort,
+      providers: PROVIDER_IDS.flatMap((id) => {
+        const own = p.providerModels?.[id];
+        return own?.model || own?.effort ? [{ name: AGENT_NAMES[id], ...own }] : [];
+      }),
       test: p.testCommand,
       dev: p.devCommand,
     });
@@ -148,13 +153,21 @@ export function projectAdminTools(sessionId: string, ownProjectId: string, host:
           patch.profile = profile;
           said.push(c.profile(profile));
         }
+        const provider = PROVIDER_IDS.find((x) => x === a.provider);
         const model = clearable(str(a.default_model));
-        if (model !== undefined && model !== p.defaultModel) {
+        const effortIn = str(a.default_effort);
+        if (provider && (model !== undefined || effortIn)) {
+          const own = { model: null, effort: null, ...p.providerModels?.[provider] };
+          if (model !== undefined) own.model = model && modelNamed(model, await d.rpc("providers.models", { provider }));
+          if (effortIn) own.effort = effortIn === "default" ? null : effortIn;
+          patch.providerModels = { [provider]: own };
+          said.push(c.provider(AGENT_NAMES[provider], own.model, own.effort));
+        }
+        if (!provider && model !== undefined && model !== p.defaultModel) {
           patch.defaultModel = model;
           said.push(c.model(model));
         }
-        const effortIn = str(a.default_effort);
-        const effort = effortIn === "default" ? null : EffortLevel.options.find((x) => x === effortIn);
+        const effort = provider ? undefined : effortIn === "default" ? null : EffortLevel.options.find((x) => x === effortIn);
         if (effort !== undefined && effort !== p.defaultEffort) {
           patch.defaultEffort = effort;
           said.push(c.effort(effort));
@@ -249,7 +262,8 @@ export function projectAdminTools(sessionId: string, ownProjectId: string, host:
       agents: z.boolean().optional().describe(m.manageAgents),
       profile: ProfileId.optional().describe(m.manageProfile),
       default_model: z.string().max(100).optional().describe(m.manageModel),
-      default_effort: z.enum([...EffortLevel.options, "default"]).optional().describe(m.manageEffort),
+      default_effort: z.string().regex(/^[a-z]{1,30}$/).optional().describe(m.manageEffort),
+      provider: z.enum(PROVIDER_IDS).optional().describe(m.manageProvider),
       test_command: z.string().max(500).optional().describe(m.manageTestCommand),
       dev_command: z.string().max(500).optional().describe(m.manageDevCommand),
     },

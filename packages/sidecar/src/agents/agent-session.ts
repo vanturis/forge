@@ -36,6 +36,8 @@ export interface AgentSessionDeps {
   history?(except: string | null): string | null;
   /** notes the files around a turn, for going back to it */
   snapshots?: { begin(uuid: string): Promise<void>; end(uuid: string): Promise<void> };
+  /** a turn is over */
+  worked?(): void;
   /** removes conversations made only for side questions, once the program is gone */
   discard?(conversationIds: string[]): void;
   /** where the program reaches FORGE's tools; without it the session has none */
@@ -402,6 +404,7 @@ export class AgentSession implements RuntimeSession, DriverHost {
     this.busy = false;
     this.meter.finish(this.writer(), end.usage?.outputTokens ?? null);
     this.meter.forget(this.meterKey);
+    this.d.worked?.();
     this.texts.clear();
     this.results.clear();
     this.hidden.clear();

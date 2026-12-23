@@ -4,6 +4,7 @@ import os from "node:os";
 import { ForgeError, PROVIDER_IDS, PROVIDER_NAMES, type AgentId, type ProviderId, type ProviderSettings, type ProviderSetup, type ProvidersSettings, type ProviderState, type ProviderUsage } from "@forge/protocol";
 import { sessionEnv } from "../claude/environment.js";
 import { stripAnsi } from "../claude/setup.js";
+import { forecastWindow, SAMPLE_MAX_AGE_MS, samplesOf, tuningOf, type UsageSample } from "../claude/usage-forecast.js";
 import { GROUP_SPAWN, killTree, onFinished, run, which } from "../util/proc.js";
 import { tr } from "../i18n/index.js";
 import { ADAPTERS } from "./index.js";
@@ -49,24 +50,27 @@ export interface ProviderServiceDeps {
   modelsFile?: string;
   /** the last usage readings, shown until new ones are there */
   usageFile?: string;
+  /** readings of the usage over time, for the forecast */
+  samples?: { add(samples: UsageSample[], now: number): void; list(since: number): UsageSample[] };
   now?: () => number;
 }
 
 const USAGE_MAX_AGE_MS = 60_000;
+/** After a turn the usage is read again, but not more often than this: it starts the tool. */
+const SAMPLE_EVERY_MS = 5 * 60_000;
+/** Claude's windows lie in the same table. */
+const sampleKey = (id: ProviderId, key: string) => `${id} ${key}`;
 const UPDATE_TIMEOUT_MS = 5 * 60_000;
 
 type StoredModels = Partial<Record<ProviderId, { at: number; models: ProviderState["models"] }>>;
 type Facts = Pick<ProviderState, "version" | "loggedIn" | "models">;
 const UNKNOWN: Facts = { version: null, loggedIn: null, models: [] };
 
-/** A kept reading in the language of now: the windows were named when it was taken. */
-function worded(u: ProviderUsage): ProviderUsage {
-  const name = (key: string) => {
-    const at = key.lastIndexOf(":");
-    const minutes = Number(key.slice(at + 1));
-    return tr().core.providers.windowLabel(Number.isFinite(minutes) ? minutes : null, key.slice(0, at) || null);
-  };
-  return { ...u, windows: u.windows.map((w) => ({ ...w, label: name(w.key) })) };
+/** Length and scope of a window, from its key ("Gemini:300"). */
+function windowOf(key: string): { minutes: number | null; scope: string | null } {
+  const at = key.lastIndexOf(":");
+  const minutes = Number(key.slice(at + 1));
+  return { minutes: Number.isFinite(minutes) ? minutes : null, scope: key.slice(0, at) || null };
 }
 
 /** Finds, installs and signs in the providers' tools. The tools keep the credentials; FORGE only asks whether there are any. */
@@ -261,7 +265,28 @@ export class ProviderService {
   /** The last reading of the providers in use, also one from before a restart. */
   knownUsage(): Promise<ProviderUsage[]> {
     const stored = this.storedUsage();
-    return Promise.resolve(this.offered().flatMap((id) => (stored[id] ? worded(stored[id]) : [])));
+    return Promise.resolve(this.offered().flatMap((id) => (stored[id] ? this.shown(stored[id]) : [])));
+  }
+
+  /** A reading in the language of now (the windows were named when it was taken), with where its windows are heading. */
+  private shown(u: ProviderUsage): ProviderUsage {
+    const now = this.now();
+    const samples = u.windows.length ? (this.d.samples?.list(now - SAMPLE_MAX_AGE_MS) ?? []) : [];
+    return {
+      ...u,
+      windows: u.windows.map((w) => {
+        const { minutes, scope } = windowOf(w.key);
+        const forecast = forecastWindow({ ...w, key: sampleKey(u.provider, w.key) }, samples, now, tuningOf(minutes));
+        return { ...w, label: tr().core.providers.windowLabel(minutes, scope), ...(forecast ? { forecast } : {}) };
+      }),
+    };
+  }
+
+  /** Work of the provider ended: a reading for the forecast, also while nobody looks at the usage. */
+  noteWork(id: ProviderId) {
+    const last = this.usages.get(id);
+    if (!this.d.samples || (last && this.now() - last.at < SAMPLE_EVERY_MS) || !this.locate(id)) return;
+    void this.usageOf(id, true).catch(() => null);
   }
 
   private storedUsage(): Partial<Record<ProviderId, ProviderUsage>> {
@@ -287,7 +312,7 @@ export class ProviderService {
 
   private usageOf(id: ProviderId, refresh: boolean): Promise<ProviderUsage> {
     const hit = this.usages.get(id);
-    if (!refresh && hit && this.now() - hit.at < USAGE_MAX_AGE_MS) return hit.usage.then(worded);
+    if (!refresh && hit && this.now() - hit.at < USAGE_MAX_AGE_MS) return hit.usage.then((u) => this.shown(u));
     const path = this.locate(id)!;
     const t = tr().core.providers;
     const usage = this.adapter(id)
@@ -298,11 +323,15 @@ export class ProviderService {
       )
       .then((u): ProviderUsage => {
         const usage = { provider: id, fetchedAt: new Date(this.now()).toISOString(), ...u };
-        if (!u.error) this.keepUsage(id, usage);
+        if (!u.error) {
+          this.keepUsage(id, usage);
+          const at = this.now();
+          this.d.samples?.add(samplesOf(usage, at).map((s) => ({ ...s, key: sampleKey(id, s.key) })), at);
+        }
         return usage;
       });
     this.usages.set(id, { at: this.now(), usage });
-    return usage;
+    return usage.then((u) => this.shown(u));
   }
 
   /** The tool, checked right before a job: tells what is missing in words Claude can pass on. */

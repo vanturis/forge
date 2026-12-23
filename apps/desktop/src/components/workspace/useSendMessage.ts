@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { MAX_PROMPT_CHARS, type AgentId, type PermissionMode, type Project, type Session } from "@forge/protocol";
+import { MAX_PROMPT_CHARS, providerDefaults, type AgentId, type PermissionMode, type Project, type Session } from "@forge/protocol";
 import { call, keys, queryClient, useSettings } from "@/lib/queries";
 import { agentOf, defaultAgent } from "@/lib/agents";
 import { uploadFile } from "@/lib/attachments";
@@ -27,7 +27,7 @@ export function useComposerOptions(project: Project, session: Session | null, dr
   const planOnly = options.planOnly ?? project.tags.includes("plan-first");
   // A conversation from the terminal stays with the program it was held in.
   const agent: AgentId = session ? agentOf(session) : (resumed ?? (options.agent ?? defaultAgent(settings.data)));
-  const own = agent === "claude" ? { model: project.defaultModel ?? settings.data?.defaultModel, effort: project.defaultEffort ?? settings.data?.defaultEffort } : settings.data?.providers[agent];
+  const own = agent === "claude" ? { model: project.defaultModel ?? settings.data?.defaultModel, effort: project.defaultEffort ?? settings.data?.defaultEffort } : settings.data && providerDefaults(agent, project, settings.data.providers);
   const model = session ? session.model : (options.model ?? own?.model ?? null);
   const effort = session ? session.effort : (options.effort ?? own?.effort ?? null);
   const isPlan = session ? session.permissionMode === "plan" : planOnly;

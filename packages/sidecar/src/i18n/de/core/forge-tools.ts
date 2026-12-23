@@ -175,7 +175,8 @@ export const forgeTools = {
   manageAgents: "update: parallele Agenten erlauben oder ausschalten",
   manageProfile: "update: Berechtigungsprofil",
   manageModel: "update: Standardmodell, leer setzt es zurück",
-  manageEffort: "update: Standard-Aufwand, default setzt ihn zurück",
+  manageEffort: "update: Standard-Aufwand (low, medium, high, xhigh, max; bei provider dessen Stufen), default setzt ihn zurück",
+  manageProvider: "update: default_model und default_effort gelten für Sessions dieses Anbieters statt für Claude Code",
   manageTestCommand: "update: Testbefehl, leer setzt ihn zurück",
   manageDevCommand: "update: Befehl für den Dev-Server, leer setzt ihn zurück",
   manageProjectsLine:
@@ -194,7 +195,7 @@ export const forgeTools = {
   manageCloned: (name: string, group: string | null) => `Repository geklont, Projekt ${name}${group ? ` in Gruppe ${group}` : ""}.`,
   manageUpdated: (name: string, changes: string) => `Projekt ${name} geändert: ${changes}.`,
   manageNothing: (name: string, settings: string) => `Nichts geändert. Einstellungen von ${name}: ${settings}.`,
-  manageSettings: (s: { group: string | null; favorite: boolean; git: boolean; agents: boolean; profile: string; model: string | null; effort: string | null; test: string | null; dev: string | null }) =>
+  manageSettings: (s: { group: string | null; favorite: boolean; git: boolean; agents: boolean; profile: string; model: string | null; effort: string | null; providers: Array<{ name: string; model: string | null; effort: string | null }>; test: string | null; dev: string | null }) =>
     [
       `Gruppe ${s.group ?? "keine"}`,
       s.favorite ? "Favorit" : "",
@@ -203,6 +204,7 @@ export const forgeTools = {
       `Profil ${s.profile}`,
       `Modell ${s.model ?? "Standard"}`,
       `Aufwand ${s.effort ?? "Standard"}`,
+      ...s.providers.map((p) => `${p.name}: Modell ${p.model ?? "Standard"}, Aufwand ${p.effort ?? "Standard"}`),
       `Test ${s.test ?? "keiner"}`,
       `Dev-Server ${s.dev ?? "erkannt"}`,
     ]
@@ -217,6 +219,7 @@ export const forgeTools = {
     profile: (v: string) => `Profil ${v}`,
     model: (v: string | null) => `Modell ${v ?? "Standard"}`,
     effort: (v: string | null) => `Aufwand ${v ?? "Standard"}`,
+    provider: (name: string, model: string | null, effort: string | null) => `${name}: Modell ${model ?? "Standard"}, Aufwand ${effort ?? "Standard"}`,
     test: (v: string | null) => `Test ${v ?? "keiner"}`,
     dev: (v: string | null) => `Dev-Server ${v ?? "erkannt"}`,
   },

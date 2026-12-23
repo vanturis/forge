@@ -158,7 +158,8 @@ export const forgeTools: typeof De = {
   manageAgents: "update: allow or switch off parallel agents",
   manageProfile: "update: permission profile",
   manageModel: "update: default model, empty resets it",
-  manageEffort: "update: default effort, default resets it",
+  manageEffort: "update: default effort (low, medium, high, xhigh, max; with provider its own levels), default resets it",
+  manageProvider: "update: default_model and default_effort are for sessions of this provider instead of Claude Code",
   manageTestCommand: "update: test command, empty resets it",
   manageDevCommand: "update: dev server command, empty resets it",
   manageProjectsLine:
@@ -184,6 +185,7 @@ export const forgeTools: typeof De = {
       `profile ${s.profile}`,
       `model ${s.model ?? "default"}`,
       `effort ${s.effort ?? "default"}`,
+      ...s.providers.map((p) => `${p.name}: model ${p.model ?? "default"}, effort ${p.effort ?? "default"}`),
       `test ${s.test ?? "none"}`,
       `dev server ${s.dev ?? "detected"}`,
     ]
@@ -198,6 +200,7 @@ export const forgeTools: typeof De = {
     profile: (v) => `profile ${v}`,
     model: (v) => `model ${v ?? "default"}`,
     effort: (v) => `effort ${v ?? "default"}`,
+    provider: (name, model, effort) => `${name}: model ${model ?? "default"}, effort ${effort ?? "default"}`,
     test: (v) => `test ${v ?? "none"}`,
     dev: (v) => `dev server ${v ?? "detected"}`,
   },

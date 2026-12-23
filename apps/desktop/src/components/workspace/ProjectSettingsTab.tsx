@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Copy, FileText, Folders, Pencil, ShieldAlert, ShieldCheck, SlidersHorizontal, Trash2, Workflow, X } from "lucide-react";
-import { redactRemoteUrl, remoteKind, TMP_CHAT_TAG, type ProfileId, type Project, type EffortLevel } from "@forge/protocol";
+import { PROVIDER_IDS, PROVIDER_NAMES, redactRemoteUrl, remoteKind, TMP_CHAT_TAG, type ProfileId, type Project, type EffortLevel, type ProjectProviderChoice, type ProjectProviders, type ProviderId, type ProviderSettings } from "@forge/protocol";
 import { call, keys, useGitStatus, useRuntimeInfo, useSettings } from "@/lib/queries";
 import { contextItems, copyText } from "@/lib/context-menu";
+import { useAgentModels } from "@/lib/agents";
 import { modelLabel } from "@/lib/models";
 import { errorMessage } from "@/lib/rpc";
 import { cn } from "@/lib/utils";
@@ -19,6 +20,7 @@ import { Select } from "@/components/ui/select";
 import { PROFILE_IDS, PROFILE_INFO, useAutoModeOffered } from "@/components/projects/ProfileBadge";
 import { RemoveProjectDialog } from "@/components/projects/RemoveProjectDialog";
 import { switchProjectAgents } from "@/components/projects/AgentsSwitch";
+import { ProviderLogo } from "@/components/providers/ProviderLogo";
 import { RulesEditor } from "@/components/settings/RulesEditor";
 import { Group, Row, SettingsLayout, SwitchRow, type SettingsSectionDef } from "@/components/settings/layout";
 import { effortOptions, fromChoice, modelOptions, toChoice } from "@/components/settings/model-options";
@@ -64,6 +66,7 @@ type Patch = {
   tags?: string[];
   defaultModel?: string | null;
   defaultEffort?: EffortLevel | null;
+  providerModels?: ProjectProviders;
   name?: string;
   testCommand?: string | null;
   devCommand?: string | null;
@@ -159,6 +162,11 @@ function GeneralSection({ project, update }: SectionProps) {
         </Row>
       </Group>
 
+      {PROVIDER_IDS.map((id) => {
+        const global = settings.data?.providers[id];
+        return global?.enabled && <ProviderModelGroup key={id} id={id} global={global} project={project} update={update} />;
+      })}
+
       {!project.parentId && (
         <Group title={m.vcsTitle}>
           <SwitchRow
@@ -192,6 +200,73 @@ function GeneralSection({ project, update }: SectionProps) {
         </Row>
       </Group>
     </>
+  );
+}
+
+/** Model and effort of the sessions another provider leads in this project. */
+function ProviderModelGroup({ id, global, project, update }: SectionProps & { id: ProviderId; global: ProviderSettings }) {
+  const list = useAgentModels(id, true);
+  const tp = t.providers.settings;
+  const name = PROVIDER_NAMES[id];
+  const own: ProjectProviderChoice = project.providerModels?.[id] ?? { model: null, effort: null };
+  const models = list.data ?? [];
+  const labelOf = (model: string) => models.find((x) => x.value === model)?.label ?? model;
+  const chosen = models.find((x) => x.value === (own.model ?? global.model));
+  const efforts = [...new Set([...(chosen ? chosen.efforts : models.flatMap((x) => x.efforts)), ...(own.effort ? [own.effort] : [])])];
+  const save = (patch: Partial<ProjectProviderChoice>) => void update({ providerModels: { [id]: { ...own, ...patch } } });
+  const pickModel = (model: string | null) => {
+    const next = models.find((x) => x.value === (model ?? global.model));
+    save({ model, ...(own.effort && next && !next.efforts.includes(own.effort) ? { effort: null } : {}) });
+  };
+  const field = (select: ReactNode) =>
+    list.isPending ? (
+      <SkeletonRegion label={t.app.loadingView}>
+        <Skeleton className="h-9 w-64 rounded-md" />
+      </SkeletonRegion>
+    ) : (
+      select
+    );
+  return (
+    <Group
+      title={
+        <span className="flex items-center gap-2">
+          <ProviderLogo id={id} className="h-4 w-4" /> {name}
+        </span>
+      }
+      description={m.providerDescription(name)}
+    >
+      <Row label={m.model} description={m.modelDescription}>
+        {field(
+          <Select
+            value={toChoice(own.model)}
+            onChange={(v) => pickModel(fromChoice(v))}
+            className="w-64"
+            options={[
+              { value: toChoice(null), label: m.global(global.model ? labelOf(global.model) : tp.modelDefault) },
+              ...models.map((x) => ({ value: x.value, label: x.label })),
+              ...(own.model && !models.some((x) => x.value === own.model) ? [{ value: own.model, label: own.model }] : []),
+            ]}
+            aria-label={`${name}: ${m.model}`}
+          />,
+        )}
+      </Row>
+      {(list.isPending || efforts.length > 0) && (
+        <Row label={m.effort} description={tp.effortDescription}>
+          {field(
+            <Select
+              value={toChoice(own.effort)}
+              onChange={(v) => save({ effort: fromChoice(v) })}
+              className="w-64"
+              options={[
+                { value: toChoice(null), label: own.model || !global.effort ? tp.effortDefault(chosen?.defaultEffort ?? null) : m.global(global.effort) },
+                ...efforts.map((l) => ({ value: l, label: l })),
+              ]}
+              aria-label={`${name}: ${m.effort}`}
+            />,
+          )}
+        </Row>
+      )}
+    </Group>
   );
 }
 

@@ -4,6 +4,7 @@ import { AGENT_IDS, ForgeError, ForgeUsagePurpose, PROVIDER_IDS, providerOf, typ
 import { providerRoots } from "./config/config-files.js";
 import { providerConfigs } from "./config/providers/index.js";
 import { codexHome } from "./providers/codex.js";
+import { SAMPLE_MAX_AGE_MS } from "./claude/usage-forecast.js";
 import { AgentSdkRuntime, type ClaudeRuntime } from "./claude/runtime.js";
 import { UploadStore } from "./claude/uploads.js";
 import { GitEngine } from "./git/git.js";
@@ -184,6 +185,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     },
     modelsFile: path.join(opts.dataDir, "provider-models.json"),
     usageFile: path.join(opts.dataDir, "provider-usage.json"),
+    samples: { add: (samples, now) => db.addUsageSamples(samples, now - SAMPLE_MAX_AGE_MS, now), list: (since) => db.listUsageSamples(since) },
   });
   const configs = providerConfigs(providers);
   /** configuration of the other programs that backups and the sync take along */
@@ -247,7 +249,9 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     service: providers,
     git,
     emit: (payload) => emit({ event: "provider.run", payload }),
-    record: (run, usage) =>
+    record: (run, usage) => {
+      const provider = providerOf(run.provider);
+      if (provider) providers.noteWork(provider);
       db.recordClaudeUsage({
         ...agentTokens(run.provider, run.model, usage),
         kind: "assist",
@@ -255,7 +259,8 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
         durationMs: run.endedAt ? Math.max(0, Date.parse(run.endedAt) - Date.parse(run.startedAt)) : 0,
         apiCalls: 1,
         isError: run.status === "failed",
-      }),
+      });
+    },
   });
   void providerRuns.prune().catch(() => null);
   const toolImages = new ToolImageStore(path.join(opts.dataDir, "tool-images"));

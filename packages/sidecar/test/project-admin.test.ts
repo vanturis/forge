@@ -68,6 +68,17 @@ describe("manage_projects", () => {
     expect(t.emitted).toEqual([{ event: "project.updated", payload: { projectId: "new" } }]);
   });
 
+  it("sets the model of another provider's sessions, by the name people use", async () => {
+    const codex = { model: "gpt-6-luna", effort: "ultra" };
+    const t = setup([project("p", "shop", { providerModels: { codex: { model: null, effort: "low" } } })], {
+      "providers.models": () => [{ value: "gpt-6-luna", label: "GPT-6-Luna", efforts: ["low", "ultra"], defaultEffort: null }],
+      "projects.update": (p) => project("p", "shop", p),
+    });
+    const out = await t.manage.run({ action: "update", project: "shop", provider: "codex", default_model: "Luna", default_effort: "ultra" });
+    expect(t.calls.at(-1)).toEqual(["projects.update", { projectId: "p", providerModels: { codex } }]);
+    expect(out).toContain("Codex: Modell gpt-6-luna, Aufwand ultra");
+  });
+
   it("takes the folder for new projects without group and path, and refuses without one", async () => {
     const t = setup([self], {
       "settings.get": () => ({ defaultProjectDir: null }),

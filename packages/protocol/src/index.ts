@@ -1,6 +1,7 @@
 export * from "./i18n.js";
 export * from "./errors.js";
 export * from "./design.js";
+export * from "./usage-window.js";
 export * from "./models.js";
 export * from "./providers.js";
 export * from "./provider-mentions.js";

@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
-import { AGENT_IDS, AGENT_NAMES, providerOf, REMOTE_APPS, SUBAGENT_EFFORT_PROVIDERS, type AgentId,
+import { AGENT_IDS, AGENT_NAMES, EffortLevel, PROVIDER_IDS, providerOf, REMOTE_APPS, SUBAGENT_EFFORT_PROVIDERS, type AgentId,
   ForgeError,
   GIT_TAGS,
   matchingFiles,
@@ -79,6 +79,7 @@ import {
   type CallSettingsPatch,
   type ForgeSettingsPatch,
 } from "./tools.js";
+import { modelNamed } from "../providers/types.js";
 import { tr } from "../i18n/index.js";
 import { AUTO_MERGE_TAG } from "../automation/agent-auto-merge.js";
 import { localDate, reportText } from "../reports/daily-report.js";
@@ -1794,6 +1795,10 @@ export class PhoneService {
         m.profile(p.profile),
         m.model(p.defaultModel),
         m.effort(p.defaultEffort),
+        ...PROVIDER_IDS.flatMap((id) => {
+          const own = p.providerModels?.[id];
+          return own?.model || own?.effort ? [m.providerModel(AGENT_NAMES[id], own.model, own.effort)] : [];
+        }),
         p.testCommand ? m.testCommand(asData(p.testCommand)) : m.noTestCommand,
         p.devCommand ? m.devCommand(asData(p.devCommand)) : m.devDetected,
         ...(p.projectFile ? [m.projectFile] : []),
@@ -1916,13 +1921,11 @@ export class PhoneService {
       return m.templates.moved(asData(t.name), j + 1, siblings.length, where(t));
     };
 
-    /** The model as the caller says it ("Luna") among those of whoever leads; unknown ones go through as they are. */
-    const modelNamed = async (agent: AgentId, said: string | undefined): Promise<string | undefined> => {
+    /** The model as the caller says it, among those of whoever leads. */
+    const modelOf = async (agent: AgentId, said: string | undefined): Promise<string | undefined> => {
       const wanted = said?.trim();
       if (!wanted || agent === "claude") return wanted || undefined;
-      const plain = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
-      const models = await call("providers.models", { provider: agent });
-      return (models.find((m) => [m.value, m.label].some((v) => plain(v) === plain(wanted))) ?? models.find((m) => plain(m.label).includes(plain(wanted))))?.value ?? wanted;
+      return modelNamed(wanted, await call("providers.models", { provider: agent }));
     };
     return {
       status: () =>
@@ -2023,7 +2026,7 @@ export class PhoneService {
           if (!prompt.trim()) return m.emptyPrompt;
           const settings = this.d.db.getSettings();
           const agent = o?.ledBy ?? (settings.defaultAgent !== "claude" && settings.providers[settings.defaultAgent].enabled ? settings.defaultAgent : "claude");
-          const model = await modelNamed(agent, o?.model);
+          const model = await modelOf(agent, o?.model);
           const effort = o?.effort;
           if (o?.agent && !found.gitEnabled) return m.agentNeedsGit(gitOff(found));
           if (o?.agent && !(found.parentId ? this.d.projects.get(found.parentId) : found).agentsEnabled) return m.agentsOff(found.name);
@@ -2958,10 +2961,21 @@ export class PhoneService {
             projectChanged(p.id);
             return favorite ? pj.favorite(p.name) : pj.noFavorite(p.name);
           }
+          const effort = o?.defaultEffort;
+          const provider = o?.provider;
+          const before = provider ? { model: null, effort: null, ...p.providerModels?.[provider] } : null;
+          const models =
+            provider && before
+              ? o.defaultModel !== undefined || effort
+                ? { providerModels: { [provider]: { model: o.defaultModel === undefined ? before.model : ((await modelOf(provider, clearable(o.defaultModel) ?? undefined)) ?? null), effort: effort ? (effort === "default" ? null : effort) : before.effort } } }
+                : {}
+              : {
+                  ...(o?.defaultModel !== undefined ? { defaultModel: clearable(o.defaultModel) } : {}),
+                  ...(effort === "default" ? { defaultEffort: null } : EffortLevel.safeParse(effort).success ? { defaultEffort: EffortLevel.parse(effort) } : {}),
+                };
           const patch = {
             ...(o?.profile ? { profile: o.profile } : {}),
-            ...(o?.defaultModel !== undefined ? { defaultModel: clearable(o.defaultModel) } : {}),
-            ...(o?.defaultEffort ? { defaultEffort: o.defaultEffort === "default" ? null : o.defaultEffort } : {}),
+            ...models,
             ...(o?.testCommand !== undefined ? { testCommand: o.testCommand.trim() || null } : {}),
             ...(o?.devCommand !== undefined ? { devCommand: o.devCommand.trim() || null } : {}),
             ...(o?.git !== undefined ? { gitEnabled: o.git } : {}),
@@ -3446,13 +3460,13 @@ export class PhoneService {
             case "set_model": {
               if (!o.provider) return pm.which;
               const clear = (v: string | undefined) => (v === "default" ? null : v);
-              const model = o.model === "default" ? null : await modelNamed(o.provider, o.model);
+              const model = o.model === "default" ? null : await modelOf(o.provider, o.model);
               const next = await call("providers.configure", { provider: o.provider, ...(model !== undefined ? { model } : {}), ...(o.effort ? { effort: clear(o.effort) } : {}), ...(o.subagentEffort && SUBAGENT_EFFORT_PROVIDERS.includes(o.provider) ? { subagentEffort: clear(o.subagentEffort) } : {}) });
               return pm.modelSet(name(o.provider), next.model, next.effort, SUBAGENT_EFFORT_PROVIDERS.includes(o.provider) ? (next.subagentEffort ?? "default") : null);
             }
             case "usage": {
               const usage = (await call("providers.usage", {})).filter((u) => !o.provider || u.provider === o.provider);
-              return usage.length ? usage.map((u) => pm.usage(name(u.provider), u.plan, u.windows.map((w) => ({ label: w.label, percent: Math.round(w.utilization) })), u.error)).join(" ") : pm.noUsage;
+              return usage.length ? usage.map((u) => pm.usage(name(u.provider), u.plan, u.windows.map((w) => ({ label: w.label, percent: Math.round(w.utilization), forecast: w.forecast ? spokenForecast(w) : null })), u.error)).join(" ") : pm.noUsage;
             }
             case "jobs": {
               const jobs = await call("providers.runs", { limit: 5 });

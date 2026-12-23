@@ -305,6 +305,7 @@ export const workspace: typeof De = {
     nameDescription: "The project's name in FORGE. The folder stays as it is.",
     model: "Model",
     modelDescription: "Empty uses the global setting.",
+    providerDescription: (name) => `For new sessions ${name} leads in this project.`,
     global: (value) => `Global (${value})`,
     claudeDefault: "Claude Code default",
     effort: "Effort",

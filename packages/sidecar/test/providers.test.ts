@@ -3,9 +3,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import type { ProviderRun, ProvidersSettings } from "@forge/protocol";
+import { providerDefaults, type ProviderRun, type ProvidersSettings } from "@forge/protocol";
 import { setLanguage } from "../src/i18n/index.js";
 import { GitEngine } from "../src/git/git.js";
+import { Db } from "../src/persistence/db.js";
 import { antigravity, antigravityWindows } from "../src/providers/antigravity.js";
 import { claude } from "../src/providers/claude.js";
 import { codex, codexAccount, innerCommand } from "../src/providers/codex.js";
@@ -374,6 +375,42 @@ describe("runs", () => {
     const asked = calls();
     expect(await service.modelsOf("antigravity")).toHaveLength(1);
     expect(calls()).toBe(asked);
+  });
+
+  it("says where a window is heading once there are readings, next to Claude's", async () => {
+    let now = Date.parse("2026-12-23T10:00:00Z");
+    let utilization = 20;
+    const db = new Db(path.join(tmp.dir, "usage.db"));
+    const resetsAt = new Date(now + 4 * 3_600_000).toISOString();
+    const account = async () => ({ plan: "plus", account: null, windows: [{ minutes: 300, scope: null, utilization, resetsAt }] });
+    const cli = path.join(FIXTURES, "fake-cli.mjs");
+    const service = new ProviderService({
+      settings: () => ({ ...settings, codex: { ...settings.antigravity } }),
+      saveSettings: () => {},
+      emit: () => {},
+      home: tmp.dir,
+      now: () => now,
+      samples: { add: (s, at) => db.addUsageSamples(s, 0, at), list: (since) => db.listUsageSamples(since) },
+      env: () => ({ ...(process.env as Record<string, string>), FAKE_CLI: "{}" }),
+      adapters: { codex: { ...codex, statusArgs: [cli, "login"], modelArgs: [cli, "models"], account }, antigravity },
+    });
+    for (let i = 0; i < 2; i++) {
+      expect((await service.usageFor("codex", true)).windows[0]!.forecast).toBeUndefined();
+      now += 10 * 60_000;
+      utilization += 10;
+    }
+    expect((await service.usageFor("codex", true)).windows[0]!.forecast).toEqual({ outcome: "limit", limitAt: "2026-12-23T11:20:00.000Z", perHour: 60 });
+    expect(new Set(db.listUsageSamples(0).map((s) => s.key))).toEqual(new Set(["codex :300"]));
+    db.close();
+  });
+
+  it("starts a project's sessions with the project's model, else with the one for all projects", () => {
+    const all = { codex: { enabled: true, path: null, model: "gpt-a", effort: "high" }, antigravity: { enabled: true, path: null, model: null } };
+    expect(providerDefaults("codex", {}, all)).toEqual({ model: "gpt-a", effort: "high" });
+    expect(providerDefaults("codex", { providerModels: { codex: { model: null, effort: "low" } } }, all)).toEqual({ model: "gpt-a", effort: "low" });
+    // the level for all projects was meant for the model there
+    expect(providerDefaults("codex", { providerModels: { codex: { model: "gpt-b", effort: null } } }, all)).toEqual({ model: "gpt-b", effort: null });
+    expect(providerDefaults("antigravity", { providerModels: { codex: { model: "gpt-b", effort: null } } }, all)).toEqual({ model: null, effort: null });
   });
 
   it("has the last usage at once, also after a restart, without the account in the file", async () => {

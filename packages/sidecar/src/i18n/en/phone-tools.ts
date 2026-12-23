@@ -234,6 +234,7 @@ export const phoneTools: typeof De = {
       profile: "settings: safe asks a lot, balanced is the default, auto lets Claude Code check by itself and asks only when unsure, autonomous works without asking",
       default_model: "settings: opus, sonnet, haiku or a model ID; default uses the global setting",
       default_effort: "settings: thinking effort of new sessions; default uses the global setting",
+      provider: "settings: only when default_model or default_effort is for sessions of Codex or Antigravity; without it they are for Claude",
       test_command: "settings: test command, for example pnpm test; empty removes it; saved in .forge/project.json in the repository",
       dev_command: "settings: command for the dev server, for example pnpm dev; empty uses the detected one; saved in .forge/project.json in the repository",
     },

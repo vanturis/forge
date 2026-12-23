@@ -457,8 +457,8 @@ Sicherheit:
     which: "Fehler: Welcher Anbieter? Antigravity oder Codex.",
     switched: (name: string, on: boolean) => `${name} ist ${on ? "eingeschaltet. Neue Sessions können ihn nutzen" : "ausgeschaltet"}.`,
     installing: (name: string) => `${name} wird installiert. Anmelden geht danach am Rechner.`,
-    usage: (name: string, plan: string | null, windows: Array<{ label: string; percent: number }>, error: string | null) =>
-      error ? `${name} nennt die Nutzung gerade nicht.` : `${name}${plan ? `, Abo ${plan}` : ""}: ${windows.length ? windows.map((w) => `${w.label} ${w.percent} Prozent genutzt`).join(", ") : "keine Angaben zur Nutzung"}.`,
+    usage: (name: string, plan: string | null, windows: Array<{ label: string; percent: number; forecast: string | null }>, error: string | null) =>
+      error ? `${name} nennt die Nutzung gerade nicht.` : `${name}${plan ? `, Abo ${plan}` : ""}: ${windows.length ? windows.map((w) => `${w.label} ${w.percent} Prozent genutzt`).join(", ") : "keine Angaben zur Nutzung"}.${windows.flatMap((w) => (w.forecast ? [` ${w.label}: ${w.forecast}`] : [])).join("")}`,
     modelSet: (name: string, model: string | null, effort: string | null, helpers: string | null) =>
       `${name}: Standardmodell ${model ?? "Wahl des Anbieters"}, Denkaufwand ${effort ?? "Standard des Modells"}${helpers ? `, bei Subagenten ${helpers === "default" ? "Standard" : helpers}` : ""}.`,
     noUsage: "Kein anderer Anbieter ist eingeschaltet und angemeldet.",
@@ -758,6 +758,7 @@ Sicherheit:
     profile: (p: string) => `Profil ${p}`,
     model: (m: string | null) => `Standardmodell ${m ?? "wie global eingestellt"}`,
     effort: (e: string | null) => `Denkaufwand ${e ?? "wie global eingestellt"}`,
+    providerModel: (name: string, model: string | null, effort: string | null) => `bei ${name} ${[model && `Modell ${model}`, effort && `Denkaufwand ${effort}`].filter(Boolean).join(" und ")}`,
     testCommand: (c: string) => `Testbefehl ${c}`,
     noTestCommand: "kein Testbefehl",
     devCommand: (c: string) => `Dev-Befehl ${c}`,

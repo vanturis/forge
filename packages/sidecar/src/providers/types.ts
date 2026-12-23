@@ -112,5 +112,11 @@ export interface ProviderAdapter extends RunAdapter {
 export const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 export const text = (v: unknown): string => (typeof v === "string" ? v : "");
 
+/** The model as somebody says it ("Luna") among those of the provider; unknown ones go through as they are. */
+export function modelNamed(said: string, models: readonly ProviderModel[]): string {
+  const plain = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return (models.find((m) => [m.value, m.label].some((v) => plain(v) === plain(said))) ?? models.find((m) => plain(m.label).includes(plain(said))))?.value ?? said;
+}
+
 /** The same for the usage table; where the program names no model, the one it was asked for counts. */
 export const agentTokens = (agent: AgentId, model: string | null, { models, ...tokens }: RunUsage) => ({ ...tokens, agent, models: models ?? { [model ?? agent]: { ...tokens, costUsd: 0 } } });

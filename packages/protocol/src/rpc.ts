@@ -99,7 +99,7 @@ import {
   MAX_PROMPT_CHARS,
   UPLOAD_CHUNK_CHARS,
 } from "./models.js";
-import { AgentId, GeneratedImage, ImageAspect, ImageReference, MAX_IMAGE_PROMPT, MAX_IMAGE_REFERENCES, ProviderId, ProviderRun, ProviderSettings, ProviderState, ProviderUsage } from "./providers.js";
+import { AgentId, GeneratedImage, ImageAspect, ImageReference, MAX_IMAGE_PROMPT, MAX_IMAGE_REFERENCES, ProjectProviders, ProviderId, ProviderRun, ProviderSettings, ProviderState, ProviderUsage } from "./providers.js";
 
 const id = z.string().min(1).max(100);
 const mcpName = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
@@ -338,6 +338,8 @@ export const methods = {
       profile: ProfileId.optional(),
       defaultModel: z.string().max(100).nullable().optional(),
       defaultEffort: EffortLevel.nullable().optional(),
+      /** only the providers named change */
+      providerModels: ProjectProviders.optional(),
       testCommand: z.string().max(500).nullable().optional(),
       devCommand: z.string().max(500).nullable().optional(),
       gitEnabled: z.boolean().optional(),

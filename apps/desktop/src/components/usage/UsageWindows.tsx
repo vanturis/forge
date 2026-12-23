@@ -18,7 +18,7 @@ export const resetText = (iso: string | null) => {
   return (Date.parse(iso) <= Date.now() ? t.usage.resetPast : t.usage.resetFuture)(relativeTime(iso), date);
 };
 
-function WindowDetail({ w }: { w: UsageWindow }) {
+export function WindowDetail({ w }: { w: UsageWindow }) {
   const reset = resetText(w.resetsAt);
   const label = forecastLabel(w);
   return (

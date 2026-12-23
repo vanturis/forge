@@ -202,6 +202,7 @@ export class AgentRuntime {
         ...(remote ? { remote } : {}),
         ...(this.images ? { keepImages: (id, images) => this.images!.keep(sessionId, id, images) } : {}),
         history: ids.history,
+        worked: () => this.service.noteWork(agent),
         ...(snapshots ? { snapshots: { begin: (uuid) => snapshots.begin(sessionId, uuid, o.cwd), end: (uuid) => snapshots.end(sessionId, uuid, o.cwd) } } : {}),
         discard: (conversations) => {
           for (const id of conversations) void this.deleteConversation(agent, id, o.cwd).catch(() => {});

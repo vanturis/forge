@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { AGENT_NAMES, EffortLevel, ForgeError, isTmpChat, providerOf, TMP_CHAT_TAG, type AgentId, type Attachment, type ProviderId, type Session } from "@forge/protocol";
+import { AGENT_NAMES, EffortLevel, ForgeError, isTmpChat, providerDefaults, providerOf, TMP_CHAT_TAG, type AgentId, type Attachment, type Project, type ProviderId, type Session } from "@forge/protocol";
 import { HISTORY_TYPES, replayText } from "../agents/history.js";
 import type { AgentRuntime } from "../agents/index.js";
 import { PROVIDER_BLOCKING_TAGS } from "./provider-tools.js";
@@ -123,11 +123,11 @@ export class SessionLifecycle {
   }
 
   /** Model and effort of a new session: what the start names, else the defaults of whoever leads it. */
-  private choice(agent: AgentId, params: StartParams, project: { defaultModel: string | null; defaultEffort: string | null }) {
+  private choice(agent: AgentId, params: StartParams, project: Pick<Project, "defaultModel" | "defaultEffort" | "providerModels">) {
     const settings = this.core.db.getSettings();
     if (agent === "claude") return { model: params.model ?? project.defaultModel ?? settings.defaultModel ?? null, effort: claudeEffort(params.effort) ?? project.defaultEffort ?? settings.defaultEffort ?? null };
-    const model = params.model ?? settings.providers[agent].model;
-    return { model, effort: params.effort ?? settings.providers[agent].effort ?? null };
+    const own = providerDefaults(agent, project, settings.providers);
+    return { model: params.model ?? own.model, effort: params.effort ?? own.effort };
   }
 
   /** Runs `job` as the one start/resume of the session; others wait for it in resume(). */

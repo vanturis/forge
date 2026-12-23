@@ -14,7 +14,7 @@ import { McpTab } from "@/components/extensions/McpTab";
 import { extensionKeys } from "@/components/extensions/sections";
 import { providerPlan, useProviderUsage } from "@/components/usage/ProviderUsage";
 import { McpLoginButton } from "@/components/extensions/McpLogin";
-import { resetText, UsageWindows, UsageWindowsSkeleton, usageUnavailableText } from "@/components/usage/UsageWindows";
+import { UsageWindows, UsageWindowsSkeleton, usageUnavailableText, WindowDetail } from "@/components/usage/UsageWindows";
 import { SessionUsageDetails } from "@/components/usage/SessionUsage";
 import { ProfileBadge } from "@/components/projects/ProfileBadge";
 import { contextTone } from "./ContextMeter";
@@ -112,7 +112,7 @@ function ProviderUsageBody({ id, session }: { id: ProviderId; session: Session |
       {problem || !own?.windows.length ? (
         <div className="text-body text-muted">{problem ? t.providers.usage.failed(problem) : t.providers.usage.none}</div>
       ) : (
-        own.windows.map((w) => <Meter key={w.key} label={w.label} value={w.utilization} detail={resetText(w.resetsAt)} toneOf={usageTone} precise />)
+        own.windows.map((w) => <Meter key={w.key} label={w.label} value={w.utilization} detail={<WindowDetail w={w} />} toneOf={usageTone} precise />)
       )}
       {session && (
         <div className="space-y-3 border-t border-border pt-4">

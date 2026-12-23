@@ -456,7 +456,7 @@ Security:
     switched: (name, on) => `${name} is switched ${on ? "on. New sessions can use it" : "off"}.`,
     installing: (name) => `${name} is being installed. After that, sign in at the computer.`,
     usage: (name, plan, windows, error) =>
-      error ? `${name} doesn't report its usage right now.` : `${name}${plan ? `, ${plan} plan` : ""}: ${windows.length ? windows.map((w) => `${w.label} ${w.percent} percent used`).join(", ") : "no usage reported"}.`,
+      error ? `${name} doesn't report its usage right now.` : `${name}${plan ? `, ${plan} plan` : ""}: ${windows.length ? windows.map((w) => `${w.label} ${w.percent} percent used`).join(", ") : "no usage reported"}.${windows.flatMap((w) => (w.forecast ? [` ${w.label}: ${w.forecast}`] : [])).join("")}`,
     modelSet: (name, model, effort, helpers) =>
       `${name}: default model ${model ?? "chosen by the provider"}, thinking effort ${effort ?? "model default"}${helpers ? `, for subagents ${helpers}` : ""}.`,
     noUsage: "No other provider is switched on and signed in.",
@@ -756,6 +756,7 @@ Security:
     profile: (p: string) => `profile ${p}`,
     model: (m: string | null) => `default model ${m ?? "as set globally"}`,
     effort: (e: string | null) => `thinking effort ${e ?? "as set globally"}`,
+    providerModel: (name: string, model: string | null, effort: string | null) => `for ${name} ${[model && `model ${model}`, effort && `thinking effort ${effort}`].filter(Boolean).join(" and ")}`,
     testCommand: (c: string) => `test command ${c}`,
     noTestCommand: "no test command",
     devCommand: (c: string) => `dev command ${c}`,

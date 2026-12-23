@@ -245,7 +245,7 @@ export class ProjectManager {
 
   update(
     id: string,
-    patch: Partial<Pick<ProjectRecord, "name" | "favorite" | "group" | "tags" | "profile" | "defaultModel" | "defaultEffort" | "testCommand" | "devCommand" | "gitEnabled" | "agentsEnabled">>,
+    patch: Partial<Pick<ProjectRecord, "name" | "favorite" | "group" | "tags" | "profile" | "defaultModel" | "defaultEffort" | "providerModels" | "testCommand" | "devCommand" | "gitEnabled" | "agentsEnabled">>,
   ): Project {
     const cur = this.get(id);
     if (patch.group) patch = { ...patch, group: this.groupSpelling(patch.group, id) };
@@ -261,6 +261,7 @@ export class ProjectManager {
       throw new ForgeError("POLICY_DENIED", tr().system.projects.sandboxOnly);
     }
     const next: Partial<ProjectRecord> = { ...patch };
+    if (patch.providerModels) next.providerModels = { ...cur.providerModels, ...patch.providerModels };
     // Without git, auto-commit, auto-push, auto-merge and review-required have nothing to act on.
     if (!(patch.gitEnabled ?? cur.gitEnabled)) {
       const tags = (patch.tags ?? cur.tags).filter((t) => !GIT_TAGS.includes(t));

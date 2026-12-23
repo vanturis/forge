@@ -13,7 +13,7 @@ import { call, keys, useProviders } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { cn, formatPercent, relativeTime } from "@/lib/utils";
 import { toast } from "@/stores/toast";
-import { resetText, UsageWindowsSkeleton } from "./UsageWindows";
+import { resetText, UsageWindowsSkeleton, WindowDetail } from "./UsageWindows";
 import { t } from "@/i18n";
 
 const tu = t.providers.usage;
@@ -78,7 +78,7 @@ function ProviderUsageGroup({ id, usage, error }: { id: ProviderId; usage: Provi
         ) : (
           <div className="space-y-4">
             {usage.windows.map((w) => (
-              <Meter key={w.key} label={w.label} value={w.utilization} detail={resetText(w.resetsAt)} toneOf={usageTone} precise />
+              <Meter key={w.key} label={w.label} value={w.utilization} detail={<WindowDetail w={w} />} toneOf={usageTone} precise />
             ))}
             <div className="text-caption text-subtle">{t.usage.fetched(relativeTime(usage.fetchedAt))}</div>
           </div>
