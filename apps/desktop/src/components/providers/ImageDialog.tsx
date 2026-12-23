@@ -10,7 +10,7 @@ import { Select } from "@/components/ui/select";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { copyImage } from "@/components/workspace/PreviewShot";
 import { pastedName, uploadPasted } from "@/components/workspace/useAttachments";
-import { call, keys, useProject, useProviders, useSettings } from "@/lib/queries";
+import { call, keys, useProject, useProviders } from "@/lib/queries";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
 import { useImageDialog } from "@/stores/image-dialog";
 import { toast } from "@/stores/toast";
@@ -31,7 +31,6 @@ export function ImageDialogHost() {
 function ImageDialog() {
   const { projectId, draftKey, references, runId, setReferences, setRun, close } = useImageDialog();
   const qc = useQueryClient();
-  const settings = useSettings().data;
   const providers = useProviders();
   const project = useProject(projectId).data;
   const latest = useQuery({ queryKey: keys.providerImages, queryFn: () => call("images.list", { limit: LATEST }), staleTime: 10_000 });
@@ -45,7 +44,7 @@ function ImageDialog() {
   const files = useRef<HTMLInputElement>(null);
 
   const offered = (providers.data ?? []).filter((p) => p.enabled && p.path && p.loggedIn !== false);
-  const provider = [picked, settings?.imageProvider, offered[0]?.id].find((id) => id && offered.some((p) => p.id === id)) ?? null;
+  const provider = [picked, offered[0]?.id].find((id) => id && offered.some((p) => p.id === id)) ?? null;
   const running = run?.status === "running";
   const shown = chosen ?? (run?.status === "done" ? (run.images.at(-1) ?? null) : null);
 

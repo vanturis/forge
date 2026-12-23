@@ -45,7 +45,8 @@ export type CompleteOptions = Pick<StartOptions, "cwd" | "env" | "claudePath"> &
 export interface StartOptions {
   cwd: string;
   model: string | null;
-  effort: EffortLevel | null;
+  /** Claude Code: an EffortLevel; other programs have words of their own */
+  effort: string | null;
   /** Fast Mode (settings.fastMode); an SDK session has it only when asked for */
   fastMode?: boolean;
   permissionMode: PermissionMode;
@@ -99,6 +100,11 @@ export interface SessionTool {
   shape: Record<string, z.ZodType>;
   /** allowed without asking (read-only or harmless); the others go through the normal approvals */
   autoAllow: boolean;
+  /**
+   * Claude Code may start several calls of one answer at the same time. It only does that for tools marked
+   * read-only, and then it no longer asks in plan mode: a tool that changes something has to refuse there itself.
+   */
+  parallel?: boolean;
   run(args: Record<string, unknown>, call?: ToolCallInfo): Promise<string | ToolOutput>;
 }
 
@@ -190,7 +196,7 @@ export interface RuntimeSession {
   setModel(model: string): Promise<void>;
   setPermissionMode(mode: PermissionMode): Promise<void>;
   /** null returns to the model's default effort */
-  setEffort(effort: EffortLevel | null): Promise<void>;
+  setEffort(effort: string | null): Promise<void>;
   setFastMode(on: boolean): Promise<void>;
   /** a side question (/btw): answered from the conversation without tools, also during a turn; null without an answer */
   sideQuestion(question: string, signal?: AbortSignal): Promise<string | null>;
@@ -498,7 +504,7 @@ export class AgentSdkRuntime implements ClaudeRuntime {
         spawnClaudeCodeProcess: spawnClaude,
         model: opts.model ?? undefined,
         ...(opts.fallbackModel ? { fallbackModel: opts.fallbackModel } : {}),
-        ...(opts.effort ? { effort: opts.effort } : {}),
+        ...(opts.effort ? { effort: opts.effort as EffortLevel } : {}),
         permissionMode: opts.permissionMode,
         // Always allowed so a profile switch can move a running session to bypass; without the flag the
         // CLI refuses setPermissionMode("bypassPermissions"). The active mode is still set explicitly.
@@ -637,7 +643,7 @@ export class AgentSdkRuntime implements ClaudeRuntime {
       setPermissionMode: async (mode) => {
         await q.setPermissionMode(mode);
       },
-      setEffort: (effort) => q.applyFlagSettings({ effortLevel: effort }),
+      setEffort: (effort) => q.applyFlagSettings({ effortLevel: effort as EffortLevel | null }),
       setFastMode: (on) => q.applyFlagSettings({ fastMode: on }),
       sideQuestion: async (question, signal) => {
         const sq = q as unknown as SideQuestionQuery;
@@ -942,7 +948,7 @@ function forgeServer(tools: SessionTool[]) {
         }
         const { text, images = [] } = typeof out === "string" ? { text: out } : out;
         return { content: [{ type: "text" as const, text }, ...images.map((i) => ({ type: "image" as const, data: i.data, mimeType: i.mimeType }))] };
-      }),
+      }, t.parallel ? { annotations: { readOnlyHint: true } } : undefined),
     ),
   });
 }

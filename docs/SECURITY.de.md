@@ -90,10 +90,19 @@ E-Mail-Adresse oder Org-Daten der Claude-Anmeldung.
 
 ## Andere KI-Anbieter (ADR 0016)
 
-- **Die Sperrliste von FORGE wirkt nicht in den Programmen anderer Anbieter.** Was Antigravity und Codex tun, begrenzt deren
+- **Sessions, die ein anderer Anbieter führt,** durchlaufen dieselben Prüfungen wie die von Claude Code. FORGE startet
+  `codex app-server` mit der Freigaberegel `untrusted` und `agy acp` im fragenden Modus, beide fragen also vor jeder Änderung und
+  jedem Befehl. Zuerst antwortet die Sperrliste, dann der Modus der Session, dann du. Befehle, die sicher nur lesen,
+  laufen ohne Rückfrage (`agents/read-only.ts`). Im Planmodus läuft Codex in seiner Sandbox `read-only`, Änderungen von
+  Antigravity werden abgelehnt.
+- **Was eine solche Session ohne Rückfrage tut, sieht die Sperrliste nicht:** Dateien lesen, bei Codex auch Befehle, die es
+  selbst als harmlos einstuft. Im Profil Autonomous, und unter Windows außer im Planmodus in jedem Profil, hat Codex um freigegebene
+  Befehle keine eigene Sandbox, wie Claude Code. Unter Windows verhindert diese Sandbox jeden Befehl, der einen
+  weiteren startet (Tests, Builds).
+- **Bei Arbeit, die Claude weitergibt, wirkt die Sperrliste von FORGE nicht im anderen Programm.** Was Antigravity und Codex tun, begrenzt deren
   eigener Schutz, den FORGE für jeden Lauf setzt: Antigravity über Verbotsregeln (`write_file`, `command`, `mcp`,
   `execute_url` beim Lesen; beim Schreiben nur Dateien im Ordner und keine Befehle), Codex über seine Sandbox
-  (`read-only` oder `workspace-write`). Die Optionen, die das abschalten, werden nie benutzt.
+  (`read-only` oder `workspace-write`). Die Optionen, die das abschalten, benutzen diese Aufträge nie.
 - **Was offen bleibt:** Codex darf auch in `read-only` Dateien außerhalb des Projekts lesen. Antigravity darf in den
   Temp-Ordner des Systems schreiben. Mit den Tags `no-network` und `project-files-only` werden Anbieter gar nicht
   angeboten, weil FORGE beides dort nicht durchsetzen kann.

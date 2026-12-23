@@ -5,7 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { QueryClient } from "@tanstack/react-query";
 import { Attachment, type ChatWindowAction, type ResultOf } from "@forge/protocol";
 import { draftKey, useDrafts, type PendingFile } from "@/stores/drafts";
-import { splitActive, useUi } from "@/stores/ui";
+import { SETTINGS_SECTIONS, splitActive, useUi, type SettingsSection } from "@/stores/ui";
 import { toast } from "@/stores/toast";
 import { call, keys, queryClient } from "./queries";
 import { errorMessage, isTauri, rpc } from "./rpc";
@@ -41,6 +41,8 @@ const OPEN_SESSION = "chat-windows://open-session";
 const RECALL = "chat-windows://recall";
 /** Chat window to the main window: show this file of the project (a path clicked in its chat). */
 const OPEN_FILE = "chat-windows://open-file";
+/** Chat window to the main window: open this section of the settings. */
+const OPEN_SETTINGS = "chat-windows://open-settings";
 
 interface FileTarget {
   projectId: string;
@@ -64,6 +66,16 @@ export async function openFileInMain(projectId: string, path: string, line: numb
     toast.error(t.lib.chatWindows.fileNotOpened, errorMessage(e));
   }
 }
+
+async function openSettingsInMain(section: SettingsSection) {
+  try {
+    await emitTo(MAIN, OPEN_SETTINGS, section);
+    await invoke("show_main_window");
+  } catch (e) {
+    toast.error(t.lib.chatWindows.settingsNotOpened, errorMessage(e));
+  }
+}
+
 /** A chat window that does not answer a recall (hung webview) is closed after this. */
 const RECALL_FALLBACK_MS = 1500;
 
@@ -291,6 +303,12 @@ export async function startChatWindowTracking() {
     if (isChatWindow()) void loadChatWindowPin();
   });
   if (isChatWindow()) {
+    // Settings and their sign-in dialogs live in the main window only.
+    useUi.subscribe((s) => {
+      if (!s.settingsOpen) return;
+      s.closeSettings();
+      void openSettingsInMain(s.settingsSection);
+    });
     await listen<string>(RECALL, (e) => {
       const t = chatWindowTarget()!;
       if (splitActive(useUi.getState().activeSession[t.projectId]).sessionId === e.payload) void reattachChatWindow();
@@ -319,6 +337,10 @@ export async function startChatWindowTracking() {
       const ui = useUi.getState();
       if (ui.view !== "workspace" || ui.activeProjectId !== t.projectId) ui.openProject(t.projectId);
       useUi.getState().openFile(t.projectId, t.path, t.line);
+    });
+    await listen<unknown>(OPEN_SETTINGS, (e) => {
+      const section = SETTINGS_SECTIONS.find((x) => x === e.payload);
+      if (section) useUi.getState().openSettings(section);
     });
     // The phone asks the sidecar which chat windows are open; it hears it from here.
     const report = () => {

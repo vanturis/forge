@@ -1,3 +1,4 @@
+import { agentOf } from "@/lib/agents";
 import { useState } from "react";
 import { Bot, Copy, ExternalLink, FilePlus2, FileText, GitBranch, ImageIcon, Pencil, Smartphone, SquareSlash, SquareTerminal, TimerReset, Undo2 } from "lucide-react";
 import { contextItems, copyText } from "@/lib/context-menu";
@@ -20,6 +21,7 @@ import { isSlashCommand, type ChatItem } from "./chat-items";
 import { ChatRow, HoverTime } from "./ChatRow";
 import { withUltrathink } from "./ultrathink";
 import { MentionedText } from "./project-mentions";
+import { ProviderRefs } from "./provider-mentions";
 import { useChatSlot } from "./chat-slot";
 import { t } from "@/i18n";
 
@@ -28,7 +30,10 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
   const [preview, setPreview] = useState<RewindResult | null>(null);
   const [forkOpen, setForkOpen] = useState(false);
   const [forkFiles, setForkFiles] = useState(false);
-  const projectId = useSession(sessionId).data?.projectId ?? null;
+  const session = useSession(sessionId).data;
+  const projectId = session?.projectId ?? null;
+  // Editing, branching and rewinding go through Claude Code's transcript.
+  const claude = agentOf(session) === "claude";
   const slot = useChatSlot();
   const qc = useQueryClient();
   const fork = async () => {
@@ -68,7 +73,7 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
   };
   const editing = useMessageEdit((s) => s.target?.sessionId === sessionId && s.target.seq === item.seq);
   // Editing would send the text again without the note that names the task.
-  const canEdit = !!item.uuid && !item.auto && !item.task;
+  const canEdit = claude && !!item.uuid && !item.auto && !item.task;
   const taskView = item.task ? taskViewFor(item.task, sessionId) : null;
   // Images show as name chips: loading them back from the transcript was slow or failed.
   const chips = item.attachments;
@@ -86,7 +91,7 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
               ...(taskView ? [{ label: t.chat.user.openTask, icon: taskIcon(taskView.kind), onSelect: () => useUi.getState().openTask(taskView) }] : []),
               ...(item.text.trim() ? [{ label: t.chat.user.saveAsTemplate, icon: <FilePlus2 className="h-3.5 w-3.5" />, onSelect: () => useTemplateDialogs.getState().openEdit({ id: null, text: item.text }) }] : []),
               ...(canEdit ? [{ label: t.chat.user.edit, icon: <Pencil className="h-3.5 w-3.5" />, onSelect: () => useMessageEdit.getState().start(sessionId, item.seq) }] : []),
-              ...(item.uuid
+              ...(claude && item.uuid
                 ? [
                     { label: t.chat.user.fork, icon: <GitBranch className="h-3.5 w-3.5" />, onSelect: () => setForkOpen(true) },
                     { label: t.chat.user.rewind, icon: <Undo2 className="h-3.5 w-3.5" />, onSelect: () => void check() },
@@ -103,8 +108,9 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
             {editing ? (
               <MessageEditor item={item} sessionId={sessionId} />
             ) : (
-              <div className="whitespace-pre-wrap break-words">{item.text.includes("@") ? <MentionedText text={item.text} projectId={projectId} /> : withUltrathink(item.text)}</div>
+              <div className="whitespace-pre-wrap break-words">{item.text.includes("@") || item.providers ? <MentionedText text={item.text} projectId={projectId} providers={item.providers} /> : withUltrathink(item.text)}</div>
             )}
+            {item.providers && !editing && <ProviderRefs refs={item.providers} />}
             {hasMeta && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-caption leading-normal text-subtle">
                 {chips.map((a, i) => (
@@ -141,7 +147,7 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
                 </Button>
               </Tooltip>
             )}
-            {item.uuid && (
+            {claude && item.uuid && (
               <Tooltip content={t.chat.user.forkTooltip}>
                 <Button
                   size="icon-sm"
@@ -154,7 +160,7 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
                 </Button>
               </Tooltip>
             )}
-            {item.uuid && (
+            {claude && item.uuid && (
               <Tooltip content={t.chat.user.rewindTooltip}>
                 <Button
                   size="icon-sm"

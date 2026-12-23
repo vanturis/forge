@@ -61,6 +61,7 @@ export const chat = {
     resumeBody: (summary: string, ago: string, branch: string | null) =>
       `„${summary}“, zuletzt ${ago}${branch ? ` auf ${branch}` : ""}. Schreibe eine Nachricht, um sie in FORGE weiterzuführen. Der bisherige Verlauf wird übernommen.`,
     newSessionTitle: (project: string) => `Neue Session in ${project}`,
+    newSessionBodyOther: (name: string) => (profile: string) => `${name} führt diese Session und arbeitet im Projektordner mit Profil ${profile}. FORGE fragt vor Änderungen nach denselben Regeln wie bei Claude.`,
     newSessionBody: (profile: string) => `Claude Code arbeitet im Projektordner mit Profil ${profile}. CLAUDE.md und die Projekt-Einstellungen aus .claude/ werden berücksichtigt.`,
     historyFailed: "Verlauf konnte nicht geladen werden",
     reload: "Erneut laden",
@@ -69,6 +70,8 @@ export const chat = {
   composer: {
     /** words of the trade for the speech service, next to the language-neutral ones in the composer */
     dictationTerms: ["Komponente"],
+    leads: "Führt",
+    loadingModels: "Lädt Modelle",
     defaultModel: "Standardmodell",
     placeholder: {
       speakHeld: "Sprich jetzt. Leertaste loslassen fügt den Text ein, Esc verwirft ihn.",
@@ -76,6 +79,7 @@ export const chat = {
       transcribing: "Claude schreibt den Rest mit …",
       answerFirst: "Erst die Anfrage oben beantworten",
       working: "Claude arbeitet. Weitere Anweisung schreiben, sie wird beim nächsten Schritt übernommen. Esc stoppt.",
+      workingQueue: "Claude arbeitet. Weitere Anweisung schreiben, sie kommt nach diesem Durchlauf dran. Esc stoppt.",
       resume: "Nachricht schreiben, um die Session fortzusetzen",
       idle: "Nachricht an Claude",
     },
@@ -88,7 +92,7 @@ export const chat = {
     dropFiles: "Dateien hier ablegen",
     messageLabel: "Nachricht an Claude",
     attachTooltip: "Bilder, PDFs oder Textdateien anhängen (auch per Einfügen oder Hineinziehen)",
-    suggestionTooltip: "Vorschlag von Claude Code für deine nächste Nachricht. Tab oder ein Klick übernimmt ihn ins Eingabefeld. Abschalten unter Einstellungen, Claude Code.",
+    suggestionTooltip: "Vorschlag von Claude Code für deine nächste Nachricht. Tab oder ein Klick übernimmt ihn ins Eingabefeld. Abschalten unter Einstellungen, Sessions.",
     takeSuggestion: "Vorschlag übernehmen",
     takeSuggestionShort: "übernehmen",
     attach: "Dateien anhängen",

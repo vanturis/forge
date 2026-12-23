@@ -9,7 +9,12 @@ if (args[0] === "--version") {
   console.log("fake 1.2.3");
   process.exit(0);
 }
-if (args[0] === "login" && args.includes(cfg.status ?? "--status")) process.exit(cfg.signedOut ? 1 : 0);
+// Before anything below: these questions run in the tests' own folder and must not write there.
+if (args[0] === "login") process.exit(cfg.signedOut ? 1 : 0);
+if (args[0] === "debug") {
+  console.log("{}");
+  process.exit(0);
+}
 if (args[0] === "models") {
   console.log("Fetching available models...\nmodel-a\tModel A");
   process.exit(0);
@@ -23,6 +28,7 @@ if (cfg.image) {
   mkdirSync(path.dirname(cfg.image.to), { recursive: true });
   copyFileSync(cfg.image.from, cfg.image.to);
 }
+if (cfg.delayMs) await new Promise((r) => setTimeout(r, cfg.delayMs));
 if (cfg.replay) process.stdout.write(readFileSync(cfg.replay, "utf8"));
 if (cfg.hang) setInterval(() => {}, 1000);
 else process.exitCode = cfg.exit ?? 0;

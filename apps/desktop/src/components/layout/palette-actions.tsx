@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
+import { agentOf } from "@/lib/agents";
 import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, ImagePlus, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, RotateCw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
 import { isTmpChat, mentionable } from "@forge/protocol";
 import { openTempChat } from "@/lib/temp-chat";
@@ -10,7 +11,6 @@ import type {
   ClaudeUpdateInfo,
   DevChannelState,
   DevServerState,
-  EffortLevel,
   ModelInfo,
   PermissionMode,
   PhoneSetupIncomplete,
@@ -69,9 +69,9 @@ import { archiveSession, canArchive, unarchiveSession } from "@/components/works
 import { revealInProject } from "@/components/workspace/file-links";
 import { taskViewOf } from "@/components/workspace/WorkingIndicator";
 import { recheckKnowledgeRefs } from "@/components/knowledge/knowledge-actions";
-import { SECTIONS as SETTINGS_SECTION_DEFS } from "@/views/SettingsView";
-import { EXTENSION_TAB_DEFS, SKILLS_TAB_DEFS } from "@/views/ExtensionsView";
-import { NAV } from "./nav";
+import { SECTIONS as SETTINGS_SECTION_DEFS } from "@/components/settings/sections";
+import { EXTENSION_TAB_DEFS, SKILLS_TAB_DEFS } from "@/components/extensions/sections";
+import { goTo, NAV } from "./nav";
 
 export type PaletteGroup = "Aktionen" | "Einstellungen" | "Projekte" | "Sessions" | "Erweiterungen" | "Wissen" | "Dateien" | "Commits" | "In Verläufen";
 
@@ -152,7 +152,7 @@ const NAV_KEYWORDS: Record<(typeof NAV)[number]["view"], string> = {
   projects: "projekte projects",
   sessions: "sessions verlauf history",
   report: "tagesbericht daily report",
-  mcp: "erweiterungen extensions mcp plugins skills",
+  extensions: "erweiterungen extensions mcp plugins skills",
   settings: "einstellungen settings",
   workspace: "arbeitsbereich workspace",
 };
@@ -313,8 +313,9 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
 
     if (session) {
       const s = session;
+      const claude = agentOf(s) === "claude";
       if (SESSION_BUSY.has(s.status)) act("session-stop", t.layout.actions.sessionStop, icon(Square), () => void stopSession(s.id), { keywords: "stoppen abbrechen anhalten stop cancel abort" });
-      if (s.live && s.status === "idle") act("compact", t.layout.actions.compact, icon(Shrink), () => void compactSession(s.id), { keywords: "kontext komprimieren compact zusammenfassen context summarize" });
+      if (claude && s.live && s.status === "idle") act("compact", t.layout.actions.compact, icon(Shrink), () => void compactSession(s.id), { keywords: "kontext komprimieren compact zusammenfassen context summarize" });
     }
 
     const dev = ctx.devServer;
@@ -336,6 +337,7 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
 
     if (session) {
       const s = session;
+      const claude = agentOf(s) === "claude";
       if (s.live && !SESSION_BUSY.has(s.status)) {
         act("session-close", t.layout.actions.sessionClose, icon(Power), () => {
           call("sessions.close", { sessionId: s.id }).catch((e: unknown) => toast.error(t.layout.actions.stopFailed, errorMessage(e)));
@@ -376,15 +378,15 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
       );
       act("session-usage", t.usage.session.open, icon(Gauge), () => useSessionUsageDialog.getState().open(s.id, s.title), { keywords: t.usage.session.paletteKeywords });
       act("session-summary", t.layout.actions.sessionSummary, icon(NotebookText), () => ctx.openDialog({ kind: "summary", session: s }), { keywords: "session zusammenfassen wo war ich wiedereinstieg summary summarize where was i" });
-      act("session-fork", t.layout.actions.sessionFork, icon(GitFork), () => void forkSession(qc, s), { keywords: "session verzweigen fork kopie zweig copy branch" });
-      if (s.claudeSessionId && !SESSION_BUSY.has(s.status)) {
+      if (claude) act("session-fork", t.layout.actions.sessionFork, icon(GitFork), () => void forkSession(qc, s), { keywords: "session verzweigen fork kopie zweig copy branch" });
+      if (claude && s.claudeSessionId && !SESSION_BUSY.has(s.status)) {
         act("session-handoff", t.layout.actions.sessionHandoff, icon(MessageSquarePlus), () => void handoffSession(s), {
           hint: s.context ? t.layout.actions.handoffHint(formatTokens(s.context.totalTokens)) : undefined,
           keywords: "in neuer session weitermachen übergabe fortsetzen lange session kontext tokens sparen zusammenfassen wissen mitnehmen continue new session handoff long context save summarize carry over knowledge",
         });
       }
       const lastPrompt = lastEditablePrompt(s.id);
-      if (lastPrompt !== null) {
+      if (claude && lastPrompt !== null) {
         act("session-edit-last", t.layout.actions.editLast, icon(Pencil), () => useMessageEdit.getState().start(s.id, lastPrompt), {
           keywords: "letzte nachricht bearbeiten ändern korrigieren neu senden prompt edit last message change correct resend",
         });
@@ -395,19 +397,19 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
         act("session-archive", t.layout.actions.sessionArchive, icon(Archive), () => void archiveSession(s), { keywords: "archiv ausblenden aufräumen ablegen weglegen archive hide tidy put away" });
       }
       act("session-delete", t.layout.actions.sessionDelete, icon(Trash2), () => ctx.openDialog({ kind: "delete-session", session: s }), { keywords: "session löschen entfernen delete remove" });
-      for (const m of ctx.models) {
+      for (const m of claude ? ctx.models : []) {
         if (m.value === "default" || m.value === s.model) continue;
         act(`session-model-${m.value}`, t.layout.actions.switchModel(m.displayName || m.value), icon(Cpu), () => {
           void updateSession(qc, s, { model: m.value }, () => call("sessions.setModel", { sessionId: s.id, model: m.value }), t.layout.actions.modelNotSwitched);
         }, { keywords: "modell wechseln model switch", hint: s.model ? t.layout.actions.now(modelLabel(s.model, ctx.models)) : undefined });
       }
-      for (const level of EFFORT_LEVELS) {
+      for (const level of claude ? EFFORT_LEVELS : []) {
         if (level === s.effort) continue;
         act(`session-effort-${level}`, t.layout.actions.effort(level), icon(Gauge), () => {
-          void updateSession(qc, s, { effort: level }, () => call("sessions.setEffort", { sessionId: s.id, effort: level as EffortLevel }), t.layout.actions.effortNotSwitched);
+          void updateSession(qc, s, { effort: level }, () => call("sessions.setEffort", { sessionId: s.id, effort: level }), t.layout.actions.effortNotSwitched);
         }, { keywords: "denkaufwand effort aufwand thinking nachdenken", hint: s.effort ? t.layout.actions.now(s.effort) : undefined });
       }
-      if (s.fastMode || findModel(s.model, ctx.models)?.supportsFastMode === true) {
+      if (claude && (s.fastMode || findModel(s.model, ctx.models)?.supportsFastMode === true)) {
         const on = s.fastMode === true;
         // Choosing it is the consent, like the button's dialog; the hint names the cost.
         act("session-fast-mode", on ? t.layout.actions.fastOff : t.layout.actions.fastOn, icon(on ? ZapOff : Zap), () => {
@@ -632,7 +634,7 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
   act("push-all", t.layout.actions.pushAll, icon(CloudUpload), openPushAll, { keywords: "alles pushen alle projekte commit committen github hochladen ungepusht anderes gerät weiterarbeiten push all projects upload unpushed other device" });
   if (settings?.syncEnabled) act("sync-now", t.layout.actions.syncNow, icon(RefreshCcw), () => void syncNow(qc), { keywords: "jetzt github abgleichen sync synchronisieren andere pc now other computers" });
   act("setup-wizard", t.layout.actions.setupWizard, icon(Wand2), () => ui.setSetupWizard(true), { keywords: "einrichtungsassistent einrichten erster start setup onboarding assistant wizard first start" });
-  act("usage-forecast", t.layout.actions.usageForecast, icon(Gauge), () => ui.openSettings("claude"), {
+  act("usage-forecast", t.layout.actions.usageForecast, icon(Gauge), () => ui.openSettings("usage"), {
     keywords: "nutzung limit-prognose usage limit abo verbrauch prognose reicht reset 5 stunden woche tempo forecast subscription consumption hours week pace ultra",
   });
   act("usage-refresh", t.layout.actions.usageRefresh, icon(RefreshCw), () => void refreshUsage(qc), { keywords: "nutzung aktualisieren usage limit abo verbrauch prognose neu laden refresh reload subscription forecast" });
@@ -651,7 +653,7 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
     }, { keywords: "update kanal channel dev-branch dev branch stabil stable main vorabversion pre-release beta" });
   }
   if (dev?.allowed && dev.ahead && settings?.updateChannel === "dev") {
-    act("dev-promote", t.layout.actions.devPromote, icon(GitMerge), () => ui.openSettings("about"), { hint: `${dev.ahead}`, keywords: "dev main übernehmen mergen merge branch release veröffentlichen promote publish stable" });
+    act("dev-promote", t.layout.actions.devPromote, icon(GitMerge), () => ui.openSettings("updates"), { hint: `${dev.ahead}`, keywords: "dev main übernehmen mergen merge branch release veröffentlichen promote publish stable" });
   }
   act("support-open", t.layout.actions.supportOpen, icon(HandHeart), () => ui.setSupportOpen(true), { hint: t.layout.actions.supportHint, keywords: "unterstützen spenden vorschlag feedback herz support donate suggestion heart" });
   act("support-donate", t.layout.actions.supportDonate, icon(HandHeart), () => void openExternal(SUPPORT_LINKS.donate), { hint: "Vanturis", keywords: "spenden spende beitrag zahlen unterstützen danke support donate donation contribution pay thanks" });
@@ -684,7 +686,7 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
       { keywords: "claude code update aktualisieren version cli" },
     );
   }
-  for (const n of NAV) act(`nav-${n.view}`, t.layout.actions.goTo(n.label), icon(n.Icon), () => ui.setView(n.view), { keywords: `gehe zu go to ${NAV_KEYWORDS[n.view]}` });
+  for (const n of NAV) act(`nav-${n.view}`, t.layout.actions.goTo(n.label), icon(n.Icon), () => goTo(n.view), { keywords: `gehe zu go to ${NAV_KEYWORDS[n.view]}` });
 
   act("pending", t.layout.actions.pending, icon(ShieldQuestion), () => ui.setView("home"), {
     keywords: "offene anfragen freigaben fragen erlauben ablehnen wartet braucht dich approvals questions pending requests allow deny waiting",

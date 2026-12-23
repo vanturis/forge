@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Language, pick } from "./i18n.js";
 import { CustomScheme, MAX_CUSTOM_SCHEMES, Transparency } from "./design.js";
-import { ProviderId, ProvidersSettings } from "./providers.js";
+import { AgentId, ProviderId, ProvidersSettings } from "./providers.js";
 
 /** "auto": Claude Code's auto mode, a classifier decides instead of asking (between balanced and autonomous). */
 export const ProfileId = z.enum(["safe", "balanced", "auto", "autonomous"]);
@@ -229,14 +229,17 @@ export type ApiRetry = z.infer<typeof ApiRetry>;
 export const Session = z.object({
   id: z.string(),
   projectId: z.string(),
+  /** who leads it; missing: Claude Code */
+  agent: AgentId.optional(),
+  /** the leading program's own conversation */
   claudeSessionId: z.string().nullable(),
   cwd: z.string(),
   title: z.string().nullable(),
   /** in the archive: hidden from the lists, kept with its history; a message to it brings it back */
   archived: z.boolean(),
   model: z.string().nullable(),
-  /** reasoning effort; null = Claude Code's default for the model */
-  effort: EffortLevel.nullable(),
+  /** reasoning effort in the words of the leading program (Claude Code: EffortLevel); null = the model's default */
+  effort: z.string().max(30).nullable(),
   /** Fast Mode asked for this session (faster output, billed from usage credits on a subscription); missing = off */
   fastMode: z.boolean().optional(),
   profile: ProfileId,
@@ -348,6 +351,8 @@ export const SessionEventBody = z.discriminatedUnion("type", [
     source: z.enum(["forge", "remote", "auto"]).optional(),
     /** written to a background task: Claude got it with a note naming the task (and passes it on to a subagent) */
     task: TaskMessageRef.optional(),
+    /** other AI providers the user named: Claude was told to hand them the work, with this model when one is given */
+    providers: z.array(z.object({ provider: ProviderId, model: z.string().nullable(), label: z.string().nullable() })).optional(),
     /** sent by FORGE ("auto") because parallel agents of this session were done; Claude got their results with it */
     agents: z.array(AgentReturnRef).optional(),
   }),
@@ -738,8 +743,8 @@ export const Settings = z.object({
   autoBackgroundTasks: z.boolean(),
   /** minutes a shell command in the background may run before Claude Code stops it (BASH_DEFAULT_BACKGROUND_TIMEOUT_MS); 30 is Claude Code's own */
   bashBackgroundMinutes: z.number().int().min(30).max(120),
-  /** FORGE installs a waiting Claude Code update when it starts, before sessions can start (ClaudeStartUpdate) */
-  claudeUpdateOnStart: z.boolean(),
+  /** who leads a new session when the chat names nobody else */
+  defaultAgent: AgentId,
   /** context size (tokens) from which the composer suggests going on in a new session; 0 never */
   longSessionTokens: z.number().int().min(0).max(2_000_000),
   /** look for new FORGE releases on GitHub (start and every 30 minutes) */
@@ -780,10 +785,6 @@ export const Settings = z.object({
   designAsked: z.boolean(),
   /** other AI providers Claude can hand work to */
   providers: ProvidersSettings,
-  /** who makes images when nobody names one; null takes the first provider that is switched on */
-  imageProvider: ProviderId.nullable(),
-  /** images a day over the providers' subscriptions; 0 is no limit */
-  imagesPerDay: z.number().int().min(0).max(1000),
 });
 export type Settings = z.infer<typeof Settings>;
 

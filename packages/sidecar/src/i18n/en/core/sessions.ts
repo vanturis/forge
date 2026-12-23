@@ -18,7 +18,7 @@ export const sessions: typeof De = {
 
   // live-session.ts
   remotePlaceholderTitle: "Remote session",
-  authFailed: "Claude Code is not signed in or the sign-in is invalid. Sign in again in the settings under Claude Code with \"Sign in with Claude account\".",
+  authFailed: "Claude Code is not signed in or the sign-in is invalid. Sign in again in the settings under Providers with \"Sign in with Claude account\".",
   cliTooOld: "This Claude Code version is too old for FORGE. Please update Claude Code (update button in the sidebar).",
   cliNotStarted: "Claude Code CLI could not be started. Check the path in the settings.",
   resumeTargetNotFound:

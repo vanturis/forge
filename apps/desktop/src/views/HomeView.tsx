@@ -448,7 +448,7 @@ function LoginButton() {
 function SetupButton() {
   const openSettings = useUi((s) => s.openSettings);
   return (
-    <Button size="sm" variant="primary" onClick={() => openSettings("claude")}>
+    <Button size="sm" variant="primary" onClick={() => openSettings("providers")}>
       {h.setUp}
     </Button>
   );

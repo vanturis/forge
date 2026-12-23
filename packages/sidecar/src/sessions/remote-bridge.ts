@@ -187,7 +187,7 @@ export class RemoteBridge {
   /** Fallback when the CLI did not echo a message from the Claude app: read it from the transcript. */
   private async syncMessages(id: string, live: LiveSession) {
     const rec = this.db.getSession(id);
-    if (!rec?.claudeSessionId) return;
+    if (!rec?.claudeSessionId || rec.agent) return;
     try {
       const msgs = (await this.runtime.sessionHistory(rec.claudeSessionId, rec.cwd)) as Array<Record<string, unknown>>;
       const users = msgs.filter((m) => m.type === "user" && typeof m.uuid === "string");

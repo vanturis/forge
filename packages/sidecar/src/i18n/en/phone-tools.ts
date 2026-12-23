@@ -25,10 +25,11 @@ export const phoneTools: typeof De = {
     },
   },
   start_session: {
-    description: "Starts a new Claude Code session in a project, optionally as a parallel agent in its own worktree.",
+    description: "Starts a new session in a project, led by Claude Code, Antigravity or Codex, optionally as a parallel agent in its own worktree.",
     params: {
       prompt: "The task, fully written out. When the caller refers to another project, write it as @projectname in the text: Claude then gets its folder",
-      model: "only if the caller names a model: opus, sonnet or haiku",
+      led_by: "who leads the session, only if the caller names someone (Gemini = antigravity, ChatGPT = codex); if Claude should only hand the work on, leave it out and write it into the task",
+      model: "only if the caller names a model: with Claude opus, sonnet or haiku, otherwise the name at the provider",
       effort: "Thinking effort, only if the caller names it",
       plan_only: "true if Claude should make a plan first",
       agent: "true if the task should run in parallel as its own agent (own worktree and branch from the last commit of the named project or worktree); not in projects where parallel agents are switched off",
@@ -36,14 +37,15 @@ export const phoneTools: typeof De = {
     },
   },
   providers: {
-    description: "Other AI providers besides Claude (Antigravity by Google, Codex by OpenAI) and the images they make. status = installed, signed in, switched on. enable, disable = switch on or off. install = install (signing in only works at the computer). jobs = latest jobs and whether one is running, stop = stop the running job. image = make an image (prompt), images = latest images, save_image = save the newest image into a project (project, path). image_settings = who makes images (provider) and how many a day (images_per_day, 0 = no limit). If a provider should take on a task in a project, tell Claude with send_message or start_session, for example: Use Codex for that.",
+    description: "Other AI providers besides Claude (Antigravity by Google, Codex by OpenAI) and the images they make. status = installed, signed in, switched on. enable, disable = switch on or off. install = install (signing in only works at the computer). usage = plan and how much of the limits is used. jobs = latest jobs and whether one is running, stop = stop the running job. image = make an image (prompt), images = latest images, set_model = default model and thinking effort of the provider (model, effort; default clears), save_image = save the newest image into a project (project, path). If a provider should take on a task in a project, tell Claude with send_message or start_session, for example: Use Codex for that.",
     params: {
+      model: "for set_model: the model as the caller names it",
+      effort: "for set_model: low, medium, high, xhigh, with some models also max or ultra",
       provider: "Provider; for image leave it out when the caller names none",
       prompt: "for image: what the image should show, fully described",
       aspect: "for image: aspect ratio",
       project: "for save_image the target project, for image the project the image belongs to",
       path: "for save_image: target in the project, e.g. public/images/hero",
-      images_per_day: "for image_settings: images a day, 0 = no limit",
     },
   },
   temp_chat: {
@@ -296,6 +298,7 @@ export const phoneTools: typeof De = {
     description:
       "Global settings of FORGE. Only give what should change; without anything it tells the current settings. policy_rule with policy_rule_on switches a rule of the blocklist that forbids Claude dangerous commands; switch one off only if the caller explicitly wants it.",
     params: {
+      default_agent: "who leads new sessions: claude, antigravity or codex",
       default_model: "Default model of new sessions: opus, sonnet, haiku or a model ID; default uses the one from Claude Code",
       default_effort: "Default thinking effort; default uses the one from Claude Code",
       default_profile: "Profile of new projects",
@@ -315,7 +318,6 @@ export const phoneTools: typeof De = {
         "How many minutes a shell command in the background may run before Claude Code stops it, such as a dev server or a long build. 30 to 120, default 30. Takes effect the next time a session starts",
       long_session_tokens:
         "From how many tokens of context FORGE suggests continuing in a new session; 0 switches the hint off. Choices in the settings: 100000, 200000, 400000, 800000",
-      claude_update_on_start: "Install a Claude Code update by itself when FORGE starts, before sessions start",
       update_checks: "Look for FORGE updates",
       update_channel: "Where FORGE gets its updates: stable are the releases of main, dev the pre-releases from the branch dev. dev only works when the GitHub account in FORGE can push to the FORGE repository",
       debug_logs: "Detailed logs",

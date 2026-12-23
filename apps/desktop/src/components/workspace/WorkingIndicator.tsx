@@ -1,4 +1,4 @@
-import { memo, useEffect, useState, type ReactNode } from "react";
+import { useContext, memo, useEffect, useState, type ReactNode } from "react";
 import { ArrowDownToLine, Bot, ChevronDown, ChevronUp, Hourglass, MessageSquareText, MessagesSquare, RefreshCw, Square, SquareTerminal } from "lucide-react";
 import type { ApiRetry, BackgroundTask, SubagentProgress } from "@forge/protocol";
 import { call } from "@/lib/queries";
@@ -11,7 +11,8 @@ import type { MenuItem } from "@/components/ui/dropdown";
 import { Button } from "@/components/ui/button";
 import { Kbd, Tooltip } from "@/components/ui/misc";
 import { ChatRow } from "./ChatRow";
-import { ClaudeMark } from "./ClaudeMark";
+import { AgentContext, AgentMark } from "@/lib/agents";
+import { PROVIDER_TONE } from "@/components/providers/provider-tone";
 import { formatElapsed, pickPhrase, retryText } from "./working";
 import { t } from "@/i18n";
 
@@ -152,8 +153,9 @@ export const BackgroundIndicator = memo(function BackgroundIndicator({ tasks, se
   );
 });
 
-/** Claude's turning mark and a working phrase that changes now and then; `children` follow the phrase. */
+/** The turning mark of whoever leads and a working phrase that changes now and then; `children` follow the phrase. */
 export function WorkingLine({ startedAt, now, children }: { startedAt: string; now: number; children?: ReactNode }) {
+  const agent = useContext(AgentContext);
   return (
     <ChatRow
       marker={
@@ -161,12 +163,12 @@ export function WorkingLine({ startedAt, now, children }: { startedAt: string; n
         // it can never give a scrolling parent something to scroll.
         <span className="flex h-[18px] w-[18px] shrink-0 overflow-clip rounded-full">
           <span className="flex motion-safe:animate-spin-slow">
-            <ClaudeMark size={18} />
+            <AgentMark agent={agent} size={18} />
           </span>
         </span>
       }
     >
-      <span className="font-medium text-claude">{pickPhrase(startedAt, now - new Date(startedAt).getTime())} …</span> {children}
+      <span className={cn("font-medium", agent === "claude" ? "text-claude" : PROVIDER_TONE[agent].text)}>{pickPhrase(startedAt, now - new Date(startedAt).getTime())} …</span> {children}
     </ChatRow>
   );
 }

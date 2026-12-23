@@ -4,14 +4,18 @@ import { RefreshCw } from "lucide-react";
 import { refreshUsage, useUsage } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
 import { UsageWindows, UsageWindowsSkeleton, usageItems, usageUnavailableText } from "@/components/usage/UsageWindows";
+import { Badge } from "@/components/ui/misc";
+import { ClaudeMark } from "@/components/workspace/ClaudeMark";
+import { planLabel } from "@/lib/utils";
 import { contextItems } from "@/lib/context-menu";
 import { t } from "@/i18n";
 import { Group } from "./layout";
 
-/** Plan usage per window with the limit forecast (Settings → Claude Code). */
+/** Plan usage per window with the limit forecast (Settings → Usage). */
 export function UsageSettings() {
   const qc = useQueryClient();
   const usage = useUsage();
+  const plan = usage.data ? planLabel(usage.data) : null;
   const [busy, setBusy] = useState(false);
   const refresh = async () => {
     setBusy(true);
@@ -20,7 +24,11 @@ export function UsageSettings() {
   };
   return (
     <Group
-      title={t.settings.usage.title}
+      title={
+        <span className="flex items-center gap-2">
+          <ClaudeMark size={16} /> Claude Code {plan && <Badge>{plan}</Badge>}
+        </span>
+      }
       description={t.settings.usage.description}
       action={
         <Button size="sm" variant="ghost" loading={busy} onClick={() => void refresh()}>

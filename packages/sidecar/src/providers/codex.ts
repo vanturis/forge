@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { ProviderStepKind } from "@forge/protocol";
-import { obj, text, type LineReader, type ProviderAdapter, type ProviderEvent } from "./types.js";
+import { askCodexServer } from "./codex-server.js";
+import { obj, text, type LineReader, type ProviderAccount, type ProviderAdapter, type ProviderEvent } from "./types.js";
 
 const codexHome = (home: string, env: NodeJS.ProcessEnv) => env.CODEX_HOME || path.join(home, ".codex");
 
@@ -14,6 +15,9 @@ function choseSandbox(home: string, env: NodeJS.ProcessEnv): boolean {
     return false;
   }
 }
+
+/** Without a sandbox chosen, Codex on Windows treats workspace-write as read-only. This one needs no administrator. */
+export const sandboxArgs = (platform: NodeJS.Platform, home: string, env: NodeJS.ProcessEnv) => (platform === "win32" && !choseSandbox(home, env) ? ["-c", 'windows.sandbox="unelevated"'] : []);
 
 /** The command itself, without the shell Codex wraps it in ("…powershell.exe" -Command '…', bash -lc "…"). */
 export function innerCommand(command: string): string {
@@ -49,8 +53,8 @@ function reader(): LineReader {
     const failed = item.status === "failed";
     switch (item.type) {
       case "agent_message":
-        // The commentary on the way is no answer; the final one replaces it.
-        return done ? [{ type: "text", text: text(item.text) }] : [];
+        if (!done) return [];
+        return item.phase === "commentary" ? [step(item, "say", text(item.text))] : [{ type: "text", text: text(item.text) }];
       case "command_execution":
         return [step(item, "command", innerCommand(text(item.command)), failed)];
       case "file_change": {
@@ -68,6 +72,29 @@ function reader(): LineReader {
         return [];
     }
   };
+}
+
+/** The answers of account/read and account/rateLimits/read. */
+export function codexAccount(account: Record<string, unknown>, limits: Record<string, unknown>): ProviderAccount {
+  const who = obj(account.account);
+  const main = obj(limits.rateLimits);
+  const byId = Object.values(obj(limits.rateLimitsByLimitId)).map(obj);
+  const windows = (byId.length ? byId : [main]).flatMap((l) =>
+    [l.primary, l.secondary].map(obj).flatMap((w) =>
+      typeof w.usedPercent === "number"
+        ? [
+            {
+              minutes: typeof w.windowDurationMins === "number" ? w.windowDurationMins : null,
+              scope: text(l.limitName) || null,
+              utilization: w.usedPercent,
+              resetsAt: typeof w.resetsAt === "number" ? new Date(w.resetsAt * 1000).toISOString() : null,
+            },
+          ]
+        : [],
+    ),
+  );
+  const plan = text(who.planType) || text(main.planType);
+  return { plan: plan && plan !== "unknown" ? plan.charAt(0).toUpperCase() + plan.slice(1) : null, account: text(who.email) || null, windows };
 }
 
 export const codex: ProviderAdapter = {
@@ -88,13 +115,25 @@ export const codex: ProviderAdapter = {
   logoutArgs: ["logout"],
   statusArgs: ["login", "status"],
   modelArgs: ["debug", "models"],
+  updateArgs: ["update"],
   parseModels: (stdout) => {
     try {
       const models = obj(JSON.parse(stdout)).models;
-      return (Array.isArray(models) ? models : []).map(obj).flatMap((m) => (text(m.slug) && m.visibility === "list" ? [{ value: text(m.slug), label: text(m.display_name) || text(m.slug) }] : []));
+      return (Array.isArray(models) ? models : []).map(obj).flatMap((m) => (text(m.slug) && m.visibility === "list" ? [
+              {
+                value: text(m.slug),
+                label: text(m.display_name) || text(m.slug),
+                efforts: (Array.isArray(m.supported_reasoning_levels) ? m.supported_reasoning_levels : []).map((l) => text(l) || text(obj(l).effort)).filter(Boolean),
+                defaultEffort: text(m.default_reasoning_level) || null,
+              },
+            ] : []));
     } catch {
       return [];
     }
+  },
+  account: async (tool) => {
+    const [account, limits] = await askCodexServer(tool, ["account/read", "account/rateLimits/read"]);
+    return codexAccount(account!, limits!);
   },
   run: (job, { platform, home, cwd, env }) => ({
     args: [
@@ -109,9 +148,9 @@ export const codex: ProviderAdapter = {
       // The sandbox stays on: "never" only means that nothing gets out of it by asking.
       "-c",
       'approval_policy="never"',
-      // Without a sandbox chosen, Codex on Windows treats workspace-write as read-only. This one needs no administrator.
-      ...(platform === "win32" && !choseSandbox(home, env) ? ["-c", 'windows.sandbox="unelevated"'] : []),
+      ...sandboxArgs(platform, home, env),
       ...(job.model ? ["--model", job.model] : []),
+      ...(job.effort ? ["-c", `model_reasoning_effort="${job.effort}"`] : []),
       ...job.references.map((r) => `--image=${r}`),
       "--cd",
       cwd,

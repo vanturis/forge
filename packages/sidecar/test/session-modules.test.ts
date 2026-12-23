@@ -54,6 +54,7 @@ afterEach(() => {
 
 function liveSession(rt: Partial<RuntimeSession> = {}): LiveSession {
   const live: LiveSession = {
+    agent: "claude",
     rt: { close: () => {}, kill: () => {}, setPermissionMode: async () => {}, ...rt } as RuntimeSession,
     normalizer: new Normalizer(),
     pending: new Map(),

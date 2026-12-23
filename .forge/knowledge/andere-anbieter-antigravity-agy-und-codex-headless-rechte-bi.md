@@ -1,42 +1,45 @@
 ---
-title: "Andere Anbieter: Antigravity (agy) und Codex als Helfer, Rechte, Bilder (ask_provider, ProviderRuns, ProviderCard)"
-summary: "Wie FORGE Antigravity und Codex für Claude laufen lässt, was mit echten CLIs gemessen wurde (Leseschutz, Windows-Sandbox, Bildordner, Überlastung) und wie Karte und Logos gebaut sind. Vor Änderungen an packages/sidecar/src/providers oder ProviderCard lesen."
-tags: ["agenten","forge-tools","sidecar","windows","stolperfalle","chat","ui","telefon"]
-updated: "2026-12-23T15:16:44.809Z"
+title: "Andere Anbieter: Codex und Antigravity führen Sessions oder helfen Claude (agents/, AgentSession, ProviderRuns, ACP)"
+summary: "Wie FORGE Antigravity und Codex Sessions führen und für Claude arbeiten lässt, was mit echten CLIs gemessen wurde (Freigaben, Windows-Sandbox, Bildordner, Nutzung) und wo die Weichen sitzen. Vor Änderungen an sidecar/src/agents, providers oder ProviderCard lesen."
+tags: ["agenten","sessions","forge-tools","sidecar","windows","stolperfalle","chat","ui"]
+updated: "2026-12-23T16:33:15.098Z"
 ---
 
 # Entscheidungen des Besitzers (2026-12-23)
-- Claude führt und beauftragt; eigene Sessions mit anderen Anbietern kommen später (ADR 0016). Bilder nur über die Abos, kein API-Key.
-- Lesen (`ask_provider`) ohne Rückfrage, Schreiben (`delegate_task`) und Bilder (`generate_image`) wie andere Werkzeuge. Anbieter sind aus, bis der Nutzer sie einschaltet (nur lokal, nicht im Sync).
-- Im Chat eine eigene, ruhige Karte mit dem Logo des Anbieters, nicht die allgemeine FORGE-Karte.
+- Beides gibt es: Claude gibt Arbeit weiter, wenn man einen Anbieter im Chat nennt („Mach das mit Codex Luna“), und Codex oder Antigravity können eine Session selbst führen. Alles nur über die Abos: kein API-Key, auch nicht der Gemini-Schlüssel aus den Telefoneinstellungen.
+- Anbieter sind aus, bis der Nutzer sie einschaltet (nur lokal, nicht im Sync). Ihre Programme starten erst, wenn man sie nennt, wählt oder eine Seite mit ihrer Nutzung offen ist. Ausnahme: Beim Start von FORGE aktualisiert `providers.updateAll()` alle installierten Programme; dafür gibt es bewusst keine Einstellung.
+- Ein Auftrag erscheint nur als Karte im Chat, keine zweite Zeile über dem Eingabefeld. In der Auswahl steht nur Name und Modell.
 
-# Aufbau
-- Sidecar `providers/`: `types.ts` (Adapter, neutrale Ereignisse), `antigravity.ts`, `codex.ts`, `provider-service.ts` (finden, installieren, anmelden), `provider-runs.ts` (Läufe, Bilder, Limits; `provider-runs/<id>/run.json` im Datenordner, 30 Tage), `image-target.ts` (Speicherziel prüfen). Werkzeuge: `sessions/provider-tools.ts`.
-- Desktop: `workspace/ProviderCard.tsx` (Karte), `providers/ProviderLogo.tsx` (Logos als `<img>`, weil die Verlaufs-IDs im SVG sonst kollidieren), `providers/ImageDialog.tsx`, `settings/ProviderSettings.tsx`. Live über das Ereignis `provider.run` (Schlüssel sessionId und toolUseId).
-- Telefon: Werkzeug `providers`. `test-gate.ts` zählt `delegate_task` als Änderung.
-- Die Karte liest `Gespeichert:`/`Saved:` aus dem Werkzeugergebnis (Texte in `i18n/*/core/providers.ts`): beide Sprachen mitziehen.
+# Geführte Sessions (`packages/sidecar/src/agents`)
+- `AgentSession` setzt `RuntimeSession` um und sendet Nachrichten in der Form des Claude-SDK (system/init, stream_event, assistant, user/tool_result, result). Verlauf, Karten, Sperrliste, Freigaben, Tests und Auto-Commit laufen dadurch unverändert. Werkzeuge heißen wie bei Claude Code (Edit, Write, MultiEdit, PowerShell oder Bash, Read).
+- Treiber je Protokoll: `codex-driver.ts` (`codex app-server`), `acp-driver.ts` (`agy acp`, Agent Client Protocol). Neuer Anbieter mit ACP: Zeile in `agents/index.ts` und Adapter in `providers/`.
+- Wer führt, steht in `sessions.agent` (fehlt im Protokoll bei Claude). `claudeSessionId` ist dann die Gesprächs-Id des anderen Programms.
+- Nur Claude Code kann: verzweigen, zurücksetzen, Nachricht bearbeiten, Slash-Befehle, FORGE-Werkzeuge, weitergeben, Remote-Steuerung, Weitermachen nach Limit. Sidecar: `claudeOnly()` in `session-service.ts`, `live.agent` in `stream.ts`. Oberfläche: `agentOf()` in `lib/agents.tsx`. Neue Funktionen, die am Transkript oder Prozess von Claude hängen, brauchen dieselbe Weiche.
+- `programOf()` in `lifecycle.ts` muss innerhalb von `exclusive()` stehen: davor entsteht ein Fenster, in dem zwei Nachrichten zwei Prozesse starten (`test/session-service.test.ts` „concurrency“).
+- Tokens anderer Anbieter gehen nicht in `claude_usage` (Bedingung im INSERT in `db.ts`).
+
+# Gemessen: Codex 0.180.0
+- `approvalPolicy: "untrusted"` fragt vor jeder Änderung und jedem Befehl, der mehr als liest, auch mit `danger-full-access`. Nach einem Update von Codex neu prüfen, daran hängt die Sperrliste.
+- Die Windows-Sandbox `unelevated` verbietet Unterprozesse: `node --test`, pnpm und Builds enden mit `spawn EPERM`. Geführte Sessions laufen unter Windows deshalb ohne sie (außer im Planmodus), weil FORGE jeden Schritt freigibt. Weitergegebene Aufträge (`codex exec`) behalten sie, dort prüft Claude die Tests selbst.
+- `commandActions` kennt keine PowerShell-Befehle (immer `unknown`). Was sicher nur liest, entscheidet deshalb `agents/read-only.ts`, absichtlich streng.
+- `codex exec`: ohne `-c approval_policy="never"` lehnt es jeden Befehl ab. Fortsetzen: Optionen vor `resume <id> -`.
+
+# Gemessen: agy 1.6.3
+- `agy acp` im Modus `default` fragt vor Änderungen und Befehlen. FORGE nutzt immer diesen Modus und antwortet selbst, nur Planen nutzt `plan`. `--mode plan` allein ist kein Leseschutz.
+- `agy models` listet jede Stufe als eigenes Modell; `antigravityModels()` fasst sie zusammen, `--model gemini-helium --effort low` nimmt beides getrennt.
+- Headless (`-p`): Verbotsregeln über `--settings`, `--no-server`, Auftrag als JSON-Zeile über stdin. In System-Temp darf agy immer schreiben: Tests in %TEMP% täuschen. Braucht ein Schritt eine Freigabe, endet der Lauf mit `SUCCESS` und leerer Antwort.
+- Überlastung: `503 No capacity available` steht nur im Log (`--log-file`), agy versucht es minutenlang still weiter.
+- Ohne Anmeldung öffnet jeder headless-Lauf den Browser: vorher `agy login --status`.
+
+# Weitergegebene Aufträge (`providers/`, `sessions/provider-tools.ts`)
+- Gleichzeitig: Claude Code startet zwei Aufrufe einer Antwort nur parallel, wenn das MCP-Werkzeug `readOnlyHint` trägt (`SessionTool.parallel`). Dann fragt es aber im **Planmodus nicht mehr**: Werkzeuge, die etwas ändern, müssen dort selbst ablehnen (`refuseWhilePlanning`). In default und acceptEdits fragt es weiter.
+- Mehrere Schreiber im selben Ordner: `noteChanges` zeigt jedem nur seine Dateien, `run.shared` nennt die von beiden.
+- Nutzung und Abo: `codex app-server` (`account/rateLimits/read`), `agy usage --json`. Google nennt das Abo nicht.
+- Bilder: Codex `~/.codex/generated_images/<thread>/`, Antigravity `~/.gemini/antigravity-cli/brain/<conversation>/`. Bilder, die ein führender Codex macht, übernimmt `ProviderRuns.adoptImage`, damit die Karte sie zeigt.
+- Die Karte liest `Gespeichert:`/`Saved:` aus dem Werkzeugergebnis: beide Sprachen mitziehen. Mit `CLAUDE_AUTO_BACKGROUND_TASKS` geht ein Aufruf nach 120 s in den Hintergrund, „is still running after“ ist kein Ende.
 
 # Erlaubt?
-- Google erlaubt in Bedingungen (Ziffer 6) und FAQ, das unveränderte `agy` headless als Werkzeug aus einem anderen Harness zu starten, auch mit Konto. OpenAI schweigt zum Abo aus fremden Apps und empfiehlt für Automatisierung den API-Key. FORGE liest keine Anmeldedaten.
-
-# Antigravity (gemessen mit agy 1.6.3, Windows 11)
-- `--mode plan` ist KEIN Leseschutz, es hat Dateien geändert. Nur Verbotsregeln halten: `--settings '{"permissions":{"deny":["write_file(*)","command(*)","mcp(*)","execute_url(*)"]}}'` (gilt nur für den Lauf). In System-Temp darf agy immer schreiben: Tests in %TEMP% täuschen.
-- `--no-server`, sonst hängt sich agy an einen gemeinsamen Hintergrundserver. Auftrag als JSON-Zeile über stdin.
-- Braucht ein Schritt eine Freigabe, endet der Lauf mit `SUCCESS`, leerer `response` und `denied_actions`: kein Erfolg.
-- **Überlastung:** Google meldete mehrfach `503 No capacity available for model …`. agy versucht es minutenlang still weiter; im JSON steht nur `step_type: error_message` ohne Text, der Grund nur im Log (`--log-file`). FORGE zeigt „Dienst überlastet“ und bricht nach 4 Minuten Stille ab. Kein Fehler in FORGE.
-- Ohne Anmeldung öffnet jeder headless-Lauf den Browser und wartet: vorher `agy login --status`. `agy login` braucht keinen Code; der Code der Seite antigravity.google/oauth-callback gehört zu einem headless-Lauf und gilt nur dort.
-
-# Codex (gemessen mit 0.180.0)
-- Ohne `-c approval_policy="never"` lehnt `codex exec` jeden Befehl ab, sogar Lesen; die Sandbox bleibt trotzdem an.
-- Windows: ohne `windows.sandbox` ist auch `workspace-write` nur lesend. FORGE setzt pro Lauf `unelevated` (ohne Adminrechte), außer der Nutzer hat in `config.toml` gewählt.
-- Installer ohne Rückfragen: `CODEX_NON_INTERACTIVE=1`. Fortsetzen: Optionen vor `resume <id> -`.
-
-# Bilder
-- Codex: Auftrag mit `$imagegen`, Ergebnis `~/.codex/generated_images/<thread_id>/`. Antigravity: `~/.gemini/antigravity-cli/brain/<conversation_id>/`, nur oberste Ebene. Beides auch im Lesemodus. Kein Ereignis nennt das Bild, das Format steht nur im Auftragstext.
-
-# FORGE-Werkzeuge im Agent SDK
-- Der Handler bekommt `signal` (bricht bei Stop im Chat ab) und `_meta["claudecode/toolUseId"]`; in `SessionTool.run` als zweites Argument.
-- Mit `CLAUDE_AUTO_BACKGROUND_TASKS` geht ein Aufruf nach 120 s in den Hintergrund und läuft weiter. Das Zwischenergebnis („is still running after …“) ist kein Ende: `IN_BACKGROUND` in `forge-tool.ts`.
+Google erlaubt in Bedingungen und FAQ, das unveränderte `agy` aus einem anderen Harness zu starten, auch mit Konto. OpenAI schweigt zum Abo aus fremden Apps und empfiehlt für Automatisierung den API-Key. FORGE liest keine Anmeldedaten.
 
 # Testen
-`test/providers.test.ts` spielt die CLIs mit `test/fixtures/providers/fake-cli.mjs` und aufgezeichneten Ausgaben, ohne Konto.
+`test/agents.test.ts` mit `fixtures/agents/fake-agent.mjs` (spielt beide Protokolle), `test/providers.test.ts` mit `fixtures/providers/fake-cli.mjs`. Beides ohne Konto.

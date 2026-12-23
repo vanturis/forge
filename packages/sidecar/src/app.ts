@@ -46,6 +46,7 @@ import { SyncService } from "./sync/sync.js";
 import { SyncKey } from "./sync/crypto.js";
 import { TemplateService } from "./templates/templates.js";
 import { TemplateLearner } from "./templates/learner.js";
+import { AgentRuntime } from "./agents/index.js";
 import { ProviderService } from "./providers/provider-service.js";
 import { ProviderRuns } from "./providers/provider-runs.js";
 
@@ -151,7 +152,6 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     () => db.getSettings(),
   );
   const claudeStartUpdate = new ClaudeStartUpdateService({
-    enabled: () => db.getSettings().claudeUpdateOnStart,
     check: () => claudeSetup.checkUpdate(),
     update: () => claudeSetup.update(),
     emit: (payload) => emit({ event: "claude.startUpdate", payload }),
@@ -215,16 +215,16 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     settings: () => db.getSettings().providers,
     saveSettings: (next) => emit({ event: "settings.updated", payload: db.updateSettings({ providers: next }) }),
     emit: (payload) => emit({ event: "provider.updated", payload }),
+    modelsFile: path.join(opts.dataDir, "provider-models.json"),
   });
   const providerRuns = new ProviderRuns({
     dir: path.join(opts.dataDir, "provider-runs"),
     service: providers,
     git,
-    imagesPerDay: () => db.getSettings().imagesPerDay,
     emit: (payload) => emit({ event: "provider.run", payload }),
   });
   void providerRuns.prune().catch(() => null);
-  sessions.useProviders({ service: providers, runs: providerRuns, imageProvider: () => db.getSettings().imageProvider });
+  sessions.useProviders({ service: providers, runs: providerRuns }, new AgentRuntime(providers, providerRuns));
   const notifyProject = (projectId: string) => emit({ event: "project.updated", payload: { projectId } });
   const agentFinish = new AgentFinisher({ db, git, projects, sessions, worktrees, devServers, notifyProject });
   sessions.useAgentFinisher(agentFinish);
@@ -479,6 +479,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     } else if (settings.setupDone) {
       // Only with a CLI that is there and set up: before that the setup assistant leads through the installation.
       void claudeStartUpdate.run();
+      void providers.updateAll();
     }
   }
   const dictation = new DictationService({

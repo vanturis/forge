@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
-import { ForgeError, PROVIDER_IDS, PROVIDER_NAMES, type ProviderId, type ProviderSettings, type ProviderSetup, type ProvidersSettings, type ProviderState } from "@forge/protocol";
+import { ForgeError, PROVIDER_IDS, PROVIDER_NAMES, type ProviderId, type ProviderSettings, type ProviderSetup, type ProvidersSettings, type ProviderState, type ProviderUsage } from "@forge/protocol";
 import { sessionEnv } from "../claude/environment.js";
 import { stripAnsi } from "../claude/setup.js";
 import { GROUP_SPAWN, killTree, onFinished, run, which } from "../util/proc.js";
@@ -9,11 +9,15 @@ import { tr } from "../i18n/index.js";
 import { ADAPTERS } from "./index.js";
 import type { ProviderAdapter } from "./types.js";
 
-/** Keys that would bill the vendor's API instead of the user's plan. */
-const API_KEYS = ["OPENAI_API_KEY", "CODEX_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"];
+/**
+ * Keys that would bill the vendor's API instead of the user's plan. The key for phone calls (phone settings)
+ * never gets here either: other providers work with the sign-in of their own tool only.
+ */
+const API_KEYS = ["OPENAI_API_KEY", "CODEX_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "ANTIGRAVITY_API_KEY"];
 const ASK_TIMEOUT_MS = 20_000;
 /** How long version, sign-in and models are taken from memory. */
 const STATE_MAX_AGE_MS = 60_000;
+const MODELS_MAX_AGE_MS = 24 * 60 * 60_000;
 /** The sign-in waits for the person in the browser. */
 const LOGIN_TIMEOUT_MS = 10 * 60_000;
 const INSTALL_TIMEOUT_MS = 15 * 60_000;
@@ -35,9 +39,15 @@ export interface ProviderServiceDeps {
   home?: string;
   platform?: NodeJS.Platform;
   env?: () => Record<string, string>;
+  /** the last model lists, so a restart does not start the tools for them */
+  modelsFile?: string;
   now?: () => number;
 }
 
+const USAGE_MAX_AGE_MS = 60_000;
+const UPDATE_TIMEOUT_MS = 5 * 60_000;
+
+type StoredModels = Partial<Record<ProviderId, { at: number; models: ProviderState["models"] }>>;
 type Facts = Pick<ProviderState, "version" | "loggedIn" | "models">;
 const UNKNOWN: Facts = { version: null, loggedIn: null, models: [] };
 
@@ -45,7 +55,11 @@ const UNKNOWN: Facts = { version: null, loggedIn: null, models: [] };
 export class ProviderService {
   private readonly setups = new Map<ProviderId, ProviderSetup>();
   private readonly running = new Map<ProviderId, ChildProcess>();
+  private models: StoredModels | null = null;
   private readonly facts = new Map<ProviderId, { at: number; path: string; facts: Promise<Facts> }>();
+
+  private readonly updating = new Map<ProviderId, Promise<void>>();
+  private readonly usages = new Map<ProviderId, { at: number; usage: Promise<ProviderUsage> }>();
 
   constructor(private readonly d: ProviderServiceDeps) {}
 
@@ -83,6 +97,64 @@ export class ProviderService {
     return PROVIDER_IDS.filter((id) => this.settings(id).enabled && this.locate(id));
   }
 
+  /**
+   * The models of a provider. Its tool starts only when nobody asked for a day: a message that names the
+   * provider needs them, and until one does nothing of it runs.
+   */
+  async modelsOf(id: ProviderId): Promise<ProviderState["models"]> {
+    const stored = this.storedModels()[id];
+    if (stored && this.now() - stored.at < MODELS_MAX_AGE_MS) return stored.models;
+    const path = this.settings(id).enabled ? this.locate(id) : null;
+    if (!path) return stored?.models ?? [];
+    const { models } = await this.lookUp(id, path, false);
+    return models.length ? models : (stored?.models ?? []);
+  }
+
+  /** The effort for a model: what is asked for, else the one set for the provider, when the model knows it. */
+  effortFor(id: ProviderId, model: string | null, wanted: string | null = null): string | null {
+    const effort = wanted ?? this.settings(id).effort ?? null;
+    const known = this.storedModels()[id]?.models.find((m) => m.value === model);
+    return effort && known && !known.efforts.includes(effort) ? null : effort;
+  }
+
+  /** Brings the installed programs up to date, once at the start of FORGE. A job that starts meanwhile waits for it. */
+  async updateAll(): Promise<void> {
+    await Promise.all(
+      PROVIDER_IDS.map(async (id) => {
+        const path = this.locate(id);
+        if (!path) return;
+        const done = run(path, this.adapter(id).updateArgs, { env: this.env(), timeoutMs: UPDATE_TIMEOUT_MS }).then(() => {});
+        this.updating.set(id, done);
+        await done;
+        this.updating.delete(id);
+        this.forget(id);
+      }),
+    );
+  }
+
+  private storedModels(): StoredModels {
+    this.models ??= ((): StoredModels => {
+      try {
+        const stored = this.d.modelsFile ? (JSON.parse(readFileSync(this.d.modelsFile, "utf8")) as StoredModels) : {};
+        // Lists from before the efforts were kept are asked for again.
+        return Object.fromEntries(Object.entries(stored).filter(([, s]) => s.models.every((m) => Array.isArray(m.efforts))));
+      } catch {
+        return {};
+      }
+    })();
+    return this.models;
+  }
+
+  private storeModels(id: ProviderId, models: ProviderState["models"]) {
+    const next = { ...this.storedModels(), [id]: { at: this.now(), models } };
+    this.models = next;
+    try {
+      if (this.d.modelsFile) writeFileSync(this.d.modelsFile, JSON.stringify(next));
+    } catch {
+      // Asked again next time.
+    }
+  }
+
   private now() {
     return (this.d.now ?? Date.now)();
   }
@@ -99,7 +171,9 @@ export class ProviderService {
       const [version, status] = await Promise.all([this.ask(path, ["--version"]), this.ask(path, a.statusArgs)]);
       const loggedIn = status.spawnError || status.timedOut ? null : status.code === 0;
       const models = loggedIn ? await this.ask(path, a.modelArgs) : null;
-      return { version: /\d+\.\d+\.\d+\S*/.exec(version.stdout)?.[0] ?? null, loggedIn, models: models?.code === 0 ? a.parseModels(models.stdout) : [] };
+      const known = models?.code === 0 ? a.parseModels(models.stdout) : [];
+      if (known.length) this.storeModels(id, known);
+      return { version: /\d+\.\d+\.\d+\S*/.exec(version.stdout)?.[0] ?? null, loggedIn, models: known };
     })();
     this.facts.set(id, { at: this.now(), path, facts });
     return facts;
@@ -108,12 +182,34 @@ export class ProviderService {
   async state(id: ProviderId, refresh = false): Promise<ProviderState> {
     const path = this.locate(id);
     const facts = path ? await this.lookUp(id, path, refresh) : UNKNOWN;
-    const { enabled, model } = this.settings(id);
-    return { id, enabled, path, model, ...facts, setup: this.setups.get(id) ?? IDLE };
+    const { enabled, model, effort } = this.settings(id);
+    return { id, enabled, path, model, effort: effort ?? null, ...facts, setup: this.setups.get(id) ?? IDLE };
   }
 
   list(refresh = false): Promise<ProviderState[]> {
     return Promise.all(PROVIDER_IDS.map((id) => this.state(id, refresh)));
+  }
+
+  /** Plan and limits of the providers in use. Starts their tools, so only for a page that shows them. */
+  async usage(refresh = false): Promise<ProviderUsage[]> {
+    const ready = await Promise.all(this.offered().map(async (id) => ((await this.state(id)).loggedIn ? id : null)));
+    return Promise.all(ready.filter((id): id is ProviderId => !!id).map((id) => this.usageOf(id, refresh)));
+  }
+
+  private usageOf(id: ProviderId, refresh: boolean): Promise<ProviderUsage> {
+    const hit = this.usages.get(id);
+    if (!refresh && hit && this.now() - hit.at < USAGE_MAX_AGE_MS) return hit.usage;
+    const path = this.locate(id)!;
+    const t = tr().core.providers;
+    const usage = this.adapter(id)
+      .account({ path, env: this.env(), home: this.home, ask: (args) => this.ask(path, args) })
+      .then(
+        (a) => ({ plan: a.plan, account: a.account, error: null, windows: a.windows.map((w, i) => ({ key: `${w.scope ?? ""}:${w.minutes ?? i}`, label: t.windowLabel(w.minutes, w.scope), utilization: Math.max(0, Math.min(100, Math.round(w.utilization * 10) / 10)), resetsAt: w.resetsAt })) }),
+        (e: unknown) => ({ plan: null, account: null, windows: [], error: e instanceof Error ? e.message : String(e) }),
+      )
+      .then((u): ProviderUsage => ({ provider: id, fetchedAt: new Date(this.now()).toISOString(), ...u }));
+    this.usages.set(id, { at: this.now(), usage });
+    return usage;
   }
 
   /** The tool, checked right before a job: tells what is missing in words Claude can pass on. */
@@ -123,6 +219,7 @@ export class ProviderService {
     if (!this.settings(id).enabled) throw new ForgeError("CONFLICT", m.disabled(name));
     const path = this.locate(id);
     if (!path) throw new ForgeError("NOT_FOUND", m.notInstalled(name));
+    await this.updating.get(id);
     if ((await this.lookUp(id, path, false)).loggedIn === false && (await this.lookUp(id, path, true)).loggedIn === false) throw new ForgeError("CONFLICT", m.notSignedIn(name));
     return path;
   }
@@ -130,6 +227,7 @@ export class ProviderService {
   /** Someone signed out or in outside FORGE. */
   forget(id: ProviderId) {
     this.facts.delete(id);
+    this.usages.delete(id);
   }
 
   private async changed(id: ProviderId): Promise<ProviderState> {
@@ -145,6 +243,7 @@ export class ProviderService {
     if (patch.enabled !== undefined) next.enabled = patch.enabled;
     if (patch.path !== undefined) next.path = patch.path || null;
     if (patch.model !== undefined) next.model = patch.model || null;
+    if (patch.effort !== undefined) next.effort = patch.effort || null;
     this.d.saveSettings({ ...all, [id]: next });
     return this.changed(id);
   }

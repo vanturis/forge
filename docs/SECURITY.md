@@ -90,10 +90,18 @@ email address or org data of the Claude login.
 
 ## Other AI providers (ADR 0016)
 
-- **FORGE's blocklist does not reach into other providers' programs.** What Antigravity and Codex do is limited by their
+- **Sessions another provider leads** go through the same checks as those of Claude Code. FORGE runs `codex app-server` with the
+  approval policy `untrusted` and `agy acp` in its asking mode, so both ask before every edit and every command. The blocklist
+  answers first, then the session's mode, then you. Commands that certainly only read run without a question
+  (`agents/read-only.ts`). Plan mode: Codex runs in its `read-only` sandbox, edits of Antigravity are refused.
+- **What such a session does without asking, the blocklist does not see:** reading files, and with Codex the commands it
+  counts as harmless itself. In the Autonomous profile, and on Windows in every profile except while planning, Codex has no sandbox of
+  its own around approved commands, like Claude Code. On Windows that sandbox stops every command that starts another
+  one (tests, builds).
+- **For work Claude hands on, FORGE's blocklist does not reach into the other program.** What Antigravity and Codex do is limited by their
   own protection, which FORGE sets for every run: Antigravity by deny rules (`write_file`, `command`, `mcp`,
   `execute_url` when reading; when writing, only files in the folder and no commands), Codex by its sandbox
-  (`read-only` or `workspace-write`). The options that switch this off are never used.
+  (`read-only` or `workspace-write`). These jobs never run with the options that switch this off.
 - **What stays open:** Codex may read files outside the project, also in `read-only`. Antigravity may write to the system's
   temp folder. With the tags `no-network` and `project-files-only` providers are not offered at all, because FORGE could not
   enforce either there.

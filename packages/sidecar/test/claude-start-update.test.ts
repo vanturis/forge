@@ -13,11 +13,11 @@ const info = (patch: Partial<ClaudeUpdateInfo> = {}): ClaudeUpdateInfo => ({
 });
 const setupState = (patch: Partial<ClaudeSetupState>): ClaudeSetupState => ({ task: "update", phase: "running", url: null, log: [], message: null, ...patch });
 
-function make(opts: { enabled?: boolean; check?: () => Promise<ClaudeUpdateInfo>; update?: () => ClaudeSetupState } = {}) {
+function make(opts: { check?: () => Promise<ClaudeUpdateInfo>; update?: () => ClaudeSetupState } = {}) {
   const states: ClaudeStartUpdate[] = [];
   const update = vi.fn(opts.update ?? (() => setupState({})));
   const check = vi.fn(opts.check ?? (async () => info()));
-  const svc = new ClaudeStartUpdateService({ enabled: () => opts.enabled ?? true, check, update, emit: (s) => states.push(s) });
+  const svc = new ClaudeStartUpdateService({ check, update, emit: (s) => states.push(s) });
   return { svc, states, update, check };
 }
 
@@ -72,15 +72,6 @@ describe("Claude Code update at the start of FORGE", () => {
     await svc.run();
     svc.onSetup(setupState({ task: "install", phase: "done" }));
     expect(svc.current().phase).toBe("done");
-  });
-
-  it("does nothing when switched off", async () => {
-    const { svc, states, check, update } = make({ enabled: false });
-    await svc.run();
-    expect(check).not.toHaveBeenCalled();
-    expect(update).not.toHaveBeenCalled();
-    expect(states).toEqual([]);
-    expect(svc.wait()).toBeNull();
   });
 
   it.each([

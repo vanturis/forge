@@ -19,7 +19,7 @@ export function contextTone(percentage: number): "ok" | "warn" | "danger" {
  * How full the context window is after the last turn, with a button for /compact.
  * Compacting replaces the history with a summary, so it is offered, never done automatically here.
  */
-export function ContextMeter({ usage, onCompact, disabled }: { usage: ContextUsage; onCompact: () => void; disabled: boolean }) {
+export function ContextMeter({ usage, onCompact, disabled }: { usage: ContextUsage; onCompact: (() => void) | null; disabled: boolean }) {
   const pct = Math.max(0, Math.round(usage.percentage));
   const tone = contextTone(pct);
   const used = usage.categories.filter((c) => c.kind === "used").sort((a, b) => b.tokens - a.tokens);
@@ -51,11 +51,11 @@ export function ContextMeter({ usage, onCompact, disabled }: { usage: ContextUsa
           <span className={cn("whitespace-nowrap tabular-nums", tone === "danger" ? "text-danger" : tone === "warn" ? "text-warning" : "")}>{t.chat.contextMeter.percent(pct)}</span>
         </div>
       </Tooltip>
-      <Tooltip content={t.chat.contextMeter.compactTooltip}>
+      {onCompact && <Tooltip content={t.chat.contextMeter.compactTooltip}>
         <Button size="icon-sm" variant="ghost" onClick={onCompact} disabled={disabled} aria-label={t.chat.contextMeter.compact}>
           <Shrink className="h-3.5 w-3.5" />
         </Button>
-      </Tooltip>
+      </Tooltip>}
     </div>
   );
 }

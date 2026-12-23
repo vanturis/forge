@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
 import { Bot, History, ListTree, MessageSquareDashed, MessageSquarePlus, RotateCcw, Search, Terminal, User } from "lucide-react";
-import { isTmpChat, type ExternalSession, type Project, type Session, type SessionEvent } from "@forge/protocol";
-import { useOlderHistory, useSession, useSessionHistory, useSessions } from "@/lib/queries";
+import { AGENT_IDS, AGENT_NAMES, isTmpChat, type ExternalSession, type Project, type Session, type SessionEvent } from "@forge/protocol";
+import { useOlderHistory, useSession, useSessionHistory, useSessions, useSettings } from "@/lib/queries";
 import { isBusy, isWorking } from "@/lib/working";
 import { cn, relativeTime } from "@/lib/utils";
-import { draftKey } from "@/stores/drafts";
+import { draftKey, useDrafts } from "@/stores/drafts";
 import { toast } from "@/stores/toast";
 import { shownSessions, splitActive, useUi, type SplitPane } from "@/stores/ui";
 import { Button } from "@/components/ui/button";
@@ -36,12 +36,12 @@ import { anchoredScrollTop, captureAnchor, type ScrollAnchor } from "./scroll-an
 import { FollowState, SCROLL_KEYS } from "./follow";
 import { JumpToEnd, useDragRelease, type JumpKind } from "./FollowScroll";
 import { LeadMarker } from "./ChatRow";
-import { ClaudeMark } from "./ClaudeMark";
+import { AgentContext, agentOf, AgentMark, defaultAgent } from "@/lib/agents";
 import { t } from "@/i18n";
 import { PROFILE_INFO } from "@/components/projects/ProfileBadge";
 
-/** Claude's mark in the gutter of the first entry of each answer, like the avatar of a chat. */
-const CLAUDE_LEAD = <ClaudeMark size={20} />;
+/** The mark of whoever leads, in the gutter of the first entry of each answer, like the avatar of a chat. */
+const LEADS = Object.fromEntries(AGENT_IDS.map((id) => [id, <AgentMark key={id} agent={id} size={20} />]));
 
 const NO_EVENTS: SessionEvent[] = [];
 const NO_STREAMING: Record<string, string> = {};
@@ -151,7 +151,9 @@ export function ChatPanel({ project, detached = false, pane }: { project: Projec
       {sessionId && elsewhere ? (
         <InChatWindowPane project={project} sessionId={sessionId} title={session.data?.title ?? null} />
       ) : sessionId ? (
-        <SessionThread key={sessionId} sessionId={sessionId} session={session.data ?? null} project={project} />
+        <AgentContext.Provider value={agentOf(session.data)}>
+          <SessionThread key={sessionId} sessionId={sessionId} session={session.data ?? null} project={project} />
+        </AgentContext.Provider>
       ) : (
         <NewSessionPane project={project} external={external} />
       )}
@@ -192,6 +194,9 @@ function useShownElsewhere(projectId: string, active: string | null): ReadonlySe
 function NewSessionPane({ project, external }: { project: Project; external: ExternalSession | null }) {
   const slot = useChatSlot();
   const key = draftKey(project.id, null, external?.claudeSessionId, slot.pane);
+  const settings = useSettings().data;
+  const picked = useDrafts((s) => s.drafts[key]?.options.agent);
+  const agent = external ? "claude" : (picked ?? defaultAgent(settings));
   // The first message of a session that is being started shows right away.
   const pending = usePending(key);
   return (
@@ -209,7 +214,7 @@ function NewSessionPane({ project, external }: { project: Project; external: Ext
           </EmptyState>
         ) : (
           <EmptyState icon={<MessageSquarePlus className="h-9 w-9" />} title={t.chat.panel.newSessionTitle(project.name)}>
-            {t.chat.panel.newSessionBody(PROFILE_INFO[project.profile].label)}
+            {(agent === "claude" ? t.chat.panel.newSessionBody : t.chat.panel.newSessionBodyOther(AGENT_NAMES[agent]))(PROFILE_INFO[project.profile].label)}
           </EmptyState>
         )}
       </div>
@@ -233,6 +238,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
   const filtered = useMemo(() => filterChatItems(allItems, view), [allItems, view]);
   const items = filtered.items;
   const retryPrompt = useMemo(() => lastUserPrompt(events), [events]);
+  const agent = agentOf(session);
   const working = isWorking(session?.status);
   const startedAt = useMemo(() => (working ? (turnStartedAt(events) ?? session?.updatedAt ?? null) : null), [working, events, session?.updatedAt]);
   const [retryText, setRetryText] = useState<string | null>(null);
@@ -470,7 +476,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
                       arrivals.isNew(String(v.key)) && "animate-slide-up-in",
                     )}
                   >
-                    <LeadMarker.Provider value={(view === "answers" ? turnStart : startsAnswer(items[v.index - 1], item)) ? CLAUDE_LEAD : null}>
+                    <LeadMarker.Provider value={(view === "answers" ? turnStart : startsAnswer(items[v.index - 1], item)) ? LEADS[agent] : null}>
                       <ItemView item={item} sessionId={sessionId} live={!!session?.live} projectDir={session?.cwd ?? project.path} onRetry={onRetry} />
                     </LeadMarker.Provider>
                     {seq !== null && (

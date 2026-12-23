@@ -17,10 +17,10 @@ export function ProviderLogo({ id, className }: { id: ProviderId; className?: st
 const inTile = { sm: "h-4 w-4", md: "h-5 w-5" } as const;
 
 /** The mark on its tile, like Claude's in the sidebar card. */
-export function ProviderTile({ id, size = "sm" }: { id: ProviderId; size?: keyof typeof inTile }) {
+export function ProviderTile({ id, size = "sm", working = false }: { id: ProviderId; size?: keyof typeof inTile; working?: boolean }) {
   return (
     <IconTile size={size}>
-      <ProviderLogo id={id} className={inTile[size]} />
+      <ProviderLogo id={id} className={cn(inTile[size], working && "animate-soft-pulse")} />
     </IconTile>
   );
 }

@@ -8,8 +8,6 @@ export const SKIP_OFFER_MS = 60_000;
 export const GIVE_UP_MS = 5 * 60_000;
 
 export interface StartUpdateDeps {
-  /** setting claudeUpdateOnStart */
-  enabled: () => boolean;
   check: () => Promise<ClaudeUpdateInfo>;
   /** starts the update; its progress comes back through onSetup() */
   update: () => ClaudeSetupState;
@@ -81,7 +79,6 @@ export class ClaudeStartUpdateService {
   async run(): Promise<void> {
     if (this.ran) return;
     this.ran = true;
-    if (!this.deps.enabled()) return;
     this.set({ ...IDLE, phase: "checking" });
     const info = await settled(this.deps.check(), CHECK_LIMIT_MS);
     // skipped meanwhile

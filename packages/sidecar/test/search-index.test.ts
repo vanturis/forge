@@ -39,12 +39,15 @@ function oldDatabase(withSessions: (db: Db) => void) {
   raw.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
   for (let v = 0; v < CONVERSION; v++) raw.exec(MIGRATIONS[v]!);
   raw.exec(`PRAGMA user_version = ${CONVERSION}`);
+  // Db writes sessions with today's columns; the one added later goes again below, so the migration can add it.
+  raw.exec("ALTER TABLE sessions ADD COLUMN agent TEXT NOT NULL DEFAULT 'claude'");
   raw.close();
   // Db only migrates forward, so writing through it before the conversion needs the old version count.
   const before = MIGRATIONS.splice(CONVERSION);
   try {
     const db = new Db(file);
     withSessions(db);
+    db.sql.exec("ALTER TABLE sessions DROP COLUMN agent");
     db.close();
   } finally {
     MIGRATIONS.push(...before);

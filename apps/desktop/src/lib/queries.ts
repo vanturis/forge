@@ -82,9 +82,13 @@ export const keys = {
   uiCompareImage: (sessionId: string, compareId: string, side: "before" | "after", takenAt: string) => ["uiCompareImage", sessionId, compareId, side, takenAt] as const,
   uiCompareLatest: (sessionId: string | null, projectId: string | null) => ["uiCompareLatest", sessionId, projectId] as const,
   providers: ["providers"] as const,
+  providerUsage: ["providerUsage"] as const,
+  providerModels: (id: string) => ["providerModels", id] as const,
   /** a provider's job by its own id, and by the tool call Claude made */
   providerRun: (runId: string) => ["providerRun", runId] as const,
   providerCall: (sessionId: string, toolUseId: string) => ["providerCall", sessionId, toolUseId] as const,
+  /** jobs of a session that run right now */
+  providerDiff: (runId: string, path: string) => ["providerDiff", runId, path] as const,
   providerImages: ["providerImages"] as const,
   providerImage: (imageId: string) => ["providerImage", imageId] as const,
   report: (date: string, projectId: string | null) => ["report", date, projectId] as const,

@@ -1,4 +1,4 @@
-import type { ApiRetry, BackgroundTask, ContextUsage, FastModeStatus, SessionStatus, SubagentProgress } from "@forge/protocol";
+import type { AgentId, ApiRetry, BackgroundTask, ContextUsage, FastModeStatus, SessionStatus, SubagentProgress } from "@forge/protocol";
 import type { ApprovalDecision, ApprovalRequest, RuntimeSession } from "../claude/runtime.js";
 import type { Normalizer } from "../claude/normalize.js";
 import type { ProfileConfig } from "../policy/profiles.js";
@@ -14,6 +14,8 @@ export interface PendingApproval {
 
 /** A session with a running CLI process in this app instance. */
 export interface LiveSession {
+  /** who leads it; what depends on Claude's limits, sign-in or transcripts stays out of the others */
+  agent: AgentId;
   rt: RuntimeSession;
   normalizer: Normalizer;
   pending: Map<string, PendingApproval>;

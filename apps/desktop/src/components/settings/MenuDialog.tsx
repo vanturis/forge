@@ -1,0 +1,144 @@
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Search, X } from "lucide-react";
+import { Dialog } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import type { SettingsSectionDef } from "./layout";
+import { t } from "@/i18n";
+
+export interface MenuGroup<Id extends string> {
+  label: string | null;
+  sections: ReadonlyArray<SettingsSectionDef<Id>>;
+}
+
+/**
+ * The frame of the settings and the extensions: a large window over whatever is open, a menu on the
+ * left, the chosen page on the right. Closing it leads back to the work.
+ */
+export function MenuDialog<Id extends string>({
+  open,
+  onClose,
+  title,
+  menuLabel,
+  groups,
+  current,
+  onSelect,
+  search,
+  heading,
+  hint,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  menuLabel: string;
+  groups: ReadonlyArray<MenuGroup<Id>>;
+  /** null: something other than a section shows (search results) */
+  current: Id | null;
+  onSelect: (id: Id) => void;
+  search?: { query: string; onChange: (query: string) => void; placeholder: string; clear: string };
+  heading: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  const field = useRef<HTMLInputElement>(null);
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (o) return;
+        // Escape in a filled search field clears the search first.
+        if (search?.query && document.activeElement === field.current) search.onChange("");
+        else onClose();
+      }}
+      title={title}
+      hideHeader
+      className="h-[min(56rem,92vh)] max-h-none w-[min(78rem,95vw)] max-w-none"
+    >
+      <div className="flex min-h-0 flex-1">
+        <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-bg">
+          <div className="px-4 pb-3 pt-5">
+            <h2 className="px-1 text-title font-semibold tracking-tight">{title}</h2>
+            {search && <SearchField {...search} field={field} />}
+          </div>
+          <Menu groups={groups} current={current} onSelect={onSelect} label={menuLabel} />
+        </aside>
+        <main className="flex min-w-0 flex-1 flex-col">
+          <header className="flex shrink-0 items-start justify-between gap-4 px-8 pb-4 pt-5">
+            <div key={heading} className="min-w-0 animate-fade-in">
+              <h3 className="truncate text-title font-semibold tracking-tight">{heading}</h3>
+              {hint && <p className="mt-0.5 truncate text-small text-muted">{hint}</p>}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t.ui.close}
+              title={t.ui.close}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-2 text-muted transition-[color,background-color,transform] duration-120 hover:bg-surface-3 hover:text-fg active:scale-90"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </header>
+          {/* Keyed per page: each starts at its top, its cards rise in one after the other. */}
+          <div key={current ?? ""} className="min-h-0 flex-1 overflow-y-auto px-8 pb-8">
+            <div className="stagger flex flex-col gap-6">{children}</div>
+          </div>
+        </main>
+      </div>
+    </Dialog>
+  );
+}
+
+function SearchField({ query, onChange, placeholder, clear, field }: { query: string; onChange: (query: string) => void; placeholder: string; clear: string; field: RefObject<HTMLInputElement | null> }) {
+  return (
+    <div className="relative mt-3">
+      <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-subtle" />
+      <Input ref={field} type="search" value={query} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="pl-8 pr-8 [&::-webkit-search-cancel-button]:hidden" />
+      {query && (
+        <button type="button" onClick={() => onChange("")} aria-label={clear} title={clear} className="absolute right-1.5 top-1.5 animate-fade-in rounded p-1 text-subtle hover:text-fg">
+          <X className="h-3 w-3" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Menu<Id extends string>({ groups, current, onSelect, label }: { groups: ReadonlyArray<MenuGroup<Id>>; current: Id | null; onSelect: (id: Id) => void; label: string }) {
+  const nav = useRef<HTMLElement>(null);
+  // Headings lie between the rows, so the mark behind the chosen one takes its place from the row itself.
+  const [mark, setMark] = useState<{ top: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const row = nav.current?.querySelector<HTMLElement>("[aria-current=page]");
+    setMark(row ? { top: row.offsetTop, height: row.offsetHeight } : null);
+    row?.scrollIntoView?.({ block: "nearest" });
+  }, [current]);
+  return (
+    <nav ref={nav} className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pb-4" aria-label={label}>
+      {mark && <span aria-hidden className="pointer-events-none absolute inset-x-3 top-0 rounded-md bg-surface-3 shadow-xs transition-transform duration-200 ease-snappy" style={{ height: mark.height, transform: `translateY(${mark.top}px)` }} />}
+      {groups.map((g, i) => (
+        <div key={g.label ?? i} role="group" aria-label={g.label ?? undefined}>
+          {g.label && <div className="px-2.5 pb-1 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{g.label}</div>}
+          {g.sections.map((x) => {
+            const active = x.id === current;
+            return (
+              <button
+                key={x.id}
+                type="button"
+                onClick={() => onSelect(x.id)}
+                aria-current={active ? "page" : undefined}
+                title={x.hint}
+                className={cn(
+                  "relative flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-body font-medium transition-[color,background-color,transform] duration-120 active:scale-[0.98]",
+                  active ? "text-fg [&>svg]:text-accent" : "text-muted hover:bg-surface-2 hover:text-fg",
+                )}
+              >
+                <x.Icon className="h-4 w-4 shrink-0 transition-colors duration-200" />
+                <span className="min-w-0 truncate">{x.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </nav>
+  );
+}

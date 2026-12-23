@@ -37,7 +37,7 @@ function setup(children: (qc: QueryClient) => React.ReactNode) {
 
 beforeEach(() => {
   callMock.mockReset();
-  useUi.setState({ setupWizard: false, view: "home", settingsSection: "general", designRequest: null });
+  useUi.setState({ setupWizard: false, view: "home", settingsOpen: false, settingsSection: "general", designRequest: null });
   useDesign.setState({ saved: SCHEME_PRESETS[0]!, preview: null, transparency: "off", transparencySupported: true });
   previewScheme(null);
   settings = { setupDone: true, syncAsked: true, usageStatsAsked: true, designAsked: false, syncEnabled: false, colorScheme: "default", customSchemes: [], transparency: "light" };
@@ -96,7 +96,7 @@ describe("design notice after the update", () => {
     setup(() => <DesignPrompt />);
     fireEvent.click(await screen.findByRole("button", { name: "Design-Einstellungen öffnen" }));
     await waitFor(() => expect(calls("settings.update")).toEqual([{ designAsked: true }]));
-    expect(useUi.getState()).toMatchObject({ view: "settings", settingsSection: "design" });
+    expect(useUi.getState()).toMatchObject({ settingsOpen: true, settingsSection: "design" });
   });
 });
 

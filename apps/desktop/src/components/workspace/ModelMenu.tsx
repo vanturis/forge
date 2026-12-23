@@ -1,22 +1,25 @@
 import { useState } from "react";
 import { ChevronDown, SlidersHorizontal, Zap } from "lucide-react";
-import type { EffortLevel, Session } from "@forge/protocol";
+import { AGENT_NAMES, type AgentId, type Session } from "@forge/protocol";
+import { AgentMark } from "@/lib/agents";
 import type { ModelOption } from "@/lib/models";
 import { cn } from "@/lib/utils";
 import { DropdownMenu, type MenuItem } from "@/components/ui/dropdown";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { fastModeHeld } from "./fast-mode";
+import { DEFAULT_MODEL as DEFAULT, type OtherAgent } from "./useModelChoice";
 import { t } from "@/i18n";
 
-/** Select value for "no own choice". */
-const DEFAULT = "__default";
-
 /**
- * What answers and how: model, effort and Fast Mode behind one button of the composer, which names the
+ * Who answers and how: the program that leads (only before the session starts), model, effort and Fast Mode behind one button of the composer, which names the
  * choice ("Opus 5.6 · high"). Switching Fast Mode on costs money beyond the plan (usage credits), so
  * that asks first; switching it off does not.
  */
 export function ModelMenu({
+  agent,
+  others,
+  onAgent,
+  onOpen,
   label,
   models,
   model,
@@ -28,6 +31,11 @@ export function ModelMenu({
   fastSession,
   onFast,
 }: {
+  agent: AgentId;
+  /** who else could lead this session; empty once it runs */
+  others: OtherAgent[];
+  onAgent: (agent: AgentId, model: string | null) => void;
+  onOpen: () => void;
   /** name of the model in use, also when none was picked */
   label: string;
   models: ModelOption[];
@@ -35,9 +43,9 @@ export function ModelMenu({
   model: string;
   onModel: (value: string | null) => void;
   /** null: the model knows no effort */
-  effortLevels: readonly EffortLevel[] | null;
-  effort: EffortLevel | null;
-  onEffort: (effort: EffortLevel | null) => void;
+  effortLevels: readonly string[] | null;
+  effort: string | null;
+  onEffort: (effort: string | null) => void;
   /** model and effort stay as they are while Claude works */
   disabled: boolean;
   /** the session when its model has Fast Mode, else null */
@@ -57,15 +65,18 @@ export function ModelMenu({
   return (
     <>
       <DropdownMenu
+        onOpen={onOpen}
         trigger={
           <button
             type="button"
-            aria-label={`${c.modelAndEffort}: ${text}`}
+            aria-label={`${c.modelAndEffort}: ${agent === "claude" ? "" : `${AGENT_NAMES[agent]}, `}${text}`}
             title={tip ? `${c.modelAndEffort}\n${tip}` : c.modelAndEffort}
             className="flex h-8 min-w-0 shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 text-small text-fg shadow-xs transition-[border-color] duration-120 hover:border-border-strong focus:outline-none focus-visible:border-accent"
           >
             {fast ? (
               <Zap className={cn("h-3.5 w-3.5 shrink-0", held && !cooldown ? "text-warning" : "text-accent", !held && "fill-current")} />
+            ) : agent !== "claude" || others.length ? (
+              <AgentMark agent={agent} size={14} />
             ) : (
               <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-muted @2xl/composer:hidden" />
             )}
@@ -74,6 +85,20 @@ export function ModelMenu({
           </button>
         }
         items={[
+          ...(others.length
+            ? [
+                { heading: c.leads },
+                { label: AGENT_NAMES[agent], icon: <AgentMark agent={agent} size={16} />, checked: true, onSelect: () => {} },
+                ...others.map((o) => ({
+                  label: AGENT_NAMES[o.agent],
+                  icon: <AgentMark agent={o.agent} size={16} />,
+                  items: [
+                    { label: c.defaultModel, onSelect: () => onAgent(o.agent, null) },
+                    ...(o.models ? o.models.map((m) => ({ label: m.label, onSelect: () => onAgent(o.agent, m.value) })) : [{ label: c.loadingModels, disabled: true, onSelect: () => {} }]),
+                  ],
+                })),
+              ]
+            : []),
           { heading: c.model },
           ...models.filter((o) => !o.section).map(modelItem),
           ...(older.length ? [{ label: t.ui.olderModels, hint: chosenOlder?.label, items: older.map(modelItem) }] : []),

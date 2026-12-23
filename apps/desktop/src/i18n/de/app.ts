@@ -26,6 +26,6 @@ export const app = {
     unknownReason: "Der Grund ist nicht bekannt.",
     retry: "Erneut versuchen",
     skip: "Ohne Update weiter",
-    settingHint: "Das Update beim Start lässt sich in den Einstellungen unter Claude Code abschalten.",
+    settingHint: "Lässt sich Claude Code nicht aktualisieren, zeigt der Pfad vielleicht auf eine fremd installierte Fassung. Er steht in den Einstellungen unter Anbieter.",
   },
 };

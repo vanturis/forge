@@ -68,6 +68,7 @@ export const lib = {
   },
   chatWindows: {
     fileNotOpened: "Datei nicht geöffnet",
+    settingsNotOpened: "Einstellungen nicht geöffnet",
     windowNotOpened: "Fenster nicht geöffnet",
     notPinned: "Fenster nicht angeheftet",
     notUnpinned: "Fenster nicht gelöst",

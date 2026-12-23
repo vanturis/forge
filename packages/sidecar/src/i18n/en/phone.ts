@@ -455,6 +455,10 @@ Security:
     which: "Error: Which provider? Antigravity or Codex.",
     switched: (name, on) => `${name} is switched ${on ? "on. New sessions can use it" : "off"}.`,
     installing: (name) => `${name} is being installed. After that, sign in at the computer.`,
+    usage: (name, plan, windows, error) =>
+      error ? `${name} doesn't report its usage right now.` : `${name}${plan ? `, ${plan} plan` : ""}: ${windows.length ? windows.map((w) => `${w.label} ${w.percent} percent used`).join(", ") : "no usage reported"}.`,
+    modelSet: (name, model, effort) => `${name}: default model ${model ?? "chosen by the provider"}, thinking effort ${effort ?? "model default"}.`,
+    noUsage: "No other provider is switched on and signed in.",
     noJobs: "There were no jobs for other providers yet.",
     job: (name, status, kind, what) =>
       `${name}, ${{ ask: "request", task: "task", image: "image" }[kind]}, ${{ running: "running", done: "done", failed: "failed", stopped: "stopped" }[status]}: ${what}`,
@@ -466,7 +470,6 @@ Security:
     image: (what, width, height, saved) => `${what}, ${width} by ${height}${saved ? ", saved in the project" : ""}`,
     needTarget: "Error: The project or the target in the project is missing.",
     saved: (path) => `Saved as ${path}.`,
-    imageSettings: (name, perDay) => `Images are made by ${name ?? "the first provider switched on"}, ${perDay ? `at most ${perDay} a day` : "with no daily limit"}.`,
   },
   windows: {
     onTop: "FORGE stays in the foreground.",
@@ -964,6 +967,7 @@ Security:
   /** a global setting as said on the phone */
   settings: {
     on,
+    defaultAgent: (name: string) => `${name} leads new sessions`,
     defaultModel: (m: string | null) => `default model ${m ?? "from Claude Code"}`,
     defaultEffort: (e: string | null) => `thinking effort ${e ?? "from Claude Code"}`,
     defaultProfile: (p: string) => `profile of new projects ${p}`,
@@ -983,7 +987,6 @@ Security:
     autoBackgroundTasks: (v: boolean) => `moving long tasks to the background ${on(v)}`,
     fullContextWindow: (v: boolean) => `full context window for 1M models ${on(v)}`,
     bashBackground: (minutes: number) => `background commands run for at most ${minutes} minutes`,
-    claudeUpdateOnStart: (v: boolean) => `updating Claude Code when FORGE starts ${on(v)}`,
     idleClose: (m: number) => `idle Claude processes close after ${m} ${m === 1 ? "minute" : "minutes"}`,
     idleOpen: "idle Claude processes stay open",
     longSession: (thousands) => `long session hint from ${thousands} thousand tokens of context`,

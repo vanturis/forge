@@ -111,8 +111,8 @@ describe("command palette covers all of FORGE", () => {
   });
 
   it("has an entry for every extensions tab", () => {
-    expect(missing("ext-", EXTENSIONS_TABS, ids), hint("Tab der Erweiterungen", "EXTENSION_TAB_DEFS (ExtensionsView.tsx)")).toEqual([]);
-    expect(missing("skills-", SKILLS_TABS, ids), hint("Tab der Skills", "SKILLS_TAB_DEFS (ExtensionsView.tsx)")).toEqual([]);
+    expect(missing("ext-", EXTENSIONS_TABS, ids), hint("Tab der Erweiterungen", "EXTENSION_TAB_DEFS (extensions/sections.ts)")).toEqual([]);
+    expect(missing("skills-", SKILLS_TABS, ids), hint("Tab der Skills", "SKILLS_TAB_DEFS (extensions/sections.ts)")).toEqual([]);
   });
 
   it("has an entry for every main view", () => {
@@ -153,7 +153,7 @@ describe("command palette covers all of FORGE", () => {
     t2.run();
     expect(useTemplateDialogs.getState().apply).toEqual({ projectId: "p1", templateId: "t2", values: {} });
     entries.find((e) => e.id === "templates-manage")!.run();
-    expect(useUi.getState()).toMatchObject({ view: "settings", settingsSection: "templates" });
+    expect(useUi.getState()).toMatchObject({ settingsOpen: true, settingsSection: "templates" });
     entries.find((e) => e.id === "template-new")!.run();
     expect(useTemplateDialogs.getState().edit).toEqual({ id: null, projectId: null });
   });

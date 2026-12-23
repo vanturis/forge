@@ -374,7 +374,7 @@ export const system = {
     loginRejected: "Der Sprachdienst lehnt die Claude-Anmeldung ab.",
     loginExpiring: "Die Claude-Anmeldung läuft ab und wird erst bei der Aufnahme erneuert.",
     needsLogin: "Die Spracheingabe braucht die Anmeldung bei Claude (Pro, Max oder Ultra).",
-    loginExpired: "Die Claude-Anmeldung ist abgelaufen. Unter Einstellungen, Claude Code neu anmelden.",
+    loginExpired: "Die Claude-Anmeldung ist abgelaufen. Unter Einstellungen, Anbieter neu anmelden.",
   },
   paths: {
     nameEmpty: "Name darf nicht leer sein.",

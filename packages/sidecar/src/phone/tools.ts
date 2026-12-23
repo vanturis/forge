@@ -1,4 +1,4 @@
-import { Transparency, BackupPart, CHAT_WINDOW_ACTIONS, EffortLevel, IMAGE_ASPECTS, PROVIDER_IDS, Language, MemoryScope, PermissionMode, PolicyRuleId, ProfileId, SessionStatus, UpdateChannel, type ChatWindowAction, type ImageAspect, type ProviderId } from "@forge/protocol";
+import { AGENT_IDS, Transparency, BackupPart, CHAT_WINDOW_ACTIONS, EffortLevel, IMAGE_ASPECTS, PROVIDER_IDS, Language, MemoryScope, PermissionMode, PolicyRuleId, ProfileId, SessionStatus, UpdateChannel, type AgentId, type ChatWindowAction, type ImageAspect, type ProviderId } from "@forge/protocol";
 import { z } from "zod";
 import { tr, type SidecarMessages } from "../i18n/index.js";
 
@@ -10,6 +10,8 @@ export interface SessionSettingsPatch {
 }
 
 export interface StartSessionOptions {
+  /** who leads it; missing: the default from the settings */
+  ledBy?: AgentId;
   model?: string;
   effort?: EffortLevel;
   planOnly?: boolean;
@@ -247,6 +249,8 @@ export interface ForgeSettingsPatch {
   /** warnings before the usage limit is reached */
   limitWarnings?: boolean;
   /** effort of subagents without their own; "default" leaves it to Claude Code */
+  /** who leads new sessions */
+  defaultAgent?: AgentId;
   subagentEffort?: EffortLevel | "default";
   /** Claude Code compacts long idle conversations */
   idleCompaction?: boolean;
@@ -258,8 +262,6 @@ export interface ForgeSettingsPatch {
   autoBackgroundTasks?: boolean;
   /** minutes a shell command in the background may run (30 to 120) */
   bashBackgroundMinutes?: number;
-  /** FORGE installs a waiting Claude Code update when it starts */
-  claudeUpdateOnStart?: boolean;
   /** minutes until an idle session's process ends; 0 never */
   idleCloseMinutes?: number;
   /** context tokens from which FORGE suggests a new session; 0 never */
@@ -344,10 +346,13 @@ export interface CallSettingsPatch {
 }
 
 /** What the conversation partner may do on the phone. Implemented by the phone service, which also checks the PIN. */
-export const PROVIDER_ACTIONS = ["status", "enable", "disable", "install", "jobs", "stop", "image", "images", "save_image", "image_settings"] as const;
+export const PROVIDER_ACTIONS = ["status", "enable", "disable", "install", "usage", "jobs", "stop", "image", "images", "save_image", "set_model"] as const;
 export type ProviderAction = (typeof PROVIDER_ACTIONS)[number];
 
 export interface ProviderPhoneOptions {
+  /** set_model: default model and effort; "default" clears them */
+  model?: string;
+  effort?: string;
   provider?: ProviderId;
   /** image: what it should show */
   prompt?: string;
@@ -355,7 +360,6 @@ export interface ProviderPhoneOptions {
   project?: string;
   /** save_image: target in the project */
   path?: string;
-  imagesPerDay?: number;
 }
 
 export interface PhoneToolset {
@@ -544,6 +548,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
       prompt: { type: "string" },
       model: { type: "string", optional: true },
       effort: { type: "string", optional: true, enum: EffortLevel.options },
+      led_by: { type: "string", optional: true, enum: AGENT_IDS },
       plan_only: { type: "boolean", optional: true },
       agent: { type: "boolean", optional: true },
       with_changes: { type: "boolean", optional: true },
@@ -552,6 +557,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
       t.startSession(str(a.project), str(a.prompt), {
         model: opt(a.model),
         effort: opt(a.effort) as EffortLevel | undefined,
+        ledBy: AGENT_IDS.find((x) => x === a.led_by),
         planOnly: optBool(a.plan_only),
         agent: optBool(a.agent),
         withChanges: optBool(a.with_changes),
@@ -963,6 +969,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
       enter_to_send: { type: "boolean", optional: true },
       auto_continue: { type: "boolean", optional: true },
       limit_warnings: { type: "boolean", optional: true },
+      default_agent: { type: "string", optional: true, enum: AGENT_IDS },
       subagent_effort: { type: "string", optional: true, enum: [...EffortLevel.options, "default"] },
       idle_compaction: { type: "boolean", optional: true },
       full_context_window: { type: "boolean", optional: true },
@@ -970,7 +977,6 @@ const TOOL_DEFS: readonly ToolDef[] = [
       inline_images: { type: "boolean", optional: true },
       auto_background_tasks: { type: "boolean", optional: true },
       bash_background_minutes: { type: "number", optional: true, min: 30, max: 120 },
-      claude_update_on_start: { type: "boolean", optional: true },
       idle_close_minutes: { type: "number", optional: true, min: 0, max: 1440 },
       long_session_tokens: { type: "number", optional: true, min: 0, max: 2000000 },
       update_checks: { type: "boolean", optional: true },
@@ -1000,13 +1006,13 @@ const TOOL_DEFS: readonly ToolDef[] = [
         inlineImages: optBool(a.inline_images),
         autoContinueAfterLimit: optBool(a.auto_continue),
         limitWarnings: optBool(a.limit_warnings),
+        defaultAgent: AGENT_IDS.find((x) => x === a.default_agent),
         subagentEffort: [...EffortLevel.options, "default" as const].find((x) => x === a.subagent_effort),
         idleCompaction: optBool(a.idle_compaction),
         fullContextWindow: optBool(a.full_context_window),
         promptSuggestions: optBool(a.prompt_suggestions),
         autoBackgroundTasks: optBool(a.auto_background_tasks),
         bashBackgroundMinutes: optNum(a.bash_background_minutes),
-        claudeUpdateOnStart: optBool(a.claude_update_on_start),
         idleCloseMinutes: optNum(a.idle_close_minutes),
         longSessionTokens: optNum(a.long_session_tokens),
         updateChecks: optBool(a.update_checks),
@@ -1044,20 +1050,22 @@ const TOOL_DEFS: readonly ToolDef[] = [
     params: {
       action: { type: "string", enum: PROVIDER_ACTIONS },
       provider: { type: "string", optional: true, enum: PROVIDER_IDS },
+      model: { type: "string", optional: true },
+      effort: { type: "string", optional: true },
       prompt: { type: "string", optional: true },
       aspect: { type: "string", optional: true, enum: IMAGE_ASPECTS },
       project: { type: "string", optional: true },
       path: { type: "string", optional: true },
-      images_per_day: { type: "number", optional: true, min: 0, max: 1000 },
     },
     run: (t, a) =>
       t.providers(pick(a.action, PROVIDER_ACTIONS, "status"), {
         provider: PROVIDER_IDS.find((x) => x === a.provider),
+        model: opt(a.model),
+        effort: opt(a.effort),
         prompt: opt(a.prompt),
         aspect: IMAGE_ASPECTS.find((x) => x === a.aspect),
         project: opt(a.project),
         path: opt(a.path),
-        imagesPerDay: optNum(a.images_per_day),
       }),
   },
   {

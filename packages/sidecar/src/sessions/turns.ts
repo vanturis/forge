@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { ForgeError, type AgentReturnRef, type Attachment, type Session, type TaskMessageRef } from "@forge/protocol";
+import { ForgeError, type AgentReturnRef, type Attachment, type Session, type ProviderMessageRef, type TaskMessageRef } from "@forge/protocol";
 import { buildAttachmentBlocks, fitMessageText, type Spill } from "../claude/attachments.js";
 import type { OutgoingMessage } from "../claude/runtime.js";
 import { BUSY, endLive, isRemotePlaceholderTitle, titleFrom, type LiveSession } from "./live-session.js";
@@ -17,6 +17,8 @@ export interface TurnHost {
   spill: Spill;
   /** a further note for Claude with the next message (returned agents); null: none */
   note?: (sessionId: string) => string | null;
+  /** other AI providers the text names: the note that hands them the work, and who; null: none */
+  providers?: (sessionId: string, text: string) => Promise<{ note: string; choices: ProviderMessageRef[] } | null>;
   /** where the other projects lie that the text mentions with "@Name"; null: it mentions none */
   mentions?: (sessionId: string, text: string) => string | null;
 }
@@ -41,6 +43,7 @@ export interface BuiltTurn {
   source?: MessageSource;
   task?: TaskMessageRef;
   agents?: AgentReturnRef[];
+  providers?: ProviderMessageRef[];
 }
 
 /**
@@ -90,14 +93,24 @@ export class TurnDispatch {
     const fitted = await fitMessageText(text, this.host.spill);
     // Only what the user wrote refers to projects; an agent's answer or an automatic message does not.
     const mentions = task || source ? null : this.mentionNote(sessionId, text);
-    const notes = [task?.note, mentions].filter((n): n is string => !!n).map((n) => ({ type: "text" as const, text: n }));
+    const named = task || source ? null : await this.providerNote(sessionId, text);
+    const notes = [task?.note, mentions, named?.note].filter((n): n is string => !!n).map((n) => ({ type: "text" as const, text: n }));
     return {
       msg: { text: fitted, blocks: [...notes, ...blocks], uuid: randomUUID(), ...(source === "auto" ? { synthetic: true } : {}) },
       meta,
       ...(source ? { source } : {}),
       ...(task?.ref ? { task: task.ref } : {}),
       ...(task?.agents?.length ? { agents: task.agents } : {}),
+      ...(named ? { providers: named.choices } : {}),
     };
+  }
+
+  private async providerNote(sessionId: string, text: string) {
+    try {
+      return (await this.host.providers?.(sessionId, text)) ?? null;
+    } catch {
+      return null;
+    }
   }
 
   /** A note that cannot be built must not keep the message from going out. */
@@ -120,7 +133,7 @@ export class TurnDispatch {
 
   record(sessionId: string, t: BuiltTurn) {
     this.core.live.get(sessionId)?.seenUuids.add(t.msg.uuid);
-    this.core.record(sessionId, { type: "user.message", text: t.msg.text, uuid: t.msg.uuid, ...(t.meta.length ? { attachments: t.meta } : {}), ...(t.source ? { source: t.source } : {}), ...(t.task ? { task: t.task } : {}), ...(t.agents ? { agents: t.agents } : {}) });
+    this.core.record(sessionId, { type: "user.message", text: t.msg.text, uuid: t.msg.uuid, ...(t.meta.length ? { attachments: t.meta } : {}), ...(t.source ? { source: t.source } : {}), ...(t.task ? { task: t.task } : {}), ...(t.agents ? { agents: t.agents } : {}), ...(t.providers ? { providers: t.providers } : {}) });
     this.sinceResult.set(sessionId, [...(this.sinceResult.get(sessionId) ?? []), t]);
     this.titleFromFirstMessage(sessionId, t.msg.text);
     this.host.userMessage(sessionId, t.msg.text, t.source);

@@ -200,7 +200,7 @@ export class RuntimeCatalog {
   /** Slash commands for a project; from the live session when there is one, else a short probe. */
   async commands(projectId: string | undefined): Promise<SlashCommand[]> {
     const dir = projectId ? this.projects.requireExisting(projectId).path : process.cwd();
-    const liveOne = [...this.core.live.values()].find((l) => l.projectDir === dir && !l.closing);
+    const liveOne = [...this.core.live.values()].find((l) => l.agent === "claude" && l.projectDir === dir && !l.closing);
     if (liveOne) {
       try {
         return await liveOne.rt.supportedCommands();

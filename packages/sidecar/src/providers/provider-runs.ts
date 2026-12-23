@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { ForgeError, PROVIDER_NAMES, type GeneratedImage, type ProviderId, type ProviderRun, type ProviderRunKind } from "@forge/protocol";
+import { ForgeError, PROVIDER_NAMES, type FileDiff, type GeneratedImage, type ProviderFile, type ProviderId, type ProviderRun, type ProviderRunKind } from "@forge/protocol";
 import { imageSize } from "../claude/attachments.js";
 import { stripAnsi } from "../claude/setup.js";
 import type { GitEngine } from "../git/git.js";
@@ -15,8 +15,11 @@ import type { ProviderEvent } from "./types.js";
 const LIMIT_MS: Record<ProviderRunKind, number> = { ask: 20 * 60_000, task: 45 * 60_000, image: 10 * 60_000 };
 /** Nothing from the tool for this long: the vendor's service hangs (seen with Antigravity). A task may run a slow command. */
 const SILENCE_MS: Record<ProviderRunKind, number> = { ask: 4 * 60_000, task: 15 * 60_000, image: 4 * 60_000 };
-const MAX_STEPS = 40;
+/** Jobs that may change files in one folder at the same time; Claude splits the files between them. */
+const MAX_WRITERS = 4;
+const MAX_STEPS = 80;
 const MAX_DETAIL = 300;
+const MAX_SAID = 2000;
 const MAX_ANSWER = 60_000;
 const MAX_LINE = 8 * 1024 * 1024;
 const STDERR_TAIL = 4000;
@@ -47,8 +50,7 @@ export interface RunRequest {
 export interface ProviderRunsDeps {
   dir: string;
   service: ProviderService;
-  git: Pick<GitEngine, "exec">;
-  imagesPerDay(): number;
+  git: Pick<GitEngine, "worktreeTree" | "treeStats" | "treeDiff">;
   emit(run: ProviderRun): void;
   silenceMs?: number;
   now?: () => number;
@@ -61,6 +63,13 @@ interface Active {
   done: Promise<ProviderRun>;
 }
 
+/** A job that changes files. Jobs in one folder at the same time know each other, so each is only shown its own changes. */
+interface Writer {
+  /** files it reported as changed: comparable path to the path as written */
+  touched: Map<string, string>;
+  peers: Set<Writer>;
+}
+
 const samePath = (p: string) => (process.platform === "win32" ? path.resolve(p).toLowerCase() : path.resolve(p));
 
 /**
@@ -69,8 +78,8 @@ const samePath = (p: string) => (process.platform === "win32" ? path.resolve(p).
  */
 export class ProviderRuns {
   private readonly active = new Map<string, Active>();
-  /** folders a writing job works in; two at once would overwrite each other */
-  private readonly writing = new Set<string>();
+  /** writing jobs by folder */
+  private readonly writing = new Map<string, Set<Writer>>();
 
   constructor(private readonly d: ProviderRunsDeps) {}
 
@@ -86,9 +95,7 @@ export class ProviderRuns {
   async start(req: RunRequest): Promise<{ run: ProviderRun; done: Promise<ProviderRun> }> {
     const program = await this.d.service.ready(req.provider);
     if (req.signal?.aborted) throw new ForgeError("CONFLICT", tr().core.providers.stopped);
-    const lock = req.kind === "task" && req.cwd ? samePath(req.cwd) : null;
-    if (lock && this.writing.has(lock)) throw new ForgeError("CONFLICT", tr().core.providers.alreadyWriting);
-    if (lock) this.writing.add(lock);
+    const { writer, leave } = this.enter(req);
     const now = this.now();
     const run: ProviderRun = {
       id: `${now.toString(36)}-${randomBytes(4).toString("hex")}`,
@@ -107,28 +114,28 @@ export class ProviderRuns {
       files: [],
       denied: [],
       images: [],
+      snapshot: null,
       threadId: req.threadId ?? null,
       startedAt: new Date(now).toISOString(),
       endedAt: null,
     };
     const active: Active = { run, child: null, stopped: false, done: Promise.resolve(run) };
-    // Known from here on, so two images asked for at once cannot both take the last one of the day.
     this.active.set(run.id, active);
     try {
-      if (req.kind === "image") await this.checkLimit(run.id);
       const dir = this.folder(run.id);
       await mkdir(dir, { recursive: true });
       const references = await this.copyReferences(dir, req.references ?? []);
       const cwd = req.kind === "image" ? dir : req.cwd!;
-      const before = req.kind === "task" ? await this.dirty(cwd) : null;
+      // No git, or a repository it cannot read: the files the tool reports have to do.
+      const before = req.kind === "task" ? await this.d.git.worktreeTree(cwd).catch(() => null) : null;
       await this.write(run);
-      active.done = this.execute(active, program, req, cwd, references, before).finally(() => {
+      active.done = this.execute(active, program, req, cwd, references, before, writer).finally(() => {
         this.active.delete(run.id);
-        if (lock) this.writing.delete(lock);
+        leave();
       });
     } catch (e) {
       this.active.delete(run.id);
-      if (lock) this.writing.delete(lock);
+      leave();
       await rm(this.folder(run.id), { recursive: true, force: true }).catch(() => null);
       throw e;
     }
@@ -136,12 +143,24 @@ export class ProviderRuns {
     return { run: { ...run }, done: active.done };
   }
 
-  private async checkLimit(own: string) {
-    const limit = this.d.imagesPerDay();
-    if (!limit) return;
-    const day = new Date(this.now()).toDateString();
-    const today = (await this.all()).filter((r) => r.id !== own && r.kind === "image" && r.status !== "failed" && new Date(r.startedAt).toDateString() === day);
-    if (today.length >= limit) throw new ForgeError("CONFLICT", tr().core.providers.imageLimit(limit));
+  private enter(req: RunRequest): { writer: Writer; leave: () => void } {
+    const writer: Writer = { touched: new Map(), peers: new Set() };
+    if (req.kind !== "task" || !req.cwd) return { writer, leave: () => {} };
+    const folder = samePath(req.cwd);
+    const others = this.writing.get(folder) ?? new Set<Writer>();
+    if (others.size >= MAX_WRITERS) throw new ForgeError("CONFLICT", tr().core.providers.tooManyWriting(MAX_WRITERS));
+    for (const o of others) {
+      o.peers.add(writer);
+      writer.peers.add(o);
+    }
+    this.writing.set(folder, others.add(writer));
+    return {
+      writer,
+      leave: () => {
+        others.delete(writer);
+        if (!others.size && this.writing.get(folder) === others) this.writing.delete(folder);
+      },
+    };
   }
 
   private async copyReferences(dir: string, files: string[]): Promise<string[]> {
@@ -158,13 +177,13 @@ export class ProviderRuns {
     return names;
   }
 
-  private async execute(a: Active, program: string, req: RunRequest, cwd: string, references: string[], before: Map<string, number> | null): Promise<ProviderRun> {
+  private async execute(a: Active, program: string, req: RunRequest, cwd: string, references: string[], before: string | null, writer: Writer): Promise<ProviderRun> {
     const { run } = a;
     const adapter = this.d.service.adapter(req.provider);
     const env = this.d.service.env();
     const logFile = path.join(this.folder(run.id), "tool.log");
     const { args, input } = adapter.run(
-      { prompt: req.prompt, write: req.kind === "task", image: req.kind === "image", model: run.model, threadId: run.threadId, references },
+      { prompt: req.prompt, write: req.kind === "task", image: req.kind === "image", model: run.model, effort: this.d.service.effortFor(req.provider, run.model), threadId: run.threadId, references },
       { platform: this.d.service.platform, home: this.d.service.home, cwd, env, logFile },
     );
     const m = tr().core.providers;
@@ -185,7 +204,6 @@ export class ProviderRuns {
       }, wait);
     };
     const stepIds: string[] = [];
-    const touched = new Set<string>();
     const apply = (e: ProviderEvent) => {
       switch (e.type) {
         case "thread":
@@ -195,7 +213,7 @@ export class ProviderRuns {
           run.answer = e.text.slice(0, MAX_ANSWER);
           break;
         case "step": {
-          const step = { kind: e.kind, detail: this.shorten(e.detail, cwd), failed: e.failed === true };
+          const step = { kind: e.kind, detail: e.kind === "say" ? e.detail.slice(0, MAX_SAID) : this.shorten(e.detail, cwd, e.kind === "edit"), failed: e.failed === true };
           const at = stepIds.indexOf(e.id);
           if (at >= 0) run.steps[at] = step;
           else {
@@ -210,7 +228,7 @@ export class ProviderRuns {
           break;
         }
         case "file":
-          touched.add(path.resolve(cwd, e.path));
+          writer.touched.set(samePath(path.resolve(cwd, e.path)), path.resolve(cwd, e.path));
           break;
         case "denied":
           if (run.denied.length < 20 && !run.denied.includes(e.what)) run.denied.push(this.shorten(e.what, cwd));
@@ -221,6 +239,12 @@ export class ProviderRuns {
         case "end":
           ended = { ok: e.ok };
           if (e.answer) run.answer = e.answer.slice(0, MAX_ANSWER);
+          // The last thing it said is the answer, which the card shows on its own.
+          if (run.steps.at(-1)?.kind === "say" && run.answer.startsWith(run.steps.at(-1)!.detail)) {
+            run.steps.pop();
+            stepIds.pop();
+            run.stepCount--;
+          }
           break;
       }
     };
@@ -296,7 +320,7 @@ export class ProviderRuns {
     const reason = silent || timedOut || !end?.ok ? (adapter.reason?.(await readFile(logFile, "utf8").catch(() => "")) ?? null) : null;
     // It names the account and is of no use later.
     await rm(logFile, { force: true }).catch(() => null);
-    if (req.kind === "task") run.files = await this.changedFiles(cwd, before, touched).catch(() => []);
+    if (req.kind === "task") await this.noteChanges(run, cwd, before, writer).catch(() => null);
     if (req.kind === "image" && run.threadId) run.images = await this.collectImages(run, adapter.imageDir(run.threadId, this.d.service.home, env), startedAt).catch(() => []);
     if (a.stopped) {
       run.status = "stopped";
@@ -331,10 +355,10 @@ export class ProviderRuns {
     return stripAnsi(stderr).split(/\r?\n/).map((l) => l.trim()).filter(Boolean).at(-1)?.slice(0, 500) ?? "";
   }
 
-  /** Paths inside the folder become relative; long commands are cut. */
-  private shorten(detail: string, cwd: string): string {
-    const rel = path.isAbsolute(detail) ? this.relative(cwd, detail) : null;
-    const s = (rel ?? detail).replace(/\s+/g, " ").trim();
+  /** Paths inside the folder become relative, in a list each of them; long commands are cut. */
+  private shorten(detail: string, cwd: string, list = false): string {
+    const short = (p: string) => (path.isAbsolute(p) ? this.relative(cwd, p) : null) ?? p;
+    const s = (list ? detail.split(", ").map(short).join(", ") : short(detail)).replace(/\s+/g, " ").trim();
     return s.length > MAX_DETAIL ? `${s.slice(0, MAX_DETAIL)} …` : s;
   }
 
@@ -343,31 +367,30 @@ export class ProviderRuns {
     return !rel || rel.startsWith("..") || path.isAbsolute(rel) ? null : rel.split(path.sep).join("/");
   }
 
-  /** Uncommitted files with the time they were last written; null without git. */
-  private async dirty(cwd: string): Promise<Map<string, number> | null> {
-    const top = await this.d.git.exec(cwd, ["rev-parse", "--show-toplevel"]).catch(() => null);
-    if (top?.code !== 0) return null;
-    const r = await this.d.git.exec(cwd, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]).catch(() => null);
-    if (r?.code !== 0) return null;
-    const out = new Map<string, number>();
-    for (const entry of r.stdout.split("\0")) {
-      if (entry.length < 4) continue;
-      const file = path.resolve(top.stdout.trim(), entry.slice(3));
-      out.set(file, (await stat(file).catch(() => null))?.mtimeMs ?? 0);
+  /**
+   * What the job changed, by comparing the folder before and after; also what its shell commands wrote.
+   * What only a job at the same time reported as its own is left out; what both changed is named.
+   */
+  private async noteChanges(run: ProviderRun, cwd: string, before: string | null, { touched, peers }: Writer) {
+    const after = before ? await this.d.git.worktreeTree(cwd).catch(() => null) : null;
+    if (before && after) {
+      run.files = await this.d.git.treeStats(cwd, before, after);
+      run.snapshot = { cwd, from: before, to: after };
+    } else {
+      run.files = [...touched.values()].flatMap((f) => this.relative(cwd, f) ?? []).map((p) => ({ path: p, additions: null, deletions: null }));
     }
-    return out;
+    if (peers.size) {
+      const byPeer = (f: ProviderFile) => [...peers].some((p) => p.touched.has(samePath(path.resolve(cwd, f.path))));
+      run.files = run.files.filter((f) => touched.has(samePath(path.resolve(cwd, f.path))) || !byPeer(f));
+      run.shared = run.files.filter(byPeer).map((f) => f.path);
+    }
+    run.files.sort((a, b) => a.path.localeCompare(b.path));
   }
 
-  /** What the job changed: what its tool reported, and with git also what its shell commands wrote. */
-  private async changedFiles(cwd: string, before: Map<string, number> | null, touched: Set<string>): Promise<string[]> {
-    const files = new Set(touched);
-    const after = before ? await this.dirty(cwd) : null;
-    if (before && after) {
-      for (const [f, at] of after) if (before.get(f) !== at) files.add(f);
-      // Dirty before and clean now: it put the file back to the committed state.
-      for (const f of before.keys()) if (!after.has(f)) files.add(f);
-    }
-    return [...files].map((f) => this.relative(cwd, f)).filter((f): f is string => !!f).sort();
+  async diff(id: string, file: string): Promise<FileDiff> {
+    const run = await this.read(id);
+    if (!run?.snapshot) throw new ForgeError("NOT_FOUND", tr().core.providers.runGone);
+    return this.d.git.treeDiff(run.snapshot.cwd, run.snapshot.from, run.snapshot.to, file);
   }
 
   private async collectImages(run: ProviderRun, dir: string, since: number): Promise<GeneratedImage[]> {
@@ -382,25 +405,21 @@ export class ProviderRuns {
     found.sort((a, b) => a.at - b.at);
     const images: GeneratedImage[] = [];
     for (const { file } of found) {
-      const data = await readFile(file);
-      const size = imageSize(data);
-      if (!size) continue;
-      const id = `${run.id}-${images.length + 1}`;
-      await writeFile(this.imagePath(id, MEDIA[path.extname(file).toLowerCase()]!), data);
-      images.push({
-        id,
-        provider: run.provider,
-        projectId: run.projectId,
-        prompt: run.prompt,
-        mediaType: MEDIA[path.extname(file).toLowerCase()]!,
-        width: size.width,
-        height: size.height,
-        bytes: data.length,
-        createdAt: new Date(this.now()).toISOString(),
-        savedAs: null,
-      });
+      const image = await this.keepImage({ ...run, images }, file);
+      if (image) images.push(image);
     }
     return images;
+  }
+
+  /** Copies an image file into the run's folder. */
+  private async keepImage(run: ProviderRun, file: string): Promise<GeneratedImage | null> {
+    const mediaType = MEDIA[path.extname(file).toLowerCase()];
+    const data = mediaType ? await readFile(file).catch(() => null) : null;
+    const size = data && imageSize(data);
+    if (!mediaType || !data || !size) return null;
+    const id = `${run.id}-${run.images.length + 1}`;
+    await writeFile(this.imagePath(id, mediaType), data);
+    return { id, provider: run.provider, projectId: run.projectId, prompt: run.prompt, mediaType, width: size.width, height: size.height, bytes: data.length, createdAt: new Date(this.now()).toISOString(), savedAs: null };
   }
 
   private imagePath(id: string, mediaType: string): string {
@@ -485,6 +504,39 @@ export class ProviderRuns {
     } catch {
       throw new ForgeError("NOT_FOUND", tr().core.providers.imageGone);
     }
+  }
+
+  /** An image a session of the provider made by itself, kept like one that was ordered: the chat card and the dialog show it. */
+  async adoptImage(o: { provider: ProviderId; sessionId: string; projectId: string; toolUseId: string; file: string; prompt: string; model: string | null }): Promise<void> {
+    const now = new Date(this.now()).toISOString();
+    const run: ProviderRun = {
+      id: `${this.now().toString(36)}-${randomBytes(4).toString("hex")}`,
+      provider: o.provider,
+      kind: "image",
+      sessionId: o.sessionId,
+      toolUseId: o.toolUseId,
+      projectId: o.projectId,
+      prompt: o.prompt.slice(0, 8000),
+      model: o.model,
+      status: "done",
+      steps: [],
+      stepCount: 0,
+      answer: "",
+      error: null,
+      files: [],
+      denied: [],
+      images: [],
+      snapshot: null,
+      threadId: null,
+      startedAt: now,
+      endedAt: now,
+    };
+    await mkdir(this.folder(run.id), { recursive: true });
+    const image = await this.keepImage(run, o.file);
+    if (!image) return void (await rm(this.folder(run.id), { recursive: true, force: true }));
+    run.images = [image];
+    await this.write(run);
+    this.d.emit({ ...run });
   }
 
   /** Copies an image to a path checked by resolveImageTarget, and remembers where it went. */

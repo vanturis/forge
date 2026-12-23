@@ -1,6 +1,8 @@
 import { Fragment, useMemo, type ReactNode } from "react";
 import { AtSign, Copy, FolderOpen, FolderSearch } from "lucide-react";
-import { findProjectMentions, mentionable, type ProjectMention, type ProjectWithStatus } from "@forge/protocol";
+import { findProjectMentions, findProviderMentions, mentionable, PROVIDER_NAMES, PROVIDER_VENDORS, type ProjectMention, type ProjectWithStatus, type ProviderId, type ProviderMention, type ProviderMessageRef } from "@forge/protocol";
+import { ProviderLogo } from "@/components/providers/ProviderLogo";
+import { PROVIDER_TONE } from "@/components/providers/provider-tone";
 import { useProjects } from "@/lib/queries";
 import { contextItems, copyText } from "@/lib/context-menu";
 import { cn } from "@/lib/utils";
@@ -8,6 +10,7 @@ import { useUi } from "@/stores/ui";
 import { Kbd } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { revealPath } from "./file-links";
+import { providerMark } from "./provider-mentions";
 import { withUltrathink } from "./ultrathink";
 import { t } from "@/i18n";
 
@@ -26,7 +29,7 @@ export function useMentionTargets(projectId: string | null): { list: ProjectWith
 }
 
 /** The text in parts: `mention` renders each "@Name", the rest keeps the ultrathink colors. */
-export function withMentions(text: string, mentions: ProjectMention[], mention: (label: string, m: ProjectMention) => ReactNode): ReactNode {
+export function withMentions<M extends { start: number; end: number }>(text: string, mentions: readonly M[], mention: (label: string, m: M) => ReactNode): ReactNode {
   if (!mentions.length) return withUltrathink(text);
   const out: ReactNode[] = [];
   let at = 0;
@@ -47,11 +50,21 @@ export function composerMention(label: string): ReactNode {
   return <span className="rounded-sm bg-accent-soft text-accent">{label}</span>;
 }
 
-/** A sent message with its project mentions as links to the project. */
-export function MentionedText({ text, projectId }: { text: string; projectId: string | null }) {
+/** Projects and providers in one list, in the order of the text; where both fit, the project named with "@" wins. */
+export function mergeMentions(projects: readonly ProjectMention[], providers: readonly ProviderMention[]): Array<ProjectMention | ProviderMention> {
+  const free = providers.filter((m) => !projects.some((p) => m.start < p.end && p.start < m.end));
+  return [...projects, ...free].sort((a, b) => a.start - b.start);
+}
+
+/** A sent message with its project mentions as links to the project and the providers it names in their color. */
+export function MentionedText({ text, projectId, providers }: { text: string; projectId: string | null; providers?: ProviderMessageRef[] | null }) {
   const { list } = useMentionTargets(projectId);
-  const mentions = useMemo(() => findProjectMentions(text, list), [text, list]);
+  const mentions = useMemo(() => {
+    const catalog = (providers ?? []).map((p) => ({ id: p.provider, models: p.model ? [{ value: p.model, label: p.label ?? p.model }] : [] }));
+    return mergeMentions(findProjectMentions(text, list), findProviderMentions(text, catalog));
+  }, [text, list, providers]);
   const parts = withMentions(text, mentions, (label, m) => {
+    if ("provider" in m) return providerMark(label, m);
     const p = list.find((x) => x.id === m.projectId);
     if (!p) return label;
     return (
@@ -75,9 +88,23 @@ export function MentionedText({ text, projectId }: { text: string; projectId: st
 
 const SKELETON_ROWS = 3;
 
-/** Projects above the composer while an "@…" is typed. */
-export function ProjectMentionMenu({ matches, loading, index, onPick }: { matches: ProjectWithStatus[]; loading: boolean; index: number; onPick: (project: ProjectWithStatus) => void }) {
-  if (!matches.length && !loading) return null;
+/** Providers and projects above the composer while an "@…" is typed; the providers come first in the count of `index`. */
+export function ProjectMentionMenu({
+  providers,
+  matches,
+  loading,
+  index,
+  onProvider,
+  onPick,
+}: {
+  providers: ProviderId[];
+  matches: ProjectWithStatus[];
+  loading: boolean;
+  index: number;
+  onProvider: (id: ProviderId) => void;
+  onPick: (project: ProjectWithStatus) => void;
+}) {
+  if (!providers.length && !matches.length && !loading) return null;
   return (
     <div className="absolute bottom-full left-6 right-6 z-20 mb-1 animate-rise-in overflow-hidden rounded-lg border border-border bg-surface-2 shadow-xl">
       <div className="flex items-center justify-between gap-3 line-b px-3 py-1.5 text-caption text-subtle">
@@ -91,6 +118,24 @@ export function ProjectMentionMenu({ matches, loading, index, onPick }: { matche
           <Kbd>Esc</Kbd> {t.chat.mention.hide}
         </span>
       </div>
+      {providers.map((id, i) => (
+        <button
+          key={id}
+          type="button"
+          role="option"
+          aria-selected={i === index}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            onProvider(id);
+          }}
+          className={cn("flex w-full items-center gap-3 px-3 py-1.5 text-left", i === index ? "bg-surface-3" : "hover:bg-surface-3")}
+        >
+          <span className={cn("flex shrink-0 items-center gap-1.5 text-small font-semibold", PROVIDER_TONE[id].text)}>
+            <ProviderLogo id={id} /> @{PROVIDER_NAMES[id]}
+          </span>
+          <span className="min-w-0 truncate text-small text-muted">{t.providers.mention.menuHint(PROVIDER_VENDORS[id])}</span>
+        </button>
+      ))}
       {loading ? (
         <SkeletonRegion label={t.chat.mention.loading}>
           {Array.from({ length: SKELETON_ROWS }, (_, i) => (
@@ -106,12 +151,12 @@ export function ProjectMentionMenu({ matches, loading, index, onPick }: { matche
             <button
               key={p.id}
               role="option"
-              aria-selected={i === index}
+              aria-selected={i + providers.length === index}
               onMouseDown={(e) => {
                 e.preventDefault();
                 onPick(p);
               }}
-              className={cn("flex w-full items-baseline gap-3 px-3 py-1.5 text-left", i === index ? "bg-surface-3" : "hover:bg-surface-3")}
+              className={cn("flex w-full items-baseline gap-3 px-3 py-1.5 text-left", i + providers.length === index ? "bg-surface-3" : "hover:bg-surface-3")}
             >
               <span className="shrink-0 text-small font-semibold text-accent">@{p.name}</span>
               {p.group && <span className="shrink-0 text-caption text-subtle">{p.group}</span>}

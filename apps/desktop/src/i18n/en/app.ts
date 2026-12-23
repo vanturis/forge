@@ -26,6 +26,6 @@ export const app: typeof De = {
     unknownReason: "The reason is not known.",
     retry: "Try again",
     skip: "Go on without update",
-    settingHint: "The update at start can be switched off in the settings under Claude Code.",
+    settingHint: "If Claude Code cannot be updated, its path may point to a copy installed by something else. You find it in the settings under Providers.",
   },
 };

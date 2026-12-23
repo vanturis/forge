@@ -148,7 +148,7 @@ export class TitleRefresh {
     const live = this.core.live.get(id);
     if (live) {
       if (!live.closing) await live.rt.rename(remoteName ?? title, rec.claudeSessionId).catch(() => {});
-    } else if (rec.claudeSessionId) {
+    } else if (rec.claudeSessionId && !rec.agent) {
       await this.runtime.renameTranscript(rec.claudeSessionId, title, rec.cwd).catch(() => {});
     }
   }

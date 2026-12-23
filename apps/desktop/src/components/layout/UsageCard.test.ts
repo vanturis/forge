@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resetText } from "./Sidebar";
+import { resetText } from "./UsageCard";
 
 describe("usage reset tooltip", () => {
   const now = new Date("2026-10-13T10:00:00").getTime();

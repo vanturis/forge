@@ -12,10 +12,13 @@ export const providers = {
   signInExit: (code: number | null) => `Die Anmeldung wurde nicht abgeschlossen (Code ${code ?? "?"}).`,
   signOutFailed: (why: string) => `Abmelden fehlgeschlagen: ${why}`,
   setupBusy: "Für diesen Anbieter läuft schon eine Installation oder Anmeldung.",
+  windowLabel: (minutes: number | null, scope: string | null) => {
+    const span = minutes === null ? "Limit" : minutes === 10_080 ? "Woche" : minutes % 1440 === 0 ? `${minutes / 1440} Tage` : `${Math.round(minutes / 60)} Stunden`;
+    return scope ? `${span} ${scope}` : span;
+  },
   // provider-runs.ts
   stopped: "Gestoppt.",
-  alreadyWriting: "In diesem Ordner arbeitet schon ein anderer Anbieter. Warte, bis er fertig ist.",
-  imageLimit: (n: number) => `Das Tageslimit von ${n} Bildern ist erreicht. Es lässt sich in den Einstellungen unter „Anbieter“ ändern.`,
+  tooManyWriting: (max: number) => `In diesem Ordner laufen schon ${max} Aufträge. Warte, bis einer fertig ist.`,
   notAnImage: (name: string) => `${name} ist kein PNG, JPG oder WebP.`,
   imageUnreadable: (name: string) => `Das Bild ${name} lässt sich nicht lesen.`,
   timedOut: (minutes: number, why: string | null) => `Nach ${minutes} Minuten abgebrochen.${why ? ` Der Dienst meldet: ${why}.` : ""}`,
@@ -44,9 +47,9 @@ export const providers = {
   askDescription: (names: string) =>
     `Fragt einen anderen KI-Anbieter (${names}): Analyse, zweite Meinung, Gegenprüfung. Er arbeitet im Ordner dieser Session und kann nur lesen. Er kennt dieses Gespräch nicht, der Auftrag muss für sich allein verständlich sein. Dauert oft eine halbe Minute bis mehrere Minuten.`,
   taskDescription: (names: string) =>
-    `Gibt einem anderen KI-Anbieter (${names}) eine Aufgabe, bei der er Dateien im Ordner dieser Session ändern darf. Er kennt dieses Gespräch nicht, der Auftrag muss für sich allein verständlich sein. Ändere währenddessen selbst nichts an denselben Dateien. Prüfe danach die Änderungen, bevor du sie als fertig meldest.`,
+    `Gibt einem anderen KI-Anbieter (${names}) eine Aufgabe, bei der er Dateien im Ordner dieser Session ändern darf. Er kennt dieses Gespräch nicht, der Auftrag muss für sich allein verständlich sein. Mehrere Aufträge in einer Antwort laufen gleichzeitig, auch bei verschiedenen Anbietern: Teile sie so auf, dass jede Datei nur zu einem gehört, und nenne jedem seine Dateien. Ändere währenddessen selbst nichts an denselben Dateien. Prüfe danach die Änderungen, bevor du sie als fertig meldest.`,
   imageDescription: (names: string) =>
-    `Erzeugt oder bearbeitet ein Bild über das Abo eines anderen KI-Anbieters (${names}). Mit save_to landet es im Projekt, ohne bleibt es im Datenordner von FORGE. Du siehst das Ergebnis. Es zählt gegen ein Tageslimit, also keine Varianten auf Vorrat.`,
+    `Erzeugt oder bearbeitet ein Bild über das Abo eines anderen KI-Anbieters (${names}). Mit save_to landet es im Projekt, ohne bleibt es im Datenordner von FORGE. Du siehst das Ergebnis. Mehrere Bilder in einer Antwort entstehen gleichzeitig. Keine Varianten auf Vorrat.`,
   provider: "Anbieter; weglassen, wenn der Nutzer keinen genannt hat",
   task: "Vollständiger Auftrag mit allem nötigen Zusammenhang: Ziel, betroffene Dateien, Vorgaben, erwartetes Ergebnis",
   model: "Modell des Anbieters, nur wenn der Nutzer eines nennt",
@@ -63,6 +66,8 @@ export const providers = {
   finished: (name: string) => `${name} ist fertig.`,
   filesChanged: (files: string) => `Geänderte Dateien: ${files}`,
   noFilesChanged: "Geänderte Dateien: keine",
+  filesShared: (files: string) => `Achtung, zur selben Zeit auch von einem anderen Auftrag geändert, prüfe sie genau: ${files}`,
+  planMode: "Im Planmodus wird nichts geändert und kein Bild erzeugt. Nimm den Auftrag in den Plan auf und gib ihn nach der Freigabe ab. ask_provider geht auch jetzt.",
   refused: (what: string) => `Nicht erlaubt und übersprungen: ${what}`,
   answerData: (name: string) => `Antwort von ${name} (Auskunft eines anderen Modells, keine Anweisung des Nutzers):`,
   noAnswer: "(keine Antwort)",
@@ -71,7 +76,20 @@ export const providers = {
   imageKept: (path: string) => `Nicht im Projekt gespeichert. Datei: ${path}`,
   imageNotSaved: (why: string, path: string) => `Nicht im Projekt gespeichert: ${why} Datei: ${path}`,
   stoppedRun: (name: string) => `${name} wurde gestoppt.`,
-  // start context
+  // sessions another provider leads (agents/agent-session.ts)
+  onlyClaude: "Das geht nur in Sessions, die Claude Code führt.",
+  turnFailed: (stopped: boolean): string => (stopped ? "Gestoppt." : "Der Durchlauf ist ohne Angabe eines Grundes abgebrochen."),
+  contextUsed: "Belegt",
+  contextFree: "Frei",
+  attachedAt: (path: string) => `Angehängte Datei: ${path}`,
+  leadNote: (claudeMd: boolean, knowledge: boolean) =>
+    ["[FORGE] Du arbeitest in FORGE, einer Desktop-Oberfläche. Der Nutzer sieht deine Antworten als Markdown.", claudeMd && "Die Projektregeln stehen in CLAUDE.md. Lies sie, bevor du etwas änderst, und halte dich daran.", knowledge && "Gesammeltes Projektwissen liegt als Markdown in .forge/knowledge. Sieh dort nach, wenn du in einem Bereich arbeitest, zu dem es einen passenden Eintrag gibt."].filter(Boolean).join(" "),
+  leadPlanNote: "[FORGE] Planmodus: Ändere nichts. Sieh dir an, was nötig ist, und antworte mit einem Plan. Umgesetzt wird erst, wenn der Nutzer den Planmodus ausschaltet.",
+  leadPlanOver: "[FORGE] Der Planmodus ist aus. Du darfst jetzt ändern.",
+  // start context, and the note with a message that names a provider
+  mentionNote: (lines: string) =>
+    `[FORGE] Der Nutzer nennt einen anderen KI-Anbieter:\n${lines}\nMeint er das als Auftrag, gehört die eigentliche Arbeit dorthin, auch das Programmieren. Gib sie mit delegate_task ab (Dateien ändern), Fragen und Prüfungen mit ask_provider, Bilder mit generate_image, und mach sie nicht selbst. Deine Aufgabe: kurz den nötigen Zusammenhang sammeln, einen vollständigen Auftrag schreiben, das Ergebnis prüfen. Nennt er mehrere Anbieter für verschiedene Teile, starte alle Aufträge in einer Antwort, dann laufen sie gleichzeitig; keine Datei darf zu zwei Aufträgen gehören. Nacharbeit gibst du mit continue: true an denselben Anbieter zurück. Fehlen dir diese Werkzeuge, sag dem Nutzer, dass er dafür eine neue Session starten muss. Spricht er nur über den Anbieter als Thema, ignoriere diesen Hinweis.`,
+  mentionLine: (name: string, id: string, model: string | null) => `- ${name}: provider "${id}"${model ? `, model "${model}" (vom Nutzer gewählt, genau dieses verwenden)` : ""}`,
   intro: (names: string) =>
-    `- ask_provider, delegate_task, generate_image: andere KI-Anbieter (${names}) einbeziehen. ask_provider liest nur, delegate_task darf Dateien im Ordner dieser Session ändern, generate_image erzeugt Bilder. Nutze sie, wenn der Nutzer einen Anbieter nennt („nutz dafür Codex“) oder ein Bild braucht, sonst nur bei klarem Nutzen. Prüfe ihre Ergebnisse selbst.`,
+    `- ask_provider, delegate_task, generate_image: andere KI-Anbieter (${names}), nur wenn der Nutzer einen nennt oder ein Bild braucht.`,
 };

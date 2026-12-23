@@ -222,13 +222,13 @@ export function AgentsTab({ project }: { project: ProjectWithStatus }) {
 }
 
 function Subagents({ projectId }: { projectId: string }) {
-  const setView = useUi((s) => s.setView);
+  const openExtensions = useUi((s) => s.openExtensions);
   const docs = useQuery({ queryKey: ["docs", "agent", projectId], queryFn: () => call("config.docs", { kind: "agent", projectId }) });
   return (
     <section>
       <SectionTitle
         action={
-          <Button size="sm" variant="ghost" onClick={() => setView("mcp")}>
+          <Button size="sm" variant="ghost" onClick={() => openExtensions(useUi.getState().extensionsTab)}>
             <Blocks className="h-3.5 w-3.5" /> {t.workspace.agents.subagentsLink}
           </Button>
         }

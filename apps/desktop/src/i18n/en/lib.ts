@@ -67,6 +67,7 @@ export const lib: typeof De = {
   },
   chatWindows: {
     fileNotOpened: "File not opened",
+    settingsNotOpened: "Settings not opened",
     windowNotOpened: "Window not opened",
     notPinned: "Window not pinned",
     notUnpinned: "Window not unpinned",

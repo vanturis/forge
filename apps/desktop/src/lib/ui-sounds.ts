@@ -19,6 +19,10 @@ export function useUiSounds() {
       useUi.subscribe((s, prev) => {
         if (s.view !== prev.view || s.workspaceTab !== prev.workspaceTab || s.activeProjectId !== prev.activeProjectId) return uiSound("switch");
         if (s.activeProjectId && s.activeSession[s.activeProjectId] !== prev.activeSession[s.activeProjectId]) return uiSound("switch");
+        // From one of the two windows to the other is a switch, not a close and an open.
+        const windows = (u: typeof s) => u.settingsOpen || u.extensionsOpen;
+        if (windows(s) !== windows(prev)) return uiSound(windows(s) ? "open" : "close");
+        if (s.settingsOpen !== prev.settingsOpen || s.settingsSection !== prev.settingsSection || s.extensionsTab !== prev.extensionsTab || s.skillsTab !== prev.skillsTab) return uiSound("switch");
         for (const k of ["bottomPanelOpen", "rightPanelOpen", "paletteOpen"] as const) if (s[k] !== prev[k]) return uiSound(s[k] ? "open" : "close");
         // Folded is the closed state of the sidebar.
         if (s.sidebarCollapsed !== prev.sidebarCollapsed) return uiSound(s.sidebarCollapsed ? "close" : "open");

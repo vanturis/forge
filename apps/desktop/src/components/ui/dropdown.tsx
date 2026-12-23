@@ -45,6 +45,7 @@ export function MenuEntry({ item }: { item: MenuItem }) {
 /** Further entries behind one line of the menu. */
 export interface SubMenu {
   label: string;
+  icon?: ReactNode;
   hint?: string;
   items: MenuItem[];
 }
@@ -53,6 +54,7 @@ function SubMenuEntry({ menu }: { menu: SubMenu }) {
   return (
     <M.Sub>
       <M.SubTrigger className="flex min-h-8 cursor-default select-none items-center gap-2.5 rounded-md px-2.5 py-1.5 text-body text-fg outline-none data-[highlighted]:bg-surface-3 data-[state=open]:bg-surface-3">
+        {menu.icon}
         <span className="min-w-0 flex-1 truncate">{menu.label}</span>
         {menu.hint && <span className="text-small text-subtle">{menu.hint}</span>}
         <ChevronRight className="h-3.5 w-3.5 text-muted" />
@@ -68,9 +70,9 @@ function SubMenuEntry({ menu }: { menu: SubMenu }) {
   );
 }
 
-export function DropdownMenu({ trigger, items, align = "end", header }: { trigger: ReactNode; items: Array<MenuItem | SubMenu | MenuHeading>; align?: "start" | "end"; header?: ReactNode }) {
+export function DropdownMenu({ trigger, items, align = "end", header, onOpen }: { trigger: ReactNode; items: Array<MenuItem | SubMenu | MenuHeading>; align?: "start" | "end"; header?: ReactNode; onOpen?: () => void }) {
   return (
-    <M.Root>
+    <M.Root onOpenChange={(open) => open && onOpen?.()}>
       <M.Trigger asChild>{trigger}</M.Trigger>
       <M.Portal>
         <M.Content align={align} sideOffset={4} className={cn(MENU_CONTENT_CLASS, "max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto")}>

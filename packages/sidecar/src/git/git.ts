@@ -211,6 +211,23 @@ export class GitEngine {
     return out.split("\0").filter(Boolean);
   }
 
+  /** Like treeChanges, with the lines added and removed; null for binary files. */
+  async treeStats(cwd: string, from: string, to: string): Promise<Array<{ path: string; additions: number | null; deletions: number | null }>> {
+    if (from === to) return [];
+    const out = await this.ok(cwd, ["diff", "--numstat", "--no-renames", "--relative", "-z", from, to]);
+    const count = (s: string | undefined) => (s && s !== "-" ? Number(s) : null);
+    return out.split("\0").flatMap((l) => {
+      const [add, del, ...file] = l.split("\t");
+      return file.length ? [{ path: file.join("\t"), additions: count(add), deletions: count(del) }] : [];
+    });
+  }
+
+  /** What changed in one file between two trees of worktreeTree. */
+  async treeDiff(cwd: string, from: string, to: string, file: string): Promise<FileDiff> {
+    this.assertRelative(cwd, file);
+    return parseUnifiedDiff(file, await this.ok(cwd, ["diff", "--no-ext-diff", "--no-color", "--no-renames", "--relative", from, to, "--", file]));
+  }
+
   /** Lightweight summary for project cards; never throws for non-repos. */
   async summary(cwd: string): Promise<GitSummary | null> {
     try {

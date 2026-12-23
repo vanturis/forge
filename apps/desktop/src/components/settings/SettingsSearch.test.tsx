@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { Settings } from "@forge/protocol";
-import { SECTIONS } from "@/views/SettingsView";
+import { SETTINGS_SECTIONS } from "@/stores/ui";
+import { SECTIONS, SETTINGS_GROUPS } from "./sections";
 import { findSettings, SettingsSearchResults } from "./SettingsSearch";
 import { togglePatch } from "./settings-index";
 
@@ -25,7 +26,11 @@ describe("search on the settings page", () => {
     fireEvent.click(screen.getAllByRole("switch")[0]!);
     expect(onToggle).toHaveBeenCalledWith(expect.any(String), false);
     fireEvent.click(screen.getAllByRole("button")[0]!);
-    expect(onOpen).toHaveBeenCalledWith("claude");
+    expect(onOpen).toHaveBeenCalledWith("usage");
+  });
+
+  it("has every section exactly once in the menu", () => {
+    expect(SETTINGS_GROUPS.flatMap((g) => g.sections)).toEqual([...SETTINGS_SECTIONS]);
   });
 
   it("says so when nothing fits", () => {

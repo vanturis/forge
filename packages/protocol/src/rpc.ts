@@ -99,7 +99,7 @@ import {
   MAX_PROMPT_CHARS,
   UPLOAD_CHUNK_CHARS,
 } from "./models.js";
-import { GeneratedImage, ImageAspect, ImageReference, MAX_IMAGE_PROMPT, MAX_IMAGE_REFERENCES, ProviderId, ProviderRun, ProviderSettings, ProviderState } from "./providers.js";
+import { AgentId, GeneratedImage, ImageAspect, ImageReference, MAX_IMAGE_PROMPT, MAX_IMAGE_REFERENCES, ProviderId, ProviderRun, ProviderSettings, ProviderState, ProviderUsage } from "./providers.js";
 
 const id = z.string().min(1).max(100);
 const mcpName = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
@@ -513,8 +513,10 @@ export const methods = {
   "sessions.start": {
     params: projectRef.extend({
       prompt: z.string().min(1).max(MAX_PROMPT_CHARS),
+      /** who leads the session; missing: Claude Code */
+      agent: AgentId.optional(),
       model: z.string().max(100).nullable().optional(),
-      effort: EffortLevel.nullable().optional(),
+      effort: z.string().max(30).nullable().optional(),
       planOnly: z.boolean().optional(),
       resumeClaudeSessionId: z.string().max(100).optional(),
       attachments: z.array(Attachment).max(10).default([]),
@@ -555,6 +557,10 @@ export const methods = {
   "uiCompare.retake": { params: sessionRef.extend({ compareId }), result: UiCompare },
   /** other AI providers: installed, signed in, switched on; refresh asks their tools again */
   "providers.list": { params: z.object({ refresh: z.boolean().optional() }), result: z.array(ProviderState) },
+  /** the models of one provider, from the last look when that is recent: asked for once a message names it */
+  "providers.models": { params: providerRef, result: ProviderState.shape.models },
+  /** plan and limits of the providers in use; starts their tools */
+  "providers.usage": { params: z.object({ refresh: z.boolean().optional() }), result: z.array(ProviderUsage) },
   /** runs the vendor's official installer */
   "providers.install": { params: providerRef, result: ProviderState },
   /** opens the vendor's sign-in page in the browser; the tool keeps the credentials */
@@ -566,6 +572,8 @@ export const methods = {
   "providers.run": { params: sessionRef.extend({ toolUseId: id }), result: ProviderRun.nullable() },
   /** the newest jobs, of one session or of all */
   "providers.runs": { params: z.object({ sessionId: id.optional(), limit: z.number().int().min(1).max(50).default(10) }), result: z.array(ProviderRun) },
+  /** what a job changed in one file, apart from what was changed there before and after it */
+  "providers.diff": { params: z.object({ runId: imageId, path: z.string().min(1).max(4096) }), result: FileDiff },
   "providers.stopRun": { params: z.object({ runId: imageId }), result: ProviderRun },
   /** starts making an image and returns at once; the progress comes as provider.run */
   "images.generate": {
@@ -587,7 +595,7 @@ export const methods = {
   "uiCompare.latest": { params: z.object({ sessionId: id.optional(), projectId: id.optional() }), result: UiCompare.nullable() },
   "sessions.close": { params: sessionRef, result: Session },
   "sessions.setModel": { params: sessionRef.extend({ model: z.string().max(100) }), result: Session },
-  "sessions.setEffort": { params: sessionRef.extend({ effort: EffortLevel.nullable() }), result: Session },
+  "sessions.setEffort": { params: sessionRef.extend({ effort: z.string().max(30).nullable() }), result: Session },
   /** Fast Mode for this session; Claude Code may still keep it off (usage credits, model), see Session.fast */
   "sessions.setFastMode": { params: sessionRef.extend({ on: z.boolean() }), result: Session },
   "sessions.setPermissionMode": { params: sessionRef.extend({ mode: PermissionMode }), result: Session },

@@ -173,7 +173,7 @@ export function AppUpdateDialog() {
               notes={s.latest.notes}
               onSetup={() => {
                 setDismissed(tag);
-                openSettings("claude");
+                openSettings("providers");
               }}
             />
           </div>

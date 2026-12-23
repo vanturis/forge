@@ -1,8 +1,10 @@
 import { create } from "zustand";
-import { isTmpChat } from "@forge/protocol";
+import { isTmpChat, PROVIDER_IDS, type ProviderId } from "@forge/protocol";
 import { isChatWindow } from "@/lib/chat-windows";
 
-export type View = "home" | "projects" | "sessions" | "report" | "mcp" | "settings" | "workspace";
+/** Whose plan the card at the bottom of the sidebar shows. */
+export type UsageCardOwner = "claude" | ProviderId;
+export type View = "home" | "projects" | "sessions" | "report" | "workspace";
 export type NewProjectMode = "import" | "create" | "clone";
 export type BottomTab = "output" | "dev";
 export type ClaudeLoginReason = "expired" | "manual" | "switch";
@@ -25,7 +27,7 @@ export function workspaceTabsFor(project: { gitEnabled: boolean; tags?: readonly
   if (isTmpChat(project)) return ["chat"];
   return WORKSPACE_TABS.filter((t) => project?.gitEnabled !== false || !GIT_WORKSPACE_TABS.has(t));
 }
-export const SETTINGS_SECTIONS = ["general", "design", "templates", "claude", "providers", "policy", "phone", "github", "backup", "rules", "about"] as const;
+export const SETTINGS_SECTIONS = ["general", "design", "notifications", "providers", "sessions", "usage", "templates", "rules", "policy", "backup", "github", "phone", "updates", "diagnostics", "about"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 export const DEV_TOOLS_SECTIONS = ["server", "database", "env"] as const;
 export type DevToolsSection = (typeof DEV_TOOLS_SECTIONS)[number];
@@ -229,7 +231,10 @@ interface UiState {
   reportProjectId: string | null;
   /** opens the daily report, for one project or all */
   openReport: (projectId: string | null) => void;
+  /** the settings lie over the current view */
+  settingsOpen: boolean;
   settingsSection: SettingsSection;
+  closeSettings: () => void;
   /** what the design settings should open once they are shown (palette: a new color scheme) */
   /** status filter the session list opens with (a tile of the start page) */
   sessionsRequest: string | null;
@@ -239,11 +244,15 @@ interface UiState {
   setDesignRequest: (designRequest: "new" | null) => void;
   /** opens the settings at one section */
   openSettings: (section: SettingsSection) => void;
+  usageCard: UsageCardOwner;
+  showUsageOf: (owner: UsageCardOwner) => void;
+  extensionsOpen: boolean;
+  closeExtensions: () => void;
   extensionsTab: ExtensionsTab;
   setExtensionsTab: (tab: ExtensionsTab) => void;
   skillsTab: SkillsTab;
   setSkillsTab: (tab: SkillsTab) => void;
-  /** opens the Erweiterungen view at one tab (for Skills also at one sub-tab) */
+  /** opens the extensions at one tab (for Skills also at one sub-tab) */
   openExtensions: (tab: ExtensionsTab, skillsTab?: SkillsTab) => void;
   openProject: (projectId: string, sessionId?: string | null) => void;
   closeProject: () => void;
@@ -297,7 +306,7 @@ export const SIDEBAR_RAIL_WIDTH = 56;
 
 const PREFS_KEY = "forge.ui";
 
-type Prefs = Pick<UiState, "activeProjectId" | "toolbarOpen" | "sidebarCollapsed" | "collapsedGroups" | "collapsedProjectGroups" | "splitPanes" | "splitStash">;
+type Prefs = Pick<UiState, "activeProjectId" | "toolbarOpen" | "sidebarCollapsed" | "collapsedGroups" | "collapsedProjectGroups" | "splitPanes" | "splitStash" | "usageCard">;
 
 /** Reopens the last project on start. Side and bottom panel always start closed and open only on request. */
 function loadPrefs(): Partial<UiState> {
@@ -310,6 +319,7 @@ function loadPrefs(): Partial<UiState> {
       ...(Array.isArray(p.collapsedGroups) ? { collapsedGroups: p.collapsedGroups.filter((g): g is string => typeof g === "string") } : {}),
       ...(Array.isArray(p.collapsedProjectGroups) ? { collapsedProjectGroups: p.collapsedProjectGroups.filter((g): g is string => typeof g === "string") } : {}),
       ...(typeof p.activeProjectId === "string" ? { activeProjectId: p.activeProjectId, view: "workspace" as const } : {}),
+      ...(PROVIDER_IDS.some((id) => id === p.usageCard) ? { usageCard: p.usageCard } : {}),
       splitPanes: parsePanes(p.splitPanes),
       splitStash: parseStash(p.splitStash),
     };
@@ -324,12 +334,15 @@ function savePrefs(s: Prefs) {
   try {
     localStorage.setItem(
       PREFS_KEY,
-      JSON.stringify({ activeProjectId: s.activeProjectId, toolbarShown: s.toolbarOpen, sidebarCollapsed: s.sidebarCollapsed, collapsedGroups: s.collapsedGroups, collapsedProjectGroups: s.collapsedProjectGroups, splitPanes: s.splitPanes, splitStash: s.splitStash }),
+      JSON.stringify({ activeProjectId: s.activeProjectId, toolbarShown: s.toolbarOpen, sidebarCollapsed: s.sidebarCollapsed, collapsedGroups: s.collapsedGroups, collapsedProjectGroups: s.collapsedProjectGroups, splitPanes: s.splitPanes, splitStash: s.splitStash, usageCard: s.usageCard }),
     );
   } catch {
     /* preferences are optional */
   }
 }
+
+/** Going somewhere else closes the settings and the extensions, which would hide it. */
+const WINDOWS_CLOSED = { settingsOpen: false, extensionsOpen: false };
 
 export const useUi = create<UiState>((set, get) => ({
   view: "home",
@@ -423,9 +436,10 @@ export const useUi = create<UiState>((set, get) => ({
     set({ devToolsSection, workspaceTab: "devtools", toolbarOpen: true });
     savePrefs(get());
   },
-  setView: (view) => set({ view }),
+  setView: (view) => set({ view, ...WINDOWS_CLOSED }),
   reportProjectId: null,
-  openReport: (reportProjectId) => set({ view: "report", reportProjectId }),
+  openReport: (reportProjectId) => set({ view: "report", reportProjectId, ...WINDOWS_CLOSED }),
+  settingsOpen: false,
   settingsSection: "general",
   sessionsRequest: null,
   openSessions: (status) => {
@@ -435,13 +449,22 @@ export const useUi = create<UiState>((set, get) => ({
   clearSessionsRequest: () => set({ sessionsRequest: null }),
   designRequest: null,
   setDesignRequest: (designRequest) => set({ designRequest }),
-  openSettings: (settingsSection) => set({ view: "settings", settingsSection }),
+  openSettings: (settingsSection) => set({ settingsOpen: true, extensionsOpen: false, settingsSection }),
+  closeSettings: () => set({ settingsOpen: false }),
+  usageCard: "claude",
+  showUsageOf: (usageCard) => {
+    set({ usageCard });
+    savePrefs(get());
+  },
+  extensionsOpen: false,
+  closeExtensions: () => set({ extensionsOpen: false }),
   extensionsTab: "mcp",
   setExtensionsTab: (extensionsTab) => set({ extensionsTab }),
   skillsTab: "marketplace",
   setSkillsTab: (skillsTab) => set({ skillsTab }),
-  openExtensions: (extensionsTab, skillsTab) => set((s) => ({ view: "mcp", extensionsTab, skillsTab: skillsTab ?? s.skillsTab })),
+  openExtensions: (extensionsTab, skillsTab) => set((s) => ({ extensionsOpen: true, settingsOpen: false, extensionsTab, skillsTab: skillsTab ?? s.skillsTab })),
   openProject: (projectId, sessionId) => {
+    set(WINDOWS_CLOSED);
     set((s) => {
       const activeSession = sessionId !== undefined ? { ...s.activeSession, [projectId]: sessionId } : s.activeSession;
       const open = { view: "workspace" as const, activeProjectId: projectId, workspaceTab: "chat" as const, activeSession };

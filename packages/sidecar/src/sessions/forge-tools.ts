@@ -417,7 +417,7 @@ export function forgeSessionTools(rec: SessionRecord, d: ForgeToolDeps): { tools
   // Agents work on a task in a worktree; adding or removing the user's projects is no part of that.
   const admin = d.admin && listProjects && !parent ? projectAdminTools(sessionId, project.parentId ?? project.id, { projects: d.projects, emit: d.emit }, d.admin) : [];
   const providers = d.providers
-    ? providerTools(rec, () => d.projects.all().find((p) => p.id === rec.projectId)?.tags ?? [], d.providers)
+    ? providerTools(rec, () => d.projects.all().find((p) => p.id === rec.projectId)?.tags ?? [], () => d.db.getSession(rec.id)?.permissionMode === "plan", d.providers)
     : null;
   const common = [notify, ...(usageStatus ? [usageStatus] : []), ...(dailyReport ? [dailyReport] : []), ...(listProjects ? [listProjects] : []), ...admin, ...(providers?.tools ?? [])];
   const commonLines = [

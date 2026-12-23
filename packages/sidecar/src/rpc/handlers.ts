@@ -345,6 +345,8 @@ export function createHandlers(s: Services): Handlers {
     "uiCompare.retake": ({ sessionId, compareId }) => s.uiCompare.retake(sessionId, compareId),
     "uiCompare.latest": ({ sessionId, projectId }) => s.uiCompare.latest({ sessionId, projectId }),
     "providers.list": ({ refresh }) => s.providers.list(refresh === true),
+    "providers.models": ({ provider }) => s.providers.modelsOf(provider),
+    "providers.usage": ({ refresh }) => s.providers.usage(refresh === true),
     "providers.install": ({ provider }) => s.providers.install(provider),
     "providers.login": ({ provider }) => s.providers.login(provider),
     "providers.cancelSetup": ({ provider }) => s.providers.cancelSetup(provider),
@@ -352,12 +354,12 @@ export function createHandlers(s: Services): Handlers {
     "providers.configure": ({ provider, ...patch }) => s.providers.configure(provider, patch),
     "providers.run": ({ sessionId, toolUseId }) => s.providerRuns.byToolUse(sessionId, toolUseId),
     "providers.runs": (filter) => s.providerRuns.list(filter),
+    "providers.diff": ({ runId, path }) => s.providerRuns.diff(runId, path),
     "providers.stopRun": ({ runId }) => s.providerRuns.stop(runId),
     "images.generate": async ({ prompt, provider, aspect, references, projectId }) => {
       const m = tr().core.providers;
       const offered = s.providers.offered();
-      const chosen = provider ?? s.db.getSettings().imageProvider;
-      const who = chosen && (provider || offered.includes(chosen)) ? chosen : offered[0];
+      const who = provider ?? offered[0];
       if (!who) throw new ForgeError("CONFLICT", m.noneOffered);
       const files = await Promise.all(
         references.map(async (r) => {

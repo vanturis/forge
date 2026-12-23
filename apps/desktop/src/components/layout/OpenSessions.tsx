@@ -1,3 +1,4 @@
+import { AgentMark } from "@/lib/agents";
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQueries } from "@tanstack/react-query";
@@ -361,6 +362,7 @@ export function OpenSessions() {
                           className="flex h-full min-w-0 flex-1 cursor-default items-center gap-2 rounded-md pl-2 pr-1 text-left focus-visible:outline-offset-[-2px]"
                         >
                           <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", sessionDotClass(s))} />
+                          {s.agent && <AgentMark agent={s.agent} size={13} />}
                           {agent && <Bot aria-hidden className="h-3.5 w-3.5 shrink-0 text-accent" />}
                           {s.archived && <Archive aria-label={t.workspace.archive.badge} className="h-3.5 w-3.5 shrink-0 text-subtle" />}
                           <span className={cn("truncate", !s.live && "italic")}>{title}</span>

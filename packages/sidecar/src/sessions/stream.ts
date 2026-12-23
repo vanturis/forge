@@ -60,7 +60,7 @@ export class SessionStream {
     if (this.core.live.get(id) !== live) return;
     const m = msg as Record<string, unknown>;
     if (m.type === "system" && m.subtype === "init") {
-      this.catalog.noteSystemInit(m);
+      if (live.agent === "claude") this.catalog.noteSystemInit(m);
       if (typeof m.permissionMode === "string") this.modes.noteStartMode(id, m.permissionMode);
       // A plugin Claude Code fetches during a headless first start may load only after a reload (2.1.335).
       if (Array.isArray(m.plugin_errors) && m.plugin_errors.length) live.pluginsMissing = true;
@@ -135,7 +135,8 @@ export class SessionStream {
         this.remote.endTurn(id, live);
         pruneSeenUuids(live.seenUuids);
         const failed = body.isError && !wasInterrupt;
-        const authFailed = this.authFailed.delete(live) || (body.isError && isAuthFailure(body.text ?? ""));
+        const claude = live.agent === "claude";
+        const authFailed = claude && (this.authFailed.delete(live) || (body.isError && isAuthFailure(body.text ?? "")));
         if (authFailed && !wasInterrupt) this.core.emit({ event: "claude.authRequired", payload: { sessionId: id } });
         live.subagents.clear();
         // A subagent in the background may wait for an approval beyond the end of the turn.
@@ -145,8 +146,11 @@ export class SessionStream {
         });
         if (!wasInterrupt && !body.isError) this.automation.schedule(id);
         else this.automation.noteUnfinished(id);
-        this.autoContinue.onTurnResult(id, body, wasInterrupt);
-        this.recovery.onTurnResult(id, body, wasInterrupt);
+        // Both go by the limits and errors of Claude.
+        if (claude) {
+          this.autoContinue.onTurnResult(id, body, wasInterrupt);
+          this.recovery.onTurnResult(id, body, wasInterrupt);
+        }
         if (live.pluginsMissing) this.reloadMissingPlugins(live);
         else if (live.reloadPending) this.reloadWhenIdle(live);
       }

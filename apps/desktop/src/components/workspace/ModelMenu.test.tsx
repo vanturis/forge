@@ -12,7 +12,7 @@ const models = [
 ];
 
 function show(over: Partial<Parameters<typeof ModelMenu>[0]> = {}) {
-  const props = { label: "Opus 5.6", models, model: "opus", onModel: vi.fn(), effortLevels: ["low", "high"] as const, effort: "high" as const, onEffort: vi.fn(), disabled: false, fastSession: null, onFast: vi.fn(async () => {}), ...over };
+  const props = { agent: "claude" as const, others: [], onAgent: vi.fn(), onOpen: vi.fn(), label: "Opus 5.6", models, model: "opus", onModel: vi.fn(), effortLevels: ["low", "high"] as const, effort: "high" as const, onEffort: vi.fn(), disabled: false, fastSession: null, onFast: vi.fn(async () => {}), ...over };
   render(<ModelMenu {...props} />);
   fireEvent.keyDown(screen.getByRole("button", { name: /^Modell und Effort/ }), { key: "Enter" });
   return props;
@@ -31,6 +31,14 @@ describe("model button of the composer", () => {
     const p = show({ disabled: true });
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Sonnet 5.6" }));
     expect(p.onModel).not.toHaveBeenCalled();
+  });
+
+  it("lets another provider lead a session that has not started, with one of its models", async () => {
+    const p = show({ others: [{ agent: "codex", models: [{ value: "gpt-6-luna", label: "GPT-6-Luna" }] }, { agent: "antigravity", models: null }] });
+    expect(p.onOpen).toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: /Codex/ }), { key: "ArrowRight" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "GPT-6-Luna" }));
+    expect(p.onAgent).toHaveBeenCalledWith("codex", "gpt-6-luna");
   });
 
   it("asks before Fast Mode costs money, not when switching it off", async () => {

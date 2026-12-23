@@ -133,46 +133,49 @@ describe("jobs of other providers", () => {
   const run = (over: Partial<ProviderRun> = {}): ProviderRun => ({
     id: "r1", provider: "codex", kind: "task", sessionId: "s1", toolUseId: "x", projectId: "p1", prompt: "Baue X", model: null, status: "running",
     steps: [{ kind: "command", detail: "pnpm lint", failed: false }, { kind: "edit", detail: "src/a.ts", failed: false }], stepCount: 2,
-    answer: "", error: null, files: [], denied: [], images: [], threadId: null, startedAt: "", endedAt: null, ...over,
+    answer: "", error: null, files: [], snapshot: null, denied: [], images: [], threadId: null, startedAt: "", endedAt: null, ...over,
   });
   const answer = (r: ProviderRun | null) => callMock.mockImplementation((m: string) => (m === "providers.run" ? Promise.resolve(r) : m === "images.read" ? Promise.resolve({ mediaType: "image/png", base64: "UE5H" }) : m === "providers.stopRun" ? Promise.resolve(run({ status: "stopped" })) : new Promise(() => {})));
   afterEach(() => callMock.mockReset());
 
   const card = () => document.querySelector("[data-provider-card]")!;
 
-  it("follows a running task with the provider's mark and stops it", async () => {
-    answer(run());
+  it("follows a running task with what the provider says and does, and stops it", async () => {
+    answer(run({ steps: [{ kind: "say", detail: "Ich sehe mir die Route an.", failed: false }, { kind: "command", detail: "pnpm lint", failed: false }] }));
     show(tool("mcp__forge__delegate_task", { provider: "codex", task: "Baue X\nmit Y" }, null), true);
-    expect(screen.getByRole("region", { name: "Codex" })).toBeTruthy();
-    expect(screen.getByTitle("Codex").tagName).toBe("IMG");
-    expect(await screen.findByText("pnpm lint")).toBeTruthy();
-    expect(card().getAttribute("data-provider-card")).toBe("running");
+    expect(screen.getByRole("region", { name: "Codex arbeitet im Projekt" })).toBeTruthy();
+    expect(screen.getAllByTitle("Codex")).toHaveLength(1);
+    expect(await screen.findByText("Ich sehe mir die Route an.")).toBeTruthy();
+    expect(screen.getByText("pnpm lint")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Stoppen" }));
     expect(callMock).toHaveBeenCalledWith("providers.stopRun", { runId: "r1" });
   });
 
-  it("still works when Claude Code moved the call to the background", async () => {
+  it("still works when Claude Code moved the call to the background", () => {
     answer(null);
     show(tool("mcp__forge__ask_provider", { provider: "antigravity", task: "Prüfe das" }, { text: 'MCP tool "forge/ask_provider" is still running after 120s. It was moved to the background as task k1 and keeps running' }));
     expect(card().getAttribute("data-provider-card")).toBe("running");
   });
 
-  it("shows the answer, opens the changed files and names what was refused, in either language", async () => {
-    answer(run({ status: "done", answer: "Alles **fertig**.", files: ["src/a.ts"], denied: ["git push"] }));
+  it("shows the answer, unfolds the changed lines and names what was refused, in either language", async () => {
+    answer(run({ status: "done", answer: "Alles **fertig**.", files: [{ path: "src/a.ts", additions: 2, deletions: 1 }, { path: "logo.png", additions: null, deletions: null }], snapshot: { cwd: "x", from: "a", to: "b" }, denied: ["git push"] }));
     show(tool("mcp__forge__delegate_task", { task: "Baue X" }, { text: "Codex is done.\nChanged files: src/a.ts" }));
-    expect(screen.getByRole("region", { name: "Codex" })).toBeTruthy();
-    expect(await screen.findByText("1 Datei geändert")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Codex ist fertig" })).toBeTruthy();
+    expect(await screen.findByText("2 Dateien geändert")).toBeTruthy();
     expect(screen.getByText("fertig").tagName).toBe("STRONG");
     expect(screen.getByText("git push")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "src/a.ts" }));
+    expect(screen.getByText("Binärdatei")).toBeTruthy();
+    fireEvent.click(screen.getByTitle("src/a.ts"));
+    await waitFor(() => expect(callMock).toHaveBeenCalledWith("providers.diff", { runId: "r1", path: "src/a.ts" }));
+    fireEvent.click(screen.getByRole("button", { name: "Datei öffnen: src/a.ts" }));
     expect(useUi.getState().selectedFile.p1).toBe("src/a.ts");
   });
 
-  it("cuts a long answer until asked for all of it", async () => {
-    answer(run({ status: "done", kind: "ask", answer: "Satz. ".repeat(200) }));
+  it("folds the way to the answer once the job is over", async () => {
+    answer(run({ status: "done", kind: "ask", answer: "Ja.", steps: [{ kind: "read", detail: "a.ts", failed: false }, { kind: "read", detail: "b.ts", failed: false }, { kind: "command", detail: "ls", failed: false }] }));
     show(tool("mcp__forge__ask_provider", { provider: "codex", task: "Prüfe X" }, { text: "Codex hat geantwortet." }));
-    fireEvent.click(await screen.findByRole("button", { name: "Mehr anzeigen" }));
-    expect(screen.getByRole("button", { name: "Weniger anzeigen" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /2 gelesen, 1 Befehl/ }));
+    expect(screen.getByText("b.ts")).toBeTruthy();
   });
 
   it("says why a job failed, also without the stored job", async () => {

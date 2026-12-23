@@ -285,7 +285,7 @@ describe("OpenSessions tree", () => {
 
 describe("SplitViewEntry", () => {
   it("shows the split view with its area count and goes back to it from another view", () => {
-    useUi.setState({ view: "settings", splitPanes: [{ id: "p1", projectId: "web", active: null }] });
+    useUi.setState({ view: "projects", splitPanes: [{ id: "p1", projectId: "web", active: null }] });
     render(<SplitViewEntry />);
     const entry = screen.getByRole("button", { name: /Geteilte Ansicht/ });
     expect(entry.getAttribute("aria-current")).toBeNull();

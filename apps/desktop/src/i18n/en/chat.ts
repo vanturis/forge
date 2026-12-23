@@ -62,6 +62,7 @@ export const chat: typeof De = {
     resumeBody: (summary, ago, branch) =>
       `"${summary}", last active ${ago}${branch ? ` on ${branch}` : ""}. Write a message to continue it in FORGE. The previous history is carried over.`,
     newSessionTitle: (project) => `New session in ${project}`,
+    newSessionBodyOther: (name) => (profile) => `${name} leads this session and works in the project folder with the ${profile} profile. FORGE asks before changes by the same rules as for Claude.`,
     newSessionBody: (profile) => `Claude Code works in the project folder with the ${profile} profile. CLAUDE.md and the project settings in .claude/ apply.`,
     historyFailed: "Could not load history",
     reload: "Reload",
@@ -69,6 +70,8 @@ export const chat: typeof De = {
   },
   composer: {
     dictationTerms: ["component"],
+    leads: "Led by",
+    loadingModels: "Loading models",
     defaultModel: "Default model",
     placeholder: {
       speakHeld: "Speak now. Release space to insert the text, Esc discards it.",
@@ -76,6 +79,7 @@ export const chat: typeof De = {
       transcribing: "Claude is writing down the rest …",
       answerFirst: "Answer the request above first",
       working: "Claude is working. Write another instruction, it is picked up at the next step. Esc stops.",
+      workingQueue: "Claude is working. Write another instruction, it follows after this turn. Esc stops.",
       resume: "Write a message to continue the session",
       idle: "Message Claude",
     },
@@ -88,7 +92,7 @@ export const chat: typeof De = {
     dropFiles: "Drop files here",
     messageLabel: "Message to Claude",
     attachTooltip: "Attach images, PDFs or text files (also by pasting or dragging in)",
-    suggestionTooltip: "Claude Code's suggestion for your next message. Tab or a click puts it into the input field. Switch it off under Settings, Claude Code.",
+    suggestionTooltip: "Claude Code's suggestion for your next message. Tab or a click puts it into the input field. Switch it off under Settings, Sessions.",
     takeSuggestion: "Use suggestion",
     takeSuggestionShort: "use",
     attach: "Attach files",

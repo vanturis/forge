@@ -8,7 +8,7 @@ export function capitalize(s: string): string {
 }
 
 /** "Ultra Abo", "Max Abo", "Pro Abo"; null without a plan. */
-export function planLabel(auth: { subscriptionType: string | null; rateLimitTier: string | null }): string | null {
+export function planLabel(auth: { subscriptionType: string | null; rateLimitTier?: string | null }): string | null {
   if (!auth.subscriptionType) return null;
   return t.lib.plan(planName(auth.subscriptionType, auth.rateLimitTier));
 }

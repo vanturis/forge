@@ -17,7 +17,7 @@ export const sessions = {
 
   // live-session.ts
   remotePlaceholderTitle: "Remote-Session",
-  authFailed: "Claude Code ist nicht angemeldet oder die Anmeldung ist ungültig. In den Einstellungen unter Claude Code mit „Mit Claude-Konto anmelden“ neu anmelden.",
+  authFailed: "Claude Code ist nicht angemeldet oder die Anmeldung ist ungültig. In den Einstellungen unter Anbieter mit „Mit Claude-Konto anmelden“ neu anmelden.",
   cliTooOld: "Diese Claude-Code-Version ist zu alt für FORGE. Bitte Claude Code aktualisieren (Update-Knopf in der Seitenleiste).",
   cliNotStarted: "Claude Code CLI konnte nicht gestartet werden. Pfad in den Einstellungen prüfen.",
   resumeTargetNotFound:

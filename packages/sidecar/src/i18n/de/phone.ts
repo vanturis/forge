@@ -457,6 +457,10 @@ Sicherheit:
     which: "Fehler: Welcher Anbieter? Antigravity oder Codex.",
     switched: (name: string, on: boolean) => `${name} ist ${on ? "eingeschaltet. Neue Sessions können ihn nutzen" : "ausgeschaltet"}.`,
     installing: (name: string) => `${name} wird installiert. Anmelden geht danach am Rechner.`,
+    usage: (name: string, plan: string | null, windows: Array<{ label: string; percent: number }>, error: string | null) =>
+      error ? `${name} nennt die Nutzung gerade nicht.` : `${name}${plan ? `, Abo ${plan}` : ""}: ${windows.length ? windows.map((w) => `${w.label} ${w.percent} Prozent genutzt`).join(", ") : "keine Angaben zur Nutzung"}.`,
+    modelSet: (name: string, model: string | null, effort: string | null) => `${name}: Standardmodell ${model ?? "Wahl des Anbieters"}, Denkaufwand ${effort ?? "Standard des Modells"}.`,
+    noUsage: "Kein anderer Anbieter ist eingeschaltet und angemeldet.",
     noJobs: "Es gab noch keine Aufträge an andere Anbieter.",
     job: (name: string, status: "running" | "done" | "failed" | "stopped", kind: "ask" | "task" | "image", what: string) =>
       `${name}, ${{ ask: "Anfrage", task: "Aufgabe", image: "Bild" }[kind]}, ${{ running: "läuft", done: "fertig", failed: "fehlgeschlagen", stopped: "gestoppt" }[status]}: ${what}`,
@@ -468,7 +472,6 @@ Sicherheit:
     image: (what: string, width: number, height: number, saved: boolean) => `${what}, ${width} mal ${height}${saved ? ", im Projekt gespeichert" : ""}`,
     needTarget: "Fehler: Zum Speichern fehlen Projekt oder Ziel im Projekt.",
     saved: (path: string) => `Gespeichert unter ${path}.`,
-    imageSettings: (name: string | null, perDay: number) => `Bilder erzeugt ${name ?? "der erste eingeschaltete Anbieter"}, ${perDay ? `höchstens ${perDay} pro Tag` : "ohne Tageslimit"}.`,
   },
   windows: {
     onTop: "FORGE bleibt im Vordergrund.",
@@ -966,6 +969,7 @@ Sicherheit:
   /** a global setting as said on the phone */
   settings: {
     on,
+    defaultAgent: (name: string) => `neue Sessions führt ${name}`,
     defaultModel: (m: string | null) => `Standardmodell ${m ?? "von Claude Code"}`,
     defaultEffort: (e: string | null) => `Denkaufwand ${e ?? "von Claude Code"}`,
     defaultProfile: (p: string) => `Profil neuer Projekte ${p}`,
@@ -985,7 +989,6 @@ Sicherheit:
     autoBackgroundTasks: (v: boolean) => `lange Aufgaben automatisch in den Hintergrund ${on(v)}`,
     fullContextWindow: (v: boolean) => `volles Kontextfenster bei 1M-Modellen ${on(v)}`,
     bashBackground: (minutes: number) => `Hintergrund-Befehle laufen höchstens ${minutes} Minuten`,
-    claudeUpdateOnStart: (v: boolean) => `Claude Code beim Start von FORGE aktualisieren ${on(v)}`,
     idleClose: (m: number) => `untätige Claude-Prozesse schließen nach ${m} Minuten`,
     idleOpen: "untätige Claude-Prozesse bleiben offen",
     longSession: (thousands: number) => `Hinweis auf lange Sessions ab ${thousands} Tausend Tokens Kontext`,

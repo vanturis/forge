@@ -1,4 +1,4 @@
-import { isIdleClosedDetail, isUsageLimitText, type SessionEvent, type SessionEventBody, type TaskMessageRef, type AgentReturnRef } from "@forge/protocol";
+import { isIdleClosedDetail, isUsageLimitText, type SessionEvent, type SessionEventBody, type TaskMessageRef, type AgentReturnRef, type ProviderMessageRef } from "@forge/protocol";
 import { pathInside } from "@/lib/platform";
 import { limitLabel, limitTime } from "@/lib/rate-limit";
 import { formatDuration } from "@/lib/utils";
@@ -18,7 +18,7 @@ export interface TodoEntry {
 }
 
 export type ChatItem =
-  | { kind: "user"; key: string; seq: number; text: string; ts: string; uuid: string | null; attachments: Array<{ name: string; mediaType: string; size: number }>; remote: boolean; auto: boolean; edited: boolean; task: TaskMessageRef | null; agents: AgentReturnRef[] | null }
+  | { kind: "user"; key: string; seq: number; text: string; ts: string; uuid: string | null; attachments: Array<{ name: string; mediaType: string; size: number }>; remote: boolean; auto: boolean; edited: boolean; task: TaskMessageRef | null; agents: AgentReturnRef[] | null; providers: ProviderMessageRef[] | null }
   | { kind: "assistant"; key: string; seq: number | null; text: string; streaming: boolean; ts: string | null }
   | {
       kind: "tool";
@@ -216,6 +216,7 @@ function itemFolder(thread: string | null = null) {
           edited: editedNext,
           task: b.task ?? null,
           agents: b.agents?.length ? b.agents : null,
+          providers: b.providers?.length ? b.providers : null,
         });
         editedNext = false;
         break;
@@ -232,6 +233,8 @@ function itemFolder(thread: string | null = null) {
         break;
       }
       case "tool.use": {
+        // Claude Code looking up its own tools: says nothing about the work.
+        if (b.name === "ToolSearch") break;
         const todos = b.name === "TodoWrite" ? parseTodos(b.input) : null;
         if (todos && lastTodo !== null) {
           const prev = items[lastTodo];

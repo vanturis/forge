@@ -77,7 +77,8 @@
 - **Parallele Agenten:** Jeder Agent arbeitet in einem eigenen Git-Worktree auf eigenem Branch. Fertige Arbeit führt FORGE auf Wunsch automatisch zusammen.
 - **Prompt-Vorlagen:** Vorlagen für wiederkehrende Aufträge mit Feldern zum Ausfüllen, vorgeschlagen beim Tippen von `#`. Aus wiederholten Nachrichten kann FORGE Vorlagen selbst lernen.
 - **Diktat und Bilder:** Ins Eingabefeld diktieren, mit der Spracheingabe von Claude. Einen Screenshot mit Strg+V einfügen, er geht mit der Nachricht mit.
-- **Andere KI-Anbieter:** Sag „Nutz dafür Codex“, und Claude gibt die Aufgabe an Codex (OpenAI) oder Antigravity (Google), über dein eigenes Konto dort. Sie erzeugen auch Bilder, für Claude oder für dich in einem Dialog. Aus, bis du sie einschaltest.
+- **Codex und Antigravity:** Neben Claude Code kann auch Codex (OpenAI) oder Antigravity (Google) eine Session führen, mit deinem eigenen Konto und ohne API-Key. Wer führt, welches Modell und wie gründlich es nachdenkt, wählst du vor dem Start in einem Menü. Freigaben, Sperrliste, Diffs und automatische Tests bleiben gleich.
+- **Arbeit weitergeben:** Schreib „Bau das mit Codex GPT-6-Luna und das Bild mit Gemini“, und Claude gibt jedem seinen Teil, beides gleichzeitig. FORGE färbt Anbieter und Modell beim Tippen ein, schlägt Modelle vor und zeigt live, was jeder tut und welche Zeilen er geändert hat. Bilder öffnest du mit einem Klick groß.
 - **Temporärer Chat und Chat-Fenster:** Ein temporärer Chat braucht kein Projekt und wird nach 30 Tagen gelöscht. Jede Session lässt sich in ein eigenes Fenster lösen und im Vordergrund halten.
 
 ### Code und Projekte
@@ -91,7 +92,7 @@
 
 - **Rechteprofile:** Safe fragt bei jeder Anfrage, Balanced erlaubt Dateiänderungen im Projekt, Auto überlässt die Entscheidung dem Klassifikator von Claude Code, Autonomous fragt nicht nach. Neue Projekte starten in Autonomous. Das änderst du je Projekt oder als Standard.
 - **Sperrliste:** blockiert gefährliche Befehle wie einen Force-Push oder Hard-Reset in jedem Profil, auch in Autonomous. Die Regeln legst du in den Einstellungen fest.
-- **Abo im Blick:** die Limits deines Abos mit Prognose, dazu ein Tagesbericht mit Tokens, Commits und Agenten.
+- **Abos im Blick:** Abo und Limits von Claude, ChatGPT und Google an einer Stelle, bei Claude mit Prognose. Ein Klick auf das Logo unten links wechselt zwischen ihnen. Dazu ein Tagesbericht mit Tokens, Commits und Agenten.
 - **Suche:** Strg+K findet Aktionen, Einstellungen, Projekte, Sessions, Dateien und Text aus Unterhaltungen.
 
 ### Auf anderen Geräten und in deinen Farben
@@ -257,15 +258,15 @@ unter macOS in `~/Library/Application Support/forge` und unter Linux in `~/.conf
 
 - **Claude Code installieren und aktualisieren:** Fehlt Claude Code, lädt FORGE den offiziellen Installer von
   `claude.ai`. Für den Hinweis auf neue Versionen liest FORGE die Versionsnummer von `downloads.claude.ai`.
-  Gibt es beim Start von FORGE ein Update für Claude Code, installiert FORGE es, bevor du arbeiten kannst. Das
-  lässt sich in den Einstellungen abschalten.
+  Gibt es beim Start von FORGE ein Update für Claude Code, installiert FORGE es, bevor du arbeiten kannst.
 - **Hilfsaufgaben:** Commit-Nachrichten, Sessiontitel und der Changelog im Update-Fenster laufen ebenfalls über
   dein Claude-Konto.
 - **Telefon (optional, standardmäßig aus):** Gesprächsaudio geht je nach Einstellung an Google (Gemini) oder an
   OpenAI, jeweils mit deinen eigenen API-Schlüsseln. Die SIP-Verbindung läuft zu deiner Telefonanlage bzw.
   deinem SIP-Anbieter.
-- **Andere KI-Anbieter (optional, standardmäßig aus):** Gibt Claude Arbeit an Antigravity oder Codex, gehen der Auftrag
-  und die Projektdateien, die sie lesen, an Google oder OpenAI, mit deinem eigenen Konto dort.
+- **Andere KI-Anbieter (optional, standardmäßig aus):** Führen Antigravity oder Codex eine Session oder bekommen sie
+  Arbeit von Claude, gehen deine Nachrichten, der Auftrag und die Projektdateien, die sie lesen, an Google oder OpenAI,
+  mit deinem eigenen Konto dort. Sind sie installiert, aktualisiert FORGE ihre Programme beim Start.
 - **GitHub:** Updates und Profilbilder in Commits kommen von GitHub. Die Synchronisierung (optional) legt deine
   FORGE-Daten verschlüsselt in einem privaten Repository deines GitHub-Kontos ab. Alle anderen GitHub-Funktionen
   laufen mit deinem eigenen Konto über die GitHub CLI.

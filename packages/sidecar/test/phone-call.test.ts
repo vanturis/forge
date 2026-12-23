@@ -2188,8 +2188,6 @@ describe("PhoneService end to end with a test PBX", () => {
     expect(await conv.tools.forgeSettings({})).toContain("untätige Claude-Prozesse schließen nach 60 Minuten");
     expect(await conv.tools.forgeSettings({ idleCloseMinutes: 30 })).toBe("Gespeichert: untätige Claude-Prozesse schließen nach 30 Minuten.");
     expect(await conv.tools.forgeSettings({ idleCloseMinutes: 0 })).toBe("Gespeichert: untätige Claude-Prozesse bleiben offen.");
-    expect(await conv.tools.forgeSettings({ claudeUpdateOnStart: false })).toBe("Gespeichert: Claude Code beim Start von FORGE aktualisieren aus.");
-    expect(db.getSettings().claudeUpdateOnStart).toBe(false);
     expect(db.getSettings().idleCloseMinutes).toBe(0);
     expect(await conv.tools.forgeSettings({})).toContain("Farbschema FORGE, Fensterhintergrund leicht transparent");
     expect(await conv.tools.forgeSettings({ colorScheme: "gruvbox", transparency: "medium" })).toBe("Gespeichert: Farbschema Gruvbox, Fensterhintergrund mittel transparent.");

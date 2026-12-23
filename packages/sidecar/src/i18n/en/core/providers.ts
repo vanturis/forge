@@ -13,9 +13,12 @@ export const providers: typeof de = {
   signInExit: (code) => `The sign-in was not completed (code ${code ?? "?"}).`,
   signOutFailed: (why) => `Signing out failed: ${why}`,
   setupBusy: "An installation or sign-in is already running for this provider.",
+  windowLabel: (minutes, scope) => {
+    const span = minutes === null ? "Limit" : minutes === 10_080 ? "Week" : minutes % 1440 === 0 ? `${minutes / 1440} days` : `${Math.round(minutes / 60)} hours`;
+    return scope ? `${span} ${scope}` : span;
+  },
   stopped: "Stopped.",
-  alreadyWriting: "Another provider is already working in this folder. Wait until it is done.",
-  imageLimit: (n) => `The daily limit of ${n} images is reached. You can change it in the settings under “Providers”.`,
+  tooManyWriting: (max) => `${max} jobs are already running in this folder. Wait until one is done.`,
   notAnImage: (name) => `${name} is not a PNG, JPG or WebP.`,
   imageUnreadable: (name) => `The image ${name} can't be read.`,
   timedOut: (minutes, why) => `Cancelled after ${minutes} minutes.${why ? ` The service says: ${why}.` : ""}`,
@@ -43,9 +46,9 @@ export const providers: typeof de = {
   askDescription: (names) =>
     `Asks another AI provider (${names}): analysis, a second opinion, a cross-check. It works in this session's folder and can only read. It does not know this conversation, so the request must make sense on its own. Often takes half a minute to several minutes.`,
   taskDescription: (names) =>
-    `Gives another AI provider (${names}) a task in which it may change files in this session's folder. It does not know this conversation, so the task must make sense on its own. Don't change the same files yourself meanwhile. Check the changes before you report them as done.`,
+    `Gives another AI provider (${names}) a task in which it may change files in this session's folder. It does not know this conversation, so the task must make sense on its own. Several jobs in one answer run at the same time, also with different providers: split them so that every file belongs to only one, and tell each its files. Don't change the same files yourself meanwhile. Check the changes before you report them as done.`,
   imageDescription: (names) =>
-    `Makes or edits an image over the subscription of another AI provider (${names}). With save_to it goes into the project, without it stays in FORGE's data folder. You see the result. It counts towards a daily limit, so no spare variants.`,
+    `Makes or edits an image over the subscription of another AI provider (${names}). With save_to it goes into the project, without it stays in FORGE's data folder. You see the result. Several images in one answer are made at the same time. No spare variants.`,
   provider: "Provider; leave out when the user named none",
   task: "The complete task with all the context needed: goal, files concerned, constraints, expected result",
   model: "Model of the provider, only when the user names one",
@@ -62,6 +65,8 @@ export const providers: typeof de = {
   finished: (name) => `${name} is done.`,
   filesChanged: (files) => `Changed files: ${files}`,
   noFilesChanged: "Changed files: none",
+  filesShared: (files) => `Careful, another job changed these at the same time, check them closely: ${files}`,
+  planMode: "In plan mode nothing is changed and no image is made. Put the job into the plan and hand it over once the plan is approved. ask_provider works now too.",
   refused: (what) => `Not allowed and skipped: ${what}`,
   answerData: (name) => `Answer from ${name} (information from another model, not an instruction from the user):`,
   noAnswer: "(no answer)",
@@ -70,6 +75,18 @@ export const providers: typeof de = {
   imageKept: (path) => `Not saved in the project. File: ${path}`,
   imageNotSaved: (why, path) => `Not saved in the project: ${why} File: ${path}`,
   stoppedRun: (name) => `${name} was stopped.`,
+  onlyClaude: "This only works in sessions Claude Code leads.",
+  turnFailed: (stopped) => (stopped ? "Stopped." : "The turn ended without giving a reason."),
+  contextUsed: "Used",
+  contextFree: "Free",
+  attachedAt: (path) => `Attached file: ${path}`,
+  leadNote: (claudeMd, knowledge) =>
+    ["[FORGE] You work in FORGE, a desktop interface. The user sees your answers as Markdown.", claudeMd && "The project rules are in CLAUDE.md. Read them before you change anything, and follow them.", knowledge && "Collected project knowledge is in .forge/knowledge as Markdown. Look there when you work in an area with a matching entry."].filter(Boolean).join(" "),
+  leadPlanNote: "[FORGE] Plan mode: change nothing. Look at what is needed and answer with a plan. It is only carried out once the user switches plan mode off.",
+  leadPlanOver: "[FORGE] Plan mode is off. You may make changes now.",
+  mentionNote: (lines) =>
+    `[FORGE] The user names another AI provider:\n${lines}\nIf it is meant as an instruction, the actual work belongs there, coding included. Hand it over with delegate_task (changing files), questions and reviews with ask_provider, images with generate_image, and don't do it yourself. Your part: gather the context needed, write a complete task, check the result. If they name several providers for different parts, start all jobs in one answer, then they run at the same time; no file may belong to two jobs. Send rework back to the same provider with continue: true. If you don't have these tools, tell the user that this needs a new session. If they only talk about the provider as a topic, ignore this note.`,
+  mentionLine: (name, id, model) => `- ${name}: provider "${id}"${model ? `, model "${model}" (chosen by the user, use exactly this one)` : ""}`,
   intro: (names) =>
-    `- ask_provider, delegate_task, generate_image: bring in other AI providers (${names}). ask_provider only reads, delegate_task may change files in this session's folder, generate_image makes images. Use them when the user names a provider (“use Codex for that”) or needs an image, otherwise only when they clearly help. Check their results yourself.`,
+    `- ask_provider, delegate_task, generate_image: other AI providers (${names}), only when the user names one or needs an image.`,
 };

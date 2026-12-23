@@ -1,4 +1,4 @@
-import type { ProviderId, ProviderStepKind } from "@forge/protocol";
+import type { ProviderId, ProviderModel, ProviderStepKind } from "@forge/protocol";
 
 export interface Command {
   command: string;
@@ -13,6 +13,7 @@ export interface ProviderJob {
   /** makes an image; the prompt describes it */
   image: boolean;
   model: string | null;
+  effort: string | null;
   /** conversation of the provider to go on with */
   threadId: string | null;
   /** image files for the prompt, names inside `cwd` */
@@ -32,6 +33,21 @@ export type ProviderEvent =
   /** the turn ended; answer null keeps the text collected so far */
   | { type: "end"; ok: boolean; answer: string | null };
 
+/** Plan and limits as the tool reports them; the service words the windows. */
+export interface ProviderAccount {
+  plan: string | null;
+  account: string | null;
+  windows: Array<{ minutes: number | null; /** the models it counts for; null: all */ scope: string | null; utilization: number; resetsAt: string | null }>;
+}
+
+/** How an adapter asks its tool something outside a run. */
+export interface ToolAccess {
+  path: string;
+  env: Record<string, string>;
+  home: string;
+  ask(args: string[]): Promise<{ code: number | null; stdout: string }>;
+}
+
 /** Turns the lines of one run into events; keeps state between lines. */
 export type LineReader = (line: Record<string, unknown>) => ProviderEvent[];
 
@@ -48,7 +64,11 @@ export interface ProviderAdapter {
   statusArgs: string[];
   /** lists the models, and how to read the answer */
   modelArgs: string[];
-  parseModels(stdout: string): Array<{ value: string; label: string }>;
+  parseModels(stdout: string): ProviderModel[];
+  /** brings the program up to date by itself */
+  updateArgs: string[];
+  /** plan and limits, from what the tool offers officially */
+  account(tool: ToolAccess): Promise<ProviderAccount>;
   /** the arguments of a run; `input` goes to stdin, so the prompt shows in no process list and has no length limit */
   run(job: ProviderJob, ctx: { platform: NodeJS.Platform; home: string; cwd: string; env: NodeJS.ProcessEnv; /** the tool may write its log there; deleted after the run */ logFile: string }): { args: string[]; input: string };
   reader(): LineReader;

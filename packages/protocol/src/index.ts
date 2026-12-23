@@ -3,6 +3,7 @@ export * from "./errors.js";
 export * from "./design.js";
 export * from "./models.js";
 export * from "./providers.js";
+export * from "./provider-mentions.js";
 export * from "./rpc.js";
 export * from "./files.js";
 export * from "./templates.js";

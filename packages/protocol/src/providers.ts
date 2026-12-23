@@ -12,6 +12,16 @@ export type ProviderId = z.infer<typeof ProviderId>;
 export const PROVIDER_NAMES: Record<ProviderId, string> = { antigravity: "Antigravity", codex: "Codex" };
 export const PROVIDER_VENDORS: Record<ProviderId, string> = { antigravity: "Google", codex: "OpenAI" };
 
+/** Who leads a session: Claude Code, or another provider's program. */
+export const AGENT_IDS = ["claude", ...PROVIDER_IDS] as const;
+export const AgentId = z.enum(AGENT_IDS);
+export type AgentId = z.infer<typeof AgentId>;
+export const AGENT_NAMES: Record<AgentId, string> = { claude: "Claude Code", ...PROVIDER_NAMES };
+
+/** A model with the reasoning efforts it knows, in the words of its vendor ("ultra"); none: it has no choice. */
+export const ProviderModel = z.object({ value: z.string(), label: z.string(), efforts: z.array(z.string()), defaultEffort: z.string().nullable() });
+export type ProviderModel = z.infer<typeof ProviderModel>;
+
 export const ProviderSettings = z.object({
   /** off until the user switches it on: project content goes to the vendor */
   enabled: z.boolean(),
@@ -19,14 +29,13 @@ export const ProviderSettings = z.object({
   path: z.string().max(4096).nullable(),
   /** null leaves the choice to the tool */
   model: z.string().max(100).nullable(),
+  /** reasoning effort; null leaves it to the model */
+  effort: z.string().max(30).nullable().optional(),
 });
 export type ProviderSettings = z.infer<typeof ProviderSettings>;
 
 export const ProvidersSettings = z.object({ antigravity: ProviderSettings, codex: ProviderSettings });
 export type ProvidersSettings = z.infer<typeof ProvidersSettings>;
-
-/** Choices for imagesPerDay in the settings; 0 is no limit. */
-export const IMAGES_PER_DAY_CHOICES = [10, 30, 50, 100, 0] as const;
 
 export const ProviderSetup = z.object({
   task: z.enum(["install", "login"]).nullable(),
@@ -47,17 +56,34 @@ export const ProviderState = z.object({
   /** null: not installed, or the tool did not answer */
   loggedIn: z.boolean().nullable(),
   model: z.string().nullable(),
-  models: z.array(z.object({ value: z.string(), label: z.string() })),
+  effort: z.string().nullable(),
+  models: z.array(ProviderModel),
   setup: ProviderSetup,
 });
 export type ProviderState = z.infer<typeof ProviderState>;
 
-/** What a step of a run did; the interface words it. retry: the vendor's service refused (overload) and the tool tries again. */
-export const ProviderStepKind = z.enum(["read", "edit", "command", "web", "image", "agent", "tool", "retry"]);
+/** The user's plan at a provider and what of it is used, as its own tool reports it. */
+export const ProviderUsage = z.object({
+  provider: ProviderId,
+  /** plan as the vendor calls it ("Plus"); null when the tool does not say */
+  plan: z.string().nullable(),
+  /** the account signed in */
+  account: z.string().nullable(),
+  windows: z.array(z.object({ key: z.string(), label: z.string(), /** percent used, 0-100 */ utilization: z.number(), resetsAt: z.string().nullable() })),
+  fetchedAt: z.string(),
+  error: z.string().nullable(),
+});
+export type ProviderUsage = z.infer<typeof ProviderUsage>;
+
+/** What a step of a run did; the interface words it. retry: the vendor's service refused (overload) and the tool tries again; say: what the provider writes on the way to its answer. */
+export const ProviderStepKind = z.enum(["read", "edit", "command", "web", "image", "agent", "tool", "retry", "say"]);
 export type ProviderStepKind = z.infer<typeof ProviderStepKind>;
 
 export const ProviderStep = z.object({ kind: ProviderStepKind, detail: z.string(), failed: z.boolean() });
 export type ProviderStep = z.infer<typeof ProviderStep>;
+
+export const ProviderFile = z.object({ path: z.string(), additions: z.number().int().nullable(), deletions: z.number().int().nullable() });
+export type ProviderFile = z.infer<typeof ProviderFile>;
 
 export const GeneratedImage = z.object({
   id: z.string(),
@@ -73,6 +99,13 @@ export const GeneratedImage = z.object({
   savedAs: z.string().nullable(),
 });
 export type GeneratedImage = z.infer<typeof GeneratedImage>;
+
+/** A provider the user named in a message, with the model as the user reads it. */
+export interface ProviderMessageRef {
+  provider: ProviderId;
+  model: string | null;
+  label: string | null;
+}
 
 export const ProviderRunKind = z.enum(["ask", "task", "image"]);
 export type ProviderRunKind = z.infer<typeof ProviderRunKind>;
@@ -94,11 +127,15 @@ export const ProviderRun = z.object({
   stepCount: z.number().int(),
   answer: z.string(),
   error: z.string().nullable(),
-  /** files changed, relative to the session's folder with forward slashes */
-  files: z.array(z.string()),
+  /** files changed, relative to the session's folder with forward slashes; without git nobody counts the lines */
+  files: z.array(ProviderFile),
+  /** changed by another job at the same time too, so the lines may be from either */
+  shared: z.array(z.string()).optional(),
   /** what the provider wanted to do and was not allowed to */
   denied: z.array(z.string()),
   images: z.array(GeneratedImage),
+  /** the folder before and after as git trees, for the diffs; null without git */
+  snapshot: z.object({ cwd: z.string(), from: z.string(), to: z.string() }).nullable(),
   /** the provider's own conversation, to continue it */
   threadId: z.string().nullable(),
   startedAt: z.string(),

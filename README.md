@@ -77,7 +77,8 @@
 - **Parallel agents:** each agent works in its own Git worktree on its own branch. If you want, FORGE merges finished work automatically.
 - **Prompt templates:** templates for recurring tasks with fields to fill in, suggested while you type `#`. FORGE can learn templates from messages you repeat.
 - **Dictation and images:** dictate into the input field with Claude's own speech input. Paste a screenshot with Ctrl+V and it goes along with the message.
-- **Other AI providers:** say "Use Codex for that" and Claude hands the task to Codex (OpenAI) or Antigravity (Google), over your own account there. They also make images, for Claude or for you in a dialog. Off until you switch them on.
+- **Codex and Antigravity:** besides Claude Code, Codex (OpenAI) or Antigravity (Google) can lead a session, with your own account and without an API key. Pick who leads, the model and its thinking effort in one menu before you start. Approvals, blocklist, diffs and automatic tests stay the same.
+- **Hand work on:** write "Build that with Codex GPT-6-Luna and the image with Gemini" and Claude gives each its part, both at the same time. FORGE colors provider and model as you type, suggests models and shows live what each one does and which lines it changed. Images open large with a click.
 - **Temporary chat and chat windows:** a temporary chat needs no project and is deleted after 30 days. Any session can move into its own window and stay on top.
 
 ### Code and projects
@@ -91,7 +92,7 @@
 
 - **Permission profiles:** Safe asks about each request, Balanced allows file edits in the project, Auto leaves the decision to Claude Code's classifier, Autonomous does not ask. New projects start in Autonomous; you can change that for each project and as the default.
 - **Blocklist:** blocks dangerous commands such as a force push or a hard reset in every profile, Autonomous included. You configure the rules in the settings.
-- **Subscription usage:** the limits of your plan with a forecast, and a daily report with tokens, commits and agents.
+- **Subscription usage:** plan and limits of Claude, ChatGPT and Google in one place, for Claude with a forecast. A click on the logo at the bottom left switches between them. Plus a daily report with tokens, commits and agents.
 - **Search:** Ctrl+K finds actions, settings, projects, sessions, files and text from conversations.
 
 ### On other devices and in your colors
@@ -250,14 +251,14 @@ Projects, chat histories and settings stay on your computer: `%APPDATA%\forge` o
 
 - **Installing and updating Claude Code:** If Claude Code is missing, FORGE downloads the official installer from
   `claude.ai`. To tell you about new versions, FORGE reads the version number from `downloads.claude.ai`.
-  If there is a Claude Code update when FORGE starts, FORGE installs it before you can work. You can turn that
-  off in the settings.
+  If there is a Claude Code update when FORGE starts, FORGE installs it before you can work.
 - **Helper tasks:** Commit messages, session titles and the changelog in the update window also run through your
   Claude account.
 - **Phone (optional, off by default):** Depending on the setting, call audio goes to Google (Gemini) or to
   OpenAI, each with your own API keys. The SIP connection goes to your phone system or SIP provider.
-- **Other AI providers (optional, off by default):** When Claude hands work to Antigravity or Codex, the task and the
-  project files they read go to Google or OpenAI, with your own account there.
+- **Other AI providers (optional, off by default):** When Antigravity or Codex lead a session or get work from Claude,
+  your messages, the task and the project files they read go to Google or OpenAI, with your own account there. If
+  they are installed, FORGE updates their programs at start.
 - **GitHub:** Updates and profile pictures in commits come from GitHub. Sync (optional) stores your FORGE data
   encrypted in a private repository of your GitHub account. All other GitHub features use your own account
   through the GitHub CLI.

@@ -1,7 +1,7 @@
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import type { SessionTotals, UsageCall } from "../claude/session-usage.js";
 import type { UsageSample } from "../claude/usage-forecast.js";
-import { DEFAULT_DISABLED_POLICY_RULES, DEFAULT_SCHEME_ID,SEARCH_MARK_END, SEARCH_MARK_START, type ContextUsage, type EffortLevel, type ModelTokens, type ForgeUsagePurpose, type PermissionMode, type ProfileId, type Project, type PhoneCallRecord, type PromptTemplate, type SearchFilter, type SearchHit, type Session, type SessionEvent, type SessionEventBody, type SessionStatus, type Settings } from "@forge/protocol";
+import { DEFAULT_DISABLED_POLICY_RULES, DEFAULT_SCHEME_ID,SEARCH_MARK_END, SEARCH_MARK_START, type AgentId, type ContextUsage, type EffortLevel, type ModelTokens, type ForgeUsagePurpose, type PermissionMode, type ProfileId, type Project, type PhoneCallRecord, type PromptTemplate, type SearchFilter, type SearchHit, type Session, type SessionEvent, type SessionEventBody, type SessionStatus, type Settings } from "@forge/protocol";
 
 // Append only: an install stores how many it ran (user_version), so inserting one shifts the rest.
 export const MIGRATIONS: string[] = [
@@ -426,6 +426,10 @@ export const MIGRATIONS: string[] = [
         ELSE json_extract(old.body, '$.text') END);
     END;
   `,
+  // Who leads the session: "claude" or another provider's program.
+  `
+  ALTER TABLE sessions ADD COLUMN agent TEXT NOT NULL DEFAULT 'claude';
+  `,
 ];
 
 /** user_version once the agents_enabled migration ran */
@@ -529,7 +533,7 @@ export const DEFAULT_SETTINGS: Settings = {
   promptSuggestions: true,
   autoBackgroundTasks: false,
   bashBackgroundMinutes: 30,
-  claudeUpdateOnStart: true,
+  defaultAgent: "claude",
   longSessionTokens: 600_000,
   updateChecks: true,
   updateChannel: "stable",
@@ -550,8 +554,6 @@ export const DEFAULT_SETTINGS: Settings = {
   transparency: "light",
   designAsked: false,
   providers: { antigravity: { enabled: false, path: null, model: null }, codex: { enabled: false, path: null, model: null } },
-  imageProvider: null,
-  imagesPerDay: 30,
 };
 
 /** When FORGE last looked for repeated messages, and the learned templates the user deleted (normalized text). */
@@ -590,6 +592,7 @@ interface SessionRow {
   model: string | null;
   effort: string | null;
   fast_mode: number;
+  agent: string;
   profile: string;
   permission_mode: string;
   status: string;
@@ -789,8 +792,9 @@ function toSession(r: SessionRow): SessionRecord {
     title: r.title,
     archived: r.archived === 1,
     model: r.model,
-    effort: (r.effort as EffortLevel | null) ?? null,
+    effort: r.effort,
     ...(r.fast_mode === 1 ? { fastMode: true } : {}),
+    ...(r.agent !== "claude" ? { agent: r.agent as AgentId } : {}),
     profile: r.profile as ProfileId,
     permissionMode: r.permission_mode as PermissionMode,
     status: r.status as SessionStatus,
@@ -1235,8 +1239,8 @@ export class Db {
   insertSession(s: Omit<SessionRecord, "archived"> & { archived?: boolean }) {
     this.sql
       .prepare(
-        `INSERT INTO sessions(id, project_id, claude_session_id, cwd, title, model, effort, profile, permission_mode, status, api_key_source, created_at, updated_at, last_error, archived)
-         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO sessions(id, project_id, claude_session_id, cwd, title, model, effort, profile, permission_mode, status, api_key_source, created_at, updated_at, last_error, archived, agent)
+         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         s.id,
@@ -1254,6 +1258,7 @@ export class Db {
         s.updatedAt,
         s.lastError,
         s.archived ? 1 : 0,
+        s.agent ?? "claude",
       );
   }
 
@@ -1499,7 +1504,7 @@ export class Db {
          SELECT ?, 'session', s.id, s.project_id, COALESCE(p.parent_id, s.project_id), COALESCE(r.name, p.name), ?, ?, ?, ?, ?, ?, ?,
            CASE (SELECT json_extract(e.body, '$.source') FROM events e WHERE e.session_id = s.id AND e.type = 'user.message' ORDER BY e.seq DESC LIMIT 1)
              WHEN 'auto' THEN 'auto' END, ?, ?
-         FROM sessions s JOIN projects p ON p.id = s.project_id LEFT JOIN projects r ON r.id = p.parent_id WHERE s.id = ?`,
+         FROM sessions s JOIN projects p ON p.id = s.project_id LEFT JOIN projects r ON r.id = p.parent_id WHERE s.id = ? AND s.agent = 'claude'`,
       ).run(
         ev.ts,
         body.durationMs ?? 0,

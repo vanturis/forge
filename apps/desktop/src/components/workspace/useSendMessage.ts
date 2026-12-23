@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { MAX_PROMPT_CHARS, type EffortLevel, type PermissionMode, type Project, type Session } from "@forge/protocol";
+import { MAX_PROMPT_CHARS, type AgentId, type PermissionMode, type Project, type Session } from "@forge/protocol";
 import { call, keys, queryClient, useSettings } from "@/lib/queries";
+import { agentOf, defaultAgent } from "@/lib/agents";
 import { uploadFile } from "@/lib/attachments";
 import { errorMessage } from "@/lib/rpc";
 import { toast } from "@/stores/toast";
@@ -19,13 +20,16 @@ export const PROFILE_MODE: Record<Project["profile"], PermissionMode> = { safe: 
  * Model, effort and plan mode for the composer. A running session changes them over RPC; for a session
  * that has not started yet they are kept in the draft of the project, so they do not leak to another one.
  */
-export function useComposerOptions(project: Project, session: Session | null, draftKey: string) {
+export function useComposerOptions(project: Project, session: Session | null, draftKey: string, claudeOnly = false) {
   const settings = useSettings();
   const qc = useQueryClient();
   const options = useDrafts((s) => s.drafts[draftKey]?.options ?? NO_OPTIONS);
   const planOnly = options.planOnly ?? project.tags.includes("plan-first");
-  const model = session ? session.model : (options.model ?? project.defaultModel ?? settings.data?.defaultModel ?? null);
-  const effort = session ? session.effort : (options.effort ?? project.defaultEffort ?? settings.data?.defaultEffort ?? null);
+  // A conversation from the terminal is one of Claude Code.
+  const agent: AgentId = session ? agentOf(session) : claudeOnly ? "claude" : (options.agent ?? defaultAgent(settings.data));
+  const own = agent === "claude" ? { model: project.defaultModel ?? settings.data?.defaultModel, effort: project.defaultEffort ?? settings.data?.defaultEffort } : settings.data?.providers[agent];
+  const model = session ? session.model : (options.model ?? own?.model ?? null);
+  const effort = session ? session.effort : (options.effort ?? own?.effort ?? null);
   const isPlan = session ? session.permissionMode === "plan" : planOnly;
 
   /** Shows the change right away (`optimistic`), sends it, and goes back if the session refused it. */
@@ -47,7 +51,10 @@ export function useComposerOptions(project: Project, session: Session | null, dr
     if (next) await update({ model: next }, () => call("sessions.setModel", { sessionId: session.id, model: next }), t.chat.send.modelNotChanged);
   };
 
-  const changeEffort = async (next: EffortLevel | null) => {
+  /** Only before the start: model and effort of one program mean nothing to another. */
+  const changeAgent = (next: AgentId, nextModel: string | null) => useDrafts.getState().setOptions(draftKey, { agent: next, model: nextModel ?? undefined, effort: undefined });
+
+  const changeEffort = async (next: string | null) => {
     if (!session) return useDrafts.getState().setOptions(draftKey, { effort: next });
     await update({ effort: next }, () => call("sessions.setEffort", { sessionId: session.id, effort: next }), t.chat.send.effortNotChanged);
   };
@@ -63,7 +70,7 @@ export function useComposerOptions(project: Project, session: Session | null, dr
     await update({ permissionMode: mode }, () => call("sessions.setPermissionMode", { sessionId: session.id, mode }), t.chat.send.modeNotChanged);
   };
 
-  return { model, effort, planOnly, isPlan, changeModel, changeEffort, changeFastMode, togglePlan };
+  return { agent, model, effort, planOnly, isPlan, changeAgent, changeModel, changeEffort, changeFastMode, togglePlan };
 }
 
 /** Starts a session or sends into the running one; afterwards drops only what was sent from the draft. */
@@ -79,7 +86,7 @@ export function useSendMessage({
   session: Session | null;
   draftKey: string;
   resumeClaudeSessionId?: string;
-  options: { model: string | null; effort: EffortLevel | null; planOnly: boolean };
+  options: { agent: AgentId; model: string | null; effort: string | null; planOnly: boolean };
   /** the chat the composer sits in; a started session opens there */
   slot?: ChatSlot;
 }) {
@@ -121,11 +128,11 @@ export function useSendMessage({
     let sessionId = session?.id ?? null;
     try {
       if (!session) {
-        const s = await call("sessions.start", { projectId: project.id, prompt, model: options.model, effort: options.effort, planOnly: options.planOnly, resumeClaudeSessionId, attachments });
+        const s = await call("sessions.start", { projectId: project.id, prompt, agent: options.agent, model: options.model, effort: options.effort, planOnly: options.planOnly, resumeClaudeSessionId, attachments });
         qc.setQueryData(keys.session(s.id), s);
         void qc.invalidateQueries({ queryKey: keys.sessions(project.id) });
         // The next new session starts from the project defaults again.
-        useDrafts.getState().setOptions(draftKey, { planOnly: undefined, model: undefined, effort: undefined });
+        useDrafts.getState().setOptions(draftKey, { planOnly: undefined, agent: undefined, model: undefined, effort: undefined });
         usePendingMessages.getState().move(draftKey, s.id);
         sessionId = s.id;
         // The session's chat has a composer of its own: what was typed or attached meanwhile goes along, and so does the cursor.

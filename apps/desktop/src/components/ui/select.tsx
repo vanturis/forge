@@ -79,7 +79,7 @@ export function Select<T extends string>({ value, onChange, options, placeholder
                 </S.ItemIndicator>
                 <S.ItemText>
                   {o.icon ? (
-                    <span className="inline-flex items-center gap-2">
+                    <span className="inline-flex items-center gap-2 align-middle">
                       {o.icon}
                       {o.label}
                     </span>

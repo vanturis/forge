@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, ExternalLink, RotateCw } from "lucide-react";
 import { isTauri, rpc } from "@/lib/rpc";
@@ -53,13 +53,13 @@ import { t } from "@/i18n";
 // Views that are not needed at start (they bring CodeMirror and more) load on first use, or
 // in idle time right after the start, so the first switch does not wait either.
 const loadSessions = () => import("@/views/SessionsView");
-const loadSettings = () => import("@/views/SettingsView");
-const loadExtensions = () => import("@/views/ExtensionsView");
+const loadSettings = () => import("@/components/settings/SettingsDialog");
+const loadExtensions = () => import("@/components/extensions/ExtensionsDialog");
 const loadReport = () => import("@/views/ReportView");
 const SessionsView = lazy(() => loadSessions().then((m) => ({ default: m.SessionsView })));
 const ReportView = lazy(() => loadReport().then((m) => ({ default: m.ReportView })));
-const SettingsView = lazy(() => loadSettings().then((m) => ({ default: m.SettingsView })));
-const ExtensionsView = lazy(() => loadExtensions().then((m) => ({ default: m.ExtensionsView })));
+const SettingsDialog = lazy(loadSettings);
+const ExtensionsDialog = lazy(loadExtensions);
 
 function preloadViews() {
   const run = () => void Promise.all([loadSessions(), loadReport(), loadSettings(), loadExtensions()]).catch(() => {});
@@ -136,6 +136,17 @@ function Screen({ boot, chatWindow }: { boot: Boot; chatWindow: ChatWindowTarget
   );
 }
 
+/** Settings and extensions lie over whatever is open. Their code loads with the first look; from then on they stay mounted, so closing can fade out. */
+function WindowHost({ shown, children }: { shown: boolean; children: ReactNode }) {
+  const [used, setUsed] = useState(shown);
+  if (shown && !used) setUsed(true);
+  return used ? (
+    <ErrorBoundary>
+      <Suspense fallback={null}>{children}</Suspense>
+    </ErrorBoundary>
+  ) : null;
+}
+
 function Starting() {
   return (
     <Centered>
@@ -156,6 +167,8 @@ function Shell() {
   useEffect(() => void reopenChatWindows(), []);
   const view = useUi((s) => s.view);
   const activeProjectId = useUi((s) => s.activeProjectId);
+  const settingsOpen = useUi((s) => s.settingsOpen);
+  const extensionsOpen = useUi((s) => s.extensionsOpen);
   return (
     <div className="flex h-full min-w-0 flex-col">
       {/* Sidebar and main area float as two rounded panels on the window backdrop. */}
@@ -175,9 +188,7 @@ function Shell() {
                 {view === "projects" && <ProjectsView />}
                 {view === "sessions" && <SessionsView />}
                 {view === "report" && <ReportView />}
-                {view === "settings" && <SettingsView />}
                 {view === "workspace" && <WorkspaceView />}
-                {view === "mcp" && <ExtensionsView />}
               </div>
             </Suspense>
           </ErrorBoundary>
@@ -194,6 +205,12 @@ function Shell() {
       <DesignPrompt />
       <SupportDialog />
       <AgentReviewDialog />
+      <WindowHost shown={settingsOpen}>
+        <SettingsDialog />
+      </WindowHost>
+      <WindowHost shown={extensionsOpen}>
+        <ExtensionsDialog />
+      </WindowHost>
       <ImageDialogHost />
       <Toaster />
       <TitleTooltips />

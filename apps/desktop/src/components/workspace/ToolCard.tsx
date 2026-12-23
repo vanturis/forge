@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useAgentText } from "@/lib/agents";
 import { Collapse } from "@/components/ui/collapse";
 import {
   Activity,
@@ -405,6 +406,7 @@ function Pre({ label, text, truncated, error }: { label: string; text: string; t
 }
 
 export function ApprovalBlock({ req, resolved, sessionId, projectDir }: { req: ApprovalItem["req"]; resolved: ApprovalItem["resolved"]; sessionId: string; projectDir?: string }) {
+  const say = useAgentText();
   const [reason, setReason] = useCardState(cardKey(sessionId, req.requestId, "reason"), "");
   // Stays set until approval.resolved arrives, also across remounts, so a second click cannot answer twice.
   const [sent, setSent] = useCardState(cardKey(sessionId, req.requestId, "sent"), false);
@@ -454,7 +456,7 @@ export function ApprovalBlock({ req, resolved, sessionId, projectDir }: { req: A
       <div className="flex items-start gap-2 text-body">
         <ShieldQuestion className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
         <div className="min-w-0 flex-1">
-          <div className="font-semibold">{req.title ?? providerApproval(req.toolName, req.input) ?? approvalTitle(req.toolName)}</div>
+          <div className="font-semibold">{req.title ?? providerApproval(req.toolName, req.input) ?? say(approvalTitle(req.toolName))}</div>
           {req.description && <div className="text-small text-muted">{req.description}</div>}
           {req.outsideProject && <div className="mt-1 text-small font-semibold text-danger">{t.chat.tool.outsideProject}</div>}
           <pre className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded bg-bg/60 p-2 font-mono text-small text-fg/90">

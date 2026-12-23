@@ -1,3 +1,4 @@
+import { useAgentText } from "@/lib/agents";
 import { useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Check, ChevronRight, ClipboardList, ExternalLink, MessageCircleQuestion, PlugZap, X } from "lucide-react";
@@ -88,6 +89,7 @@ function CardHeader({ icon, title, children }: { icon: React.ReactNode; title: s
 
 /** Claude asks the user (AskUserQuestion): options to pick, free text, answers go back into the turn. */
 export function QuestionCard({ item, sessionId }: { item: ToolItem; sessionId: string }) {
+  const say = useAgentText();
   const req = item.approval?.req;
   const resolved = item.approval?.resolved ?? null;
   const questions = parseQuestions(req?.input ?? item.use.input);
@@ -106,8 +108,8 @@ export function QuestionCard({ item, sessionId }: { item: ToolItem; sessionId: s
   };
 
   return (
-    <div className={cardClass(pending)} role="group" aria-label={t.chat.cards.questionLabel}>
-      <CardHeader icon={<MessageCircleQuestion className="h-4 w-4" />} title={pending ? t.chat.cards.questionPending : t.chat.cards.question}>
+    <div className={cardClass(pending)} role="group" aria-label={say(t.chat.cards.questionLabel)}>
+      <CardHeader icon={<MessageCircleQuestion className="h-4 w-4" />} title={pending ? say(t.chat.cards.questionPending) : t.chat.cards.question}>
         {resolved && <ResolvedBadge decision={resolved.decision} source={resolved.source} allowText={t.chat.cards.answered} denyText={t.chat.cards.skipped} />}
       </CardHeader>
       <div className="space-y-3 line-t px-3 py-2.5">
@@ -184,7 +186,7 @@ export function QuestionCard({ item, sessionId }: { item: ToolItem; sessionId: s
       </div>
       {pending && (
         <div className="flex items-center gap-2 line-t px-3 py-2">
-          <span className="text-small text-subtle">{t.chat.cards.waitingForYou}</span>
+          <span className="text-small text-subtle">{say(t.chat.cards.waitingForYou)}</span>
           <div className="flex-1" />
           <Button size="sm" variant="ghost" onClick={() => respond.mutate({ decision: "deny" })} disabled={respond.locked}>
             {t.chat.cards.skip}
@@ -227,6 +229,7 @@ function ElicitationInput({ field, value, onChange, disabled }: { field: Elicita
 
 /** An MCP server asks for input: a form from its schema, or a page to open for a sign-in. */
 export function ElicitationCard({ req, resolved, sessionId }: { req: Extract<ChatItem, { kind: "approval" }>["req"]; resolved: Extract<ChatItem, { kind: "approval" }>["resolved"]; sessionId: string }) {
+  const say = useAgentText();
   const m = t.chat.cards.elicitation;
   const fields = elicitationFields(req.input);
   const server = typeof req.input.serverName === "string" ? req.input.serverName : "MCP";
@@ -263,7 +266,7 @@ export function ElicitationCard({ req, resolved, sessionId }: { req: Extract<Cha
       )}
       {pending && (
         <div className="flex items-center gap-2 line-t px-3 py-2">
-          <span className="text-small text-subtle">{t.chat.cards.waitingForYou}</span>
+          <span className="text-small text-subtle">{say(t.chat.cards.waitingForYou)}</span>
           <div className="flex-1" />
           <Button size="sm" variant="ghost" onClick={() => respond.mutate({ decision: "deny" })} disabled={respond.locked}>
             {m.decline}
@@ -295,6 +298,7 @@ export function ElicitationCard({ req, resolved, sessionId }: { req: Extract<Cha
 
 /** Claude presents a plan in plan mode (ExitPlanMode): accept it or send it back with feedback. */
 export function PlanCard({ item, sessionId }: { item: ToolItem; sessionId: string }) {
+  const say = useAgentText();
   const req = item.approval?.req;
   const resolved = item.approval?.resolved ?? null;
   const input = req?.input ?? item.use.input;
@@ -320,7 +324,7 @@ export function PlanCard({ item, sessionId }: { item: ToolItem; sessionId: strin
       </CardHeader>
       {showPlan && (
         <div className="max-h-[28rem] overflow-y-auto line-t px-4 py-3">
-          {plan ? <Markdown text={plan} /> : <div className="text-small text-muted">{t.chat.cards.noPlanText}</div>}
+          {plan ? <Markdown text={plan} /> : <div className="text-small text-muted">{say(t.chat.cards.noPlanText)}</div>}
         </div>
       )}
       {resolved?.decision === "deny" && resolved.source === "user" && resolved.message && (
@@ -335,7 +339,7 @@ export function PlanCard({ item, sessionId }: { item: ToolItem; sessionId: strin
                 ref={feedbackRef}
                 onChange={(e) => setFeedback(e.target.value)}
                 rows={3}
-                placeholder={t.chat.cards.feedbackPlaceholder}
+                placeholder={say(t.chat.cards.feedbackPlaceholder)}
                 aria-label={t.chat.cards.feedbackLabel}
                 className="text-body"
               />
@@ -350,7 +354,7 @@ export function PlanCard({ item, sessionId }: { item: ToolItem; sessionId: strin
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <span className="text-small text-subtle">{t.chat.cards.afterAccept}</span>
+              <span className="text-small text-subtle">{say(t.chat.cards.afterAccept)}</span>
               <div className="flex-1" />
               <Button
                 size="sm"

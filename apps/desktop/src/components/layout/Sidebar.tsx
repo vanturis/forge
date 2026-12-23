@@ -1,28 +1,17 @@
-import { ArrowUpCircle, Download, MessageSquareDashed, Menu, PanelLeft, Plus, Search } from "lucide-react";
+import { ArrowUpCircle, MessageSquareDashed, Menu, PanelLeft, Plus, Search } from "lucide-react";
 import { isTmpChat } from "@forge/protocol";
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, type ReactNode } from "react";
-import { loginDaysLeft, type UsageWindow } from "@forge/protocol";
-import { usageItems } from "@/components/usage/UsageWindows";
-import { forecastLabel, forecastSentence } from "@/lib/usage-forecast";
-import { call, useAppUpdate, useClaudeSetup, useClaudeUpdate, useDiagnostics, useGitHubAccount, useLiveSessions, usePendingRequests, useProjects, useSettings, useUsage } from "@/lib/queries";
-import { AuthorAvatar } from "@/components/git/AuthorAvatar";
-import { errorMessage } from "@/lib/rpc";
-import { toast } from "@/stores/toast";
+import { type ReactNode } from "react";
+import { useAppUpdate, useLiveSessions, usePendingRequests, useProjects } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
-import { Figure, SegmentedBar, ThinBar, toneFill, toneText, usageTone } from "@/components/ui/meter";
-import { IconTile } from "@/components/ui/misc";
-import { DropdownMenu } from "@/components/ui/dropdown";
-import { claudeAccountItems } from "@/components/settings/ClaudeLoginDialog";
 import { contextItems } from "@/lib/context-menu";
-import { SIDEBAR_RAIL_WIDTH, SIDEBAR_WIDTH, useUi, type View } from "@/stores/ui";
-import { cn, formatPercent, planLabel, relativeTime } from "@/lib/utils";
+import { SIDEBAR_RAIL_WIDTH, SIDEBAR_WIDTH, useUi } from "@/stores/ui";
+import { cn } from "@/lib/utils";
 import { Logo } from "./Logo";
 import { AppUpdateCard } from "./AppUpdate";
 import { splitProjects } from "@/lib/project-tree";
 import { openTempChat } from "@/lib/temp-chat";
-import { NAV } from "./nav";
+import { goTo, NAV, type NavTarget } from "./nav";
 import { openGroups, OpenSessions, sessionDotClass, SplitViewEntry } from "./OpenSessions";
 import { groupOf, groupTabs } from "@/lib/session-tabs";
 import { isWorking } from "@/lib/working";
@@ -30,12 +19,11 @@ import { ProjectIcon } from "@/components/projects/ProjectIcon";
 import { TempChatIcon } from "@/components/workspace/TempChat";
 import { SearchField } from "./SearchField";
 import { DevChannelBadge } from "./DevChannelBadge";
+import { UsageCard } from "./UsageCard";
 import { SupportButton } from "@/components/settings/SupportSettings";
 import { ErrorBoundary } from "./ErrorBoundary";
-import { TokenRateChip } from "./TokenRate";
-import { ClaudeMark } from "@/components/workspace/ClaudeMark";
 import { hasTitleBar } from "@/lib/title-bar";
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
 
 /** The chosen entry: its background is the indicator that slides between the rows (NavIndicator). */
 const NAV_ACTIVE = "text-fg [&>svg:first-child]:text-accent";
@@ -44,7 +32,7 @@ const RAIL_BUTTON = "relative grid h-9 w-9 shrink-0 place-items-center rounded-m
 
 export function Sidebar() {
   const view = useUi((s) => s.view);
-  const setView = useUi((s) => s.setView);
+  const shownWindow = useUi((s) => (s.settingsOpen ? "settings" : s.extensionsOpen ? "extensions" : null));
   const setNewProject = useUi((s) => s.setNewProject);
   const rail = useUi((s) => s.sidebarCollapsed);
   const toggleSidebar = useUi((s) => s.toggleSidebar);
@@ -57,12 +45,12 @@ export function Sidebar() {
   const hasSplit = useUi((s) => s.splitPanes.length > 0);
   const hasOpen = liveCount > 0 || (activeProjectId !== null && (view === "workspace" || hasSplit));
   const pending = usePendingRequests().data?.length ?? 0;
-  const counts: Partial<Record<View, { n: number; label: string; urgent?: boolean }>> = {
+  const counts: Partial<Record<NavTarget, { n: number; label: string; urgent?: boolean }>> = {
     home: { n: pending, label: t.layout.sidebar.pendingCount(pending), urgent: true },
     projects: { n: list.length, label: t.layout.sidebar.projectCount(list.length) },
     sessions: { n: liveCount, label: t.layout.sidebar.openSessionCount(liveCount) },
   };
-  const isActive = (v: View) => view === v || (v === "projects" && view === "workspace");
+  const isActive = (v: NavTarget) => (shownWindow ? v === shownWindow : view === v || (v === "projects" && view === "workspace"));
   const activeIndex = NAV.findIndex((n) => isActive(n.view));
   const menu = contextItems(() => [
     { label: rail ? t.layout.sidebar.expand : t.layout.sidebar.collapse, icon: <PanelLeft className="h-3.5 w-3.5" />, hint: t.layout.actions.ctrl("B"), onSelect: () => toggleSidebar() },
@@ -103,7 +91,7 @@ export function Sidebar() {
             return (
               <button
                 key={n.view}
-                onClick={() => setView(n.view)}
+                onClick={() => goTo(n.view)}
                 aria-current={active ? "page" : undefined}
                 aria-label={n.label}
                 title={count && count.n > 0 ? `${n.label}\n${count.label}` : n.label}
@@ -128,7 +116,7 @@ export function Sidebar() {
           </button>
         </div>
         <RailUpdate />
-        <ClaudeStatusCard rail />
+        <UsageCard rail />
       </>,
     );
 
@@ -161,7 +149,7 @@ export function Sidebar() {
           return (
             <button
               key={n.view}
-              onClick={() => setView(n.view)}
+              onClick={() => goTo(n.view)}
               aria-current={active ? "page" : undefined}
               title={badge?.label}
               // Same weight active or not: a bolder label would make the text jump.
@@ -198,7 +186,8 @@ export function Sidebar() {
         )}
       </div>
 
-      <ClaudeStatusCard />
+      <AppUpdateCard />
+      <UsageCard />
       <DevChannelBadge />
     </>,
   );
@@ -269,235 +258,4 @@ function RailUpdate() {
       <ArrowUpCircle className="h-4.5 w-4.5" />
     </button>
   );
-}
-
-/** the notice that the Claude sign-in ends soon was shown in this window */
-let loginWarned = false;
-
-function ClaudeStatusCard({ rail = false }: { rail?: boolean }) {
-  const diag = useDiagnostics();
-  const setup = useClaudeSetup().data;
-  const usage = useUsage();
-  const qc = useQueryClient();
-  const openSettings = useUi((s) => s.openSettings);
-  const d = diag.data;
-  let line = t.layout.sidebar.statusUnknown;
-  if (d) {
-    if (!d.claude.found && setup?.task === "install" && setup.phase === "running") {
-      line = t.layout.sidebar.installing;
-    } else if (!d.claude.found) {
-      line = t.layout.sidebar.cliMissing;
-    } else if (!d.auth.loggedIn) {
-      line = t.layout.sidebar.notLoggedIn;
-    } else {
-      line = planLabel(d.auth) ?? d.auth.authMethod ?? t.layout.sidebar.loggedIn;
-    }
-  }
-  const windows = usage.data?.available ? usage.data.windows.slice(0, 3) : [];
-  const loginDays = d?.auth.loggedIn ? loginDaysLeft(usage.data) : null;
-  // Said once per start; the card and the usage views keep showing it.
-  useEffect(() => {
-    if (loginDays === null || loginWarned) return;
-    loginWarned = true;
-    toast.notify({
-      tone: "warning",
-      title: t.usage.loginEnds.title(loginDays),
-      duration: 12_000,
-      action: { label: t.usage.loginEnds.action, onClick: () => useUi.getState().openClaudeLogin("switch") },
-    });
-  }, [loginDays]);
-  const items = () => [...(d?.auth.loggedIn ? usageItems(qc, () => openSettings("claude")) : []), ...claudeAccountItems(d, () => openSettings("claude"))];
-  const top = primaryWindow(windows);
-  const others = windows.filter((w) => w !== top);
-  if (rail) {
-    const tone = top ? usageTone(top.utilization) : "ok";
-    return (
-      <div onContextMenu={contextItems(items)}>
-        <DropdownMenu
-          align="start"
-          header={d?.auth.loggedIn ? `Claude Code · ${line}` : "Claude Code"}
-          items={items()}
-          trigger={
-            <button className="flex flex-col items-center gap-1 rounded-lg px-1 py-1 focus-visible:outline-none" aria-label={`Claude Code, ${line}`} title={top ? `Claude Code · ${line}\n${top.label}: ${formatPercent(top.utilization)} %` : `Claude Code · ${line}`}>
-              <IconTile>
-                <ClaudeMark size={24} />
-              </IconTile>
-              {usage.isPending ? <Skeleton className="h-2.5 w-7" /> : top && <span className={cn("text-caption tabular-nums", tone === "ok" ? "text-muted" : toneText(tone))}>{formatPercent(top.utilization)} %</span>}
-            </button>
-          }
-        />
-      </div>
-    );
-  }
-  const summary = (
-    // The menu hands focus back to the button when it closes; the global focus outline would frame the card.
-    <button className="flex flex-col gap-4 text-left focus-visible:outline-none" title={t.layout.sidebar.cardTitle}>
-      <div className="flex w-full items-center gap-3">
-        <IconTile>
-          <ClaudeMark size={28} />
-        </IconTile>
-        <div className="min-w-0 flex-1">
-          <div className="text-ui font-semibold leading-tight">Claude Code</div>
-          {diag.isPending ? (
-            <SkeletonRegion label={t.layout.sidebar.loadingClaude} className="mt-1 flex h-4 items-center">
-              <Skeleton className="h-2.5 w-20" />
-            </SkeletonRegion>
-          ) : (
-            <div className="mt-0.5 flex h-4 min-w-0 items-center text-small text-muted">
-              <span className="truncate">{line}</span>
-            </div>
-          )}
-        </div>
-        <GitHubAvatar />
-      </div>
-      {usage.isPending ? (
-        <SkeletonRegion label={t.layout.sidebar.loadingUsage} className="flex w-full flex-col gap-2">
-          <div className="flex h-4.5 items-end justify-between">
-            <Skeleton className="h-3 w-14" />
-            <Skeleton className="h-4 w-11" />
-          </div>
-          <Skeleton className="h-2 w-full rounded-[3px]" />
-          <Skeleton className="mt-1 h-2.5 w-24" />
-        </SkeletonRegion>
-      ) : (
-        top && (
-          <div className="flex w-full flex-col gap-3.5" aria-label={t.layout.sidebar.usageLabel}>
-            <UsageHero w={top} />
-            {others.length > 0 && (
-              <div className="flex flex-col gap-2 border-t border-border pt-3">
-                {others.map((w) => (
-                  <UsageRow key={w.key} w={w} />
-                ))}
-              </div>
-            )}
-          </div>
-        )
-      )}
-      {loginDays !== null && <div className="text-caption text-warning">{t.usage.loginEnds.short(loginDays)}</div>}
-    </button>
-  );
-  return (
-    <>
-      <AppUpdateCard />
-      <div
-        className="mx-2.5 mb-2.5 mt-2.5 flex flex-col gap-4 rounded-xl border border-border bg-surface-2 p-3.5 shadow-sm transition-colors duration-120 hover:border-border-strong"
-        onContextMenu={contextItems(items)}
-      >
-        <DropdownMenu align="start" header={d?.auth.loggedIn ? `Claude Code · ${line}` : "Claude Code"} items={items()} trigger={summary} />
-        <ClaudeUpdateButton />
-      </div>
-    </>
-  );
-}
-
-/** Picture of the signed-in GitHub account; nothing without a login. */
-function GitHubAvatar() {
-  const account = useGitHubAccount();
-  if (account.isPending) return <Skeleton className="h-7 w-7 shrink-0 rounded-full" />;
-  const a = account.data;
-  if (!a) return null;
-  return (
-    <span title={t.layout.sidebar.githubAs(a.login)}>
-      <AuthorAvatar name={a.name ?? a.login} url={a.avatarUrl} className="h-7 w-7 ring-2 ring-fg/10" />
-    </span>
-  );
-}
-
-function ClaudeUpdateButton() {
-  const update = useClaudeUpdate();
-  const setup = useClaudeSetup();
-  const updating = setup.data?.task === "update" && setup.data.phase === "running";
-  const info = update.data;
-  if (!updating && !info?.available) return null;
-  return (
-    <Button
-      size="sm"
-      variant="primary"
-      className="h-9 w-full"
-      loading={updating}
-      disabled={setup.data?.phase === "running"}
-      title={info ? t.layout.sidebar.claudeUpdateTitle(info.installed ?? t.layout.sidebar.unknown, info.latest ?? "", info.channel) : undefined}
-      onClick={() => call("claude.update", {}).catch((e: unknown) => toast.error(t.layout.sidebar.updateNotStarted, errorMessage(e)))}
-    >
-      {updating ? t.layout.sidebar.claudeUpdating : (
-        <>
-          <Download className="h-3.5 w-3.5 shrink-0" /> <span className="min-w-0 truncate">{t.layout.sidebar.claudeUpdateShort(info?.latest ?? "")}</span>
-        </>
-      )}
-    </Button>
-  );
-}
-
-/** Tooltip of a usage bar; the stored reset time can already lie in the past until the next update. */
-export function resetText(resetsAt: string, now = Date.now()): string {
-  const at = new Date(resetsAt).toLocaleString(locale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
-  const when = relativeTime(resetsAt, now);
-  const left = new Date(resetsAt).getTime() - now;
-  if (left <= 0) return t.layout.sidebar.wasReset(when, at);
-  // relativeTime says "just now" below 45 seconds, for a reset ahead that reads as "soon".
-  return left < 45_000 ? t.layout.sidebar.resetSoon(at) : t.layout.sidebar.willReset(when, at);
-}
-
-function usageTitle(w: UsageWindow): string {
-  return [w.resetsAt ? resetText(w.resetsAt) : null, forecastSentence(w)].filter(Boolean).join("\n");
-}
-
-/**
- * The week across all models is always the large one, so the card does not reorder when a model's window
- * overtakes it (owner's wish); the others keep the sidecar's order below. Without it, the first window.
- */
-export function primaryWindow(windows: UsageWindow[]): UsageWindow | undefined {
-  return windows.find((w) => w.key === "seven_day") ?? windows[0];
-}
-
-/**
- * The main window, large: name and share, a segmented meter, and below it when it
- * resets (or, near the limit, the forecast) with the live output beside it.
- */
-function UsageHero({ w }: { w: UsageWindow }) {
-  const value = Math.min(100, Math.max(0, w.utilization));
-  const tone = usageTone(w.utilization);
-  const warn = useSettings().data?.limitWarnings ?? true;
-  const forecast = warn ? forecastLabel(w) : null;
-  return (
-    <div title={usageTitle(w)} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={w.label}>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 truncate text-small text-muted">{w.label}</span>
-        <Figure value={formatPercent(w.utilization)} tone={tone} />
-      </div>
-      <SegmentedBar value={value} tone={tone} className="mt-2.5" />
-      <div className="mt-2 flex h-5 items-center justify-between gap-2">
-        {forecast?.limit ? (
-          <span className="min-w-0 truncate text-caption tabular-nums text-warning">{forecast.text}</span>
-        ) : (
-          <span className="min-w-0 truncate text-caption text-subtle">{w.resetsAt ? resetShort(w.resetsAt) : ""}</span>
-        )}
-        <TokenRateChip />
-      </div>
-    </div>
-  );
-}
-
-/** Any other window: name, a thin bar and the share on one line. */
-function UsageRow({ w }: { w: UsageWindow }) {
-  const value = Math.min(100, Math.max(0, w.utilization));
-  const tone = usageTone(w.utilization);
-  const warn = useSettings().data?.limitWarnings ?? true;
-  const forecast = warn ? forecastLabel(w) : null;
-  return (
-    <div title={usageTitle(w)} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={w.label}>
-      <div className="flex items-center gap-3 whitespace-nowrap">
-        <span className="w-[76px] shrink-0 truncate text-small text-muted">{w.label}</span>
-        <ThinBar value={value} className="flex-1" fill={tone === "ok" ? undefined : toneFill(tone)} />
-        <span className={cn("w-11 shrink-0 text-right text-small tabular-nums", tone === "ok" ? "text-fg/80" : toneText(tone))}>{formatPercent(w.utilization)} %</span>
-      </div>
-      {forecast?.limit && <div className="mt-0.5 truncate text-caption tabular-nums text-warning">{forecast.text}</div>}
-    </div>
-  );
-}
-
-/** "Reset in 2 Tagen": short line under the large figure; the tooltip has the exact time. */
-function resetShort(resetsAt: string, now = Date.now()): string {
-  const left = new Date(resetsAt).getTime() - now;
-  return left < 45_000 ? t.layout.sidebar.resetShortSoon : t.layout.sidebar.resetShort(relativeTime(resetsAt, now));
 }

@@ -4,13 +4,13 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ProviderRun, ProvidersSettings } from "@forge/protocol";
 import { GitEngine } from "../src/git/git.js";
-import { antigravity } from "../src/providers/antigravity.js";
-import { codex, innerCommand } from "../src/providers/codex.js";
+import { antigravity, antigravityWindows } from "../src/providers/antigravity.js";
+import { codex, codexAccount, innerCommand } from "../src/providers/codex.js";
 import { resolveImageTarget } from "../src/providers/image-target.js";
 import { ProviderRuns, type RunRequest } from "../src/providers/provider-runs.js";
 import { providerEnv, ProviderService } from "../src/providers/provider-service.js";
 import type { ProviderAdapter, ProviderEvent, ProviderJob } from "../src/providers/types.js";
-import { providerTools } from "../src/sessions/provider-tools.js";
+import { providerNote, providerTools } from "../src/sessions/provider-tools.js";
 import { git, initRepo, tempDir } from "./helpers.js";
 
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "providers");
@@ -22,7 +22,7 @@ function replay(adapter: ProviderAdapter, name: string): ProviderEvent[] {
 }
 const of = <T extends ProviderEvent["type"]>(events: ProviderEvent[], type: T) => events.filter((e): e is Extract<ProviderEvent, { type: T }> => e.type === type);
 
-const JOB: ProviderJob = { prompt: "Prüfe a.ts", write: false, image: false, model: null, threadId: null, references: [] };
+const JOB: ProviderJob = { prompt: "Prüfe a.ts", write: false, image: false, model: null, effort: null, threadId: null, references: [] };
 const CTX = { platform: "win32" as const, home: "/nobody", cwd: "/work", env: {}, logFile: "/tmp/tool.log" };
 
 describe("recorded output of the providers' tools", () => {
@@ -42,14 +42,17 @@ describe("recorded output of the providers' tools", () => {
     expect(of(e, "end")).toEqual([{ type: "end", ok: true, answer: null }]);
   });
 
-  it("shows Antigravity's image subagent as an image step", () => {
-    expect(of(replay(antigravity, "antigravity-image"), "step").every((s) => s.kind === "image")).toBe(true);
+  it("shows Antigravity's image subagent as an image step, and what it said before the answer", () => {
+    const e = replay(antigravity, "antigravity-image");
+    expect([...new Set(of(e, "step").map((s) => s.kind))].sort()).toEqual(["image", "say"]);
+    expect(of(e, "end")[0]!.answer).not.toMatch(/delegated/);
   });
 
   it("reads a writing run of Codex: final answer, changed files, commands without their shell", () => {
     const e = replay(codex, "codex-write");
     expect(of(e, "file").map((f) => f.path)).toEqual([expect.stringMatching(/a\.ts$/)]);
     expect(of(e, "text").at(-1)!.text).toMatch(/access denied/);
+    expect(of(e, "step").some((s) => s.kind === "say")).toBe(true);
     expect(of(e, "step").some((s) => s.kind === "command" && /powershell/i.test(s.detail))).toBe(false);
     expect(of(e, "end")).toEqual([{ type: "end", ok: true, answer: null }]);
   });
@@ -74,6 +77,24 @@ describe("recorded output of the providers' tools", () => {
     expect(innerCommand(`/bin/bash -lc "ls -la"`)).toBe("ls -la");
     expect(innerCommand(`"C:\\WINDOWS\\powershell.exe" -Command "New-Item .\\\\a.md -Value \\"x\\""`)).toBe('New-Item .\\a.md -Value "x"');
     expect(innerCommand("git status")).toBe("git status");
+  });
+});
+
+describe("plan and limits", () => {
+  it("reads what Codex reports, also limits of single models", () => {
+    const week = { usedPercent: 1, windowDurationMins: 10080, resetsAt: 1798641453 };
+    const codexLimit = { limitName: null, primary: { usedPercent: 7, windowDurationMins: 300, resetsAt: 1798054653 }, secondary: week, planType: "plus" };
+    const a = codexAccount({ account: { type: "chatgpt", email: "a@example.invalid", planType: "plus" } }, { rateLimits: codexLimit, rateLimitsByLimitId: { codex: codexLimit, x: { limitName: "GPT-6", primary: week, secondary: null } } });
+    expect(a).toMatchObject({ plan: "Plus", account: "a@example.invalid" });
+    expect(a.windows.map((w) => [w.minutes, w.scope, w.utilization])).toEqual([[300, null, 7], [10080, null, 1], [10080, "GPT-6", 1]]);
+    expect(a.windows[0]!.resetsAt).toBe("2026-12-23T19:37:33.000Z");
+    expect(codexAccount({}, {})).toEqual({ plan: null, account: null, windows: [] });
+  });
+
+  it("turns what is left at Antigravity into what is used", () => {
+    const bucket = { id: "gemini-weekly", window: "weekly", remaining_fraction: 0.75, reset_time: "2026-12-30T14:38:33Z" };
+    const out = JSON.stringify({ command: { name: "usage", data: { groups: [{ name: "Gemini Models", buckets: [bucket] }] } } });
+    expect(antigravityWindows(out)).toEqual([{ minutes: 10080, scope: "Gemini", utilization: 25, resetsAt: "2026-12-30T14:38:33Z" }]);
   });
 });
 
@@ -155,7 +176,6 @@ describe("runs", () => {
   let settings: ProvidersSettings;
   let fake: Record<string, unknown>;
   let emitted: ProviderRun[];
-  let limit: number;
   let service: ProviderService;
   let runs: ProviderRuns;
   let cwd: string;
@@ -170,7 +190,6 @@ describe("runs", () => {
     settings = { antigravity: { enabled: true, path: process.execPath, model: null }, codex: { enabled: false, path: null, model: null } };
     fake = { argsFile: path.join(tmp.dir, "args.jsonl"), inputFile: path.join(tmp.dir, "input.txt") };
     emitted = [];
-    limit = 0;
     const cli = path.join(FIXTURES, "fake-cli.mjs");
     const viaNode = (a: ProviderAdapter): ProviderAdapter => ({
       ...a,
@@ -189,7 +208,7 @@ describe("runs", () => {
       home,
       env: () => ({ ...(process.env as Record<string, string>), FAKE_CLI: JSON.stringify(fake) }),
     });
-    runs = new ProviderRuns({ dir: path.join(tmp.dir, "runs"), service, git: new GitEngine(), imagesPerDay: () => limit, emit: (r) => emitted.push(r) });
+    runs = new ProviderRuns({ dir: path.join(tmp.dir, "runs"), service, git: new GitEngine(), emit: (r) => emitted.push(r) });
   });
   afterEach(() => tmp.cleanup());
 
@@ -222,14 +241,49 @@ describe("runs", () => {
     fake.write = { "a.ts": "2", "b.ts": "changed again", "neu.ts": "3" };
     await new Promise((r) => setTimeout(r, 20));
     const run = await start({ kind: "task" });
-    expect(run.files).toEqual(["a.ts", "b.ts", "neu.ts"]);
+    expect(run.files).toEqual([
+      { path: "a.ts", additions: 1, deletions: 1 },
+      { path: "b.ts", additions: 1, deletions: 1 },
+      { path: "neu.ts", additions: 1, deletions: 0 },
+    ]);
+    const diff = await runs.diff(run.id, "b.ts");
+    expect(diff.lines.filter((l) => l.kind === "add" || l.kind === "del").map((l) => l.text)).toEqual(["dirty before", "changed again"]);
+    await expect(runs.diff(run.id, "../b.ts")).rejects.toThrow();
   });
 
-  it("lets only one job write in a folder", async () => {
+  it("lets several jobs write in a folder and shows each only its own changes", async () => {
+    await initRepo(cwd);
+    for (const f of ["a.ts", "b.ts"]) writeFileSync(path.join(cwd, f), "1");
+    await git(cwd, "add", ".");
+    await git(cwd, "commit", "-m", "x");
+    const edits = (...files: string[]) => files.map((f) => ({ type: "item.completed", item: { id: f, type: "file_change", status: "completed", changes: [{ path: path.join(cwd, f) }] } }));
+    const replay = (name: string, files: string[]) => {
+      const file = path.join(tmp.dir, name);
+      writeFileSync(file, [{ type: "thread.started", thread_id: name }, ...edits(...files), { type: "item.completed", item: { id: "m", type: "agent_message", text: "ok" } }, { type: "turn.completed" }].map((l) => JSON.stringify(l)).join("\n"));
+      return file;
+    };
+    settings.codex = { enabled: true, path: process.execPath, model: null };
+    const job = async (name: string, own: string, delayMs: number) => {
+      fake.replay = replay(name, [own, "both.ts"]);
+      fake.write = { [own]: name, "both.ts": name };
+      fake.delayMs = delayMs;
+      return runs.start({ provider: "codex", kind: "task", prompt: name, cwd, sessionId: "s1", toolUseId: name });
+    };
+    const first = await job("eins", "a.ts", 1500);
+    const second = await job("zwei", "b.ts", 1500);
+    const [a, b] = await Promise.all([first.done, second.done]);
+    expect(a.files.map((f) => f.path)).toEqual(["a.ts", "both.ts"]);
+    expect(b.files.map((f) => f.path)).toEqual(["b.ts", "both.ts"]);
+    expect([a.shared, b.shared]).toEqual([["both.ts"], ["both.ts"]]);
+    expect(a.steps[0]?.detail).toBe("a.ts");
+  }, 20_000);
+
+  it("limits how many jobs write in a folder", async () => {
     fake.hang = true;
-    const first = await runs.start({ provider: "antigravity", kind: "task", prompt: "eins", cwd });
+    const jobs = await Promise.all(["1", "2", "3", "4"].map((prompt) => runs.start({ provider: "antigravity", kind: "task", prompt, cwd })));
     await expect(start({ kind: "task" })).rejects.toThrow();
-    await runs.stop(first.run.id);
+    await Promise.all(jobs.map((j) => runs.stop(j.run.id)));
+    await Promise.all(jobs.map((j) => j.done));
     fake.hang = false;
     fake.replay = fixture("antigravity-write");
     expect((await start({ kind: "task" })).status).toBe("done");
@@ -260,9 +314,20 @@ describe("runs", () => {
 
   it("gives up on a tool that says nothing any more", async () => {
     fake.hang = true;
-    const quiet = new ProviderRuns({ dir: path.join(tmp.dir, "quiet"), service, git: new GitEngine(), imagesPerDay: () => 0, emit: () => {}, silenceMs: 300 });
+    const quiet = new ProviderRuns({ dir: path.join(tmp.dir, "quiet"), service, git: new GitEngine(), emit: () => {}, silenceMs: 300 });
     const run = await (await quiet.start({ provider: "antigravity", kind: "ask", prompt: "eins", cwd })).done;
     expect(run).toMatchObject({ status: "failed", error: expect.stringMatching(/1/) });
+  });
+
+  it("starts nothing of a provider until a message names it, and keeps its models", async () => {
+    const calls = () => (existsSync(String(fake.argsFile)) ? readFileSync(String(fake.argsFile), "utf8").trim().split("\n").length : 0);
+    expect(service.offered()).toEqual(["antigravity"]);
+    await providerNote("Bau das Menü um", service, []);
+    expect(calls()).toBe(0);
+    expect(await service.modelsOf("antigravity")).toEqual([{ value: "model-a", label: "Model A", efforts: [], defaultEffort: null }]);
+    const asked = calls();
+    expect(await service.modelsOf("antigravity")).toHaveLength(1);
+    expect(calls()).toBe(asked);
   });
 
   it("refuses a provider that is switched off or signed out", async () => {
@@ -294,20 +359,14 @@ describe("runs", () => {
     expect(await start({ kind: "image", cwd: undefined })).toMatchObject({ status: "failed", images: [] });
   });
 
-  it("stops at the daily limit, also for images asked for at the same time", async () => {
-    limit = 1;
-    const both = await Promise.allSettled([imageJob(), imageJob()]);
-    expect(both.filter((r) => r.status === "fulfilled").length).toBeLessThanOrEqual(1);
-    limit = 2;
-    if (!both.some((r) => r.status === "fulfilled")) await imageJob();
-    expect((await imageJob()).status).toBe("done");
-    await expect(imageJob()).rejects.toThrow(/2/);
-  });
-
   describe("tools for Claude", () => {
     let tags: string[];
-    beforeEach(() => (tags = []));
-    const tools = () => providerTools({ id: "s1", projectId: "p1", cwd }, () => tags, { service, runs, imageProvider: () => null });
+    let planning: boolean;
+    beforeEach(() => {
+      tags = [];
+      planning = false;
+    });
+    const tools = () => providerTools({ id: "s1", projectId: "p1", cwd }, () => tags, () => planning, { service, runs });
     const tool = (name: string) => tools()!.tools.find((t) => t.name === name)!;
 
     it("offers them only with a provider switched on and without a tag FORGE cannot enforce there", () => {
@@ -325,6 +384,15 @@ describe("runs", () => {
       expect(tools()).toBeNull();
     });
 
+    it("changes nothing in plan mode, where Claude Code would not ask", async () => {
+      planning = true;
+      expect(tools()!.tools.every((t) => t.parallel)).toBe(true);
+      await expect(tool("delegate_task").run({ task: "Ändere a.ts auf 42" })).rejects.toThrow(/plan/i);
+      await expect(tool("generate_image").run({ prompt: "Ein Amboss" })).rejects.toThrow(/plan/i);
+      fake.replay = fixture("antigravity-read");
+      expect(await tool("ask_provider").run({ task: "Prüfe die Datei a.ts" })).toContain("Antigravity");
+    });
+
     it("holds to a tag set while the session runs", async () => {
       const ask = tool("ask_provider");
       tags = ["no-network"];
@@ -337,6 +405,16 @@ describe("runs", () => {
       const out = await tool("delegate_task").run({ task: "Ändere a.ts auf 42" }, { toolUseId: "t9" });
       expect(out).toContain("succeeded");
       expect((await runs.byToolUse("s1", "t9"))?.prompt).toBe("Ändere a.ts auf 42");
+    });
+
+    it("hands the work to the provider and model the user names", async () => {
+      const out = await providerNote("Bau das mit Antigravity Model A", service, []);
+      expect(out?.choices).toEqual([{ provider: "antigravity", model: "model-a", label: "Model A" }]);
+      expect(out?.note).toMatch(/provider "antigravity", model "model-a"/);
+      expect(out?.note).toContain("delegate_task");
+      expect(await providerNote("Bau das mit Codex", service, [])).toBeNull();
+      expect(await providerNote("Bau das mit Antigravity", service, ["no-network"])).toBeNull();
+      expect(await providerNote("Bau das", service, [])).toBeNull();
     });
 
     it("saves the image where Claude asks and shows it", async () => {

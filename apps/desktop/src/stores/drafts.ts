@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Attachment, EffortLevel } from "@forge/protocol";
+import type { AgentId, Attachment } from "@forge/protocol";
 import { splitActive } from "./ui";
 
 export interface PendingFile {
@@ -14,8 +14,10 @@ export interface PendingFile {
 /** Choices for a session that has not started yet; undefined means "not picked", so project defaults apply. */
 export interface DraftOptions {
   planOnly?: boolean;
+  /** who leads the session */
+  agent?: AgentId;
   model?: string | null;
-  effort?: EffortLevel | null;
+  effort?: string | null;
 }
 
 interface Draft {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import type { GeneratedImage, ProviderRun, ProviderState } from "@forge/protocol";
@@ -13,14 +13,14 @@ vi.mock("@/lib/rpc", async (orig) => ({ ...(await orig<RpcModule>()), rpc: { cal
 
 const { ImageDialogHost } = await import("./ImageDialog");
 const { ProviderSettings } = await import("../settings/ProviderSettings");
-const { imageName } = await import("./provider-image");
+const { imageName, ProviderImage } = await import("./provider-image");
 const { useImageDialog } = await import("@/stores/image-dialog");
 const { useUi } = await import("@/stores/ui");
 
-const state = (over: Partial<ProviderState> = {}): ProviderState => ({ id: "codex", enabled: true, path: "/bin/codex", version: "1.0.0", loggedIn: true, model: null, models: [], setup: { task: null, phase: "idle", url: null, log: [], message: null }, ...over });
+const state = (over: Partial<ProviderState> = {}): ProviderState => ({ id: "codex", enabled: true, path: "/bin/codex", version: "1.0.0", loggedIn: true, model: null, effort: null, models: [], setup: { task: null, phase: "idle", url: null, log: [], message: null }, ...over });
 const image: GeneratedImage = { id: "r1-1", provider: "codex", projectId: "p1", prompt: "Ein Amboss", mediaType: "image/png", width: 16, height: 9, bytes: 3, createdAt: "", savedAs: null };
-const run = (over: Partial<ProviderRun> = {}): ProviderRun => ({ id: "r1", provider: "codex", kind: "image", sessionId: null, toolUseId: null, projectId: "p1", prompt: "Ein Amboss", model: null, status: "running", steps: [], stepCount: 0, answer: "", error: null, files: [], denied: [], images: [], threadId: null, startedAt: "", endedAt: null, ...over });
-const settings = { providers: { antigravity: { enabled: false, path: null, model: null }, codex: { enabled: true, path: null, model: null } }, imageProvider: null, imagesPerDay: 30 };
+const run = (over: Partial<ProviderRun> = {}): ProviderRun => ({ id: "r1", provider: "codex", kind: "image", sessionId: null, toolUseId: null, projectId: "p1", prompt: "Ein Amboss", model: null, status: "running", steps: [], stepCount: 0, answer: "", error: null, files: [], snapshot: null, denied: [], images: [], threadId: null, startedAt: "", endedAt: null, ...over });
+const settings = { providers: { antigravity: { enabled: false, path: null, model: null }, codex: { enabled: true, path: null, model: null } } };
 
 let providers: ProviderState[];
 let qc: QueryClient;
@@ -108,6 +108,13 @@ describe("image dialog", () => {
     expect(useImageDialog.getState().open).toBe(false);
   });
 
+  it("opens an image large on a click", async () => {
+    show(<ProviderImage image={image} draftKey="s1" projectId="p1" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Groß anzeigen/ }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "In den Chat" })).toBeTruthy();
+  });
+
   it("makes a short file name from the description", () => {
     expect(imageName("Größeres Hero-Bild, blau!")).toBe("groesseres-hero-bild-blau");
     expect(imageName("eins zwei drei vier fünf sechs sieben acht neun zehn").length).toBeLessThanOrEqual(40);
@@ -117,6 +124,18 @@ describe("image dialog", () => {
 
 describe("provider settings", () => {
   const view = () => show(<ProviderSettings s={settings as never} save={async () => true} />);
+  beforeEach(() => {
+    replies["system.diagnostics"] = () => ({ claude: { found: true, version: "2.1.355 (Claude Code)" }, auth: { loggedIn: true, subscriptionType: "max", rateLimitTier: null } });
+  });
+
+  it("lists Claude Code first, with its account", async () => {
+    view();
+    await screen.findByRole("region", { name: "Codex" });
+    await screen.findByRole("region", { name: "Claude Code" });
+    expect(screen.getAllByRole("region").map((c) => c.getAttribute("aria-label"))).toEqual(["Claude Code", "Antigravity", "Codex"]);
+    expect(screen.getByText(/Version 2\.1\.355/)).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Claude Code" })).getByText("Führt neue Sessions")).toBeTruthy();
+  });
 
   it("installs, signs in and switches on step by step", async () => {
     providers = [state({ id: "antigravity", enabled: false, path: null, loggedIn: null }), state({ enabled: false, loggedIn: false })];
@@ -125,7 +144,7 @@ describe("provider settings", () => {
     view();
     fireEvent.click(await screen.findByRole("button", { name: "Installieren" }));
     expect(await screen.findByText("Downloading")).toBeTruthy();
-    expect((screen.getByRole("switch", { name: "Claude darf Codex nutzen" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("switch", { name: "Codex einschalten" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Anmelden" }));
     expect(await screen.findByRole("button", { name: "Seite öffnen" })).toBeTruthy();
   });
@@ -135,7 +154,7 @@ describe("provider settings", () => {
     replies["providers.configure"] = () => state({ enabled: true });
     view();
     expect(await screen.findByText(/Inhalte deiner Projekte an OpenAI/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("switch", { name: "Claude darf Codex nutzen" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Codex einschalten" }));
     await waitFor(() => expect(callMock).toHaveBeenCalledWith("providers.configure", { provider: "codex", enabled: true }));
   });
 });

@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { FileCode2, X } from "lucide-react";
+import type { DiffLine } from "@forge/protocol";
 import { call, keys } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { cn } from "@/lib/utils";
@@ -34,9 +35,7 @@ export function DiffView({
       commit ? call("git.commitDiff", { projectId, commit, path, origPath: origPath ?? undefined }) : call("git.diff", { projectId, path, staged }),
     staleTime: commit ? Infinity : undefined,
   });
-  const scrollRef = useRef<HTMLDivElement>(null);
   const lines = diff.data?.lines ?? [];
-  const v = useVirtualizer({ count: lines.length, getScrollElement: () => scrollRef.current, estimateSize: () => 18, overscan: 30 });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-bg">
@@ -66,34 +65,43 @@ export function DiffView({
       )}
       {diff.data?.binary && <div className="p-4 text-small text-muted">{t.git.diff.binary}</div>}
       {diff.data && !diff.data.binary && lines.length === 0 && <div className="p-4 text-small text-muted">{t.git.diff.noTextChanges}</div>}
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto font-mono text-small leading-4.5">
-        <div className="relative min-w-max" style={{ height: v.getTotalSize() }}>
-          {v.getVirtualItems().map((row) => {
-            const l = lines[row.index]!;
-            return (
-              <div
-                key={row.index}
-                className={cn(
-                  "absolute left-0 right-0 flex whitespace-pre",
-                  l.kind === "add" && "bg-diff-add",
-                  l.kind === "del" && "bg-diff-del",
-                  l.kind === "hunk" && "bg-accent-soft text-accent",
-                  l.kind === "meta" && "text-subtle italic",
-                )}
-                style={{ transform: `translateY(${row.start}px)`, height: 18 }}
-              >
-                <span className="w-10 shrink-0 select-none pr-1 text-right text-subtle">{l.oldNo ?? ""}</span>
-                <span className="w-10 shrink-0 select-none pr-2 text-right text-subtle">{l.newNo ?? ""}</span>
-                <span className={cn("w-4 shrink-0 select-none", l.kind === "add" ? "text-success" : l.kind === "del" ? "text-danger" : "text-subtle")}>
-                  {l.kind === "add" ? "+" : l.kind === "del" ? "-" : ""}
-                </span>
-                <span className="pr-4">{l.text}</span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      <DiffRows lines={lines} className="min-h-0 flex-1" />
       {diff.data?.truncated && <div className="rule-t px-3 py-1 text-caption text-subtle">{t.git.diff.truncated}</div>}
+    </div>
+  );
+}
+
+/** The lines of a diff with their numbers; only those in view are in the page. */
+export function DiffRows({ lines, className }: { lines: DiffLine[]; className?: string }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const v = useVirtualizer({ count: lines.length, getScrollElement: () => scrollRef.current, estimateSize: () => 18, overscan: 30 });
+  return (
+    <div ref={scrollRef} className={cn("overflow-auto font-mono text-small leading-4.5", className)}>
+      <div className="relative min-w-max" style={{ height: v.getTotalSize() }}>
+        {v.getVirtualItems().map((row) => {
+          const l = lines[row.index]!;
+          return (
+            <div
+              key={row.index}
+              className={cn(
+                "absolute left-0 right-0 flex whitespace-pre",
+                l.kind === "add" && "bg-diff-add",
+                l.kind === "del" && "bg-diff-del",
+                l.kind === "hunk" && "bg-accent-soft text-accent",
+                l.kind === "meta" && "text-subtle italic",
+              )}
+              style={{ transform: `translateY(${row.start}px)`, height: 18 }}
+            >
+              <span className="w-10 shrink-0 select-none pr-1 text-right text-subtle">{l.oldNo ?? ""}</span>
+              <span className="w-10 shrink-0 select-none pr-2 text-right text-subtle">{l.newNo ?? ""}</span>
+              <span className={cn("w-4 shrink-0 select-none", l.kind === "add" ? "text-success" : l.kind === "del" ? "text-danger" : "text-subtle")}>
+                {l.kind === "add" ? "+" : l.kind === "del" ? "-" : ""}
+              </span>
+              <span className="pr-4">{l.text}</span>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

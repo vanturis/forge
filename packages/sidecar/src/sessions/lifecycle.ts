@@ -2,8 +2,10 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { ForgeError, isTmpChat, TMP_CHAT_TAG, type Attachment, type EffortLevel, type Session } from "@forge/protocol";
-import { fallbackFor, type ClaudeRuntime, type OutgoingMessage, type RuntimeSession, type SessionSink, type SessionTool } from "../claude/runtime.js";
+import { AGENT_NAMES, EffortLevel, ForgeError, isTmpChat, TMP_CHAT_TAG, type AgentId, type Attachment, type ProviderId, type Session } from "@forge/protocol";
+import type { AgentRuntime } from "../agents/index.js";
+import { PROVIDER_BLOCKING_TAGS } from "./provider-tools.js";
+import { fallbackFor, type ClaudeRuntime, type OutgoingMessage, type RuntimeSession, type SessionSink, type SessionTool, type StartOptions } from "../claude/runtime.js";
 import { Normalizer } from "../claude/normalize.js";
 import { locateClaude, sessionEnv } from "../claude/environment.js";
 import type { SessionRecord } from "../persistence/db.js";
@@ -23,8 +25,10 @@ import { tr } from "../i18n/index.js";
 export interface StartParams {
   projectId: string;
   prompt: string;
+  /** who leads the session; missing: Claude Code */
+  agent?: AgentId;
   model?: string | null;
-  effort?: EffortLevel | null;
+  effort?: string | null;
   planOnly?: boolean;
   resumeClaudeSessionId?: string;
   attachments?: Attachment[];
@@ -56,6 +60,9 @@ async function tmpChatDir(tmpDir: string, sessionId: string): Promise<string> {
   }
   return dir;
 }
+
+/** An effort Claude Code knows; other providers have levels of their own. */
+const claudeEffort = (effort: string | null | undefined) => EffortLevel.safeParse(effort).data ?? null;
 
 /** Starting, resuming, stopping and ending the CLI process of a session. */
 export class SessionLifecycle {
@@ -91,6 +98,30 @@ export class SessionLifecycle {
     this.startHold = parts.startHold;
   }
 
+  /** Programs of other providers that can lead a session; set once they are there (app.ts). */
+  agents: AgentRuntime | null = null;
+
+  /** The program that leads the session. For another provider also the check that it may work in this project. */
+  private async programOf(agent: AgentId, tags: readonly string[], missing: string): Promise<string> {
+    if (agent === "claude") {
+      const claudePath = locateClaude(this.core.db.getSettings().claudePath);
+      if (!claudePath) throw new ForgeError("CLAUDE_NOT_INSTALLED", missing);
+      return claudePath;
+    }
+    const blocking = tags.find((t) => PROVIDER_BLOCKING_TAGS.includes(t));
+    if (blocking) throw new ForgeError("POLICY_DENIED", tr().core.providers.blockedByTag(blocking));
+    if (!this.agents) throw new ForgeError("NOT_FOUND", tr().core.providers.notInstalled(AGENT_NAMES[agent]));
+    return this.agents.ready(agent);
+  }
+
+  /** Model and effort of a new session: what the start names, else the defaults of whoever leads it. */
+  private choice(agent: AgentId, params: StartParams, project: { defaultModel: string | null; defaultEffort: string | null }) {
+    const settings = this.core.db.getSettings();
+    if (agent === "claude") return { model: params.model ?? project.defaultModel ?? settings.defaultModel ?? null, effort: claudeEffort(params.effort) ?? project.defaultEffort ?? settings.defaultEffort ?? null };
+    const model = params.model ?? settings.providers[agent].model;
+    return { model, effort: params.effort ?? settings.providers[agent].effort ?? null };
+  }
+
   /** Runs `job` as the one start/resume of the session; others wait for it in resume(). */
   private async exclusive<T>(sessionId: string, job: () => Promise<T>): Promise<T> {
     const p = job();
@@ -110,23 +141,24 @@ export class SessionLifecycle {
     const project = this.projects.requireExisting(params.projectId);
     const settings = db.getSettings();
     const profile = resolveProfile(project.profile, project.tags);
-    const claudePath = locateClaude(settings.claudePath);
-    if (!claudePath) throw new ForgeError("CLAUDE_NOT_INSTALLED", tr().core.sessions.claudeNotFoundCheckPath);
+    const agent = params.resumeClaudeSessionId ? "claude" : (params.agent ?? "claude");
+    const claudePath = await this.programOf(agent, project.tags, tr().core.sessions.claudeNotFoundCheckPath);
 
     const now = new Date().toISOString();
-    const model = params.model ?? project.defaultModel ?? settings.defaultModel ?? null;
+    const { model, effort } = this.choice(agent, params, project);
     const planOnly = params.planOnly ?? project.tags.includes("plan-first");
     const permissionMode = effectivePermissionMode(profile, planOnly);
     const id = randomUUID();
     const rec: SessionRecord = {
       id,
       projectId: project.id,
+      ...(agent !== "claude" ? { agent } : {}),
       claudeSessionId: params.resumeClaudeSessionId ?? null,
       cwd: isTmpChat(project) && !params.resumeClaudeSessionId ? await tmpChatDir(project.path, id) : project.path,
       title: titleFrom(params.prompt) || remotePlaceholderTitle(),
       archived: false,
       model,
-      effort: params.effort ?? project.defaultEffort ?? settings.defaultEffort ?? null,
+      effort,
       profile: profile.id,
       permissionMode,
       status: "starting",
@@ -175,11 +207,11 @@ export class SessionLifecycle {
     const project = this.projects.requireExisting(rec.projectId);
     const settings = db.getSettings();
     const profile = resolveProfile(project.profile, project.tags);
-    const claudePath = locateClaude(settings.claudePath);
-    if (!claudePath) throw new ForgeError("CLAUDE_NOT_INSTALLED", tr().core.sessions.claudeNotFound);
     const permissionMode = rec.permissionMode === "plan" ? "plan" : profile.permissionMode;
     const claudeSessionId = this.lostConversations.delete(sessionId) ? null : rec.claudeSessionId;
     await this.exclusive(sessionId, async () => {
+      // Inside: a second message meanwhile has to find this start and wait for it.
+      const claudePath = await this.programOf(rec.agent ?? "claude", project.tags, tr().core.sessions.claudeNotFound);
       const hold = this.automation.isBusy(sessionId);
       const first = prompt === null ? null : await this.turns.build(sessionId, prompt, attachments, !hold, source, task);
       if (first) this.turns.record(sessionId, first);
@@ -216,11 +248,11 @@ export class SessionLifecycle {
     const project = this.projects.requireExisting(rec.projectId);
     const settings = db.getSettings();
     const profile = resolveProfile(project.profile, project.tags);
-    const claudePath = locateClaude(settings.claudePath);
-    if (!claudePath) throw new ForgeError("CLAUDE_NOT_INSTALLED", tr().core.sessions.claudeNotFound);
     const permissionMode = rec.permissionMode === "plan" ? "plan" : profile.permissionMode;
     const resume = resumeAt ? rec.claudeSessionId : null;
     await this.exclusive(sessionId, async () => {
+      // Inside: a second message meanwhile has to find this start and wait for it.
+      const claudePath = await this.programOf(rec.agent ?? "claude", project.tags, tr().core.sessions.claudeNotFound);
       beforePrompt();
       const hold = this.automation.isBusy(sessionId);
       const first = await this.turns.build(sessionId, prompt, [], !hold);
@@ -236,7 +268,9 @@ export class SessionLifecycle {
   private attach(rec: SessionRecord, profile: ProfileConfig, claudePath: string, stripApiKey: boolean, resume: string | null, first: OutgoingMessage | null, resumeAt: string | null = null): LiveSession {
     let markEnded = () => {};
     const ended = new Promise<void>((r) => (markEnded = r));
+    const agent = rec.agent ?? "claude";
     const live: LiveSession = {
+      agent,
       rt: null as unknown as RuntimeSession,
       normalizer: new Normalizer(),
       pending: new Map(),
@@ -267,7 +301,8 @@ export class SessionLifecycle {
     const sink = this.sinkFor(rec.id, live);
     let extra: { tools: SessionTool[]; context: string } | null;
     try {
-      extra = this.sessionTools?.(rec) ?? null;
+      // FORGE's tools are an MCP server inside this process, which only Claude Code's SDK can reach.
+      extra = agent === "claude" ? (this.sessionTools?.(rec) ?? null) : null;
     } catch (e) {
       // Without FORGE tools the session still works as a plain Claude Code session; the timeline says why.
       extra = null;
@@ -276,18 +311,18 @@ export class SessionLifecycle {
     const settings = this.core.db.getSettings();
     const tags = this.projects.get(rec.projectId).tags;
     try {
-      live.rt = this.runtime.startSession(
+      live.rt = this.startProcess(agent, rec)(
         {
           cwd: rec.cwd,
           model: rec.model,
-          effort: rec.effort,
+          effort: agent === "claude" ? claudeEffort(rec.effort) : rec.effort,
           fastMode: rec.fastMode === true,
           permissionMode: rec.permissionMode,
           resume,
           resumeAt,
           disallowedTools: blockedTools(profile, tags),
           env: {
-            ...sessionEnv(stripApiKey),
+            ...(agent === "claude" ? sessionEnv(stripApiKey) : this.agents!.env()),
             ...(settings.subagentEffort ? { CLAUDE_CODE_SUBAGENT_EFFORT: settings.subagentEffort } : {}),
             // Also what lets an SDK session run a long MCP call as a background task (task_type "mcp_task").
             ...(settings.autoBackgroundTasks ? { CLAUDE_AUTO_BACKGROUND_TASKS: "1" } : {}),
@@ -325,12 +360,19 @@ export class SessionLifecycle {
     }
     if (first) this.automation.noteTurnStart(rec.id);
     this.core.setStatus(rec.id, first ? "running" : "idle");
+    if (agent !== "claude") return live;
     if (this.remote.enabled()) void this.remote.bridge(rec.id);
     live.rt
       .initialization()
       .then((init) => this.catalog.noteInitialization(init))
       .catch(() => {});
     return live;
+  }
+
+  /** The runtime of whoever leads: everything after it works on the same messages. */
+  private startProcess(agent: AgentId, rec: SessionRecord): (o: StartOptions, sink: SessionSink) => RuntimeSession {
+    if (agent === "claude") return (o, sink) => this.runtime.startSession(o, sink);
+    return (o, sink) => this.agents!.startSession(agent satisfies ProviderId, { sessionId: rec.id, projectId: rec.projectId }, o, sink);
   }
 
   private sinkFor(id: string, live: LiveSession): SessionSink {
@@ -357,12 +399,12 @@ export class SessionLifecycle {
     if (live.turnActive) this.automation.noteUnfinished(id);
     this.automation.dropHeld(id, tr().core.sessions.sessionEnded);
     if (error) {
-      const msg = describeRuntimeError(error, live.startupFailure);
+      const msg = live.agent === "claude" ? describeRuntimeError(error, live.startupFailure) : `${AGENT_NAMES[live.agent]}: ${error.message.slice(0, 2000)}`;
       // The next message starts a new conversation instead of asking for the lost one again.
       if (live.startupFailure === "resume_target_not_found") this.lostConversations.add(id);
       this.core.record(id, { type: "error", message: msg, retryable: true });
       this.core.setStatus(id, "error", msg, { lastError: msg });
-      if (isAuthFailure(error.message)) this.core.emit({ event: "claude.authRequired", payload: { sessionId: id } });
+      if (live.agent === "claude" && isAuthFailure(error.message)) this.core.emit({ event: "claude.authRequired", payload: { sessionId: id } });
     } else {
       this.core.setStatus(id, "stopped", live.endDetail ?? null);
     }
@@ -436,7 +478,7 @@ export class SessionLifecycle {
       if (this.core.live.has(sessionId)) throw new ForgeError("SESSION_BUSY", tr().core.sessions.wontEnd);
     }
     let transcriptDeleted = false;
-    if (deleteTranscript && rec.claudeSessionId) {
+    if (deleteTranscript && rec.claudeSessionId && !rec.agent) {
       try {
         await this.runtime.deleteTranscript(rec.claudeSessionId, rec.cwd);
         transcriptDeleted = true;

@@ -24,10 +24,11 @@ export const phoneTools = {
     },
   },
   start_session: {
-    description: "Startet eine neue Claude-Code-Session in einem Projekt, auf Wunsch als parallelen Agenten in einem eigenen Worktree.",
+    description: "Startet eine neue Session in einem Projekt, geführt von Claude Code, Antigravity oder Codex, auf Wunsch als parallelen Agenten in einem eigenen Worktree.",
     params: {
       prompt: "Auftrag, vollständig ausformuliert. Verweist der Anrufer auf ein anderes Projekt, schreibe es als @Projektname in den Text: Claude bekommt dann dessen Ordner",
-      model: "nur wenn der Anrufer ein Modell nennt: opus, sonnet oder haiku",
+      led_by: "wer die Session führt, nur wenn der Anrufer jemanden nennt (Gemini = antigravity, ChatGPT = codex); soll Claude die Arbeit nur weitergeben, weglassen und es in den Auftrag schreiben",
+      model: "nur wenn der Anrufer ein Modell nennt: bei Claude opus, sonnet oder haiku, sonst der Name beim Anbieter",
       effort: "Denkaufwand, nur wenn der Anrufer ihn nennt",
       plan_only: "true, wenn Claude erst einen Plan machen soll",
       agent: "true, wenn die Aufgabe parallel als eigener Agent laufen soll (eigener Worktree und Branch ab dem letzten Commit des genannten Projekts oder Worktrees); nicht in Projekten, in denen parallele Agenten ausgeschaltet sind",
@@ -35,14 +36,15 @@ export const phoneTools = {
     },
   },
   providers: {
-    description: "Andere KI-Anbieter neben Claude (Antigravity von Google, Codex von OpenAI) und Bilder, die sie erzeugen. status = installiert, angemeldet, eingeschaltet. enable, disable = ein- oder ausschalten. install = installieren (die Anmeldung geht nur am Rechner). jobs = letzte Aufträge und ob einer läuft, stop = laufenden Auftrag stoppen. image = Bild erzeugen (prompt), images = letzte Bilder, save_image = das neueste Bild in ein Projekt speichern (project, path). image_settings = wer Bilder erzeugt (provider) und wie viele pro Tag (images_per_day, 0 = unbegrenzt). Soll ein Anbieter eine Aufgabe in einem Projekt übernehmen, sag das Claude mit send_message oder start_session, zum Beispiel: Nutz dafür Codex.",
+    description: "Andere KI-Anbieter neben Claude (Antigravity von Google, Codex von OpenAI) und Bilder, die sie erzeugen. status = installiert, angemeldet, eingeschaltet. enable, disable = ein- oder ausschalten. install = installieren (die Anmeldung geht nur am Rechner). usage = Abo und genutzter Anteil der Limits. jobs = letzte Aufträge und ob einer läuft, stop = laufenden Auftrag stoppen. image = Bild erzeugen (prompt), images = letzte Bilder, set_model = Standardmodell und Denkaufwand des Anbieters (model, effort; default löscht), save_image = das neueste Bild in ein Projekt speichern (project, path). Soll ein Anbieter eine Aufgabe in einem Projekt übernehmen, sag das Claude mit send_message oder start_session, zum Beispiel: Nutz dafür Codex.",
     params: {
+      model: "bei set_model: Modell, wie der Anrufer es nennt",
+      effort: "bei set_model: low, medium, high, xhigh, je nach Modell auch max oder ultra",
       provider: "Anbieter; bei image weglassen, wenn der Anrufer keinen nennt",
       prompt: "bei image: was auf dem Bild zu sehen sein soll, vollständig beschrieben",
       aspect: "bei image: Seitenverhältnis",
       project: "bei save_image das Zielprojekt, bei image das Projekt, zu dem das Bild gehört",
       path: "bei save_image: Ziel im Projekt, z. B. public/images/hero",
-      images_per_day: "bei image_settings: Bilder pro Tag, 0 = unbegrenzt",
     },
   },
   temp_chat: {
@@ -274,6 +276,7 @@ export const phoneTools = {
   forge_settings: {
     description: "Globale Einstellungen von FORGE. Nur angeben, was sich ändern soll; ohne Angaben sagt es den Stand. policy_rule mit policy_rule_on schaltet eine Regel der Sperrliste, die Claude gefährliche Befehle verbietet; ausschalten nur, wenn der Anrufer das ausdrücklich will.",
     params: {
+      default_agent: "wer neue Sessions führt: claude, antigravity oder codex",
       default_model: "Standardmodell neuer Sessions: opus, sonnet, haiku oder eine Modell-ID; default nimmt das von Claude Code",
       default_effort: "Standard-Denkaufwand; default nimmt den von Claude Code",
       default_profile: "Profil neuer Projekte",
@@ -290,7 +293,6 @@ export const phoneTools = {
         "Modelle mit 1M Kontext komprimieren erst kurz vor dem vollen Fenster statt bei etwa 400000 Tokens wie Claude Code. Längere Sessions, aber jede Anfrage schickt mehr Kontext und verbraucht das Abo schneller. Wirkt ab dem nächsten Start einer Session",
       bash_background_minutes: "wie viele Minuten ein Shell-Befehl im Hintergrund laufen darf, bevor Claude Code ihn stoppt, etwa ein Dev-Server oder ein langer Build. 30 bis 120, Standard 30. Wirkt ab dem nächsten Start einer Session",
       long_session_tokens: "ab wie vielen Tokens Kontext FORGE vorschlägt, in einer neuen Session weiterzumachen; 0 schaltet den Hinweis aus. In den Einstellungen wählbar: 100000, 200000, 400000, 800000",
-      claude_update_on_start: "ein Update von Claude Code beim Start von FORGE von selbst installieren, bevor Sessions starten",
       update_checks: "nach Updates von FORGE suchen",
       update_channel: "woher FORGE Updates bekommt: stable sind die Releases von main, dev die Vorabversionen aus dem Branch dev. dev geht nur, wenn das GitHub-Konto in FORGE Schreibrecht auf das FORGE-Repository hat",
       debug_logs: "ausführliche Protokolle",

@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
-import {
+import { AGENT_NAMES, type AgentId,
   ForgeError,
   GIT_TAGS,
   matchingFiles,
@@ -484,6 +484,8 @@ function settingText(s: Settings, key: keyof ForgeSettingsPatch | "alwaysOnTop")
   switch (key) {
     case "defaultModel":
       return m.settings.defaultModel(s.defaultModel);
+    case "defaultAgent":
+      return m.settings.defaultAgent(AGENT_NAMES[s.defaultAgent]);
     case "defaultEffort":
       return m.settings.defaultEffort(s.defaultEffort);
     case "defaultProfile":
@@ -518,8 +520,6 @@ function settingText(s: Settings, key: keyof ForgeSettingsPatch | "alwaysOnTop")
       return m.settings.fullContextWindow(s.fullContextWindow);
     case "bashBackgroundMinutes":
       return m.settings.bashBackground(s.bashBackgroundMinutes);
-    case "claudeUpdateOnStart":
-      return m.settings.claudeUpdateOnStart(s.claudeUpdateOnStart);
     case "idleCloseMinutes":
       return s.idleCloseMinutes > 0 ? m.settings.idleClose(s.idleCloseMinutes) : m.settings.idleOpen;
     case "longSessionTokens":
@@ -1918,6 +1918,14 @@ export class PhoneService {
       return m.templates.moved(asData(t.name), j + 1, siblings.length, where(t));
     };
 
+    /** The model as the caller says it ("Luna") among those of whoever leads; unknown ones go through as they are. */
+    const modelNamed = async (agent: AgentId, said: string | undefined): Promise<string | undefined> => {
+      const wanted = said?.trim();
+      if (!wanted || agent === "claude") return wanted || undefined;
+      const plain = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const models = await call("providers.models", { provider: agent });
+      return (models.find((m) => [m.value, m.label].some((v) => plain(v) === plain(wanted))) ?? models.find((m) => plain(m.label).includes(plain(wanted))))?.value ?? wanted;
+    };
     return {
       status: () =>
         run(false, async () => {
@@ -2015,12 +2023,14 @@ export class PhoneService {
           const m = tr().phone.session;
           const found = findProject(projectName);
           if (!prompt.trim()) return m.emptyPrompt;
-          const model = o?.model?.trim() || undefined;
+          const settings = this.d.db.getSettings();
+          const agent = o?.ledBy ?? (settings.defaultAgent !== "claude" && settings.providers[settings.defaultAgent].enabled ? settings.defaultAgent : "claude");
+          const model = await modelNamed(agent, o?.model);
           const effort = o?.effort;
           if (o?.agent && !found.gitEnabled) return m.agentNeedsGit(gitOff(found));
           if (o?.agent && !(found.parentId ? this.d.projects.get(found.parentId) : found).agentsEnabled) return m.agentsOff(found.name);
           if (!o?.agent) {
-            const s = await sessions.start({ projectId: found.id, prompt, model, effort, planOnly: o?.planOnly });
+            const s = await sessions.start({ projectId: found.id, prompt, agent, model, effort, planOnly: o?.planOnly });
             a.focus = s.id;
             return m.started(refFor(s.id), found.name);
           }
@@ -2032,7 +2042,7 @@ export class PhoneService {
           projectChanged(wt.id);
           let s;
           try {
-            s = await sessions.start({ projectId: wt.id, prompt, model, effort, planOnly: o?.planOnly });
+            s = await sessions.start({ projectId: wt.id, prompt, agent, model, effort, planOnly: o?.planOnly });
           } catch (e) {
             // Nothing was done in it yet: an empty worktree and branch would only be left to clean up by hand.
             await removeWorktree(wt.id, true, removal, { deleteBranch: true }).catch((err: unknown) => this.d.log(`Telefon: Worktree ${wt.name} nicht entfernt: ${errorText(err)}`));
@@ -3312,7 +3322,7 @@ export class PhoneService {
           const cur = await call("settings.get", {});
           const update: Partial<Settings> = {};
           const changed: Array<keyof ForgeSettingsPatch> = [];
-          const flags = ["sounds", "uiSounds", "desktopNotifications", "enterToSend", "inlineImages", "autoContinueAfterLimit", "limitWarnings", "idleCompaction", "fullContextWindow", "promptSuggestions", "autoBackgroundTasks", "claudeUpdateOnStart", "updateChecks", "debugLogs", "stripApiKey", "uiCompare", "learnTemplates", "askPushOnClose", "usageStats"] as const;
+          const flags = ["sounds", "uiSounds", "desktopNotifications", "enterToSend", "inlineImages", "autoContinueAfterLimit", "limitWarnings", "idleCompaction", "fullContextWindow", "promptSuggestions", "autoBackgroundTasks", "updateChecks", "debugLogs", "stripApiKey", "uiCompare", "learnTemplates", "askPushOnClose", "usageStats"] as const;
           for (const k of flags) {
             const v = patch[k];
             if (v === undefined) continue;
@@ -3323,6 +3333,10 @@ export class PhoneService {
           if (patch.defaultModel !== undefined) {
             update.defaultModel = clearable(patch.defaultModel);
             changed.push("defaultModel");
+          }
+          if (patch.defaultAgent) {
+            update.defaultAgent = patch.defaultAgent;
+            changed.push("defaultAgent");
           }
           if (patch.defaultEffort) {
             update.defaultEffort = patch.defaultEffort === "default" ? null : patch.defaultEffort;
@@ -3379,7 +3393,7 @@ export class PhoneService {
             update.disabledPolicyRules = patch.policyRuleOn ? off : [...off, rule];
             changed.push("policyRule");
           }
-          if (!changed.length) return `${(["defaultModel", "defaultEffort", "defaultProfile", "defaultProjectDir", ...flags, "updateChannel", "subagentEffort", "idleCloseMinutes", "bashBackgroundMinutes", "longSessionTokens", "language", "alwaysOnTop", "colorScheme", "transparency", "policyRule"] as const).map((k) => settingText(cur, k)).join(", ")}.`;
+          if (!changed.length) return `${(["defaultAgent", "defaultModel", "defaultEffort", "defaultProfile", "defaultProjectDir", ...flags, "updateChannel", "subagentEffort", "idleCloseMinutes", "bashBackgroundMinutes", "longSessionTokens", "language", "alwaysOnTop", "colorScheme", "transparency", "policyRule"] as const).map((k) => settingText(cur, k)).join(", ")}.`;
           const next = await call("settings.update", update);
           return tr().phone.settings.saved(changed.map((k) => settingText(next, k)).join(", "));
         }),
@@ -3398,6 +3412,17 @@ export class PhoneService {
               if (!o.provider) return pm.which;
               await call("providers.install", { provider: o.provider });
               return pm.installing(name(o.provider));
+            case "set_model": {
+              if (!o.provider) return pm.which;
+              const clear = (v: string | undefined) => (v === "default" ? null : v);
+              const model = o.model === "default" ? null : await modelNamed(o.provider, o.model);
+              const next = await call("providers.configure", { provider: o.provider, ...(model !== undefined ? { model } : {}), ...(o.effort ? { effort: clear(o.effort) } : {}) });
+              return pm.modelSet(name(o.provider), next.model, next.effort);
+            }
+            case "usage": {
+              const usage = (await call("providers.usage", {})).filter((u) => !o.provider || u.provider === o.provider);
+              return usage.length ? usage.map((u) => pm.usage(name(u.provider), u.plan, u.windows.map((w) => ({ label: w.label, percent: Math.round(w.utilization) })), u.error)).join(" ") : pm.noUsage;
+            }
             case "jobs": {
               const jobs = await call("providers.runs", { limit: 5 });
               return jobs.length ? jobs.map((r) => pm.job(name(r.provider), r.status, r.kind, short(r.prompt))).join(". ") : pm.noJobs;
@@ -3422,12 +3447,6 @@ export class PhoneService {
               const newest = (await call("images.list", { limit: 1 }))[0];
               if (!newest) return pm.noImages;
               return pm.saved(asData((await call("images.save", { imageId: newest.id, projectId: findProject(o.project).id, path: o.path })).path));
-            }
-            case "image_settings": {
-              const cur = await call("settings.get", {});
-              const patch: Partial<Settings> = { ...(o.provider ? { imageProvider: o.provider } : {}), ...(o.imagesPerDay !== undefined ? { imagesPerDay: Math.round(o.imagesPerDay) } : {}) };
-              const next = Object.keys(patch).length ? await call("settings.update", patch) : cur;
-              return pm.imageSettings(next.imageProvider ? name(next.imageProvider) : null, next.imagesPerDay);
             }
             default:
               return `${(await call("providers.list", { refresh: true })).map((s) => pm.state(name(s.id), !!s.path, s.loggedIn, s.enabled)).join(". ")}.`;

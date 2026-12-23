@@ -1,8 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowUp, ImagePlus, ListTodo, Paperclip, Square } from "lucide-react";
-import { findProjectMentions, findTemplates, matchMentionTargets, mentionQueryAt, mentionText, suggestTemplates, templatePlaceholders, type Project, type ProjectWithStatus, type PromptTemplate, type Session } from "@forge/protocol";
-import { useRuntimeInfo, useSettings, useTemplates } from "@/lib/queries";
-import { EFFORT_LEVELS, findModel, modelChoices, modelLabel, type ModelOption } from "@/lib/models";
+import { findProjectMentions, findTemplates, matchMentionTargets, matchModels, modelQueryAt, PROVIDER_NAMES, mentionQueryAt, mentionText, suggestTemplates, templatePlaceholders, type Project, type ProjectWithStatus, type PromptTemplate, type ProviderId, type Session } from "@forge/protocol";
+import { useSettings, useTemplates } from "@/lib/queries";
 import { isWorking } from "@/lib/working";
 import { cn } from "@/lib/utils";
 import { COMPOSER_HISTORY_EVENT, composerHistory, rememberSent, searchComposerHistory, showKeyHints } from "@/stores/composer-history";
@@ -27,10 +26,13 @@ import { useDictation } from "./useDictation";
 import { compactSession, stopSession, useComposerOptions, useSendMessage } from "./useSendMessage";
 import { takesFocus, composerInputId, useChatSlot } from "./chat-slot";
 import { hasUltrathink } from "./ultrathink";
-import { composerMention, ProjectMentionMenu, useMentionTargets, withMentions } from "./project-mentions";
+import { ModelSuggestions, ProviderChoiceBar, providerMark, useNameableProviders, useNamedProviders, withModel, type ProviderModel } from "./provider-mentions";
+import { composerMention, mergeMentions, ProjectMentionMenu, useMentionTargets, withMentions } from "./project-mentions";
 import { insertMention, MENTION_INSERT_EVENT } from "@/lib/project-mention";
 import { ArchivedBar } from "./SessionArchive";
 import { ModelMenu } from "./ModelMenu";
+import { useModelChoice } from "./useModelChoice";
+import { agentText } from "@/lib/agents";
 import { SideAnswerCard, sideQuestionText, useSideQuestion } from "./SideQuestion";
 import { TemplateSuggestions } from "@/components/templates/TemplateSuggestions";
 import { TemplateFillDialog } from "@/components/templates/TemplateFillDialog";
@@ -39,6 +41,8 @@ import { t } from "@/i18n";
 /** Words of the trade the speech service should expect; the project adds its name and stack. */
 const DICTATION_TERMS = ["FORGE", "Claude", "Claude Code", "Commit", "Branch", "Pull Request", "Merge", "Deploy", "Worktree", "TypeScript", "JavaScript", "React", "Next.js", "Node", "pnpm", "API", "Endpoint", ...t.chat.composer.dictationTerms, "Refactoring", "Bug", "Diff", "Session"];
 const NO_TEMPLATES: PromptTemplate[] = [];
+const NO_PROVIDERS: ProviderId[] = [];
+const NO_MODELS: ProviderModel[] = [];
 /** "#" and a word: the user asks for templates directly. */
 const TEMPLATE_PREFIX = /^#[^\s#]*$/;
 
@@ -106,7 +110,10 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   const frame = useRef<HTMLDivElement>(null);
   const attachments = useAttachments(key, { within: frame });
   const { files } = attachments;
-  const options = useComposerOptions(project, session, key);
+  const options = useComposerOptions(project, session, key, !!resumeClaudeSessionId);
+  /** slash commands, /btw and handing work on to another provider are Claude Code's */
+  const claude = options.agent === "claude";
+  const say = (text: string) => agentText(text, options.agent);
   const { send, sending: onItsWay } = useSendMessage({ project, session, draftKey: key, resumeClaudeSessionId, options, slot });
   /** a message waits for its pasted files; a second Enter must not send it twice */
   const [uploading, setUploading] = useState(false);
@@ -128,13 +135,12 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   const [cmdIndex, setCmdIndex] = useState(0);
   const ref = useRef<HTMLTextAreaElement>(null);
   const settings = useSettings();
-  const runtime = useRuntimeInfo();
   const enterToSend = settings.data?.enterToSend ?? true;
 
   const working = isWorking(session?.status);
   const waiting = session?.status === "waiting_approval";
 
-  const matches = useSlashCommands(project.id, text);
+  const matches = useSlashCommands(project.id, claude ? text : "");
   useEffect(() => setCmdIndex(0), [text]);
   /** a user or project command picked from the menu that is named like an info dialog; it goes to Claude */
   const [custom, setCustom] = useState<string | null>(null);
@@ -181,7 +187,15 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   const mentionLoading = !!mentionAt && targets.loading;
   const [mentionIndex, setMentionIndex] = useState(0);
   useEffect(() => setMentionIndex(0), [text]);
-  const mentions = useMemo(() => findProjectMentions(text, targets.list), [text, targets.list]);
+  /** Other AI providers: named in plain words or with "@", colored like a project, their models offered right behind the name. */
+  const named = useNamedProviders(claude ? text : "");
+  const nameable = useNameableProviders();
+  const providerMatches = useMemo(() => (mentionAt && claude ? nameable.filter((id) => PROVIDER_NAMES[id].toLowerCase().startsWith(mentionAt.query.toLowerCase()) && PROVIDER_NAMES[id].toLowerCase() !== mentionAt.query.toLowerCase()) : NO_PROVIDERS), [mentionAt, claude, nameable]);
+  const mentions = useMemo(() => mergeMentions(findProjectMentions(text, targets.list), named.mentions), [text, targets.list, named.mentions]);
+  const modelAt = useMemo(() => (cursor && cursor.text === text && !matches.length && dismissedFor !== text ? modelQueryAt(text, cursor.at, named.mentions) : null), [cursor, text, matches.length, dismissedFor, named.mentions]);
+  const modelMatches = modelAt ? matchModels(modelAt.query, named.models(modelAt.provider)) : NO_MODELS;
+  const [modelIndex, setModelIndex] = useState(-1);
+  useEffect(() => setModelIndex(-1), [text]);
   const placeCaret = (caret: number, next: string) =>
     requestAnimationFrame(() => {
       ref.current?.focus();
@@ -195,6 +209,23 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
     const tidy = next.slice(0, caret) + next.slice(caret).replace(/^ /, "");
     setText(tidy);
     placeCaret(caret, tidy);
+  };
+  const pickProvider = (id: ProviderId) => {
+    if (!mentionAt || !cursor) return;
+    const { text: next, caret } = insertMention(text, mentionAt.start, cursor.at, `@${PROVIDER_NAMES[id]}`);
+    setText(next);
+    placeCaret(caret, next);
+  };
+  const pickModel = (m: ProviderModel) => {
+    if (!modelAt || !cursor) return;
+    const next = `${text.slice(0, modelAt.start)} ${m.label} ${text.slice(cursor.at).replace(/^ /, "")}`;
+    setText(next);
+    placeCaret(modelAt.start + m.label.length + 2, next);
+  };
+  const setModel = (provider: ProviderId, label: string | null) => {
+    const next = withModel(text, named.mentions, provider, label);
+    setText(next.text);
+    placeCaret(next.caret, next.text);
   };
   const pickTemplate = (t: PromptTemplate) => {
     setApplied(true);
@@ -420,15 +451,16 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   };
 
   const clearTyped = isClearCommand(text);
-  const typedInfo = infoCommand(text, customTyped ? custom : null);
+  const typedInfo = claude ? infoCommand(text, customTyped ? custom : null) : null;
   // "/btw <question>": answered beside the conversation, also while Claude works or waits for an answer.
-  const sideTyped = sideQuestionText(text);
+  const sideTyped = claude ? sideQuestionText(text) : null;
   const side = useSideQuestion(session?.id ?? null);
   const localTyped = clearTyped || !!typedInfo || sideTyped !== null;
   // The field still holds live words or waits for the finished text; sent now, the rest would land in an empty draft.
   const dictating = dictation.state !== "idle";
-  const mentionOpen = !dictating && (mentionMatches.length > 0 || mentionLoading);
-  const shownTemplates = dictating || filling || mentionOpen ? NO_TEMPLATES : templateMatches;
+  const mentionOpen = !dictating && (mentionMatches.length > 0 || providerMatches.length > 0 || mentionLoading);
+  const modelOpen = !dictating && !mentionOpen && modelMatches.length > 0;
+  const shownTemplates = dictating || filling || mentionOpen || modelOpen ? NO_TEMPLATES : templateMatches;
   /** counts sends; the arrow animation restarts with each */
   const [sentTick, setSentTick] = useState(0);
   /** Ctrl+R: earlier messages of this project containing what is typed, like the search in the terminal */
@@ -503,20 +535,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
     return () => el.removeEventListener(MENTION_INSERT_EVENT, onInsert);
   });
 
-  const modelOptions: ModelOption[] = [
-    ...(session && options.model ? [] : [{ value: "__default", label: t.chat.composer.defaultModel }]),
-    ...modelChoices(runtime.data?.models ?? []),
-  ];
-  const modelInfo = findModel(options.model, runtime.data?.models ?? []);
-  // A running session reports the resolved ID ("claude-opus-5-5"); select the listed entry ("Opus 5.5") instead.
-  const modelValue = options.model ? (modelInfo && modelInfo.value !== "default" ? modelInfo.value : options.model) : "__default";
-  if (options.model && !modelOptions.some((o) => o.value === modelValue)) modelOptions.unshift({ value: modelValue, label: modelLabel(modelValue, runtime.data?.models), description: "" });
-  // Without a choice of its own the session runs on what Claude Code takes: its name says more than "default".
-  const behindDefault = !options.model && modelInfo?.resolvedModel ? findModel(modelInfo.resolvedModel, runtime.data?.models ?? []) : undefined;
-  const modelName = options.model ? modelLabel(options.model, runtime.data?.models) : (behindDefault?.displayName ?? t.chat.composer.defaultModel);
-  const effortLevels = modelInfo?.supportedEffortLevels?.length ? modelInfo.supportedEffortLevels : EFFORT_LEVELS;
-  // Unknown models keep the picker; listed ones only when Claude Code reports effort support.
-  const showEffort = !modelInfo || modelInfo.supportsEffort === true;
+  const choice = useModelChoice(session, options, !!resumeClaudeSessionId);
 
   // Claude Code's guess at the next message: shown in place of the placeholder while the field is empty.
   const suggestion = !text && !dictating && session?.status === "idle" ? (session.suggestion ?? null) : null;
@@ -537,17 +556,18 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
       : waiting
     ? t.chat.composer.placeholder.answerFirst
     : working
-      ? t.chat.composer.placeholder.working
+      ? say(options.agent === "antigravity" ? t.chat.composer.placeholder.workingQueue : t.chat.composer.placeholder.working)
       : session && !session.live
         ? t.chat.composer.placeholder.resume
-        : t.chat.composer.placeholder.idle;
+        : say(t.chat.composer.placeholder.idle);
 
   return (
     // A container of its own: the bottom row drops what is not needed by the composer's width (split view, side panel), not the window's.
     <div ref={frame} className="@container/composer relative w-full shrink-0 px-6 pb-5 pt-2">
       {historyOpen && <ComposerHistoryMenu matches={historyMatches} index={historyIndex} onPick={pickHistory} />}
       <SlashCommandMenu matches={matches} index={cmdIndex} onPick={pickCommand} />
-      {mentionOpen && <ProjectMentionMenu matches={mentionMatches} loading={mentionLoading} index={mentionIndex} onPick={pickMention} />}
+      {mentionOpen && <ProjectMentionMenu providers={providerMatches} matches={mentionMatches} loading={mentionLoading} index={mentionIndex} onProvider={pickProvider} onPick={pickMention} />}
+      {modelOpen && modelAt && <ModelSuggestions provider={modelAt.provider} models={modelMatches} index={modelIndex} onPick={pickModel} />}
       <TemplateSuggestions templates={shownTemplates} index={templateIndex} explicit={explicitTemplates} onPick={pickTemplate} />
       {filling && (
         <TemplateFillDialog
@@ -564,7 +584,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
         />
       )}
       <InfoCommandDialog command={info} project={project} session={session} onClose={() => setInfo(null)} />
-      {session && <LongSessionHint session={session} draftKey={key} disabled={waiting || sending} />}
+      {session && claude && <LongSessionHint session={session} draftKey={key} disabled={waiting || sending} />}
       {side.side && (
         <SideAnswerCard
           side={side.side}
@@ -602,7 +622,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
         <div className="relative">
         {decorated && (
           <div ref={mirror} aria-hidden className="pointer-events-none absolute inset-0 overflow-y-auto whitespace-pre-wrap break-words px-5 pt-4 text-ui text-fg">
-            {withMentions(text, mentions, composerMention)}
+            {withMentions(text, mentions, (label, m) => ("provider" in m ? providerMark(label, m) : composerMention(label)))}
             {"​"}
           </div>
         )}
@@ -627,7 +647,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
             }
           }}
           placeholder={placeholder}
-          aria-label={t.chat.composer.messageLabel}
+          aria-label={say(t.chat.composer.messageLabel)}
           rows={2}
           className={cn("peer relative block max-h-65 w-full resize-none bg-transparent px-5 pt-4 text-ui placeholder:text-subtle focus:outline-none focus-visible:outline-none", decorated ? "text-transparent caret-fg" : "text-fg")}
           onKeyUp={(e) => {
@@ -687,7 +707,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
               }
             }
             if (mentionOpen) {
-              const n = mentionMatches.length;
+              const n = providerMatches.length + mentionMatches.length;
               if (n && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
                 e.preventDefault();
                 setMentionIndex((i) => (e.key === "ArrowDown" ? (i + 1) % n : (i + n - 1) % n));
@@ -695,7 +715,29 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
               }
               if (n && ((e.key === "Tab" && !e.shiftKey) || (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing))) {
                 e.preventDefault();
-                pickMention(mentionMatches[Math.min(mentionIndex, n - 1)]!);
+                const at = Math.min(mentionIndex, n - 1);
+                const provider = providerMatches[at];
+                if (provider) pickProvider(provider);
+                else pickMention(mentionMatches[at - providerMatches.length]!);
+                return;
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setDismissedFor(text);
+                return;
+              }
+            }
+            // Models of the provider just named, with the same keys as the suggested templates below.
+            if (modelOpen) {
+              const n = modelMatches.length;
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setModelIndex((i) => (e.key === "ArrowDown" ? (i + 1) % n : i <= 0 ? n - 1 : i - 1));
+                return;
+              }
+              if ((e.key === "Tab" && !e.shiftKey) || (e.key === "Enter" && !e.shiftKey && modelIndex >= 0 && !e.nativeEvent.isComposing)) {
+                e.preventDefault();
+                pickModel(modelMatches[Math.max(0, modelIndex)]!);
                 return;
               }
               if (e.key === "Escape") {
@@ -786,11 +828,13 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
           }}
         />
         {/* The shortcuts in the empty second line while the field has focus; absolute, so nothing moves. */}
-        {!text && placeholder === t.chat.composer.placeholder.idle && (
+        {!text && placeholder === say(t.chat.composer.placeholder.idle) && (
           <div aria-hidden className="pointer-events-none absolute left-5 right-5 top-[39px] flex items-center gap-3 overflow-hidden whitespace-nowrap text-caption text-subtle opacity-0 transition-opacity duration-150 peer-focus:opacity-100">
-            <span>
-              <Kbd>/</Kbd> {t.chat.composer.hints.commands}
-            </span>
+            {claude && (
+              <span>
+                <Kbd>/</Kbd> {t.chat.composer.hints.commands}
+              </span>
+            )}
             <span>
               <Kbd>#</Kbd> {t.chat.composer.hints.templates}
             </span>
@@ -814,6 +858,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
           </Tooltip>
         )}
         </div>
+        <ProviderChoiceBar named={named} onModel={setModel} />
         <div className="flex items-center gap-2 px-4 pb-3.5 pt-2">
           <Tooltip content={t.chat.composer.attachTooltip}>
             <Button size="icon-sm" variant="ghost" onClick={() => void attachments.pick()} aria-label={t.chat.composer.attach} disabled={attachments.full}>
@@ -828,7 +873,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
             </Tooltip>
           )}
           <DictationButton state={dictation.state} seconds={dictation.seconds} onToggle={toggleDictation} onPrepare={dictation.prewarm} />
-          <Tooltip content={options.isPlan ? t.chat.composer.planOn : t.chat.composer.planOff}>
+          <Tooltip content={options.isPlan ? say(t.chat.composer.planOn) : t.chat.composer.planOff}>
             <Button
               size="sm"
               variant={options.isPlan ? "secondary" : "outline"}
@@ -850,7 +895,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
                 <SessionUsageMeter sessionId={session.id} title={session.title} />
               </div>
             )}
-            {session?.context && session.context.percentage >= CONTEXT_SHOWN_FROM && <ContextMeter usage={session.context} onCompact={() => void compactSession(session.id)} disabled={working || waiting || sending} />}
+            {session?.context && session.context.percentage >= CONTEXT_SHOWN_FROM && <ContextMeter usage={session.context} onCompact={claude ? () => void compactSession(session.id) : null} disabled={working || waiting || sending} />}
           </div>
           {showKeyHints() && (
             <span className="hidden shrink-0 whitespace-nowrap text-caption text-subtle @5xl/composer:inline">
@@ -866,15 +911,19 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
             </span>
           )}
           <ModelMenu
-            label={modelName}
-            models={modelOptions}
-            model={modelValue}
+            agent={choice.agent}
+            others={choice.others}
+            onAgent={options.changeAgent}
+            onOpen={choice.onOpen}
+            label={choice.label}
+            models={choice.models}
+            model={choice.model}
             onModel={(v) => void options.changeModel(v)}
-            effortLevels={showEffort ? effortLevels : null}
+            effortLevels={choice.efforts}
             effort={options.effort}
             onEffort={(v) => void options.changeEffort(v)}
             disabled={working}
-            fastSession={session && (modelInfo?.supportsFastMode === true || session.fastMode) ? session : null}
+            fastSession={session && (choice.supportsFast || session.fastMode) ? session : null}
             onFast={options.changeFastMode}
           />
           {working && (

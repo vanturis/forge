@@ -60,7 +60,7 @@ describe("sync cloud in the header", () => {
     expect(screen.getAllByText(/PC-A, vor 2 Min/).length).toBeGreaterThan(0);
     expect(screen.getAllByText("1 Projekt zum Holen").length).toBeGreaterThan(0);
     fireEvent.click(button);
-    expect(useUi.getState()).toMatchObject({ view: "settings", settingsSection: "github" });
+    expect(useUi.getState()).toMatchObject({ settingsOpen: true, settingsSection: "github" });
   });
 
   it("shows what needs attention", () => {
