@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Copy, MonitorSmartphone, PhoneIncoming, PhoneOutgoing, Power } from "lucide-react";
+import { ChevronRight, Copy, MonitorSmartphone, PhoneIncoming, PhoneOutgoing, Power, RotateCw } from "lucide-react";
 import { PHONE_GEMINI_VOICES, PHONE_VOICES, type ParamsOf, type PhoneConfig, type PhoneEngine, type PhoneState } from "@forge/protocol";
 import { call, keys, usePhoneConfig, usePhoneState } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
@@ -11,7 +11,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Badge, ErrorBanner, LabelWithInfo, ToggleRow } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Select } from "@/components/ui/select";
-import { PhoneStatusBadge } from "@/components/layout/PhoneButton";
+import { phonePausedText, PhoneStatusBadge } from "@/components/layout/PhoneButton";
 import { PhoneNumberList } from "./PhoneNumberList";
 import { Group } from "./layout";
 import { t } from "@/i18n";
@@ -285,7 +285,9 @@ export function PhoneSettings() {
         <div className="flex flex-wrap items-center gap-3 px-4 py-3">
           {state && <PhoneStatusBadge state={state} />}
           <span className="min-w-0 flex-1 text-body text-muted">
-            {state?.registration === "failed" && state.message
+            {state?.registration === "paused"
+              ? phonePausedText(state)
+              : state?.registration === "failed" && state.message
               ? state.message
               : state?.registration === "registered"
                 ? tp.registeredAs(c.username, c.server)
@@ -296,6 +298,11 @@ export function PhoneSettings() {
           {state?.registration === "registered" && c.notifyNumbers.some((n) => n.enabled) && (
             <Button size="sm" onClick={() => void call("phone.testCall", {}).then((s) => qc.setQueryData(keys.phoneState, s)).catch((e: unknown) => toast.error(tp.testCallFailed, errorMessage(e)))}>
               <PhoneOutgoing className="h-3.5 w-3.5" /> {tp.testCall}
+            </Button>
+          )}
+          {(state?.registration === "paused" || state?.registration === "failed") && (
+            <Button size="sm" onClick={() => void toggle(true)}>
+              <RotateCw className="h-3.5 w-3.5" /> {t.layout.phone.connectNow}
             </Button>
           )}
           <Button size="sm" variant={enabled ? "outline" : "primary"} onClick={() => void toggle(!enabled)}>

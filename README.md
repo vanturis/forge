@@ -9,6 +9,13 @@
   <a href="https://github.com/vanturis/forge/releases/latest"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fforge.vanturis.de%2Fapi%2Fv1%2Fdownloads&query=%24.downloads&label=Downloads&style=for-the-badge&color=21262e" alt="Installer downloads"></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/License-AGPL--3.0-21262e?style=for-the-badge" alt="License AGPL-3.0"></a>
   <a href="https://forge.vanturis.de/stats"><img src="https://img.shields.io/badge/FORGE-in%20numbers-21262e?style=for-the-badge&logo=googleanalytics&logoColor=white" alt="FORGE in numbers"></a>
+  <a href="#built-with-claude-code"><img src="https://img.shields.io/badge/Built%20with-Claude%20Code-d97757?style=for-the-badge&logo=claude&logoColor=white" alt="Built with Claude Code"></a>
+</p>
+
+<p align="center">
+  <b>FORGE</b> runs real Claude Code sessions in your projects, streams the answers, asks for approvals<br>
+  and puts Git, agents, preview and project knowledge into one window.<br>
+  With your own Claude subscription, no API key. Made for Claude Code and <a href="#built-with-claude-code">built with Claude Code</a>.
 </p>
 
 <p align="center">
@@ -18,33 +25,19 @@
 </p>
 
 <p align="center">
-  <b>FORGE</b> runs real Claude Code sessions in your projects, streams the answers, asks for approvals<br>
-  and puts Git, agents, preview and project knowledge into one window. With your own Claude subscription, no API key.
-</p>
-
-<p align="center">
-  <img src=".github/assets/demo.gif" alt="A tour through FORGE: home, projects and sessions; a session in which Claude takes a screenshot of the running web app, fixes a button with invisible text and three parallel agents build new sections that FORGE merges; then the Git view, files, the command palette, extensions and settings" width="100%">
-  <br>
-  <sub>A tour through FORGE: a session with a screenshot of the running app, a fix and three parallel agents, then Git, files, search and settings.</sub>
-</p>
-
-<table>
-  <tr>
-    <td width="50%"><img src=".github/assets/screenshots/en/start.png" alt="Home: what is running and recently edited sessions"></td>
-    <td width="50%"><img src=".github/assets/screenshots/en/projects.png" alt="Projects with Git status, tags and parallel agents"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Home: what is running, recent sessions, subscription usage</sub></td>
-    <td align="center"><sub>Projects with Git status, technologies and running agents</sub></td>
-  </tr>
-</table>
-
-<p align="center">
-  <a href="#installation">Installation</a> ·
   <a href="#what-forge-does">Features</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#built-with-claude-code">Built with Claude Code</a> ·
+  <a href="#installation">Installation</a> ·
   <a href="#privacy">Privacy</a> ·
   <a href="#support-forge">Support</a> ·
   <a href="#development">Development</a>
+</p>
+
+<p align="center">
+  <img src=".github/assets/demo.gif" alt="A tour through FORGE: the home page with a request waiting for approval, projects, a session in which Claude adds a price toggle to a web page and checks it with screenshots, two sessions side by side, the Git view, dev server, project knowledge, search and color schemes" width="100%">
+  <br>
+  <sub>One task from prompt to commit: Claude adds a price toggle and checks it in the running page, FORGE commits the result. Then split view, Git, dev server, project knowledge, search and color schemes.</sub>
 </p>
 
 ---
@@ -54,75 +47,97 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>Claude sessions</h3>
-      Streaming, tool cards, approvals, plan mode and questions from Claude. Several sessions side by side in split view. With <code>@projectname</code> you refer to another project: Claude gets its folder and reads there.
+      <img src=".github/assets/screenshots/en/start.webp" alt="Home: a command waiting for approval, a running dev server and recently edited sessions">
+      <br><b>See what is waiting for you</b><br>
+      Home collects the open requests of all sessions. You allow or deny them there, without opening the chat.
     </td>
     <td width="50%" valign="top">
-      <h3>Parallel agents</h3>
-      Each agent works in its own Git worktree on its own branch. If you want, FORGE merges finished work automatically.
+      <img src=".github/assets/screenshots/en/session.webp" alt="A session: Claude reports its result with a table and links to the changed files, FORGE has committed the change">
+      <br><b>Follow every step</b><br>
+      Tool calls, screenshots, the answer and the commit, in one timeline. Model and effort are one click away.
     </td>
   </tr>
   <tr>
-    <td valign="top">
-      <h3>Git built in</h3>
-      Diffs, commits of only the selected files, branches, push and pull, pull requests. Claude writes the commit messages.
+    <td width="50%" valign="top">
+      <img src=".github/assets/screenshots/en/split.webp" alt="Split view: two sessions from different projects side by side, one is asking for approval">
+      <br><b>Work on several things at once</b><br>
+      Put sessions side by side in split view, also from different projects.
     </td>
-    <td valign="top">
-      <h3>Preview and dev tools</h3>
-      Dev server, local PostgreSQL test database and screenshots of the web app that Claude can look at itself.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <h3>Safe by default</h3>
-      Permission profiles (Safe, Balanced, Auto, Autonomous) and a blocklist that always blocks dangerous commands.
-    </td>
-    <td valign="top">
-      <h3>Project knowledge</h3>
-      Workflows, decisions and pitfalls that every session gets at start. FORGE detects outdated entries on its own.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <h3>Subscription usage</h3>
-      Usage of your plan's limits with a forecast, and a daily report with tokens, commits and agents.
-    </td>
-    <td valign="top">
-      <h3>Phone and sync (optional)</h3>
-      Call FORGE and control it by phone (SIP). Encrypted sync across several PCs through a private GitHub repository.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <h3>Chat windows and temporary chat</h3>
-      Pop a session out into its own window and keep it on top. A temporary chat needs no project and is deleted after 30 days.
-    </td>
-    <td valign="top">
-      <h3>Dictation and images</h3>
-      Dictate into the input field with Claude's own speech input. Paste a screenshot with Ctrl+V and it goes along with the message.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <h3>Prompt templates</h3>
-      Templates for recurring tasks with fields to fill in, suggested while you type <code>#</code>. FORGE can learn templates from messages you repeat.
-    </td>
-    <td valign="top">
-      <h3>Continue in the Claude app</h3>
-      With remote control on, every running FORGE session appears in the Claude app and on claude.ai. FORGE's approvals and blocklist apply there too.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <h3>Design</h3>
-      Color schemes, your own colors and a blurred window background (Windows 11).
-    </td>
-    <td valign="top">
-      <h3>Backup</h3>
-      Backs up settings, project list, phone, Claude Code configuration and templates, and restores them. Chat histories and logins are not part of it.
+    <td width="50%" valign="top">
+      <img src=".github/assets/screenshots/en/git.webp" alt="Git view: history on the left, a commit with its files and diff on the right">
+      <br><b>Check the result</b><br>
+      History, changes, branches and diffs are part of the project. Claude writes the commit messages.
     </td>
   </tr>
 </table>
+
+### Working with Claude
+
+- **Sessions:** streaming, tool cards, approvals, plan mode and questions from Claude. Type `@projectname` to refer to another project: Claude gets its folder and reads there.
+- **Parallel agents:** each agent works in its own Git worktree on its own branch. If you want, FORGE merges finished work automatically.
+- **Prompt templates:** templates for recurring tasks with fields to fill in, suggested while you type `#`. FORGE can learn templates from messages you repeat.
+- **Dictation and images:** dictate into the input field with Claude's own speech input. Paste a screenshot with Ctrl+V and it goes along with the message.
+- **Temporary chat and chat windows:** a temporary chat needs no project and is deleted after 30 days. Any session can move into its own window and stay on top.
+
+### Code and projects
+
+- **Git:** diffs, commits of only the selected files, branches, push and pull, pull requests.
+- **Preview and dev tools:** dev server, local PostgreSQL test database and screenshots of the web app that Claude can look at itself.
+- **Project knowledge:** workflows, decisions and pitfalls that every session gets at start. They are stored as Markdown in the repository. FORGE detects outdated entries on its own.
+- **Extensions:** MCP servers, skills, plugins and hooks in one place.
+
+### Control and overview
+
+- **Permission profiles:** Safe asks about each request, Balanced allows file edits in the project, Auto leaves the decision to Claude Code's classifier, Autonomous does not ask. New projects start in Autonomous; you can change that for each project and as the default.
+- **Blocklist:** blocks dangerous commands such as a force push or a hard reset in every profile, Autonomous included. You configure the rules in the settings.
+- **Subscription usage:** the limits of your plan with a forecast, and a daily report with tokens, commits and agents.
+- **Search:** Ctrl+K finds actions, settings, projects, sessions, files and text from conversations.
+
+### On other devices and in your colors
+
+- **Claude app:** with remote control on, every running FORGE session appears in the Claude app and on claude.ai. FORGE's approvals and blocklist apply there too.
+- **Phone (optional):** call FORGE and control it by voice (SIP).
+- **Sync (optional):** encrypted across several PCs through a private GitHub repository.
+- **Backup:** saves and restores settings, project list, phone, Claude Code configuration and templates. Chat histories and logins are not part of it.
+- **Design:** nine color schemes, your own colors and a blurred window background (Windows 11).
+
+<p align="center">
+  <img src=".github/assets/screenshots/en/design.webp" alt="Settings, Design: the color schemes FORGE, Gruvbox, Vampire, Nord, Tokyo Night, Catppuccin, Solarized, Everforest and Rosé Pine" width="75%">
+</p>
+
+## How it works
+
+FORGE does not replace Claude Code, it runs it. The official Claude Code from Anthropic does the work on your computer,
+with your login. FORGE adds the window, the approvals, the blocklist and the tools around it.
+
+```mermaid
+flowchart LR
+  UI["FORGE window<br>Tauri, React"] <--> SC["Sidecar<br>Node.js"]
+  SC <-->|Claude Agent SDK| CC["Claude Code<br>your subscription"]
+  SC <--> GIT["Git and GitHub CLI<br>worktrees for agents"]
+  SC <--> DB[("SQLite<br>on your computer")]
+```
+
+`CLAUDE.md` and the project settings in `.claude/` apply as usual. More in the [architecture](docs/ARCHITECTURE.md).
+
+## Built with Claude Code
+
+FORGE is not only made for Claude Code, it was also built with it. Claude Code writes code, tests and documentation,
+including this README. Vanturis decides what gets built and is responsible for the result. We say this openly, and you
+can check it in the repository:
+
+- **Commits:** more than 200 [commits](https://github.com/vanturis/forge/commits/main) name Claude as co-author
+  (`Co-Authored-By: Claude`). Commits that FORGE makes itself do not carry this line.
+- **FORGE builds FORGE:** we develop FORGE in FORGE. Branches named `agent/…` in the history come from its parallel
+  agents.
+- **Project knowledge:** [`.forge/knowledge`](.forge/knowledge) holds decisions and pitfalls that Claude recorded while
+  working and reads again in later sessions.
+- **Rules:** [`CLAUDE.md`](CLAUDE.md) contains the rules Claude follows in this project.
+- **Screenshots:** the pictures on this page show real sessions in demo projects. Claude Code took them.
+
+AI-written code needs checks like any other code. Linting and strict type checks run before every release, and the tests
+run on Windows, macOS and Linux for pull requests. The [security concept](docs/SECURITY.md) describes what FORGE may do
+on your computer. If you find a mistake, please [open an issue](https://github.com/vanturis/forge/issues/new/choose).
 
 ## Installation
 
@@ -246,8 +261,7 @@ Projects, chat histories and settings stay on your computer: `%APPDATA%\forge` o
 - **npm registry:** The first time you start a test database in the dev tools, FORGE downloads PostgreSQL once
   as an npm package for your system (for example `@embedded-postgres/windows-x64` or
   `@embedded-postgres/darwin-arm64`) from `registry.npmjs.org`.
-- **Usage statistics (only when turned on):** FORGE asks on first start, without an answer they stay off. To
-  prevent abuse, the service keeps only a salted hash of the IP address in memory, for one day at most. The
+- **Usage statistics (on by default, can be turned off):** To prevent abuse, the service keeps only a salted hash of the IP address in memory, for one day at most. The
   totals of all users are public at [forge.vanturis.de/stats](https://forge.vanturis.de/stats).
 
 More in the [Vanturis privacy policy](https://vanturis.de/datenschutz) (German).
@@ -337,5 +351,5 @@ More documentation: [Architecture](docs/ARCHITECTURE.md) · [Security concept](d
 
 <p align="center">
   <sub>A product of <a href="https://vanturis.de">Vanturis UG (haftungsbeschränkt)</a> · <a href="https://vanturis.de/impressum">Imprint</a> · <a href="https://vanturis.de/datenschutz">Privacy policy</a></sub><br>
-  <sub>FORGE is an independent project and not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic, PBC.</sub>
+  <sub>Built with <a href="https://claude.com/claude-code">Claude Code</a>. FORGE is an independent project and not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic, PBC.</sub>
 </p>

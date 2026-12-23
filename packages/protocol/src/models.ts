@@ -1945,7 +1945,10 @@ export type PhoneCallInfo = z.infer<typeof PhoneCallInfo>;
 
 export const PhoneState = z.object({
   enabled: z.boolean(),
-  registration: z.enum(["off", "registering", "registered", "failed"]),
+  /** paused: switched on, but the PBX was unreachable for a while; nothing runs until the next try (retryAt) */
+  registration: z.enum(["off", "registering", "registered", "failed", "paused"]),
+  /** when a paused line tries again by itself; null when it is not paused */
+  retryAt: z.string().nullable().default(null),
   message: z.string().nullable(),
   call: PhoneCallInfo.nullable(),
   /** desk phone: null when switched off; reachable null until FORGE has tried */

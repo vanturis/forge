@@ -255,11 +255,20 @@ export interface PhoneDeps {
     live?: LiveControllerDeps["timing"];
     callbackTickMs?: number;
     lineRetryMs?: number;
+    pauseAfterMs?: number;
+    pausedRetryMs?: number;
+    pausedReturnMs?: number;
   };
 }
 
 /** A line that could not start (no network yet after a boot, VPN down) is tried again after this. */
 const LINE_RETRY_MS = 60_000;
+/** A line that found no PBX for this long is paused: sockets, keepalive and an unreachable desk phone's server are closed. */
+const PAUSE_AFTER_MS = 5 * 60_000;
+/** A paused line tries once this often, so the phone still comes back by itself. */
+const PAUSED_RETRY_MS = 15 * 60_000;
+/** The user is back at FORGE (often in another network, or after standby): a paused line tries earlier, but not more often than this. */
+const PAUSED_RETURN_MS = 3 * 60_000;
 
 /** Before a call: how it will be talked through. */
 type Speech = { engine: "claude"; voice: VoiceProvider } | { engine: "gemini-live"; apiKey: string };
@@ -559,6 +568,12 @@ export class PhoneService {
   private dialing = false;
   /** connection settings changed during a call; applied when it ends */
   private pendingReconnect = false;
+  /** since when the line fails without a break; null while it works */
+  private failingSince: number | null = null;
+  /** the single try of a paused line runs; it stays "paused" on the outside until it is registered */
+  private probing = false;
+  private lastTryAt = 0;
+  private retryAt: string | null = null;
   private notifyTimers = new Map<string, ReturnType<typeof setTimeout>>();
   /** last successful turn per session: its answer is what the "done" call tells */
   private readonly lastTurn = new Map<string, SessionEventBody>();
@@ -613,8 +628,8 @@ export class PhoneService {
 
   /** Starts the line on app start if it was switched on before. */
   async init() {
-    this.startCallbackTicker();
     if (!this.cfg.enabled) return;
+    this.startCallbackTicker();
     await this.startDesk();
     await this.connect().catch((e: unknown) => this.fail(e));
   }
@@ -737,8 +752,9 @@ export class PhoneService {
   }
 
   state(): PhoneState {
-    const desk = this.cfg.enabled && this.cfg.desk.enabled ? { reachable: this.desk.reachable, message: this.desk.message } : null;
-    return { enabled: this.cfg.enabled, registration: this.registration, message: this.message, call: this.active?.info ?? null, desk };
+    const deskOn = this.cfg.enabled && this.cfg.desk.enabled && (this.registration !== "paused" || this.desk.running);
+    const desk = deskOn ? { reachable: this.desk.reachable, message: this.desk.message } : null;
+    return { enabled: this.cfg.enabled, registration: this.registration, retryAt: this.retryAt, message: this.message, call: this.active?.info ?? null, desk };
   }
 
   private emitState() {
@@ -754,6 +770,7 @@ export class PhoneService {
   async setEnabled(enabled: boolean): Promise<PhoneState> {
     if (!enabled) {
       this.persistEnabled(false);
+      this.stopCallbackTicker();
       await this.disconnect();
       await this.desk.stop();
       return this.state();
@@ -764,6 +781,7 @@ export class PhoneService {
       throw new ForgeError("VALIDATION", tr().phone.line.notSetUp(missing), details);
     }
     this.persistEnabled(true);
+    this.startCallbackTicker();
     await this.startDesk();
     await this.connect().catch((e: unknown) => this.fail(e));
     return this.state();
@@ -784,10 +802,50 @@ export class PhoneService {
   }
 
   private fail(e: unknown) {
-    this.registration = "failed";
     const msg = errorText(e);
-    this.message = /ENOTFOUND|EAI_AGAIN/.test(msg) ? tr().phone.line.serverNotFound(this.cfg.server) : msg.slice(0, 300);
+    this.lineFailed(/ENOTFOUND|EAI_AGAIN/.test(msg) ? tr().phone.line.serverNotFound(this.cfg.server) : msg.slice(0, 300));
+  }
+
+  private lineFailed(message: string | null) {
+    this.failingSince ??= Date.now();
+    const pauseAfter = this.d.timing?.pauseAfterMs ?? PAUSE_AFTER_MS;
+    if (!this.busy && (this.probing || Date.now() - this.failingSince >= pauseAfter)) return void this.pause(message);
+    this.registration = "failed";
+    this.message = message;
     this.emitState();
+  }
+
+  /**
+   * Gives up for now: closes the line, and the desk phone's server unless that phone answers. Only one
+   * timer is left, for the next single try. `message` keeps saying why.
+   */
+  private async pause(message: string | null) {
+    const first = this.registration !== "paused";
+    const wait = this.d.timing?.pausedRetryMs ?? PAUSED_RETRY_MS;
+    const epoch = ++this.lineEpoch;
+    this.probing = false;
+    this.registration = "paused";
+    this.message = message;
+    this.retryAt = new Date(Date.now() + wait).toISOString();
+    await this.closeLine();
+    if (this.desk.reachable !== true) await this.desk.stop();
+    // Switched off or connected by hand meanwhile.
+    if (epoch !== this.lineEpoch) return;
+    if (first) this.d.log(`Telefon: pausiert, die Anlage ist nicht erreichbar (${message ?? "ohne Grund"})`);
+    this.lineRetry = setTimeout(() => void this.wake(), wait);
+    this.lineRetry.unref?.();
+    this.emitState();
+  }
+
+  /** One try of a paused line. */
+  private async wake() {
+    if (this.registration !== "paused" || this.probing || !this.cfg.enabled || this.busy) return;
+    await this.reconnect("probe");
+  }
+
+  /** The user works in FORGE again: a paused line does not wait for its timer. */
+  userReturned() {
+    if (this.registration === "paused" && Date.now() - this.lastTryAt >= (this.d.timing?.pausedReturnMs ?? PAUSED_RETURN_MS)) void this.wake();
   }
 
   /** Starts (or restarts) the desk phone with the current settings; stops it when it is switched off. */
@@ -884,9 +942,18 @@ export class PhoneService {
   private lineEpoch = 0;
   private lineRetry: ReturnType<typeof setTimeout> | null = null;
 
-  private async connect() {
+  /** `retry`: a line that keeps failing goes on failing; `probe`: the try of a paused line, which shows nothing until it is registered. */
+  private async connect(mode: "fresh" | "retry" | "probe" = "fresh") {
     const epoch = ++this.lineEpoch;
-    await this.stopLine();
+    this.lastTryAt = Date.now();
+    const probing = (this.probing = mode === "probe");
+    if (probing) await this.closeLine();
+    else {
+      const since = mode === "retry" ? this.failingSince : null;
+      await this.stopLine();
+      if (epoch !== this.lineEpoch) return;
+      this.failingSince = since;
+    }
     const password = await this.d.secrets.get(SECRET_PASSWORD);
     // Switched off, or connected with newer settings, while the password was read.
     if (epoch !== this.lineEpoch) return;
@@ -903,20 +970,33 @@ export class PhoneService {
     this.ua = ua;
     ua.on("registration", (state, message) => {
       if (this.ua !== ua) return;
+      if (state === "failed") return this.lineFailed(message);
+      if (this.probing && state !== "registered") return;
+      const resumed = this.probing;
+      if (state === "registered") {
+        this.failingSince = null;
+        this.probing = false;
+        this.retryAt = null;
+      }
       this.registration = state;
       this.message = message;
       this.emitState();
+      if (resumed && !this.desk.running) void this.startDesk();
     });
     ua.on("incoming", (call) => void this.onIncoming(ua, call));
     ua.on("log", (m) => this.d.log(`Telefon: ${m}`));
-    this.registration = "registering";
-    this.message = null;
-    this.emitState();
+    if (!probing) {
+      this.registration = "registering";
+      this.message = null;
+      this.emitState();
+    }
     try {
       await ua.start();
     } catch (e) {
       if (epoch !== this.lineEpoch) return;
       // The user agent repeats a refused registration itself, but it never got that far here.
+      // A line that gets paused now replaces this timer with its own.
+      if (this.lineRetry) clearTimeout(this.lineRetry);
       this.lineRetry = setTimeout(() => void this.retryLine(epoch), this.d.timing?.lineRetryMs ?? LINE_RETRY_MS);
       this.lineRetry.unref?.();
       throw e;
@@ -926,7 +1006,7 @@ export class PhoneService {
   private async retryLine(epoch: number) {
     if (epoch !== this.lineEpoch || !this.cfg.enabled) return;
     await this.startDesk().catch(() => {});
-    if (epoch === this.lineEpoch) await this.reconnect();
+    if (epoch === this.lineEpoch) await this.reconnect("retry");
   }
 
   private async disconnect() {
@@ -934,7 +1014,8 @@ export class PhoneService {
     await this.stopLine();
   }
 
-  private async stopLine() {
+  /** Closes the sockets and timers of the line; what the state shows is up to the caller. */
+  private async closeLine() {
     this.pendingReconnect = false;
     if (this.lineRetry) clearTimeout(this.lineRetry);
     this.lineRetry = null;
@@ -943,15 +1024,23 @@ export class PhoneService {
     const ua = this.ua;
     this.ua = null;
     if (ua) await ua.stop().catch(() => {});
+  }
+
+  private async stopLine() {
+    const epoch = this.lineEpoch;
+    this.failingSince = null;
+    this.probing = false;
+    this.retryAt = null;
+    await this.closeLine();
     // A newer connect set up its own line while this one signed off.
-    if (this.ua) return;
+    if (this.ua || epoch !== this.lineEpoch) return;
     this.registration = "off";
     this.message = null;
     this.emitState();
   }
 
-  private async reconnect() {
-    await this.connect().catch((e: unknown) => this.fail(e));
+  private async reconnect(mode: "fresh" | "retry" | "probe" = "fresh") {
+    await this.connect(mode).catch((e: unknown) => this.fail(e));
   }
 
   /**
@@ -964,24 +1053,30 @@ export class PhoneService {
       timer = setTimeout(resolve, timeoutMs);
       timer.unref?.();
     });
-    if (this.callbackTicker) clearInterval(this.callbackTicker);
-    this.callbackTicker = null;
+    this.stopCallbackTicker();
     await Promise.race([Promise.allSettled([this.disconnect(), this.desk.stop()]), limit]);
     clearTimeout(timer);
   }
 
   // ---------- callbacks agreed on the phone
 
-  /** Checks due callbacks every few seconds; a long timer would stand still in standby. */
+  /** Checks due callbacks every few seconds, while there are any; a long timer would stand still in standby. */
   private startCallbackTicker() {
-    if (this.callbackTicker) return;
+    if (this.callbackTicker || !this.cfg.callbacks?.length) return;
     this.callbackTicker = setInterval(() => void this.runDueCallbacks(), this.d.timing?.callbackTickMs ?? CALLBACK_TICK_MS);
     this.callbackTicker.unref?.();
+  }
+
+  private stopCallbackTicker() {
+    if (this.callbackTicker) clearInterval(this.callbackTicker);
+    this.callbackTicker = null;
   }
 
   private saveCallbacks(list: ScheduledCallback[]) {
     this.cfg = { ...this.cfg, callbacks: list };
     this.persist();
+    if (list.length) this.startCallbackTicker();
+    else this.stopCallbackTicker();
   }
 
   /** Agrees a callback; returns the time it rings. */
@@ -989,7 +1084,6 @@ export class PhoneService {
     const due = new Date(Date.now() + minutes * 60_000);
     const list = [...(this.cfg.callbacks ?? []), { id: randomUUID(), number, about: about.trim(), dueAt: due.toISOString(), createdAt: new Date().toISOString() }];
     this.saveCallbacks(list);
-    this.startCallbackTicker();
     return due;
   }
 
@@ -1300,7 +1394,7 @@ export class PhoneService {
 
   /** Watches session events: for the desk phone, and for the moments the user wants a call for. */
   onServerEvent(e: ServerEvent) {
-    if (!this.cfg.enabled) return;
+    if (!this.cfg.enabled || (this.registration === "paused" && !this.desk.running)) return;
     if (e.event === "session.updated") this.desk.refresh();
     if (e.event === "ratelimit.updated" && e.payload.status !== "reached") this.limitOver();
     // "Fertig" only for the whole job: a turn that leaves background tasks or agents running is a step.
@@ -1940,6 +2034,7 @@ export class PhoneService {
           } catch (e) {
             // Nothing was done in it yet: an empty worktree and branch would only be left to clean up by hand.
             await removeWorktree(wt.id, true, removal, { deleteBranch: true }).catch((err: unknown) => this.d.log(`Telefon: Worktree ${wt.name} nicht entfernt: ${errorText(err)}`));
+            projectChanged(wt.id);
             projectChanged(root.id);
             throw e;
           }
@@ -2618,6 +2713,8 @@ export class PhoneService {
           const parentId = p.parentId;
           const removeIt = async () => {
             const r = await removeWorktree(p.id, o?.force === true, removal, { deleteBranch: o?.deleteBranch === true });
+            // The removed one too: windows only reload the project an event names.
+            projectChanged(p.id);
             projectChanged(parentId);
             const branch = r.deletedBranch ? ag.branchDeleted(r.deletedBranch) : r.branchError ? ag.branchError(r.branchError) : ag.branchKept;
             return ag.removed(p.name, branch);

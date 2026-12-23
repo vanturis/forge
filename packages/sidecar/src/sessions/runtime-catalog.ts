@@ -10,6 +10,8 @@ import { tr } from "../i18n/index.js";
 
 /** Claude Code updates itself in the background; its model list is read again after this long. */
 const MODELS_MAX_AGE_MS = 60 * 60_000;
+/** Reading the commands starts a CLI process. Changes FORGE notices (ExtensionWatch) clear the list at once. */
+const COMMANDS_MAX_AGE_MS = 30 * 60_000;
 
 /**
  * What the installed Claude Code offers: capabilities, models, slash commands, MCP servers and plan
@@ -207,7 +209,7 @@ export class RuntimeCatalog {
       }
     }
     const cached = this.commandCache.get(dir);
-    if (cached && Date.now() - cached.at < 5 * 60_000) return cached.value;
+    if (cached && Date.now() - cached.at < COMMANDS_MAX_AGE_MS) return cached.value;
     const settings = this.core.db.getSettings();
     const claudePath = locateClaude(settings.claudePath);
     if (!claudePath) return [];

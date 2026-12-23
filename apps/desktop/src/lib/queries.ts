@@ -331,6 +331,7 @@ export function useSessionHistory(sessionId: string | null) {
   useEffect(() => {
     if (!sessionId || loaded) return;
     let cancelled = false;
+    useSessionEvents.getState().open(sessionId);
     call("sessions.events", { sessionId })
       .then((events) => {
         if (!cancelled) useSessionEvents.getState().setHistory(sessionId, events);

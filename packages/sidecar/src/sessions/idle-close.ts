@@ -1,12 +1,27 @@
+import os from "node:os";
+
 /**
  * The idle time is compared with the wall clock on every check instead of one timer per session:
  * a timer does not count while Windows sleeps.
  */
 export const IDLE_CHECK_MS = 60_000;
 
+/** While the computer runs out of memory, idle processes (some 200 MB each, plus their MCP servers) go after this long. */
+export const LOW_MEMORY_IDLE_MINUTES = 10;
+
+/**
+ * Whether little memory is left. Not on macOS: it fills free memory with caches on purpose, and what
+ * it reports as free is always little.
+ */
+export function memoryIsLow(free = os.freemem(), total = os.totalmem(), platform: NodeJS.Platform = process.platform): boolean {
+  return platform !== "darwin" && free < Math.max(total * 0.1, 1024 ** 3);
+}
+
 export interface IdleCloseHost {
   /** minutes without activity until the process ends; 0 never */
   minutes(): number;
+  /** the computer is short of memory: idle processes end earlier */
+  lowMemory?(): boolean;
   /** sessions with a running CLI process */
   liveIds(): string[];
   /** something still needs the process (a turn, an approval, background work, a planned continuation, a call) */
@@ -48,8 +63,9 @@ export class IdleClose {
   check(): string[] {
     const live = new Set(this.host.liveIds());
     for (const id of this.last.keys()) if (!live.has(id)) this.last.delete(id);
-    const minutes = this.host.minutes();
-    if (!(minutes > 0)) return [];
+    const set = this.host.minutes();
+    if (!(set > 0)) return [];
+    const minutes = set > LOW_MEMORY_IDLE_MINUTES && this.host.lowMemory?.() ? LOW_MEMORY_IDLE_MINUTES : set;
     const now = this.now();
     const closed: string[] = [];
     for (const id of live) {

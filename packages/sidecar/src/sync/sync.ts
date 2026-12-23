@@ -1,3 +1,4 @@
+import { hash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import os from "node:os";
@@ -42,6 +43,8 @@ const CHECK_MS = 1_500;
 const LOCAL_CHECK_MS = 60_000;
 /** remotes of project folders rarely change; checks between syncs reuse them */
 const REMOTE_CACHE_MS = 5 * 60_000;
+/** Claude files looked at in parallel; a folder of skills holds thousands */
+const STAT_BATCH = 64;
 const CLAUDE_FILES = ["CLAUDE.md", "settings.json"];
 
 /**
@@ -124,7 +127,10 @@ const PART_KINDS: Record<BackupPart, Kind[]> = {
 /** Kept in the data folder of this computer, never in the repository. */
 interface SyncState {
   login: string;
-  /** the items as of the last sync: what both sides agreed on */
+  /**
+   * The items as of the last sync: what both sides agreed on. In memory only lean (see lean), the full
+   * ones lie in the state file and are read for a real merge (fullBase).
+   */
   base: Items | null;
   /** items that were on this computer at the last sync; one missing now was removed here */
   localKeys: string[];
@@ -134,6 +140,8 @@ interface SyncState {
   remote: { updatedAt: string; device: string } | null;
   /** project id -> its item key, to recognise a project whose folder is unreachable for a while */
   projectKeys: Record<string, string>;
+  /** blob of the repository's file that this computer fully agrees with; null when something is still open */
+  remoteSha: string | null;
 }
 
 /**
@@ -150,6 +158,7 @@ const StoredState = z.object({
   lastSyncAt: z.string().nullable(),
   remote: z.object({ updatedAt: z.string(), device: z.string() }).nullable(),
   projectKeys: z.record(z.string(), z.string()).default({}),
+  remoteSha: z.string().nullable().default(null),
 });
 
 export interface SyncRemote {
@@ -157,8 +166,10 @@ export interface SyncRemote {
   repoInfo(fullName: string): Promise<{ private: boolean } | null>;
   createPrivateRepo(name: string, description: string): Promise<void>;
   readRepoFile(fullName: string, file: string, ref?: string): Promise<{ sha: string; text: string } | null>;
-  /** throws a ForgeError CONFLICT when the file changed since `sha` */
-  writeRepoFile(fullName: string, file: string, text: string, sha: string | null, message: string): Promise<void>;
+  /** the blob sha readRepoFile would return, without downloading the content; null without the file */
+  repoFileSha(fullName: string, file: string): Promise<string | null>;
+  /** throws a ForgeError CONFLICT when the file changed since `sha`; returns the new sha when it is known */
+  writeRepoFile(fullName: string, file: string, text: string, sha: string | null, message: string): Promise<string | null>;
   repoFileHistory(fullName: string, file: string): Promise<Array<{ sha: string; date: string; message: string }>>;
 }
 
@@ -213,6 +224,19 @@ const same = (a: unknown, b: unknown) => (a === undefined || b === undefined ? a
 export function sameItems(a: Items, b: Items): boolean {
   const ka = Object.keys(a);
   return ka.length === Object.keys(b).length && ka.every((k) => k in b && same(a[k], b[k]));
+}
+
+/** Stands for a text in lean items: equal texts, equal digests. */
+const digest = (text: string) => `sha256:${hash("sha256", text, "base64")}`;
+
+/**
+ * The items with digests instead of the texts of the Claude files. Those are nearly all of the data
+ * (skills run to several MB); comparing needs no more, and nothing else keeps them in memory.
+ */
+function lean(items: Items): Items {
+  const out: Items = {};
+  for (const [k, v] of Object.entries(items)) out[k] = typeof v === "string" && k.startsWith("claude:") ? digest(v) : v;
+  return out;
 }
 
 /**
@@ -315,8 +339,14 @@ function errorText(e: unknown): string {
  */
 export class SyncService {
   private state: SyncState | null;
-  /** the base as stored on disk, opened once the sync key is there */
-  private sealedBase: SealedBox | null = null;
+  /** the state file holds a base that was not opened yet; that needs the sync key */
+  private baseSealed = false;
+  private opening: Promise<void> | null = null;
+  /** digests of the Claude files by path; a file is read again only when its size or times change */
+  private fileDigests = new Map<string, { stamp: string; digest: string }>();
+  /** the last look at the Claude files, for checks after events that have nothing to do with them */
+  private lastFiles: { at: number; files: Record<string, string>; skipped: string[] } | null = null;
+  private identityCache: { at: number; value: Awaited<ReturnType<SyncDeps["identity"]>> } | null = null;
   private key: SyncKey | null | undefined;
   private needsKey = false;
   private keyProblem: string | null = null;
@@ -390,7 +420,7 @@ export class SyncService {
 
   onServerEvent(e: ServerEvent) {
     if (this.applying > 0 || !this.enabled()) return;
-    if (e.event === "settings.updated" || e.event === "project.updated" || e.event === "templates.updated") this.scheduleCheck();
+    if (e.event === "settings.updated" || e.event === "project.updated" || e.event === "templates.updated") this.scheduleCheck(true);
     if (e.event === "github.login" && e.payload.phase === "done") this.schedule(0, true);
   }
 
@@ -398,11 +428,11 @@ export class SyncService {
    * Shortly after a change: whether anything synced changed here at all (many project events are
    * only git). If so it shows as pending and the sync follows a little later, one commit for a burst.
    */
-  private scheduleCheck() {
+  private scheduleCheck(eventOnly = false) {
     if (this.checkTimer) clearTimeout(this.checkTimer);
     this.checkTimer = setTimeout(() => {
       this.checkTimer = null;
-      void this.localChanged().then((changed) => {
+      void this.localChanged(eventOnly).then((changed) => {
         if (changed !== this.pending) {
           this.pending = changed;
           this.emitStatus();
@@ -413,15 +443,40 @@ export class SyncService {
     this.checkTimer.unref?.();
   }
 
-  private async localChanged(): Promise<boolean> {
+  /** `recentFiles`: Claude files as of the last minute will do; a session working fires many events, and skills are thousands of files. */
+  private async localChanged(recentFiles = false): Promise<boolean> {
     if (this.needsKey || this.running) return false;
     await this.ensureBase();
     const st = this.state;
     if (!st?.base) return false;
-    const local = await this.snapshot(st.localOnly).catch(() => null);
-    if (!local) return false;
-    const base = st.base;
-    return !sameItems(mergeItems(base, local.items, base, (k) => st.localKeys.includes(k) && !local.unknown.has(k)).result, base);
+    const local = await this.snapshot(st.localOnly, { lean: true, recentFiles }).catch(() => null);
+    return !!local && this.differs(st, local);
+  }
+
+  /** Whether a lean snapshot of this computer has something the last sync did not see. */
+  private differs(st: SyncState, local: { items: Items; unknown: Set<string> }): boolean {
+    if (!st.base) return true;
+    const localKeys = new Set(st.localKeys);
+    return !sameItems(mergeItems(st.base, local.items, st.base, (k) => localKeys.has(k) && !local.unknown.has(k)).result, st.base);
+  }
+
+  /**
+   * The usual case of a periodic sync: GitHub still has the file this computer agreed with and nothing
+   * changed here. Costs one small request instead of downloading, decrypting and rewriting everything.
+   */
+  private async nothingNew(repo: string, login: string): Promise<boolean> {
+    const st = this.state;
+    if (!st?.remoteSha || st.login !== login || !st.base) return false;
+    if ((await this.d.remote.repoFileSha(repo, SYNC_FILE)) !== st.remoteSha) return false;
+    const local = await this.snapshot(st.localOnly, { lean: true });
+    // A project that is here only since then may have templates waiting in the repository.
+    const localKeys = new Set(st.localKeys);
+    if (Object.keys(local.items).some((k) => !localKeys.has(k))) return false;
+    if (Object.entries(local.projectKeys).some(([id, k]) => st.projectKeys[id] !== k)) return false;
+    if (this.differs(st, local)) return false;
+    this.state = { ...st, lastSyncAt: new Date().toISOString() };
+    this.localOnlyInfo = this.describe(st.localOnly, local.projects, local.items);
+    return true;
   }
 
   /** The setting syncEnabled changed. */
@@ -516,8 +571,8 @@ export class SyncService {
       await this.ensureBase();
       // A new password on another computer started the repository anew: what was agreed before no longer counts.
       if (this.state && (!this.key || this.key.kdf.salt !== key.kdf.salt)) {
-        this.state = { ...this.state, base: null, localKeys: [] };
-        this.sealedBase = null;
+        this.state = { ...this.state, base: null, localKeys: [], remoteSha: null };
+        this.baseSealed = false;
       }
       await this.d.key.set(key);
       this.key = key;
@@ -541,9 +596,9 @@ export class SyncService {
       this.key = key;
       this.needsKey = false;
       this.keyProblem = null;
-      this.sealedBase = null;
+      this.baseSealed = false;
       const now = new Date().toISOString();
-      await this.saveState({ login: acc.login, base: local.items, localKeys: Object.keys(local.items), localOnly: [], lastSyncAt: now, remote: { updatedAt: now, device: this.device }, projectKeys: local.projectKeys });
+      await this.saveState({ login: acc.login, localKeys: Object.keys(local.items), localOnly: [], lastSyncAt: now, remote: { updatedAt: now, device: this.device }, projectKeys: local.projectKeys, remoteSha: null }, local.items);
       this.available = [];
       this.localOnlyInfo = [];
       this.phase = "idle";
@@ -604,7 +659,7 @@ export class SyncService {
       }
       const localOnly = key ? state.localOnly.filter((k) => !targets.includes(k)) : [];
       const localKeys = [...Object.keys(after.items), ...[...after.unknown].filter((k) => state.localKeys.includes(k))].filter((k) => !localOnly.includes(k));
-      await this.saveState({ ...state, base, localKeys, localOnly, remote: { updatedAt: doc.updatedAt, device: doc.device }, projectKeys: { ...state.projectKeys, ...after.projectKeys } });
+      await this.saveState({ ...state, localKeys, localOnly, remote: { updatedAt: doc.updatedAt, device: doc.device }, projectKeys: { ...state.projectKeys, ...after.projectKeys }, remoteSha: null }, base);
       this.available = this.availableFrom(base, localKeys);
       this.localOnlyInfo = this.describe(localOnly, after.projects, after.items);
       this.d.log(`Synchronisierung: ${key ? key : "dieser Computer"} auf den Stand von GitHub gesetzt`);
@@ -617,9 +672,11 @@ export class SyncService {
   async keep(key: string): Promise<SyncStatus> {
     if (!this.state?.localOnly.includes(key)) throw new ForgeError("NOT_FOUND", tr().system.sync.notLocalOnly);
     await this.exclusive(async () => {
+      await this.requireKey();
       await this.ensureBase();
       const drop = withSiblings(key);
-      await this.saveState({ ...this.state!, localOnly: this.state!.localOnly.filter((k) => !drop.includes(k)) });
+      const base = await this.fullBase();
+      await this.saveState({ ...this.state!, localOnly: this.state!.localOnly.filter((k) => !drop.includes(k)), remoteSha: null }, base);
       this.localOnlyInfo = this.localOnlyInfo.filter((x) => !drop.includes(x.key));
     });
     await this.run(true);
@@ -718,18 +775,39 @@ export class SyncService {
   }
 
   /** Opens the base from disk once the key is known; a base that does not open is dropped (first sync again). */
-  private async ensureBase() {
-    if (!this.sealedBase || !this.state) return;
-    const key = await this.loadKey();
-    if (!key) return;
-    const box = this.sealedBase;
-    this.sealedBase = null;
+  private ensureBase(): Promise<void> {
+    if (!this.baseSealed || !this.state) return Promise.resolve();
+    return (this.opening ??= (async () => {
+      if (!(await this.loadKey())) return;
+      const base = await this.readBase();
+      // A new password meanwhile dropped it.
+      if (!this.baseSealed || !this.state) return;
+      this.baseSealed = false;
+      this.state = base ? { ...this.state, base: lean(base) } : { ...this.state, base: null, localKeys: [], remoteSha: null };
+      if (base) this.available = this.availableFrom(base, this.state.localKeys);
+    })().finally(() => {
+      this.opening = null;
+    }));
+  }
+
+  /** The base from the state file with all texts; null when there is none or it does not open. */
+  private async readBase(): Promise<Items | null> {
     try {
-      this.state = { ...this.state, base: z.record(z.string(), z.unknown()).parse(JSON.parse(open(key, box))) };
+      const { baseBox, base } = StoredState.parse(JSON.parse(await readFile(this.d.stateFile, "utf8")));
+      if (!baseBox) return base ?? null;
+      const key = await this.loadKey();
+      return key ? z.record(z.string(), z.unknown()).parse(JSON.parse(open(key, baseBox))) : null;
     } catch {
-      this.state = { ...this.state, base: null, localKeys: [] };
+      return null;
     }
-    if (this.state.base) this.available = this.availableFrom(this.state.base, this.state.localKeys);
+  }
+
+  /** The agreed items for a merge. Without a readable base this computer syncs like for the first time. */
+  private async fullBase(): Promise<Items | null> {
+    if (!this.state?.base) return null;
+    const base = await this.readBase();
+    if (!base) this.state = { ...this.state, base: null, localKeys: [], remoteSha: null };
+    return base;
   }
 
   private decode(doc: SyncDoc, key: SyncKey): Items {
@@ -743,10 +821,9 @@ export class SyncService {
     }
   }
 
-  private async write(repo: string, items: Items, key: SyncKey, sha: string | null, message: string): Promise<SyncDoc> {
+  private async write(repo: string, items: Items, key: SyncKey, sha: string | null, message: string): Promise<{ doc: SyncDoc; sha: string | null }> {
     const doc: SyncDoc = { format: "forge-sync", version: 2, updatedAt: new Date().toISOString(), device: this.device, appVersion: this.d.appVersion, kdf: key.kdf, box: seal(key, JSON.stringify(items)) };
-    await this.d.remote.writeRepoFile(repo, SYNC_FILE, `${JSON.stringify(doc, null, 2)}\n`, sha, message);
-    return doc;
+    return { doc, sha: await this.d.remote.writeRepoFile(repo, SYNC_FILE, `${JSON.stringify(doc, null, 2)}\n`, sha, message) };
   }
 
   private schedule(ms: number, force: boolean) {
@@ -799,10 +876,15 @@ export class SyncService {
   /** `force`: ask GitHub even when nothing changed here (start, interval, by hand). */
   private async syncOnce(force: boolean) {
     if (!this.enabled()) return this.emitStatus();
-    if (force) this.remoteCache.clear();
+    if (force) {
+      this.remoteCache.clear();
+      this.identityCache = null;
+    }
     if (!force && this.state && this.phase !== "error" && !this.needsKey && !(await this.localChanged())) return;
     // Changes from here on count for the next run.
     this.pending = false;
+    // After an error everything is looked at again.
+    const settled = this.phase !== "error" && !this.needsKey;
     this.phase = "syncing";
     this.emitStatus();
     try {
@@ -823,6 +905,12 @@ export class SyncService {
         return;
       }
       await this.ensureBase();
+      if (settled && (await this.nothingNew(repo, acc.login))) {
+        this.phase = "idle";
+        this.error = null;
+        return;
+      }
+      const agreed = this.state?.login === acc.login ? await this.fullBase() : null;
       let state: SyncState = this.state?.login === acc.login ? this.state : emptyState(acc.login);
       for (let attempt = 1; ; attempt++) {
         const file = await this.d.remote.readRepoFile(repo, SYNC_FILE);
@@ -842,7 +930,8 @@ export class SyncService {
         this.needsKey = false;
         this.keyProblem = null;
         const local = await this.snapshot(state.localOnly);
-        const merged = mergeItems(state.base, local.items, remoteItems, (k) => state.localKeys.includes(k) && !local.unknown.has(k));
+        const wasHere = new Set(state.localKeys);
+        const merged = mergeItems(agreed, local.items, remoteItems, (k) => wasHere.has(k) && !local.unknown.has(k));
         // Templates of a project that is here only since (fetched or imported) were never here: they come now.
         for (const [k, v] of Object.entries(merged.result)) {
           if (split(k).kind !== "template" || k in local.items || k in merged.apply || local.unknown.has(k)) continue;
@@ -854,9 +943,10 @@ export class SyncService {
         // Only what is here: an item another computer removed and this one never had needs no decision.
         for (const k of merged.removed) if (k in local.items) localOnly.add(k);
         let doc = remoteDoc;
+        let sha = file?.sha ?? null;
         if (!remoteItems || !sameItems(merged.result, remoteItems)) {
           try {
-            doc = await this.write(repo, merged.result, key, file?.sha ?? null, `FORGE-Daten von ${this.device}`);
+            ({ doc, sha } = await this.write(repo, merged.result, key, sha, `FORGE-Daten von ${this.device}`));
           } catch (e) {
             // Another computer pushed in between: merge with its state and try again.
             if (e instanceof ForgeError && e.code === "CONFLICT" && attempt < MAX_ATTEMPTS) {
@@ -881,14 +971,16 @@ export class SyncService {
         for (const k of localOnly) here.delete(k);
         state = {
           login: acc.login,
-          base,
+          base: null,
           localKeys: [...here],
           localOnly: [...localOnly],
           lastSyncAt: new Date().toISOString(),
           remote: doc ? { updatedAt: doc.updatedAt, device: doc.device } : null,
           projectKeys: { ...state.projectKeys, ...local.projectKeys },
+          // What could not be taken over is tried again with the next sync.
+          remoteSha: failed.size ? null : sha,
         };
-        await this.saveState(state);
+        await this.saveState(state, base);
         this.available = this.availableFrom(base, state.localKeys);
         this.localOnlyInfo = this.describe(state.localOnly, local.projects, local.items);
         break;
@@ -936,16 +1028,19 @@ export class SyncService {
   /**
    * Everything this computer would sync. `projects` holds every project here, also the ones kept
    * out. `unknown`: items that could not be read just now (folder unreachable, a secret DPAPI did not
-   * open, a file over the size limit); they count as unchanged, never as removed.
+   * open, a file over the size limit); they count as unchanged, never as removed. `lean`: only to
+   * compare with a lean base, unchanged Claude files are not read.
    */
-  private async snapshot(localOnly: string[], opts: { fresh?: boolean } = {}) {
+  private async snapshot(localOnly: string[], opts: { fresh?: boolean; lean?: boolean; recentFiles?: boolean } = {}) {
     const items: Items = {};
     const unknown = new Set<string>();
     const projectKeys: Record<string, string> = {};
     const s = this.d.settings();
     for (const k of SYNCED_SETTINGS) items[`setting:${k}`] = s[k];
     try {
-      const git = await this.d.identity();
+      const known = opts.lean && this.identityCache && Date.now() - this.identityCache.at < REMOTE_CACHE_MS ? this.identityCache.value : null;
+      const git = known ?? (await this.d.identity());
+      if (!known) this.identityCache = { at: Date.now(), value: git };
       if (git.name && git.email) items["git:identity"] = { name: git.name, email: git.email };
     } catch {
       unknown.add("git:identity");
@@ -1014,7 +1109,9 @@ export class SyncService {
         unknown.add(`secret:${name}`);
       }
     }
-    const claude = await this.readClaudeFiles();
+    const recent = opts.lean && opts.recentFiles && this.lastFiles && Date.now() - this.lastFiles.at < LOCAL_CHECK_MS * 1.5 ? this.lastFiles : null;
+    const claude = recent ?? (await this.readClaudeFiles(opts.lean === true));
+    if (opts.lean && !recent) this.lastFiles = { at: Date.now(), ...claude };
     for (const [rel, text] of Object.entries(claude.files)) items[`claude:${rel}`] = text;
     for (const rel of claude.skipped) unknown.add(`claude:${rel}`);
     for (const [name, cfg] of Object.entries(await this.readMcpServers())) items[`mcp:${name}`] = cfg;
@@ -1022,30 +1119,48 @@ export class SyncService {
     return { items, projects, unknown, projectKeys };
   }
 
-  private async readClaudeFiles(): Promise<{ files: Record<string, string>; skipped: string[] }> {
+  /** The texts of the Claude files, or with `digests` only their digests. */
+  private async readClaudeFiles(digests: boolean): Promise<{ files: Record<string, string>; skipped: string[] }> {
     const files: Record<string, string> = {};
     const skipped: string[] = [];
-    let total = 0;
-    const add = async (rel: string) => {
-      const full = path.join(this.claudeDir, rel);
-      const s = await stat(full).catch(() => null);
-      if (!s?.isFile()) return;
-      const name = rel.split(path.sep).join("/");
-      if (s.size > MAX_FILE_BYTES || total + s.size > MAX_CLAUDE_BYTES) {
-        skipped.push(name);
-        return;
-      }
-      files[name] = await readFile(full, "utf8");
-      total += s.size;
-    };
-    for (const f of CLAUDE_FILES) await add(f);
+    const rels = [...CLAUDE_FILES];
     for (const dir of CLAUDE_DIRS) {
       const entries = await readdir(path.join(this.claudeDir, dir), { recursive: true, withFileTypes: true }).catch(() => []);
       for (const e of entries) {
         if (!e.isFile() || !TEXT_FILE.test(e.name)) continue;
-        await add(path.relative(this.claudeDir, path.join(e.parentPath, e.name)));
+        rels.push(path.relative(this.claudeDir, path.join(e.parentPath, e.name)));
       }
     }
+    const known = this.fileDigests;
+    const seen = new Map<string, { stamp: string; digest: string }>();
+    let total = 0;
+    for (let i = 0; i < rels.length; i += STAT_BATCH) {
+      const batch = rels.slice(i, i + STAT_BATCH);
+      const stats = await Promise.all(batch.map((rel) => stat(path.join(this.claudeDir, rel)).catch(() => null)));
+      for (const [j, rel] of batch.entries()) {
+        const s = stats[j];
+        if (!s?.isFile()) continue;
+        const name = rel.split(path.sep).join("/");
+        // In this order: which files still fit must not depend on how they are read.
+        if (s.size > MAX_FILE_BYTES || total + s.size > MAX_CLAUDE_BYTES) {
+          skipped.push(name);
+          continue;
+        }
+        total += s.size;
+        const stamp = `${s.size}:${s.mtimeMs}:${s.ctimeMs}`;
+        const hit = known.get(name);
+        if (digests && hit?.stamp === stamp) {
+          files[name] = hit.digest;
+          seen.set(name, hit);
+          continue;
+        }
+        const text = await readFile(path.join(this.claudeDir, rel), "utf8");
+        const entry = { stamp, digest: digest(text) };
+        seen.set(name, entry);
+        files[name] = digests ? entry.digest : text;
+      }
+    }
+    this.fileDigests = seen;
     return { files, skipped };
   }
 
@@ -1247,24 +1362,24 @@ export class SyncService {
       const parsed = StoredState.safeParse(JSON.parse(readFileSync(this.d.stateFile, "utf8")));
       if (!parsed.success) return null;
       const { baseBox, base, ...rest } = parsed.data;
-      this.sealedBase = baseBox ?? null;
-      return { ...rest, base: baseBox ? null : (base ?? null) };
+      this.baseSealed = !!baseBox;
+      return { ...rest, base: baseBox || !base ? null : lean(base) };
     } catch {
       return null;
     }
   }
 
   /** Atomic: a crash while writing must not lose the base and the list of what is only here. */
-  private async saveState(state: SyncState) {
-    this.state = state;
-    const { base, ...rest } = state;
+  private async saveState({ base: _lean, ...rest }: Omit<SyncState, "base"> & { base?: Items | null }, base: Items | null) {
     const key = this.key;
     const stored: z.input<typeof StoredState> = { ...rest, baseBox: base && key ? seal(key, JSON.stringify(base)) : null };
     await mkdir(path.dirname(this.d.stateFile), { recursive: true });
     await writeAtomic(this.d.stateFile, JSON.stringify(stored));
+    this.lastFiles = null;
+    this.state = { ...rest, base: base && key ? lean(base) : null };
   }
 }
 
 function emptyState(login: string): SyncState {
-  return { login, base: null, localKeys: [], localOnly: [], lastSyncAt: null, remote: null, projectKeys: {} };
+  return { login, base: null, localKeys: [], localOnly: [], lastSyncAt: null, remote: null, projectKeys: {}, remoteSha: null };
 }

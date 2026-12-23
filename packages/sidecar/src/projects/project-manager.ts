@@ -35,6 +35,8 @@ const DOT_DIRS = new Set([".github", ".claude", ".forge", ".vscode"]);
 const SKIP_PATHS = new Set([".claude/worktrees"]);
 const MAX_LISTED_FILES = 50_000;
 const MAX_LISTED_DIRS = 10_000;
+/** git status processes at once for the project list */
+const LIST_PARALLEL = 6;
 
 /** Real path of `p`, or of its nearest existing ancestor with the missing rest appended. */
 async function canonicalizeExisting(p: string): Promise<string> {
@@ -115,7 +117,14 @@ export class ProjectManager {
 
   async list(): Promise<ProjectWithStatus[]> {
     const all = this.all();
-    return Promise.all(all.map((p) => this.withStatus(p)));
+    const out = new Array<ProjectWithStatus>(all.length);
+    // A few at a time: a git process for each of dozens of projects at once stalls the computer.
+    let next = 0;
+    const worker = async () => {
+      for (let i = next++; i < all.length; i = next++) out[i] = await this.withStatus(all[i]!);
+    };
+    await Promise.all(Array.from({ length: Math.min(LIST_PARALLEL, all.length) }, worker));
+    return out;
   }
 
   private async assertAccessibleDir(p: string): Promise<string> {

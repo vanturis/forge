@@ -64,6 +64,9 @@ export function gitMissing(platform: NodeJS.Platform = process.platform): string
   return platform === "darwin" ? m.notInstalledMac : platform === "linux" ? m.notInstalledLinux : m.notInstalled;
 }
 
+/** Include files of the git config are not looked at; after this long git is asked again anyway. */
+const REMOTE_MAX_AGE_MS = 10 * 60_000;
+
 export class GitEngine {
   /** called after every commit() that went through (usage statistics); merges and the initial commit are not among them */
   onCommit: (() => void) | null = null;
@@ -121,9 +124,28 @@ export class GitEngine {
     return r.code === 0 && r.stdout.trim() === "true";
   }
 
+  private readonly remotes = new Map<string, { stamp: string; at: number; url: string | null }>();
+
+  /**
+   * The config files the address of origin comes from (insteadOf rules may be global). Null where that
+   * is not a plain .git folder: a worktree or a subfolder of a repository is asked every time.
+   */
+  private async remoteStamp(cwd: string): Promise<string | null> {
+    const at = (f: string) => stat(f).then((s) => `${s.size}:${s.mtimeMs}:${s.ctimeMs}`, () => "-");
+    const own = await at(path.join(cwd, ".git", "config"));
+    return own === "-" ? null : `${own}|${await at(process.env.GIT_CONFIG_GLOBAL ?? path.join(os.homedir(), ".gitconfig"))}`;
+  }
+
+  /** Every status shows the remote; a git process for it only runs when the config changed. */
   async remoteUrl(cwd: string): Promise<string | null> {
+    const stamp = await this.remoteStamp(cwd);
+    const hit = this.remotes.get(cwd);
+    if (stamp && hit?.stamp === stamp && Date.now() - hit.at < REMOTE_MAX_AGE_MS) return hit.url;
     const r = await this.exec(cwd, ["remote", "get-url", "origin"]);
-    return r.code === 0 ? r.stdout.trim() || null : null;
+    const url = r.code === 0 ? r.stdout.trim() || null : null;
+    if (stamp) this.remotes.set(cwd, { stamp, at: Date.now(), url });
+    else this.remotes.delete(cwd);
+    return url;
   }
 
   /** Points origin at url, adding it when missing; null removes origin. */
@@ -143,10 +165,19 @@ export class GitEngine {
    * run with the same cwd (diff, add, commit) resolves them the same way.
    */
   async status(cwd: string): Promise<GitStatus> {
+    const args = ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all", "--", "."];
+    // The top of a repository, nearly every project: one process instead of two. Any problem goes the long way.
+    if (existsSync(path.join(cwd, ".git"))) {
+      const r = await this.exec(cwd, args);
+      if (r.code === 0) {
+        const parsed = scopeToPrefix(parseStatusV2(r.stdout), "", true);
+        return { summary: summarize(parsed, await this.remoteUrl(cwd)), files: parsed.files };
+      }
+    }
     const info = await this.exec(cwd, ["rev-parse", "--is-inside-work-tree", "--show-prefix"]);
     const [inside, prefix = ""] = info.stdout.split("\n").map((l) => l.replace(/\r$/, ""));
     if (info.code !== 0 || inside !== "true") throw new ForgeError("GIT_NOT_REPO", "Kein Git-Repository.");
-    const out = await this.ok(cwd, ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all", "--", "."]);
+    const out = await this.ok(cwd, args);
     const parsed = scopeToPrefix(parseStatusV2(out), prefix, true);
     return { summary: summarize(parsed, await this.remoteUrl(cwd)), files: parsed.files };
   }

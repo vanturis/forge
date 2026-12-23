@@ -820,7 +820,9 @@ export class Db {
 
   constructor(file: string) {
     this.sql = new DatabaseSync(file);
-    this.sql.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
+    // synchronous NORMAL: with WAL the database stays intact in a power cut, only the last moments can be
+    // missing. The default flushes the disk for every single event of every session.
+    this.sql.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
     this.migrate();
   }
 

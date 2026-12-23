@@ -413,7 +413,7 @@ export const settings = {
     secretUnset: "nicht gesetzt",
     remove: "Entfernen",
     title: "Telefon",
-    descriptionOn: "Das Telefon ist eingeschaltet. Ausschalten beendet die Anmeldung an der Anlage und das Tischtelefon.",
+    descriptionOn: "Das Telefon ist eingeschaltet. Ausschalten beendet die Anmeldung an der Anlage und das Tischtelefon. Ist die Anlage 5 Minuten lang nicht erreichbar, pausiert FORGE das Telefon von selbst.",
     descriptionOff:
       "Ruf FORGE an, frag nach dem Stand, gib Freigaben und starte Agenten per Sprache. Ausgeschaltet nimmt FORGE keine Anrufe an und ruft nicht zurück.",
     registeredAs: (user: string, server: string) => `Angemeldet als ${user} an ${server}.`,

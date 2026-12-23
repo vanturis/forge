@@ -267,7 +267,7 @@ export const views = {
     bashBackgroundDescription:
       "So lange darf ein Shell-Befehl im Hintergrund laufen, etwa ein Dev-Server oder ein langer Build. Danach stoppt Claude Code ihn. Claude Code nimmt 30 Minuten, mehr als 2 Stunden gehen nicht. Wirkt ab dem nächsten Start einer Session.",
     idleCloseLabel: "Untätige Sessions schließen nach",
-    idleCloseDescription: "Beendet nur den Claude-Prozess. Die Session bleibt mit Verlauf erhalten und läuft mit der nächsten Nachricht weiter.",
+    idleCloseDescription: "Beendet nur den Claude-Prozess. Die Session bleibt mit Verlauf erhalten und läuft mit der nächsten Nachricht weiter. Ist der Arbeitsspeicher knapp, schließt FORGE schon nach 10 Minuten.",
     longSessionLabel: "Lange Sessions melden",
     longSessionDescription:
       "Jede Nachricht schickt den ganzen Verlauf mit. Ist der Kontext so groß, schlägt FORGE über dem Eingabefeld eine neue Session vor, die das Wissen als Zusammenfassung übernimmt.",

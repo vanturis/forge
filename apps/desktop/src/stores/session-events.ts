@@ -28,22 +28,34 @@ export interface SessionBuffer {
   hasOlder: boolean;
   /** live text deltas keyed by `${messageId}:${index}`, dropped once the final text arrives */
   streaming: Record<string, string>;
-  /** last time the buffer was loaded or received an event, for evicting old ones */
+  /** last time the buffer was loaded, shown or received an event, for evicting old ones */
   usedAt: number;
+  /** a chat asked for this session: its events are kept. Missing: only the text being written right now is (applyBackground). */
+  open?: boolean;
 }
 
 interface SessionEventsState {
   buffers: Record<string, SessionBuffer>;
+  /** a chat shows the session from now on; before its history is asked for, so nothing in between is missed */
+  open: (sessionId: string) => void;
   /** the newest page of the persisted history */
   setHistory: (sessionId: string, events: SessionEvent[]) => void;
   /** a page loaded with beforeSeq = the oldest seq in the buffer; ignored while the buffer is not loaded */
   prependOlder: (sessionId: string, events: SessionEvent[]) => void;
   /** text deltas are collected and written once per frame (`flushDeltas`); every other event first writes them */
   apply: (ev: SessionEvent) => void;
+  /**
+   * An event of a session no chat has open. The database has it; here only the text of the running
+   * message is kept, so a chat opened in the middle of it shows the whole text.
+   */
+  applyBackground: (ev: SessionEvent) => void;
   flushDeltas: () => void;
   /** forgets one session, e.g. after it was deleted */
   drop: (sessionId: string) => void;
-  /** keeps the buffers in `keep` and at most `max` of the others, most recently used first */
+  /**
+   * Keeps the buffers in `keep` and at most `max` of the others, most recently used first. Those others
+   * keep one page; the rest of a long session is paged in again when somebody scrolls up.
+   */
   evict: (keep: ReadonlySet<string>, max: number) => void;
   /** after a sidecar restart: events may have been missed, so every buffer reloads its history */
   markAllStale: () => void;
@@ -71,8 +83,20 @@ function clearPendingDeltas(sessionId?: string) {
 
 const empty = (): SessionBuffer => ({ loaded: false, events: [], lastSeq: 0, hasOlder: false, streaming: {}, usedAt: Date.now() });
 
+const without = (buffers: Record<string, SessionBuffer>, id: string) => {
+  const next = { ...buffers };
+  delete next[id];
+  return next;
+};
+
 export const useSessionEvents = create<SessionEventsState>((set, get) => ({
   buffers: {},
+  open: (sessionId) =>
+    set((s) => {
+      const cur = s.buffers[sessionId];
+      if (cur?.open) return s;
+      return { buffers: { ...s.buffers, [sessionId]: { ...(cur ?? empty()), open: true, usedAt: Date.now() } } };
+    }),
   setHistory: (sessionId, events) =>
     set((s) => {
       const cur = s.buffers[sessionId] ?? empty();
@@ -88,6 +112,7 @@ export const useSessionEvents = create<SessionEventsState>((set, get) => ({
           ...s.buffers,
           [sessionId]: {
             ...cur,
+            open: true,
             loaded: true,
             events: merged,
             lastSeq: merged.at(-1)?.seq ?? 0,
@@ -141,6 +166,19 @@ export const useSessionEvents = create<SessionEventsState>((set, get) => ({
       };
     });
   },
+  applyBackground: (ev) => {
+    const b = ev.body;
+    if (b.type === "assistant.delta") return get().apply(ev);
+    if (b.type !== "assistant.text" && b.type !== "turn.result" && b.type !== "status") return;
+    if (pendingDeltas.has(ev.sessionId)) get().flushDeltas();
+    const cur = get().buffers[ev.sessionId];
+    if (!cur) return;
+    const streaming = { ...cur.streaming };
+    if (b.type === "assistant.text") delete streaming[`${b.messageId}:${b.index}`];
+    const done = b.type === "turn.result" || (b.type === "status" && (b.status === "stopped" || b.status === "error"));
+    if (done || !Object.keys(streaming).length) set((s) => ({ buffers: without(s.buffers, ev.sessionId) }));
+    else set((s) => ({ buffers: { ...s.buffers, [ev.sessionId]: { ...cur, streaming } } }));
+  },
   flushDeltas: () => {
     if (!pendingDeltas.size) return;
     const batch = pendingDeltas;
@@ -167,10 +205,27 @@ export const useSessionEvents = create<SessionEventsState>((set, get) => ({
     });
   },
   evict: (keep, max) => {
-    const others = Object.entries(get().buffers)
-      .filter(([id]) => !keep.has(id))
+    const now = Date.now();
+    const buffers = { ...get().buffers };
+    let changed = false;
+    // Not a rendered value: written in place, so nothing renders for it.
+    for (const id of keep) if (buffers[id]) buffers[id].usedAt = now;
+    const others = Object.entries(buffers)
+      .filter(([id, b]) => !keep.has(id) && (b.open || b.loaded))
       .sort(([, a], [, b]) => b.usedAt - a.usedAt);
-    for (const [id] of others.slice(max)) get().drop(id);
+    // Only events go: what was typed into a card (an answer, a reason) is nowhere else and stays.
+    for (const [id, b] of others.slice(max)) {
+      // In the middle of a message: back to what applyBackground keeps.
+      if (Object.keys(b.streaming).length) buffers[id] = { ...empty(), streaming: b.streaming };
+      else delete buffers[id];
+      changed = true;
+    }
+    for (const [id, b] of others.slice(0, max)) {
+      if (b.events.length <= EVENT_PAGE_SIZE) continue;
+      buffers[id] = { ...b, events: b.events.slice(-EVENT_PAGE_SIZE), hasOlder: true };
+      changed = true;
+    }
+    if (changed) set({ buffers });
   },
   markAllStale: () => {
     clearPendingDeltas();

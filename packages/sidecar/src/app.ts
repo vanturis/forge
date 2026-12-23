@@ -177,7 +177,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     sessions.extensionsChanged(apply);
     emit({ event: "extensions.changed", payload: {} });
   };
-  const extensionWatch = new ExtensionWatch({ liveDirs: () => sessions.liveDirs(), claudeJson: claudeJsonPath, onChange: () => extensionsChanged(false) });
+  const extensionWatch = new ExtensionWatch({ liveDirs: () => sessions.liveDirs(), claudeJson: claudeJsonPath, onChange: () => extensionsChanged(false), present: () => presence.isPresent() });
   extensionWatch.start();
   const worktrees = new WorktreeService(git, projects);
   const devTools = new DevToolsService(db, projects);

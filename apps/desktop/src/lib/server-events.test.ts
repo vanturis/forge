@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import type { ServerEvent, Session, SessionEvent } from "@forge/protocol";
+import { cardKey, useCardStore } from "@/stores/card-state";
 import { useSessionEvents } from "@/stores/session-events";
 import type * as NotificationsNs from "./notifications";
 import { useUi } from "@/stores/ui";
@@ -62,6 +63,7 @@ describe("server event routing", () => {
     stop = startServerEvents(qc, f.source);
     const invalidate = vi.spyOn(qc, "invalidateQueries");
 
+    useSessionEvents.getState().open("s1");
     f.emit(sessionEvent("s1", 1, { type: "user.message", text: "Hallo" }));
     expect(useSessionEvents.getState().buffers.s1?.events.map((e) => e.seq)).toEqual([1]);
 
@@ -216,18 +218,51 @@ describe("git refresher", () => {
 });
 
 describe("buffer eviction", () => {
-  it("keeps live and shown sessions and the most recently used others", () => {
+  it("keeps shown sessions and the most recently used others, those with one page", () => {
     vi.useFakeTimers();
     const st = useSessionEvents.getState();
-    for (const [i, id] of ["old", "live", "shown", "recent"].entries()) {
+    const long = Array.from({ length: 2_500 }, (_, i) => ({ sessionId: "x", seq: i + 1, ts: "", body: { type: "status", status: "idle", detail: null } })) as never;
+    for (const [i, id] of ["shown", "old", "other", "recent"].entries()) {
       vi.setSystemTime(1_000 + i * 1_000);
-      st.setHistory(id, []);
+      st.setHistory(id, id === "old" ? [] : long);
     }
-    qc.setQueryData(keys.liveSessions, [{ id: "live" }]);
-    useUi.setState({ activeSession: { p1: "shown", p2: null } });
+    useUi.setState({ activeProjectId: "p1", activeSession: { p1: "shown", p2: "other" }, splitPanes: [] });
 
-    evictSessionBuffers(qc, 1);
+    useCardStore.getState().set(cardKey("old", "r1", "other"), "halb getippt");
+    evictSessionBuffers(1);
+    expect(useCardStore.getState().values.get(cardKey("old", "r1", "other"))).toBe("halb getippt");
 
-    expect(Object.keys(useSessionEvents.getState().buffers).sort()).toEqual(["live", "recent", "shown"]);
+    const { buffers } = useSessionEvents.getState();
+    expect(Object.keys(buffers).sort()).toEqual(["recent", "shown"]);
+    expect(buffers.shown!.events).toHaveLength(2_500);
+    expect(buffers.recent).toMatchObject({ hasOlder: true, lastSeq: 2_500 });
+    expect(buffers.recent!.events[0]!.seq).toBe(501);
+  });
+
+  it("keeps only the text being written of a session no chat has open", () => {
+    const f = fakeSource();
+    stop = startServerEvents(qc, f.source);
+    const send = (seq: number, body: object) => f.emit({ event: "session.event", payload: { sessionId: "bg", seq, ts: "", body } } as unknown as ServerEvent);
+    const buffer = () => useSessionEvents.getState().buffers.bg;
+    send(1, { type: "tool.use", toolUseId: "t1", name: "Read", input: {} });
+    expect(buffer()).toBeUndefined();
+    send(0, { type: "assistant.delta", messageId: "m", index: 0, text: "Hal" });
+    useSessionEvents.getState().flushDeltas();
+    expect(buffer()).toMatchObject({ loaded: false, events: [], streaming: { "m:0": "Hal" } });
+    // A chat opens in the middle of the message: the beginning is there, and events count from now on.
+    useSessionEvents.getState().open("bg");
+    send(0, { type: "assistant.delta", messageId: "m", index: 0, text: "lo" });
+    useSessionEvents.getState().flushDeltas();
+    expect(buffer()!.streaming).toEqual({ "m:0": "Hallo" });
+    send(2, { type: "assistant.text", messageId: "m", index: 0, text: "Hallo" });
+    expect(buffer()!.events.map((e) => e.seq)).toEqual([2]);
+  });
+
+  it("lets go of a background session once its message is complete", () => {
+    const f = fakeSource();
+    stop = startServerEvents(qc, f.source);
+    f.emit({ event: "session.event", payload: { sessionId: "bg", seq: 0, ts: "", body: { type: "assistant.delta", messageId: "m", index: 0, text: "Hal" } } } as unknown as ServerEvent);
+    f.emit({ event: "session.event", payload: { sessionId: "bg", seq: 1, ts: "", body: { type: "assistant.text", messageId: "m", index: 0, text: "Hallo" } } } as unknown as ServerEvent);
+    expect(useSessionEvents.getState().buffers.bg).toBeUndefined();
   });
 });
