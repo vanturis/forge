@@ -8,7 +8,8 @@ import { cn, relativeTime } from "@/lib/utils";
 import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
-import { Badge, ErrorBanner, LabelWithInfo, ToggleRow } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { Badge, LabelWithInfo, ToggleRow } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Select } from "@/components/ui/select";
 import { phonePausedText, PhoneStatusBadge } from "@/components/layout/PhoneButton";
@@ -227,7 +228,7 @@ export function PhoneSettings() {
     if (isTextField(e.target)) schedule(true);
   };
 
-  if (config.isError) return <ErrorBanner>{errorMessage(config.error)}</ErrorBanner>;
+  if (config.isError) return <LoadError query={config} instead />;
   if (!config.data || !draft) return <PhoneSettingsSkeleton />;
   const c = config.data;
   // The header button, the palette and the phone itself switch it too and only push the phone state.

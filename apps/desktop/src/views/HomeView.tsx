@@ -12,6 +12,7 @@ import { useActivity } from "@/stores/activity";
 import { useUi } from "@/stores/ui";
 import { Page } from "@/components/layout/Page";
 import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
 import { EmptyState, ErrorBanner, IconTile, SectionTitle, Spinner } from "@/components/ui/misc";
 import { SessionStatusBadge, SessionStatusText } from "@/components/workspace/SessionStatusBadge";
 import { openTempChat } from "@/lib/temp-chat";
@@ -60,7 +61,7 @@ export function HomeView() {
           </div>
         </SkeletonRegion>
       )}
-      {projects.isError && <ErrorBanner>{t.views.common.projectsLoadFailed}</ErrorBanner>}
+      {projects.isError && <LoadError query={projects} title={t.views.common.projectsLoadFailed} />}
       {none && (
         <EmptyState
           icon={<FolderOpen className="h-10 w-10" />}

@@ -41,6 +41,7 @@ import { toast } from "@/stores/toast";
 import { Page } from "@/components/layout/Page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { LoadError } from "@/components/ui/load-error";
 import { Badge, EmptyState, ErrorBanner, IconTile, SectionTitle, Tooltip } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import type { MenuItem } from "@/components/ui/dropdown";
@@ -182,15 +183,13 @@ export function ReportView() {
 
       {!summary.isIdle && <SummaryCard m={summary} onClose={() => summary.reset()} />}
       {report.isLoading && <ReportSkeleton />}
-      {report.isError && <ErrorBanner title={rp.loadError}>{errorMessage(report.error)}</ErrorBanner>}
+      {report.isError && <LoadError query={report} title={rp.loadError} />}
       {r && (
         <div className={`flex flex-col gap-6 transition-opacity ${report.isPlaceholderData ? "opacity-60" : ""}`} aria-busy={report.isPlaceholderData}>
           {hasUsage && <UsageHeadline u={r.usage} />}
           {!empty && <Stats r={r} />}
           {r.gitErrors.map((e) => (
-            <ErrorBanner key={e.projectName} title={rp.gitError(e.projectName)}>
-              {e.message}
-            </ErrorBanner>
+            <LoadError key={e.projectName} query={{ error: e.message, data: r, refetch: report.refetch }} title={rp.gitError(e.projectName)} />
           ))}
           {r.open.length > 0 && <OpenSection items={r.open} refetch={() => void report.refetch()} />}
           {hasUsage && <UsageCharts u={r.usage} date={r.date} today={today} showProjects={!r.projectId} onPickDay={setDate} />}

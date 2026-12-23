@@ -177,7 +177,7 @@ export const workspace: typeof De = {
     empty: "The archive is empty",
     emptyHint: "Archive a session with a right click or in the header of the chat.",
     loading: "Loading archive",
-    loadFailed: "The archive could not be loaded.",
+    loadFailed: "The archive could not be loaded",
     barTitle: "This session is in the archive",
     barBody: "You can read the history. To write again, bring it back from the archive.",
   },

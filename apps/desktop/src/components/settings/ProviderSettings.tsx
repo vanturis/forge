@@ -6,6 +6,7 @@ import { ProviderTile } from "@/components/providers/ProviderLogo";
 import { Button } from "@/components/ui/button";
 import { Collapse } from "@/components/ui/collapse";
 import { Input } from "@/components/ui/input";
+import { LoadError } from "@/components/ui/load-error";
 import { Badge, ErrorBanner, IconTile, Spinner } from "@/components/ui/misc";
 import { Select } from "@/components/ui/select";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
@@ -63,7 +64,7 @@ export function ProviderCards({ s }: { s: Settings }) {
     <>
       {PROVIDER_IDS.map((id) => {
         const state = providers.data?.find((p) => p.id === id);
-        return state ? <ProviderCardRow key={id} p={state} lead={defaultAgent(s) === id} /> : providers.isError ? <ErrorBanner key={id}>{errorMessage(providers.error)}</ErrorBanner> : <CardSkeleton key={id} />;
+        return state ? <ProviderCardRow key={id} p={state} lead={defaultAgent(s) === id} /> : providers.isError ? <LoadError key={id} query={providers} instead /> : <CardSkeleton key={id} />;
       })}
     </>
   );

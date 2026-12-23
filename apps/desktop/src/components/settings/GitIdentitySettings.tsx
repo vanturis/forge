@@ -5,7 +5,7 @@ import { errorMessage } from "@/lib/rpc";
 import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
-import { ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Group } from "./layout";
 import { t } from "@/i18n";
@@ -41,9 +41,7 @@ export function GitIdentitySettings() {
   return (
     <Group title={m.title} description={m.description}>
       {identity.isError ? (
-        <div className="p-4">
-          <ErrorBanner>{errorMessage(identity.error)}</ErrorBanner>
-        </div>
+        <LoadError query={identity} instead className="p-4" />
       ) : (
         <form
           className="flex flex-wrap items-end gap-3 px-4 py-3.5"

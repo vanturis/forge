@@ -7,7 +7,8 @@ import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Badge, ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { Badge } from "@/components/ui/misc";
 import { Select } from "@/components/ui/select";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -95,7 +96,7 @@ export function PluginOptionsDialog({ plugin, onClose }: { plugin: MarketplacePl
           ))}
         </SkeletonRegion>
       )}
-      {options.isError && <ErrorBanner>{errorMessage(options.error)}</ErrorBanner>}
+      {options.isError && <LoadError query={options} />}
       {options.data?.length === 0 && <p className="text-body text-muted">{m.none}</p>}
       {options.data?.map((o) => (
         <div key={o.key} className="flex flex-col gap-1">

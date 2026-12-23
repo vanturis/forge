@@ -4,10 +4,9 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { FileCode2, X } from "lucide-react";
 import type { DiffLine } from "@forge/protocol";
 import { call, keys } from "@/lib/queries";
-import { errorMessage } from "@/lib/rpc";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
-import { ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
 import { CodeSkeleton } from "@/components/ui/skeleton";
 
 /**
@@ -59,9 +58,7 @@ export function DiffView({
       </div>
       {diff.isLoading && <CodeSkeleton lines={16} label={t.git.common.loadingDiff} />}
       {diff.isError && (
-        <div className="p-3">
-          <ErrorBanner>{errorMessage(diff.error)}</ErrorBanner>
-        </div>
+        <LoadError query={diff} className="p-3" />
       )}
       {diff.data?.binary && <div className="p-4 text-small text-muted">{t.git.diff.binary}</div>}
       {diff.data && !diff.data.binary && lines.length === 0 && <div className="p-4 text-small text-muted">{t.git.diff.noTextChanges}</div>}

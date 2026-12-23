@@ -8,7 +8,7 @@ import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
-import { ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
 import { Select } from "@/components/ui/select";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { parseEnvLines, parseHeaderLines } from "./env";
@@ -154,7 +154,7 @@ export function McpServerDialog({
       }
     >
       {existing.isError ? (
-        <ErrorBanner>{errorMessage(existing.error)}</ErrorBanner>
+        <LoadError query={existing} instead />
       ) : loading ? (
         <SkeletonRegion label={m.loading} className="flex flex-col gap-3">
           {[0, 1, 2].map((i) => (

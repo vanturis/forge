@@ -9,6 +9,7 @@ import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { LoadError } from "@/components/ui/load-error";
 import { Badge, ErrorBanner } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
@@ -158,7 +159,7 @@ export function GitHubRepoPicker({ value, onPick }: { value: string; onPick: (cl
           ))}
         </SkeletonRegion>
       )}
-      {repos.isError && <ErrorBanner>{errorMessage(repos.error)}</ErrorBanner>}
+      {repos.isError && <LoadError query={repos} />}
       <div role="listbox" aria-label={tr.listAria} className={cn("max-h-64 divide-y divide-border overflow-y-auto rounded-lg border border-border", !repos.isSuccess && "hidden")}>
         {filtered.map((r) => {
           const selected = value === r.cloneUrl;

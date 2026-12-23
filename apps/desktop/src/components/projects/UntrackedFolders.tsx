@@ -13,7 +13,7 @@ import { useProjectFolderDialogs } from "@/stores/project-folders";
 import { Button } from "@/components/ui/button";
 import { Collapse } from "@/components/ui/collapse";
 import { DropdownMenu, type MenuItem } from "@/components/ui/dropdown";
-import { ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { refreshFolders, relocateProject, useUntracked } from "./ProjectFolderDialogs";
 import { t } from "@/i18n";
@@ -84,7 +84,7 @@ export function UntrackedFolders({ hide }: { hide: boolean }) {
         {untracked.isLoading ? (
           <ListSkeleton rows={3} className="rounded-xl border border-border" label={m.untrackedLoading} />
         ) : untracked.isError ? (
-          <ErrorBanner title={m.untrackedFailed}>{errorMessage(untracked.error)}</ErrorBanner>
+          <LoadError query={untracked} title={m.untrackedFailed} instead />
         ) : (
           <>
             {folders.length > 0 && (

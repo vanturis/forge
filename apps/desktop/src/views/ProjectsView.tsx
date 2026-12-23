@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Collapse } from "@/components/ui/collapse";
 import { DropdownMenu, type MenuItem } from "@/components/ui/dropdown";
 import { Input } from "@/components/ui/input";
-import { EmptyState, ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/misc";
 import { Select } from "@/components/ui/select";
 import { AddProjectActions } from "@/components/projects/AddProjectActions";
 import { ProjectCard } from "@/components/projects/ProjectCard";
@@ -142,7 +143,7 @@ export function ProjectsView() {
       </div>
       {projects.isSuccess && filter !== "missing" && <MissingFoldersBanner roots={roots} onShow={() => setFilter("missing")} />}
       {projects.isLoading && <CardGridSkeleton count={6} min={300} gap="gap-3" body={1} label={t.views.projects.loading} />}
-      {projects.isError && <ErrorBanner>{t.views.common.projectsLoadFailed}</ErrorBanner>}
+      {projects.isError && <LoadError query={projects} title={t.views.common.projectsLoadFailed} />}
       {projects.isSuccess && items.length === 0 && (
         <EmptyState title={projects.data.length ? t.views.projects.noMatches : t.views.common.noProjectsYet}>
           {projects.data.length ? t.views.projects.adjustSearch : t.views.projects.addAbove}

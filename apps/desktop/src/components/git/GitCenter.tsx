@@ -14,7 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenu, type MenuItem } from "@/components/ui/dropdown";
 import { Field, Input } from "@/components/ui/input";
-import { Badge, EmptyState, ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { Badge, EmptyState } from "@/components/ui/misc";
 import { Select } from "@/components/ui/select";
 import { ListSkeleton, Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { TabBar } from "@/components/ui/tabs";
@@ -181,9 +182,7 @@ export function GitCenter({ project }: { project: Project }) {
             <div className="min-h-0 flex-1 overflow-y-auto">
               {log.isLoading && <CommitListSkeleton />}
               {log.isError && (
-                <div className="p-3">
-                  <ErrorBanner title={t.git.common.historyNotLoaded}>{errorMessage(log.error)}</ErrorBanner>
-                </div>
+                <LoadError query={log} title={t.git.common.historyNotLoaded} className="p-3" />
               )}
               {log.data?.length === 0 && <p className="px-4 py-2 text-small text-subtle">{t.git.center.noCommitsYet}</p>}
               {!!commits.length && filtering && !shown.length && <p className="px-4 py-2 text-small text-subtle">{t.git.center.noSearchMatch}</p>}
@@ -224,9 +223,7 @@ export function GitCenter({ project }: { project: Project }) {
             </div>
             {branches.isLoading && <ListSkeleton rows={4} label={t.git.center.loadingBranches} />}
             {branches.isError && (
-              <div className="p-3">
-                <ErrorBanner title={t.git.center.branchesNotLoaded}>{errorMessage(branches.error)}</ErrorBanner>
-              </div>
+              <LoadError query={branches} title={t.git.center.branchesNotLoaded} className="p-3" />
             )}
             {[false, true].map((remote) => {
               const list = branches.data?.filter((b) => !!b.remote === remote) ?? [];

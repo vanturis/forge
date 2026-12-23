@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
-import { Bot, History, ListTree, MessageSquareDashed, MessageSquarePlus, RotateCcw, Search, Terminal, User } from "lucide-react";
+import { Bot, History, ListTree, MessageSquareDashed, MessageSquarePlus, Search, Terminal, User } from "lucide-react";
 import { AGENT_IDS, AGENT_NAMES, isTmpChat, type ExternalSession, type Project, type Session, type SessionEvent } from "@forge/protocol";
 import { useOlderHistory, useSession, useSessionHistory, useSessions, useSettings } from "@/lib/queries";
 import { isBusy, isWorking } from "@/lib/working";
@@ -9,7 +9,8 @@ import { draftKey, useDrafts } from "@/stores/drafts";
 import { toast } from "@/stores/toast";
 import { shownSessions, splitActive, useUi, type SplitPane } from "@/stores/ui";
 import { Button } from "@/components/ui/button";
-import { EmptyState, ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/misc";
 import { ChatColumnSkeleton, ComposerSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useMessageEdit } from "@/stores/message-edit";
 import { Arrivals } from "@/lib/arrivals";
@@ -409,20 +410,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
   if (!buffer?.loaded) {
     if (error) {
       return (
-        <div className="flex flex-1 justify-center p-6">
-          <div className="w-full max-w-xl">
-            <ErrorBanner
-              title={t.chat.panel.historyFailed}
-              action={
-                <Button size="sm" variant="outline" onClick={retry}>
-                  <RotateCcw className="h-3.5 w-3.5" /> {t.chat.panel.reload}
-                </Button>
-              }
-            >
-              {error}
-            </ErrorBanner>
-          </div>
-        </div>
+        <LoadError query={{ error, refetch: retry }} title={t.chat.panel.historyFailed} instead className="flex-1 justify-center p-6" />
       );
     }
     return <ChatColumnSkeleton />;

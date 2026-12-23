@@ -4,13 +4,13 @@ import { FileText, FolderOpen } from "lucide-react";
 import type { Project } from "@forge/protocol";
 import { contextItems } from "@/lib/context-menu";
 import { call, keys } from "@/lib/queries";
-import { errorMessage } from "@/lib/rpc";
 import { cn } from "@/lib/utils";
 import { useSessionEvents } from "@/stores/session-events";
 import { useUi } from "@/stores/ui";
 import { Button } from "@/components/ui/button";
 import { CodeView, CodeViewSkeleton } from "@/components/ui/code-view";
-import { EmptyState, ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { fileIcon } from "./FileTree";
 import { MediaPreview, NoPreview, mediaType } from "./FilePreview";
@@ -93,9 +93,7 @@ function FileBody({ project, file, editing, onReveal }: { project: Project; file
     return editing ? (
       <EmptyState title={m.creating} />
     ) : (
-      <div className="p-3">
-        <ErrorBanner>{errorMessage(q.error)}</ErrorBanner>
-      </div>
+      <LoadError query={q} instead className="p-3" />
     );
   if (!q.data) return <CodeViewSkeleton />;
   if (q.data.binary) return <NoPreview path={file.path} onReveal={onReveal} />;

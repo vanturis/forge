@@ -10,7 +10,8 @@ import { useUi } from "@/stores/ui";
 import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Badge, EmptyState, ErrorBanner, InfoTip, LabelWithInfo, ToggleRow } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { Badge, EmptyState, InfoTip, LabelWithInfo, ToggleRow } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { locale, t } from "@/i18n";
 import { useShown } from "./show-more";
@@ -116,7 +117,7 @@ export function BackupSettings() {
             ))}
           </SkeletonRegion>
         )}
-        {backups.isError && <ErrorBanner>{errorMessage(backups.error)}</ErrorBanner>}
+        {backups.isError && <LoadError query={backups} />}
         {backups.data && !list.length && (
           <div className="rounded-lg border border-dashed border-border">
             <EmptyState icon={<History className="h-6 w-6" />} title={tb.emptyTitle}>
@@ -213,7 +214,7 @@ export function GitHubVersions() {
           ))}
         </SkeletonRegion>
       )}
-      {versions.isError && <ErrorBanner>{errorMessage(versions.error)}</ErrorBanner>}
+      {versions.isError && <LoadError query={versions} />}
       {versions.data && !list.length && <p className="text-small text-muted">{tb.versions.empty}</p>}
       {list.length > 0 && (
         <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">

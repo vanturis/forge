@@ -4,10 +4,10 @@ import { Gauge } from "lucide-react";
 import type { SessionUsage, SessionUsageWindow } from "@forge/protocol";
 import { keys, useSessionUsage } from "@/lib/queries";
 import { contextItems } from "@/lib/context-menu";
-import { errorMessage } from "@/lib/rpc";
 import { formatTokens } from "@/lib/utils";
 import { Dialog } from "@/components/ui/dialog";
-import { ErrorBanner, Tooltip } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { Tooltip } from "@/components/ui/misc";
 import { Meter, usageTone } from "@/components/ui/meter";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { useSessionUsageDialog } from "@/stores/session-usage";
@@ -68,7 +68,7 @@ export function SessionUsageDetails({ sessionId, planShown }: { sessionId: strin
   const q = useSessionUsage(sessionId);
   // Opening is a request for the current numbers.
   useEffect(() => void qc.invalidateQueries({ queryKey: keys.sessionUsage(sessionId) }), [qc, sessionId]);
-  if (q.isError && !q.data) return <ErrorBanner>{`${t.usage.session.failed}: ${errorMessage(q.error)}`}</ErrorBanner>;
+  if (q.isError && !q.data) return <LoadError query={q} title={t.usage.session.failed} />;
   if (!q.data) return <SessionUsageSkeleton />;
   return <UsageBreakdown u={q.data} planShown={planShown} />;
 }

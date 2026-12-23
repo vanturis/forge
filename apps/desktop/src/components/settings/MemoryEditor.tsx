@@ -9,7 +9,7 @@ import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { CodeEditor } from "@/components/ui/code-editor";
 import { ExternalChangeBanner, useFileDraft } from "@/components/ui/file-draft";
-import { ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
 import { EditorSkeleton, Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Markdown } from "@/components/workspace/Markdown";
 import { t } from "@/i18n";
@@ -111,7 +111,7 @@ export function MemoryEditor({ agent = "claude", projectId, scopes, height = "h-
         <EditorSkeleton className={height} />
       </SkeletonRegion>
     );
-  if (list.isError) return <ErrorBanner>{errorMessage(list.error)}</ErrorBanner>;
+  if (list.isError) return <LoadError query={list} instead />;
   if (!current) return null;
 
   return (

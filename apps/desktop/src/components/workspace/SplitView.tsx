@@ -6,12 +6,13 @@ import { useShallow } from "zustand/react/shallow";
 import { EyeOff, FolderX, GripHorizontal, LayoutGrid } from "lucide-react";
 import { SessionMark } from "@/lib/agents";
 import { useLiveSessions, useProject } from "@/lib/queries";
-import { errorMessage, RpcCallError } from "@/lib/rpc";
+import { RpcCallError } from "@/lib/rpc";
 import { paneCapacity, paneRows, SPLIT_BAR_HEIGHT } from "@/lib/split-view";
 import { cn, relativeTime } from "@/lib/utils";
 import { canSwapAreas, MAIN_AREA, useUi, type SplitPane } from "@/stores/ui";
 import { Button } from "@/components/ui/button";
-import { EmptyState, ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/misc";
 import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { ProjectIcon } from "@/components/projects/ProjectIcon";
 import { ChatPanel, ChatPanelSkeleton } from "./ChatPanel";
@@ -210,9 +211,7 @@ function PaneProject({ pane, projectId }: { pane: SplitPane; projectId: string }
   if (!project.data) {
     return (
       <PaneMessage pane={pane}>
-        <div className="p-4">
-          <ErrorBanner title={t.workspace.split.projectNotLoaded}>{errorMessage(project.error)}</ErrorBanner>
-        </div>
+        <LoadError query={project} title={t.workspace.split.projectNotLoaded} instead className="p-4" />
       </PaneMessage>
     );
   }

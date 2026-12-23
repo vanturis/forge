@@ -4,11 +4,10 @@ import { Bot, ChevronRight, FilePen, FileText, Globe, ImagePlus, MessageSquareTe
 import type { ProviderFile, ProviderRun, ProviderStep, ProviderStepKind } from "@forge/protocol";
 import { DiffRows } from "@/components/git/DiffView";
 import { Collapse } from "@/components/ui/collapse";
-import { ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
 import { CodeSkeleton } from "@/components/ui/skeleton";
 import { contextItems, copyText } from "@/lib/context-menu";
 import { call, keys } from "@/lib/queries";
-import { errorMessage } from "@/lib/rpc";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { Markdown } from "./Markdown";
@@ -151,9 +150,7 @@ function FileDiffView({ runId, path, enabled }: { runId: string; path: string; e
   const q = useQuery({ queryKey: keys.providerDiff(runId, path), queryFn: () => call("providers.diff", { runId, path }), enabled, staleTime: Infinity });
   if (q.isError)
     return (
-      <div className="p-2">
-        <ErrorBanner>{errorMessage(q.error)}</ErrorBanner>
-      </div>
+      <LoadError query={q} instead className="p-2" />
     );
   if (!q.data) return <CodeSkeleton lines={6} label={tr.loadingDiff} />;
   return <DiffRows lines={q.data.lines} className="max-h-72 bg-bg" />;

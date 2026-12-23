@@ -8,7 +8,8 @@ import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { CodeEditor } from "@/components/ui/code-editor";
 import { ExternalChangeBanner, useFileDraft } from "@/components/ui/file-draft";
-import { ErrorBanner, LabelWithInfo, SectionTitle } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { LabelWithInfo, SectionTitle } from "@/components/ui/misc";
 import { EditorSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { Select } from "@/components/ui/select";
 import { DiscardDialog } from "./DiscardDialog";
@@ -120,7 +121,7 @@ export function HooksTab({ agent = "claude", projectId }: { agent?: AgentId; pro
           </Button>
         </div>
       )}
-      {q.isError && <ErrorBanner>{errorMessage(q.error)}</ErrorBanner>}
+      {q.isError && <LoadError query={q} />}
       {q.isLoading ? (
         <EditorSkeleton className="h-105" />
       ) : (

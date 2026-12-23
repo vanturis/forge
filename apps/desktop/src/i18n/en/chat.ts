@@ -65,7 +65,6 @@ export const chat: typeof De = {
     newSessionBodyOther: (name) => (profile) => `${name} leads this session and works in the project folder with the ${profile} profile. FORGE asks before changes by the same rules as for Claude.`,
     newSessionBody: (profile) => `Claude Code works in the project folder with the ${profile} profile. CLAUDE.md and the project settings in .claude/ apply.`,
     historyFailed: "Could not load history",
-    reload: "Reload",
     loadOlder: "Load older entries",
   },
   composer: {

@@ -79,6 +79,10 @@ export const useToasts = create<ToastState>((set, get) => {
   };
 });
 
+/** when a load error was last shown, by text: a page that keeps asking, or several places at once, say it once */
+const loadErrors = new Map<string, number>();
+const LOAD_ERROR_AGAIN_MS = 60_000;
+
 /** the open "saved" toast; further saves keep it up instead of stacking new ones */
 let savedId: number | null = null;
 const SAVED_MS = 2000;
@@ -92,6 +96,25 @@ export const toast = {
   },
   success: (title: string, body?: string) => useToasts.getState().push({ tone: "success", title, body }),
   error: (title: string, body?: string) => useToasts.getState().push({ tone: "error", title, body }),
+  /** Something could not be loaded; `retry` tries again. The same text is quiet for a minute, unless the user asked again. */
+  loadFailed: (title: string, body: string, retry?: () => void) => {
+    const key = `${title}\n${body}`;
+    const last = loadErrors.get(key);
+    if (last !== undefined && Date.now() - last < LOAD_ERROR_AGAIN_MS) return;
+    loadErrors.set(key, Date.now());
+    const action = retry && {
+      label: t.ui.loadAgain,
+      onClick: () => {
+        loadErrors.delete(key);
+        retry();
+      },
+    };
+    useToasts.getState().push({ tone: "error", title, body: body === title ? undefined : body, action });
+  },
+  /** The user loads again what failed: another failure is news. */
+  retrying: (title: string) => {
+    for (const key of loadErrors.keys()) if (key.startsWith(`${title}\n`)) loadErrors.delete(key);
+  },
   info: (title: string, body?: string) => useToasts.getState().push({ tone: "info", title, body }),
   notify: (t: Omit<Toast, "id" | "leaving">) => useToasts.getState().push(t),
 };

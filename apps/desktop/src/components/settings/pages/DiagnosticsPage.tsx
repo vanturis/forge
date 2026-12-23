@@ -5,7 +5,8 @@ import { AGENT_NAMES, type AgentId, type Capability, type Diagnostics, type Tool
 import { AgentMark } from "@/lib/agents";
 import { AgentTabs } from "../AgentTabs";
 import { Button } from "@/components/ui/button";
-import { Badge, ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { Badge } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { call, keys, useDiagnostics } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
@@ -44,9 +45,7 @@ export function DiagnosticsPage() {
     >
       {diag.isLoading && <DiagnosticsSkeleton />}
       {diag.isError && (
-        <div className="p-4">
-          <ErrorBanner>{errorMessage(diag.error)}</ErrorBanner>
-        </div>
+        <LoadError query={diag} className="p-4" />
       )}
       {d && (
         <>

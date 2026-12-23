@@ -64,7 +64,6 @@ export const chat = {
     newSessionBodyOther: (name: string) => (profile: string) => `${name} führt diese Session und arbeitet im Projektordner mit Profil ${profile}. FORGE fragt vor Änderungen nach denselben Regeln wie bei Claude.`,
     newSessionBody: (profile: string) => `Claude Code arbeitet im Projektordner mit Profil ${profile}. CLAUDE.md und die Projekt-Einstellungen aus .claude/ werden berücksichtigt.`,
     historyFailed: "Verlauf konnte nicht geladen werden",
-    reload: "Erneut laden",
     loadOlder: "Ältere Einträge laden",
   },
   composer: {

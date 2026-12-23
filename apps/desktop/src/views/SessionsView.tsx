@@ -13,7 +13,8 @@ import { toast } from "@/stores/toast";
 import { Page } from "@/components/layout/Page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EmptyState, ErrorBanner, SectionTitle, Spinner, Tooltip } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState, SectionTitle, Spinner, Tooltip } from "@/components/ui/misc";
 import { DeleteSessionDialog } from "@/components/workspace/DeleteSessionDialog";
 import { DeleteAllSessionsDialog } from "@/components/workspace/DeleteAllSessionsDialog";
 import { archiveMenuItems, archiveSession, canArchive, unarchiveSession } from "@/components/workspace/session-archive";
@@ -90,7 +91,7 @@ export function SessionsView() {
       {searching && (
         <section className="mb-6">
           <SectionTitle action={hits.isFetching && !hits.isLoading ? <Spinner className="h-3.5 w-3.5" /> : undefined}>{sv.hitsInTranscripts}</SectionTitle>
-          {hits.isError && <ErrorBanner>{sv.searchFailed}</ErrorBanner>}
+          {hits.isError && <LoadError query={hits} title={sv.searchFailed} />}
           {hits.isLoading && <SearchHitsSkeleton className="rounded-xl border border-border bg-surface shadow-sm p-1" />}
           {hits.data && hits.data.length === 0 && <div className="text-body text-muted">{sv.noHits}</div>}
           {!!hits.data?.length && (
@@ -104,7 +105,7 @@ export function SessionsView() {
       )}
       {searching && <SectionTitle>{sv.title}</SectionTitle>}
       {sessions.isLoading && <SessionsTableSkeleton />}
-      {sessions.isError && <ErrorBanner>{sv.loadFailed}</ErrorBanner>}
+      {sessions.isError && <LoadError query={sessions} title={sv.loadFailed} />}
       {sessions.isSuccess && sessions.data.length === 0 && query && <div className="text-body text-muted">{sv.noMatch}</div>}
       {sessions.isSuccess && sessions.data.length === 0 && !query && status === ARCHIVE && (
         <EmptyState icon={<Archive className="h-10 w-10" />} title={sv.archiveEmpty}>

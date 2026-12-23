@@ -4,7 +4,6 @@ import { call } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { ErrorBanner } from "@/components/ui/misc";
 import { Skeleton } from "@/components/ui/skeleton";
 import { locale, t } from "@/i18n";
 
@@ -99,12 +98,8 @@ export function MediaPreview({ projectId, path, kind, mime }: { projectId: strin
         <Skeleton className={kind === "audio" ? "h-12 w-80 rounded-full" : "aspect-[4/3] h-auto w-full max-w-md"} />
       </div>
     );
-  if ("error" in file)
-    return (
-      <div className="p-3">
-        <ErrorBanner>{file.error}</ErrorBanner>
-      </div>
-    );
+  // Mostly a reason that stays (too large): said in place of the preview, not as a notification.
+  if ("error" in file) return <p className="p-3 text-small text-muted">{file.error}</p>;
   if (kind === "image") return <ImagePreview url={file.url} size={file.size} path={path} />;
   if (kind === "pdf") return <iframe src={file.url} title={path} className="min-h-0 w-full flex-1 border-0 bg-surface" />;
   return (

@@ -17,7 +17,8 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
-import { Badge, Checkbox, EmptyState, ErrorBanner, InfoTip, SectionTitle } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { Badge, Checkbox, EmptyState, InfoTip, SectionTitle } from "@/components/ui/misc";
 import { LimitForecastWarning } from "@/components/usage/UsageWindows";
 import { SessionStatusBadge } from "./SessionStatusBadge";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
@@ -124,7 +125,7 @@ export function AgentsTab({ project }: { project: ProjectWithStatus }) {
             </p>
           )}
           {projects.isLoading && <WorktreeGridSkeleton />}
-          {projects.isError && <ErrorBanner title={t.workspace.agents.notLoaded}>{errorMessage(projects.error)}</ErrorBanner>}
+          {projects.isError && <LoadError query={projects} title={t.workspace.agents.notLoaded} />}
           {projects.isSuccess && worktrees.length === 0 && (
             <EmptyState icon={<Users className="h-9 w-9" />} title={t.workspace.agents.emptyTitle}>
               {t.workspace.agents.emptyText}
@@ -243,7 +244,7 @@ function Subagents({ projectId }: { projectId: string }) {
         </span>
       </SectionTitle>
       {docs.isLoading && <SubagentGridSkeleton />}
-      {docs.isError && <ErrorBanner title={t.workspace.agents.subagentsNotLoaded}>{errorMessage(docs.error)}</ErrorBanner>}
+      {docs.isError && <LoadError query={docs} title={t.workspace.agents.subagentsNotLoaded} />}
       {docs.data?.length === 0 && <p className="text-small text-subtle">{t.workspace.agents.noSubagents}</p>}
       <div className="stagger grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
         {docs.data?.map((a) => (

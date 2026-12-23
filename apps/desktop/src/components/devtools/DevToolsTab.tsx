@@ -11,6 +11,7 @@ import { CodeEditor } from "@/components/ui/code-editor";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DropdownMenu } from "@/components/ui/dropdown";
 import { Input } from "@/components/ui/input";
+import { LoadError } from "@/components/ui/load-error";
 import { Badge, ErrorBanner, InfoTip } from "@/components/ui/misc";
 import { EditorSkeleton, Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -71,7 +72,7 @@ export function DevToolsTab({ project }: { project: Project }) {
             <TestEnvSkeleton />
           )
         ) : config.isError || !config.data ? (
-          <ErrorBanner>{errorMessage(config.error)}</ErrorBanner>
+          <LoadError query={config} instead />
         ) : section === "database" ? (
           <TestDbCard dbId={project.id} config={config.data} update={update} isWorktree={!!project.parentId} />
         ) : (

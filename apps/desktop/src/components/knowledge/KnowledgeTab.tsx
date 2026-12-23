@@ -13,7 +13,8 @@ import { Button } from "@/components/ui/button";
 import { CodeEditor } from "@/components/ui/code-editor";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Input } from "@/components/ui/input";
-import { Badge, EmptyState, ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { Badge, EmptyState } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Markdown } from "@/components/workspace/Markdown";
 import { filterKnowledge, parseTags, refsMissingLabel, staleById, suggestedMerge } from "./knowledge-text";
@@ -141,9 +142,7 @@ export function KnowledgeTab({ project }: { project: Project }) {
           {list.isLoading ? (
             <EntryListSkeleton />
           ) : list.isError ? (
-            <div className="p-2">
-              <ErrorBanner>{errorMessage(list.error)}</ErrorBanner>
-            </div>
+            <LoadError query={list} instead className="p-2" />
           ) : !list.data?.length ? (
             <p className="px-2 py-3 text-small text-muted">{t.knowledge.tab.noEntries}</p>
           ) : !entries.length ? (
@@ -479,9 +478,7 @@ function EntryEditor({
   if (id && entry.isLoading) return <EntrySkeleton />;
   if (id && entry.isError && !(gone && dirty)) {
     return (
-      <div className="p-6">
-        <ErrorBanner>{errorMessage(entry.error)}</ErrorBanner>
-      </div>
+      <LoadError query={entry} instead className="p-6" />
     );
   }
 

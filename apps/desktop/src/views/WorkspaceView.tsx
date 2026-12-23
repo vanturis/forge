@@ -4,9 +4,10 @@ import { useShallow } from "zustand/react/shallow";
 import { Activity, FolderInput, FolderTree, GitCompare } from "lucide-react";
 import { isTmpChat } from "@forge/protocol";
 import { call, keys, useProject } from "@/lib/queries";
-import { errorMessage, RpcCallError } from "@/lib/rpc";
+import { RpcCallError } from "@/lib/rpc";
 import { useUi } from "@/stores/ui";
 import { useProjectFolderDialogs } from "@/stores/project-folders";
+import { LoadError } from "@/components/ui/load-error";
 import { Badge, EmptyState, ErrorBanner } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { TabBar } from "@/components/ui/tabs";
@@ -63,9 +64,7 @@ function MainArea({ projectId }: { projectId: string }) {
   if (project.isLoading) return <WorkspaceSkeleton />;
   if (project.isError || !project.data)
     return (
-      <div className="p-6">
-        <ErrorBanner>{errorMessage(project.error)}</ErrorBanner>
-      </div>
+      <LoadError query={project} instead className="p-6" />
     );
   return <Workspace projectId={projectId} />;
 }

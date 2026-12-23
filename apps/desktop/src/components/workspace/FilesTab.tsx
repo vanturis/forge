@@ -7,7 +7,8 @@ import { errorMessage } from "@/lib/rpc";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { CodeView, CodeViewSkeleton } from "@/components/ui/code-view";
-import { EmptyState, ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/misc";
 import { useUi } from "@/stores/ui";
 import { fileIcon } from "./FileTree";
 import { revealInProject } from "./file-links";
@@ -120,7 +121,7 @@ function FileViewer({ project, path }: { project: Project; path: string }) {
           <CodeViewSkeleton />
         </div>
       )}
-      {!showMedia && q.isError && <div className="p-3"><ErrorBanner>{errorMessage(q.error)}</ErrorBanner></div>}
+      {!showMedia && q.isError && <LoadError query={q} className="p-3" />}
       {!showMedia && q.data?.binary && <NoPreview path={path} onReveal={reveal} />}
       {!showMedia && q.data && !q.data.binary && (
         <div className="min-h-0 flex-1">

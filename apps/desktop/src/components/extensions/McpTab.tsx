@@ -10,7 +10,8 @@ import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field } from "@/components/ui/input";
-import { Badge, EmptyState, ErrorBanner, SectionTitle, Tooltip } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { Badge, EmptyState, SectionTitle, Tooltip } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -122,7 +123,7 @@ export function McpTab({ agent = "claude", projectId }: { agent?: AgentId; proje
           ))}
         </SkeletonRegion>
       )}
-      {list.isError && <ErrorBanner>{errorMessage(list.error)}</ErrorBanner>}
+      {list.isError && <LoadError query={list} />}
       {servers?.length === 0 && <EmptyState icon={<Server className="h-8 w-8" />} title={m.empty} />}
       <div className={cn("stagger divide-y divide-border rounded-lg border border-border", !servers?.length && "hidden")}>
         {servers?.map((s) => {

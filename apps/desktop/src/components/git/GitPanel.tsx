@@ -10,6 +10,7 @@ import { cardKey, useCardState } from "@/stores/card-state";
 import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
+import { LoadError } from "@/components/ui/load-error";
 import { Badge, Checkbox, EmptyState, ErrorBanner, Tooltip } from "@/components/ui/misc";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DiffView } from "./DiffView";
@@ -88,9 +89,7 @@ export function GitPanel({
         {t.git.panel.notRepoHint}
       </EmptyState>
     ) : (
-      <div className="p-3">
-        <ErrorBanner>{errorMessage(status.error)}</ErrorBanner>
-      </div>
+      <LoadError query={status} instead className="p-3" />
     );
   }
 

@@ -8,7 +8,7 @@ import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { CodeEditor } from "@/components/ui/code-editor";
 import { ExternalChangeBanner, useFileDraft } from "@/components/ui/file-draft";
-import { ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
 import { EditorSkeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
 
@@ -54,7 +54,7 @@ export function DocEditor({ doc, agent = "claude", projectId, onDelete, onDirty 
       {q.isLoading ? (
         <EditorSkeleton className="h-115" />
       ) : q.isError ? (
-        <ErrorBanner title={m.unreadable}>{errorMessage(q.error)}</ErrorBanner>
+        <LoadError query={q} title={m.unreadable} instead />
       ) : (
         <div className="h-115">
           <CodeEditor value={draft ?? q.data?.content ?? ""} onChange={setDraft} language="markdown" onSave={() => void save()} ariaLabel={doc.name} />

@@ -177,7 +177,7 @@ export const workspace = {
     empty: "Das Archiv ist leer",
     emptyHint: "Archiviere eine Session per Rechtsklick oder in der Kopfzeile des Chats.",
     loading: "Lädt Archiv",
-    loadFailed: "Das Archiv ließ sich nicht laden.",
+    loadFailed: "Das Archiv ließ sich nicht laden",
     barTitle: "Diese Session liegt im Archiv",
     barBody: "Du kannst den Verlauf lesen. Zum Weiterschreiben holst du sie aus dem Archiv.",
   },

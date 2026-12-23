@@ -5,6 +5,7 @@ import { call, keys } from "@/lib/queries";
 import { modelLabel } from "@/lib/models";
 import { errorMessage } from "@/lib/rpc";
 import { Dialog } from "@/components/ui/dialog";
+import { LoadError } from "@/components/ui/load-error";
 import { ErrorBanner } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { CreatePrDialog } from "@/components/git/Sync";
@@ -68,7 +69,7 @@ function LatestUiCompare({ sessionId, projectId, onClose }: { sessionId: string 
           <Skeleton className="aspect-[16/10] w-full" />
         </SkeletonRegion>
       ) : q.isError ? (
-        <ErrorBanner>{errorMessage(q.error)}</ErrorBanner>
+        <LoadError query={q} instead />
       ) : (
         <p className="text-body text-muted">{t.layout.paletteDialogs.noCompare}</p>
       )}

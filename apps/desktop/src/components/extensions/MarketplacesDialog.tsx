@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { extensionKeys } from "./sections";
 import { t } from "@/i18n";
@@ -68,7 +68,7 @@ export function MarketplacesDialog({ agent = "claude", open, onClose }: { agent?
             ))}
           </SkeletonRegion>
         )}
-        {list.isError && <ErrorBanner>{errorMessage(list.error)}</ErrorBanner>}
+        {list.isError && <LoadError query={list} />}
         {!!list.data?.length && (
           <ul className="divide-y divide-border rounded-lg border border-border">
             {list.data.map((s) => (

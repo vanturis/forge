@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import { useProject, useSession } from "@/lib/queries";
-import { errorMessage } from "@/lib/rpc";
 import { reportChatWindow, type ChatWindowTarget } from "@/lib/chat-windows";
 import { loadChatWindowPin } from "@/lib/window-options";
 import { hasTitleBar } from "@/lib/title-bar";
@@ -13,7 +12,8 @@ import { ImageDialogHost } from "@/components/providers/ImageDialog";
 import { TemplateHost } from "@/components/templates/TemplateHost";
 import { SessionUsageDialogHost } from "@/components/usage/SessionUsage";
 import { TitleTooltips } from "@/components/ui/title-tooltips";
-import { EmptyState, ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState } from "@/components/ui/misc";
 import { ChatPanel, ChatPanelSkeleton } from "@/components/workspace/ChatPanel";
 import { useLanguageSync } from "@/i18n/sync";
 import { useDesignSync } from "@/lib/design";
@@ -35,9 +35,7 @@ export function ChatWindowShell({ target }: { target: ChatWindowTarget }) {
   if (project.isLoading) content = <ChatPanelSkeleton detached />;
   else if (project.isError || !project.data)
     content = (
-      <div className="p-6">
-        <ErrorBanner title={t.views.chatWindow.projectNotFound}>{errorMessage(project.error)}</ErrorBanner>
-      </div>
+      <LoadError query={project} title={t.views.chatWindow.projectNotFound} instead className="p-6" />
     );
   else if (!project.data.exists) content = <EmptyState title={t.views.chatWindow.chatUnavailable}>{t.views.chatWindow.folderMissing}</EmptyState>;
   else content = <ChatPanel project={project.data} detached />;

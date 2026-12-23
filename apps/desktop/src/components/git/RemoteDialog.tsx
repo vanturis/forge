@@ -10,7 +10,8 @@ import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
-import { Badge, ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { Badge } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
 
@@ -90,7 +91,7 @@ function RemoteEditor({ project }: { project: { id: string; name: string } }) {
       ) : notRepo ? (
         <p className="text-body text-muted">{r.notRepo}</p>
       ) : status.error ? (
-        <ErrorBanner>{errorMessage(status.error)}</ErrorBanner>
+        <LoadError query={status} instead />
       ) : (
         <div className="flex flex-col gap-3">
           <Field label={r.label}>

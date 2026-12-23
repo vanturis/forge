@@ -3,14 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Check, Copy, FileText, GitCommitHorizontal, MoreHorizontal, RotateCcw } from "lucide-react";
 import type { CommitFile, CommitInfo } from "@forge/protocol";
 import { call, keys } from "@/lib/queries";
-import { errorMessage } from "@/lib/rpc";
 import { contextItems, copyText } from "@/lib/context-menu";
 import { cn, relativeTime } from "@/lib/utils";
 import { locale, t } from "@/i18n";
 import { useUi } from "@/stores/ui";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, type MenuItem } from "@/components/ui/dropdown";
-import { Badge, ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { Badge } from "@/components/ui/misc";
 import { CodeSkeleton, Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { AuthorAvatar } from "./AuthorAvatar";
 import { RefBadges } from "./CommitGraph";
@@ -109,7 +109,7 @@ export function CommitView({
       </header>
 
       {details.isError ? (
-        <ErrorBanner title={t.git.commit.filesNotLoaded}>{errorMessage(details.error)}</ErrorBanner>
+        <LoadError query={details} title={t.git.commit.filesNotLoaded} instead />
       ) : (
         <section className="flex max-h-[40%] min-h-24 shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-surface">
           <div className="flex h-10 shrink-0 items-center gap-3 rule-b px-3">

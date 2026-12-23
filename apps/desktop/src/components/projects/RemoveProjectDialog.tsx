@@ -9,7 +9,8 @@ import { useUi } from "@/stores/ui";
 import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Checkbox, ErrorBanner } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { Checkbox } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { DeviceCode } from "@/components/github/DeviceCode";
 import { useAutoOpenGitHub } from "@/components/github/GitHubPanel";
@@ -83,7 +84,7 @@ export function RemoveProjectDialog({ project, onClose }: { project: Pick<Projec
               ))}
             </SkeletonRegion>
           )}
-          {info.isError && <ErrorBanner>{errorMessage(info.error)}</ErrorBanner>}
+          {info.isError && <LoadError query={info} />}
           {i && (
             <>
               <div className="rounded-lg border border-border p-3">

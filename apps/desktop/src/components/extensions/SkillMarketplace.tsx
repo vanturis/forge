@@ -10,7 +10,8 @@ import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
-import { Badge, EmptyState, ErrorBanner, LabelWithInfo } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { Badge, EmptyState, LabelWithInfo } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -201,8 +202,8 @@ export function SkillMarketplace({ agent = "claude" }: { agent?: AgentId }) {
           ))}
         </SkeletonRegion>
       )}
-      {catalog.isError && <ErrorBanner title={m.notLoaded}>{errorMessage(catalog.error)}</ErrorBanner>}
-      {search.isError && <ErrorBanner title={m.notSearched}>{errorMessage(search.error)}</ErrorBanner>}
+      {catalog.isError && <LoadError query={catalog} title={m.notLoaded} />}
+      {search.isError && <LoadError query={search} title={m.notSearched} />}
       {list && !searching && matches.length === 0 && (
         <EmptyState icon={<PackageSearch className="h-8 w-8" />} title={!query && (show === "installed" || !claude) ? m.noneInstalled : m.noMatches} />
       )}

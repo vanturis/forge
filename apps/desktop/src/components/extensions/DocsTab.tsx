@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Badge, EmptyState, ErrorBanner, SectionTitle } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { Badge, EmptyState, SectionTitle } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { CreateDocDialog } from "./CreateDocDialog";
 import { DiscardDialog } from "./DiscardDialog";
@@ -64,7 +65,7 @@ export function DocsTab({ kind, agent = "claude", projectId }: { kind: ConfigDoc
             ))}
           </SkeletonRegion>
         )}
-        {docs.isError && <ErrorBanner title={k.notLoaded}>{errorMessage(docs.error)}</ErrorBanner>}
+        {docs.isError && <LoadError query={docs} title={k.notLoaded} />}
         {docs.data?.length === 0 && <p className="px-1 text-small text-muted">{k.none}</p>}
         <ul className="flex flex-col gap-0.5">
           {docs.data?.map((d) => (

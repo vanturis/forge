@@ -9,7 +9,8 @@ import { useSessionArchiveDialog } from "@/stores/session-archive";
 import { useUi } from "@/stores/ui";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { EmptyState, ErrorBanner, IconTile, Tooltip } from "@/components/ui/misc";
+import { LoadError } from "@/components/ui/load-error";
+import { EmptyState, IconTile, Tooltip } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { DeleteSessionDialog } from "./DeleteSessionDialog";
 import { unarchiveSession } from "./session-archive";
@@ -41,7 +42,7 @@ function ArchiveList({ projectId, enabled, onLeave }: { projectId: string | null
   const [restoring, setRestoring] = useState<string | null>(null);
 
   if (archive.isPending) return <ArchiveSkeleton />;
-  if (archive.isError) return <ErrorBanner>{m.loadFailed}</ErrorBanner>;
+  if (archive.isError) return <LoadError query={archive} title={m.loadFailed} instead />;
   const list = archive.data.filter((s) => !projectId || s.projectId === projectId);
   if (!list.length) {
     return (
