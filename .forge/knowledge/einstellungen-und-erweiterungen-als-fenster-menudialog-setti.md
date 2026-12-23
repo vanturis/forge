@@ -1,8 +1,8 @@
 ---
-title: "Einstellungen und Erweiterungen als Fenster, sofort offen (MenuDialog, mcp.list known, providers.usage, UsageCard)"
-summary: "Seit 2026-12-23 sind Einstellungen und Erweiterungen große Fenster: Aufbau, Töne, wo neue Einstellungen hingehören, warum MCP-Liste und Nutzung zweistufig laden, dazu Nutzungskarte und Windows-Icon."
+title: "Einstellungen und Erweiterungen als Fenster, sofort offen (MenuDialog, Untermenü je Anbieter, mcp.list known, UsageCard)"
+summary: "Seit 2026-12-23 sind Einstellungen und Erweiterungen große Fenster: Aufbau, Untermenüs je Anbieter, Töne, wo neue Einstellungen hingehören, warum MCP-Liste und Nutzung zweistufig laden, dazu Nutzungskarte, Tooltips und Windows-Icon."
 tags: ["ui","einstellungen","konvention","performance","stolperfalle","branding"]
-updated: "2026-12-23T16:57:44.035Z"
+updated: "2026-12-23T19:19:03.362Z"
 ---
 
 # Einstellungen und Erweiterungen als Fenster (Wunsch des Besitzers, 2026-12-23)
@@ -18,14 +18,21 @@ Geht dem Absatz „Einstellungen“ im Eintrag zum Shell-Redesign vor.
 - Subagenten-Aufwand: Claude Code über `CLAUDE_CODE_SUBAGENT_EFFORT`, Codex über `agents.default_subagent_reasoning_effort`, Antigravity 1.6.3 hat nichts (`SUBAGENT_EFFORT_PROVIDERS`).
 - Einen API-Key für Claude gibt es nicht: `sessionEnv()` entfernt `ANTHROPIC_API_KEY` immer, ohne Einstellung.
 
+# Je Anbieter
+- Erweiterungen haben ein Untermenü je Anbieter (`extensions/sections.ts`, `extensionKeys`): Bereiche, die ein Programm nicht kennt, fehlen dort. Regeln und Diagnose nutzen `settings/AgentTabs.tsx`.
+- Im Sidecar je Programm eine Klasse in `config/providers/` (`ProviderConfig`); die RPCs `config.*`, `mcp.*`, `plugins.*` nehmen `agent`, ohne Angabe Claude Code.
+
 # Sofort zeigen, dann nachladen (Vorgabe: Öffnen und Umschalten „so gut wie instant“)
 Gemessen am 2026-12-23: `claude mcp list` 8 bis 10 s bei zehn Servern (fragt jeden an), Nutzung der Anbieter 2 s, `plugins.catalog` 1,4 s, alles andere Millisekunden.
 - `mcp.list { known: true }` liest nur Konfigurationsdateien und den letzten Status, die normale Abfrage läuft dahinter. Server von claude.ai und Plugins stehen in keiner Datei: ihre Namen und Adressen merkt sich `mcp-seen.json` im Datenordner, keine Befehlszeilen (können Geheimnisse enthalten).
-- `providers.usage { known: true }` liefert den letzten Stand (`provider-usage.json`, ohne Konto-Adresse). `UsageCard` lädt nach dem Start einmal vor, danach nur für die gezeigte Karte alle 5 Minuten. Das ist die gewollte Ausnahme von „Anbieter starten erst, wenn man sie nennt“, und nur für eingeschaltete.
+- `providers.usage { known: true }` liefert den letzten Stand (`provider-usage.json`, ohne Konto-Adresse). `UsageCard` lädt nach dem Start einmal vor, danach nur für die gezeigte Karte alle 5 Minuten, und nur für eingeschaltete Anbieter.
 - `ProviderService.shownFacts` gibt alte Angaben sofort zurück und meldet Änderungen als `provider.updated`.
 
 # Nutzungskarte unten links (`layout/UsageCard.tsx`)
 Klick auf das Logo wechselt zwischen Claude und den eingeschalteten Anbietern (`usageCard`, in den lokalen Prefs). Wer zur Wahl steht, kommt aus den Einstellungen und nicht aus `useProviders()`.
+
+# Tooltips über `title` (`ui/title-tooltips.tsx`)
+FORGE nimmt den `title` weg, solange der Zeiger auf dem Element ist, sonst zeigt der Browser seinen eigenen zusätzlich. Zwei Fallen (Fehler vom 2026-12-23, zwei Tooltips am Logo): Klick, Tippen und Scrollen dürfen ihn nur ausblenden, nicht zurückgeben; und React schreibt einen geänderten `title` unter dem Zeiger zurück, das fängt ein MutationObserver ab. Logos und Symbole in Knöpfen bekommen keinen eigenen `title` (`ProviderLogo`).
 
 # App-Icon unter Windows
 Freigestelltes Zeichen ohne Kachel: Quelle `src/assets/logo-windows.svg` (Formen aus `logo-mark.svg` plus dünne dunkle Kontur für helle Taskleisten; bei Änderungen beide ziehen). Erzeugen: `pnpm tauri icon src/assets/logo-windows.svg -o <Temp-Ordner>` und nur `icon.ico`, `Square*.png` und `StoreLogo.png` übernehmen. `icon.icns` und die PNGs für macOS und Linux behalten die Kachel (`logo.svg`): `tauri icon` ohne `-o` überschriebe beides.
