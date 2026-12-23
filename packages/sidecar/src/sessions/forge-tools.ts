@@ -554,7 +554,7 @@ function toolsFor(rec: SessionRecord, d: ForgeToolDeps): { tools: SessionTool[];
         const lead = AgentId.safeParse(a.lead).data ?? rec.agent ?? "claude";
         // Like its parent only when the same program leads it: every program has models of its own.
         const model = typeof a.model === "string" && a.model.trim() ? a.model.trim() : null;
-        child = await d.start({ projectId: wt.id, prompt: task, ...(lead !== "claude" ? { agent: lead } : {}), ...(model ? { model } : {}) });
+        child = await d.start({ projectId: wt.id, prompt: task, agent: lead, ...(model ? { model } : {}) });
       } catch (e) {
         d.agents.release(wt.id);
         // Nothing was done in it yet: an empty worktree and branch would only be left to clean up by hand.

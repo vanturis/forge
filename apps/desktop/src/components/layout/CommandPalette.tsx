@@ -9,7 +9,7 @@ import { OVERLAY_MOTION } from "@/lib/motion";
 import { useUi } from "@/stores/ui";
 import { Kbd, Spinner } from "@/components/ui/misc";
 import { Skeleton } from "@/components/ui/skeleton";
-import { HIT_ROLE_LABEL, openSearchHit, Snippet } from "@/components/search/SearchHits";
+import { hitRole, openSearchHit, Snippet } from "@/components/search/SearchHits";
 import { buildActions, type PaletteDialog, type PaletteEntry, type PaletteGroup } from "./palette-actions";
 import { usePaletteSources } from "./palette-sources";
 import { PaletteDialogs } from "./PaletteDialogs";
@@ -182,7 +182,7 @@ function PaletteBody({ onClose, openDialog }: { onClose: () => void; openDialog:
                   <span className="min-w-0 flex-1">
                     <Snippet text={e.hit.snippet} className="line-clamp-1 block text-body" />
                     <span className="block truncate text-caption text-subtle">
-                      {HIT_ROLE_LABEL[e.hit.role]} ·{e.hit.sessionTitle ?? t.layout.palette.untitled} · {e.hit.projectName}
+                      {hitRole(e.hit)} · {e.hit.sessionTitle ?? t.layout.palette.untitled} · {e.hit.projectName}
                       {e.hit.archived ? ` · ${t.search.archived}` : ""}
                     </span>
                   </span>

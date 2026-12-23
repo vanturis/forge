@@ -970,6 +970,7 @@ Security:
   /** a global setting as said on the phone */
   settings: {
     on,
+    smallTasksAgent: (name: string | null) => `${name ?? "whoever is there"} writes short texts`,
     defaultAgent: (name: string) => `${name} leads new sessions`,
     defaultModel: (m: string | null) => `default model ${m ?? "from Claude Code"}`,
     defaultEffort: (e: string | null) => `thinking effort ${e ?? "from Claude Code"}`,

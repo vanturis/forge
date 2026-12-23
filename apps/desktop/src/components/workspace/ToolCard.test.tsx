@@ -144,7 +144,7 @@ describe("jobs of other providers", () => {
     answer(run({ steps: [{ kind: "say", detail: "Ich sehe mir die Route an.", failed: false }, { kind: "command", detail: "pnpm lint", failed: false }] }));
     show(tool("mcp__forge__delegate_task", { provider: "codex", task: "Baue X\nmit Y" }, null), true);
     expect(screen.getByRole("region", { name: "Codex arbeitet im Projekt" })).toBeTruthy();
-    expect(screen.getAllByTitle("Codex")).toHaveLength(1);
+    expect(document.querySelectorAll("img[data-provider=codex]")).toHaveLength(1);
     expect(await screen.findByText("Ich sehe mir die Route an.")).toBeTruthy();
     expect(screen.getByText("pnpm lint")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Stoppen" }));
@@ -205,7 +205,7 @@ describe("jobs of other providers", () => {
     show({ ...item, approval: { req: { type: "approval.request", requestId: "q", toolUseId: item.use.toolUseId, toolName: item.use.name, input: item.use.input, title: null, description: null, reason: null, allowSessionScope: true, outsideProject: false }, resolved: null } as ToolItem["approval"] }, true);
     expect(callMock).not.toHaveBeenCalledWith("providers.run", expect.anything());
     expect(screen.getByText("Wartet auf dich")).toBeTruthy();
-    expect(screen.getByText(/Claude möchte diese Aufgabe an Codex geben/)).toBeTruthy();
+    expect(screen.getByText(/Die KI möchte diese Aufgabe an Codex geben/)).toBeTruthy();
     expect(screen.getAllByText("Baue X").length).toBe(1);
   });
 });

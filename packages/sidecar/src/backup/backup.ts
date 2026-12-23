@@ -1,33 +1,21 @@
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { ForgeError, Project, PromptTemplate, type BackupInfo, type BackupPart } from "@forge/protocol";
 import type { Db } from "../persistence/db.js";
 import { claudeHome, writeAtomic } from "../config/claude-config.js";
+import { claudeRoot, ConfigFiles, MAX_FILE_BYTES, type ConfigRoot } from "../config/config-files.js";
 import { claudeJsonPath, pathKey } from "../util/paths.js";
 import { tr } from "../i18n/index.js";
 
 /** Backups kept in the data folder; older ones are deleted. */
 export const MAX_BACKUPS = 40;
-export const MAX_FILE_BYTES = 512 * 1024;
 const MAX_CLAUDE_BYTES = 20 * 1024 * 1024;
-export const TEXT_FILE = /\.(md|txt|json|ya?ml|toml|py|js|mjs|cjs|ts|sh|ps1|bat|cmd)$/i;
 const ID_RE = /^[\w.-]{1,120}$/;
 
-/** Folders under ~/.claude that hold configuration the user wrote (not caches, transcripts or credentials). */
-export const CLAUDE_DIRS = ["agents", "commands", "skills", "rules", "output-styles"];
-const CLAUDE_FILES = ["CLAUDE.md", "settings.json"];
 /** Settings that came after the first backups; a backup without them leaves them alone. */
 const KEEP_UNLESS_IN_BACKUP = ["setupDone", "syncEnabled", "syncAsked"];
-
-/** Path relative to the Claude folder that a snapshot would take (see readClaudeFiles). */
-function isClaudeConfigFile(rel: string): boolean {
-  const parts = rel.split(/[\\/]/);
-  if (parts.some((p) => p === ".." || p === "") || path.isAbsolute(rel)) return false;
-  if (parts.length === 1) return CLAUDE_FILES.includes(parts[0]!);
-  return CLAUDE_DIRS.includes(parts[0]!) && TEXT_FILE.test(parts[parts.length - 1]!);
-}
 
 // Backups from before projects without git lack gitEnabled; those projects all used git.
 // Backups from before project groups lack group, those from before the agents switch lack agentsEnabled.
@@ -49,7 +37,7 @@ const BackupData = z.object({
   phone: z.object({ settings: z.string().nullable(), secrets: z.record(z.string(), z.string()) }),
   projects: z.array(ProjectEntry),
   git: z.object({ name: z.string().nullable(), email: z.string().nullable() }),
-  /** files below the Claude config folder (forward slashes) and the user's MCP servers from .claude.json */
+  /** files below the Claude config folder (forward slashes), those of other providers as "@codex/AGENTS.md", and the user's MCP servers from .claude.json */
   claude: z.object({ files: z.record(z.string(), z.string()), mcpServers: z.record(z.string(), z.unknown()).nullable() }),
   /** prompt templates; backups from before them have none */
   templates: z.array(PromptTemplate).default([]),
@@ -67,6 +55,8 @@ export interface BackupDeps {
   log(message: string): void;
   claudeDir?: string;
   claudeJson?: string;
+  /** configuration of the other providers' programs */
+  providerRoots?: () => ConfigRoot[];
 }
 
 /** Backup file names sort chronologically: ISO time with ":" and "." replaced. */
@@ -93,8 +83,9 @@ function contentKey(d: BackupData): string {
 export class BackupService {
   constructor(private readonly d: BackupDeps) {}
 
-  private get claudeDir() {
-    return this.d.claudeDir ?? claudeHome();
+  /** Claude Code's files and those of the other providers' programs */
+  private get files() {
+    return new ConfigFiles([claudeRoot(this.d.claudeDir ?? claudeHome()), ...(this.d.providerRoots?.() ?? [])]);
   }
 
   private get claudeJson() {
@@ -126,20 +117,10 @@ export class BackupService {
   private async readClaudeFiles(): Promise<Record<string, string>> {
     const out: Record<string, string> = {};
     let total = 0;
-    const add = async (rel: string) => {
-      const full = path.join(this.claudeDir, rel);
-      const s = await stat(full).catch(() => null);
-      if (!s?.isFile() || s.size > MAX_FILE_BYTES || total + s.size > MAX_CLAUDE_BYTES) return;
-      out[rel.split(path.sep).join("/")] = await readFile(full, "utf8");
-      total += s.size;
-    };
-    for (const f of CLAUDE_FILES) await add(f);
-    for (const dir of CLAUDE_DIRS) {
-      const entries = await readdir(path.join(this.claudeDir, dir), { recursive: true, withFileTypes: true }).catch(() => []);
-      for (const e of entries) {
-        if (!e.isFile() || !TEXT_FILE.test(e.name)) continue;
-        await add(path.relative(this.claudeDir, path.join(e.parentPath, e.name)));
-      }
+    for (const f of await this.files.list()) {
+      if (f.size > MAX_FILE_BYTES || total + f.size > MAX_CLAUDE_BYTES) continue;
+      out[f.name] = await f.read();
+      total += f.size;
     }
     return out;
   }
@@ -357,15 +338,9 @@ export class BackupService {
   }
 
   private async restoreClaude(data: BackupData, claudeJson: Record<string, unknown> | null) {
-    const root = path.resolve(this.claudeDir);
-    for (const [rel, content] of Object.entries(data.claude.files)) {
-      const target = path.resolve(root, rel);
-      // Only what a snapshot takes: a crafted backup must not write credentials, transcripts or
-      // plugin code, or anywhere outside the Claude folder.
-      if (!isClaudeConfigFile(path.relative(root, target))) continue;
-      await mkdir(path.dirname(target), { recursive: true });
-      await writeAtomic(target, content);
-    }
+    // Only what a snapshot takes: a crafted backup must not write credentials, transcripts or
+    // plugin code, or anywhere outside the folders of the programs.
+    for (const [name, content] of Object.entries(data.claude.files)) await this.files.write(name, content);
     if (data.claude.mcpServers && claudeJson) {
       const current = claudeJson.mcpServers && typeof claudeJson.mcpServers === "object" ? (claudeJson.mcpServers as Record<string, unknown>) : {};
       await writeAtomic(this.claudeJson, JSON.stringify({ ...claudeJson, mcpServers: { ...current, ...data.claude.mcpServers } }, null, 2));

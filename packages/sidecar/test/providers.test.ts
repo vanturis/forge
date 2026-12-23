@@ -461,6 +461,8 @@ describe("runs", () => {
       const out = await tool("delegate_task").run({ task: "Ändere a.ts auf 42" }, { toolUseId: "t9" });
       expect(out).toContain("succeeded");
       expect((await runs.byToolUse("s1", "t9"))?.prompt).toBe("Ändere a.ts auf 42");
+      // The list of terminal conversations leaves out what FORGE ordered itself.
+      expect(await runs.ownThreads()).toContain((await runs.byToolUse("s1", "t9"))?.threadId);
     });
 
     it("hands the work to the provider and model the user names", async () => {

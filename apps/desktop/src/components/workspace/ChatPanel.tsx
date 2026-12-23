@@ -196,7 +196,7 @@ function NewSessionPane({ project, external }: { project: Project; external: Ext
   const key = draftKey(project.id, null, external?.claudeSessionId, slot.pane);
   const settings = useSettings().data;
   const picked = useDrafts((s) => s.drafts[key]?.options.agent);
-  const agent = external ? "claude" : (picked ?? defaultAgent(settings));
+  const agent = external ? (external.agent ?? "claude") : (picked ?? defaultAgent(settings));
   // The first message of a session that is being started shows right away.
   const pending = usePending(key);
   return (
@@ -219,7 +219,7 @@ function NewSessionPane({ project, external }: { project: Project; external: Ext
         )}
       </div>
       {/* Keyed per project and terminal session: local composer state must not carry over to another project. */}
-      <Composer key={key} project={project} session={null} resumeClaudeSessionId={external?.claudeSessionId} />
+      <Composer key={key} project={project} session={null} resumeClaudeSessionId={external?.claudeSessionId} resumeAgent={external?.agent} />
     </>
   );
 }

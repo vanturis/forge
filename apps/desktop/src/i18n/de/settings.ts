@@ -8,7 +8,7 @@ export const settings = {
 
   gitIdentity: {
     title: "Name und E-Mail für Commits",
-    description: "Steht als Autor in den Commits dieses Computers, auch in denen von Claude und FORGE.",
+    description: "Steht als Autor in den Commits dieses Computers, auch in denen der KI und von FORGE.",
     loading: "Lädt Git-Name und E-Mail",
     name: "Git-Name",
     namePlaceholder: "Vorname Nachname",
@@ -91,12 +91,12 @@ export const settings = {
       pushDelete: { label: "Remote-Branches löschen", info: "git push --delete und git push origin :branch." },
       pushMirror: { label: "Push mit --mirror oder --prune", info: "Beide löschen Branches auf dem Remote, die es lokal nicht gibt." },
       resetHard: { label: "git reset --hard", info: "Verwirft nicht committete Änderungen ohne Rückweg." },
-      branchDelete: { label: "Lokale Branches löschen", info: "git branch -d, -D und --delete. Standardmäßig aus, damit Claude die Branches fertiger Agenten löschen kann." },
+      branchDelete: { label: "Lokale Branches löschen", info: "git branch -d, -D und --delete. Standardmäßig aus, damit die KI die Branches fertiger Agenten löschen kann." },
       cleanForce: { label: "git clean -f", info: "Löscht nicht versionierte Dateien endgültig." },
     },
     files: {
       title: "Dateien und Ordner",
-      description: "Wo Claude schreiben und was Claude löschen darf.",
+      description: "Wo die KI schreiben und was die KI löschen darf.",
       writeOutside: {
         label: "Schreiben außerhalb des Projekts",
         info: "Nur im Profil Autonomous: Write und Edit ändern keine Dateien außerhalb des Projektordners. Lesen außerhalb ist nicht gesperrt.",
@@ -129,7 +129,7 @@ export const settings = {
       settings: "Einstellungen",
       projects: "Projekte",
       phone: "Telefon",
-      claude: "Claude-Code-Konfiguration",
+      claude: "Konfiguration der Anbieter",
       git: "Git-Name und E-Mail",
       templates: "Vorlagen",
     },
@@ -137,7 +137,7 @@ export const settings = {
       settings: "Modell, Aufwand, Profil, Töne, Updates und alle anderen Einstellungen von FORGE.",
       projects: "Projektliste mit Favoriten, Tags, Profil, Modell und Befehlen. Seitdem hinzugefügte Projekte bleiben.",
       phone: "Anlage, Gesprächspartner, Anrufer, PIN und Tischtelefon. Das Telefon startet danach neu.",
-      claude: "CLAUDE.md, settings.json mit Hooks, Agenten, Befehle, Skills und MCP-Server. Seitdem neu angelegte bleiben.",
+      claude: "Regeln, Hooks, Agenten, Befehle, Skills und MCP-Server von Claude Code, Codex und Antigravity. Seitdem neu angelegte bleiben.",
       git: "Name und E-Mail für Commits.",
       templates: "Prompt-Vorlagen, global und pro Projekt. Seitdem neu angelegte bleiben.",
     },
@@ -163,7 +163,7 @@ export const settings = {
     github: {
       waitingPassphrase: "Die Synchronisierung wartet auf das Sync-Passwort. Bis dahin ist nichts davon auf GitHub.",
       localOnly:
-        "Die Backups unten liegen nur auf diesem PC. Mit der GitHub-Synchronisierung liegen Einstellungen, Projekte, Telefon und Claude-Konfiguration zusätzlich verschlüsselt auf GitHub, mit allen früheren Ständen.",
+        "Die Backups unten liegen nur auf diesem PC. Mit der GitHub-Synchronisierung liegen Einstellungen, Projekte, Telefon und die Konfiguration der Anbieter zusätzlich verschlüsselt auf GitHub, mit allen früheren Ständen.",
       failed: (error: string) => `Der letzte Abgleich mit GitHub ist fehlgeschlagen: ${error}`,
       unknownError: "unbekannter Fehler",
       pushing: "Änderungen gehen gerade zu GitHub.",
@@ -336,7 +336,7 @@ export const settings = {
   },
   sync: {
     included:
-      "Einstellungen, Projekte mit ihren Einstellungen und Dev-Tools, das Telefon mit Passwörtern und Keys, Git-Name und E-Mail und Claude Code: CLAUDE.md, settings.json, Agents, Commands, Skills und MCP-Server.",
+      "Einstellungen, Projekte mit ihren Einstellungen und Dev-Tools, das Telefon mit Passwörtern und Keys, Git-Name und E-Mail und die Konfiguration von Claude Code, Codex und Antigravity: Regeln, Hooks, Agents, Commands, Skills und MCP-Server.",
     excluded:
       "Alles außer dem Namen des PCs ist mit deinem Sync-Passwort verschlüsselt, GitHub sieht nur unlesbare Daten. Nicht dabei sind Chatverläufe, Anrufprotokolle und Projektdateien. Pfade dieses PCs bleiben hier, ebenso, ob Telefon und Tischtelefon auf diesem PC laufen.",
     title: "Synchronisierung",
@@ -471,7 +471,7 @@ export const settings = {
     notifyNumbersEmpty: "Keine Nummer eingetragen. FORGE ruft nicht von sich aus an.",
     notifyOn: {
       done: { label: "Wenn eine Session fertig ist", hint: "mit kurzer Zusammenfassung des Ergebnisses" },
-      approval: { label: "Wenn Claude eine Freigabe, Antwort oder Plan-Entscheidung braucht", hint: "nach 15 Sekunden ohne Antwort am Rechner" },
+      approval: { label: "Wenn die KI eine Freigabe, Antwort oder Plan-Entscheidung braucht", hint: "nach 15 Sekunden ohne Antwort am Rechner" },
       error: { label: "Bei Fehlern", hint: "abgebrochene Durchläufe und Fehlermeldungen" },
     },
     controlTitle: "Steuern am Telefon",

@@ -117,7 +117,7 @@ function ProviderUsageBody({ id, session }: { id: ProviderId; session: Session |
       {session && (
         <div className="space-y-3 border-t border-border pt-4">
           <div className="text-body font-semibold">{t.usage.session.sectionTitle}</div>
-          <SessionUsageDetails sessionId={session.id} />
+          <SessionUsageDetails sessionId={session.id} planShown />
         </div>
       )}
     </div>

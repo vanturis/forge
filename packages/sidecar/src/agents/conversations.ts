@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import type { ProviderId, SlashCommand } from "@forge/protocol";
+import type { ExternalSession, ProviderId, SessionEventBody, SlashCommand } from "@forge/protocol";
 import { greetCodex } from "../providers/codex-server.js";
 import { obj, text } from "../providers/types.js";
 import { tr } from "../i18n/index.js";
@@ -84,7 +84,15 @@ interface Conversations {
   fork(p: ProgramAccess, id: string, before: string | null): Promise<string>;
   delete(p: ProgramAccess, id: string): Promise<void>;
   commands(p: ProgramAccess): Promise<SlashCommand[]>;
+  /** the program's conversations of this folder, newest first; FORGE's own are among them */
+  list(p: ProgramAccess): Promise<ExternalSession[]>;
+  /** what was said in one, for the timeline of a session that goes on with it */
+  history(p: ProgramAccess, id: string): Promise<SessionEventBody[]>;
 }
+
+const LIST_LIMIT = 40;
+const line = (t: string) => t.replace(/\s+/g, " ").trim().slice(0, 200);
+const said = (messageId: string, t: string): SessionEventBody => ({ type: "assistant.text", messageId, index: 0, text: t });
 
 const codex: Conversations = {
   fork: (p, id, before) =>
@@ -111,6 +119,34 @@ const codex: Conversations = {
       await greetCodex(rpc);
       return codexCommands(await rpc.call("skills/list", { cwds: [p.cwd] }, TIMEOUT_MS));
     }),
+  list: (p) =>
+    withServer(p, ["app-server"], () => {}, async (rpc) => {
+      await greetCodex(rpc);
+      return list((await rpc.call("thread/list", { cwd: p.cwd, limit: LIST_LIMIT }, TIMEOUT_MS)).data).flatMap((t): ExternalSession[] =>
+        text(t.id) && (text(t.name) || text(t.preview))
+          ? [{ agent: "codex", claudeSessionId: text(t.id), summary: line(text(t.name) || text(t.preview)), lastModified: new Date(Number(t.updatedAt ?? 0) * 1000).toISOString(), gitBranch: text(obj(t.gitInfo).branch) || null, cwd: text(t.cwd) || p.cwd }]
+          : [],
+      );
+    }),
+  history: (p, id) =>
+    withServer(p, ["app-server"], () => {}, async (rpc) => {
+      await greetCodex(rpc);
+      const turns: Json[] = [];
+      let cursor: string | null = null;
+      do {
+        const r: Json = await rpc.call("thread/turns/list", { threadId: id, limit: PAGE, itemsView: "full", ...(cursor ? { cursor } : {}) }, TIMEOUT_MS);
+        turns.push(...list(r.data));
+        cursor = text(r.nextCursor) || null;
+      } while (cursor);
+      // They come newest first.
+      return turns.reverse().flatMap((t) =>
+        list(t.items).flatMap((i): SessionEventBody[] => {
+          if (i.type === "agentMessage" && text(i.text)) return [said(text(i.id), text(i.text))];
+          const words = i.type === "userMessage" ? list(i.content).map((c) => text(c.text)).filter(Boolean).join("\n") : "";
+          return words ? [{ type: "user.message", text: words, uuid: text(i.clientId) || text(i.id) }] : [];
+        }),
+      );
+    }),
 };
 
 const hello = { protocolVersion: 1, clientInfo: { name: "forge", title: "FORGE", version: "1" }, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } };
@@ -136,6 +172,30 @@ const antigravity: Conversations = {
       await rpc.call("initialize", hello, TIMEOUT_MS);
       await rpc.call("session/new", { cwd: p.cwd, mcpServers: [] }, TIMEOUT_MS);
       return Promise.race([commands, new Promise<SlashCommand[]>((r) => setTimeout(() => r([]), 5_000).unref())]);
+    });
+  },
+  list: (p) =>
+    withServer(p, ["acp"], () => {}, async (rpc) => {
+      await rpc.call("initialize", hello, TIMEOUT_MS);
+      return list((await rpc.call("session/list", { cwd: p.cwd }, TIMEOUT_MS)).sessions)
+        .slice(0, LIST_LIMIT)
+        .flatMap((s): ExternalSession[] => (text(s.sessionId) && text(s.title) ? [{ agent: "antigravity", claudeSessionId: text(s.sessionId), summary: line(text(s.title).replace(/^\/plan\s+/, "")), lastModified: text(s.updatedAt) || new Date(0).toISOString(), gitBranch: null, cwd: text(s.cwd) || p.cwd }] : []));
+    }),
+  history: (p, id) => {
+    // Loading a conversation plays it back in pieces; one message goes on until its id or speaker changes.
+    const parts: Array<{ who: "user" | "agent"; id: string; text: string }> = [];
+    return withServer(p, ["acp"], (_method, params) => {
+      const u = obj(params.update);
+      const who = u.sessionUpdate === "user_message_chunk" ? "user" : u.sessionUpdate === "agent_message_chunk" ? "agent" : null;
+      if (!who) return;
+      const last = parts.at(-1);
+      const messageId = text(u.messageId) || (last?.who === who ? last.id : `h${parts.length}`);
+      if (last?.who === who && last.id === messageId) last.text += text(obj(u.content).text);
+      else parts.push({ who, id: messageId, text: text(obj(u.content).text) });
+    }, async (rpc) => {
+      await rpc.call("initialize", hello, TIMEOUT_MS);
+      await rpc.call("session/load", { sessionId: id, cwd: p.cwd, mcpServers: [] }, TIMEOUT_MS);
+      return parts.filter((x) => x.text.trim()).map((x): SessionEventBody => (x.who === "user" ? { type: "user.message", text: x.text, uuid: x.id } : said(x.id, x.text)));
     });
   },
 };

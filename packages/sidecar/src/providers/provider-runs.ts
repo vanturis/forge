@@ -208,6 +208,7 @@ export class ProviderRuns {
       switch (e.type) {
         case "thread":
           run.threadId = e.id;
+          void this.ownThreads().then((ids) => ids.add(e.id));
           break;
         case "text":
           run.answer = e.text.slice(0, MAX_ANSWER);
@@ -449,6 +450,13 @@ export class ProviderRuns {
   private async all(): Promise<ProviderRun[]> {
     const ids = [...new Set([...(await readdir(this.d.dir).catch(() => [] as string[])), ...this.active.keys()])].sort().reverse();
     return (await Promise.all(ids.map((id) => this.read(id)))).filter((r): r is ProviderRun => !!r);
+  }
+
+  private threads: Promise<Set<string>> | null = null;
+
+  /** Conversations FORGE's own jobs left with the programs; they are none the user held in the terminal. */
+  ownThreads(): Promise<Set<string>> {
+    return (this.threads ??= this.all().then((runs) => new Set(runs.flatMap((r) => r.threadId ?? []))));
   }
 
   async byToolUse(sessionId: string, toolUseId: string): Promise<ProviderRun | null> {

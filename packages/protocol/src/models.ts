@@ -279,6 +279,8 @@ export const ExternalSession = z.object({
   lastModified: z.string(),
   gitBranch: z.string().nullable(),
   cwd: z.string().nullable(),
+  /** whose terminal session it is; missing: Claude Code's */
+  agent: AgentId.optional(),
   /** archived in the terminal (Claude Code keeps the mark beside the transcript) */
   archived: z.boolean().optional(),
 });
@@ -744,6 +746,8 @@ export const Settings = z.object({
   bashBackgroundMinutes: z.number().int().min(30).max(120),
   /** who leads a new session when the chat names nobody else */
   defaultAgent: AgentId,
+  /** who writes commit messages, titles and summaries; null: Claude Code where it is set up, else whoever is */
+  smallTasksAgent: AgentId.nullable(),
   /** context size (tokens) from which the composer suggests going on in a new session; 0 never */
   longSessionTokens: z.number().int().min(0).max(2_000_000),
   /** look for new FORGE releases on GitHub (start and every 30 minutes) */
@@ -902,6 +906,18 @@ export const Diagnostics = z.object({
   gh: ToolCheck.extend({ authenticated: z.boolean().nullable() }),
   python: ToolCheck,
   capabilities: z.array(Capability),
+  /** the other providers' programs, also those switched off */
+  agents: z.array(
+    z.object({
+      agent: AgentId,
+      enabled: z.boolean(),
+      check: ToolCheck,
+      loggedIn: z.boolean().nullable(),
+      /** API keys in the environment, which FORGE keeps from the program */
+      keysStripped: z.array(z.string()),
+      capabilities: z.array(Capability),
+    }),
+  ),
 });
 export type Diagnostics = z.infer<typeof Diagnostics>;
 
@@ -1442,6 +1458,8 @@ export const SearchHit = z.object({
   ts: z.string(),
   /** tool: a tool call (name and input) or its result */
   role: z.enum(["user", "assistant", "tool"]),
+  /** who leads the session, for answers; missing: Claude Code */
+  agent: AgentId.optional(),
   /** excerpt with matches wrapped in SEARCH_MARK_START / SEARCH_MARK_END */
   snippet: z.string(),
 });

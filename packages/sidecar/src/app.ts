@@ -1,7 +1,9 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
 import { ForgeError, ForgeUsagePurpose, PROVIDER_IDS, providerOf, type AgentId, type ServerEvent } from "@forge/protocol";
+import { providerRoots } from "./config/config-files.js";
 import { providerConfigs } from "./config/providers/index.js";
+import { codexHome } from "./providers/codex.js";
 import { AgentSdkRuntime, type ClaudeRuntime } from "./claude/runtime.js";
 import { UploadStore } from "./claude/uploads.js";
 import { GitEngine } from "./git/git.js";
@@ -183,6 +185,8 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     usageFile: path.join(opts.dataDir, "provider-usage.json"),
   });
   const configs = providerConfigs(providers);
+  /** configuration of the other programs that backups and the sync take along */
+  const configRoots = providerRoots(providers.home, codexHome(providers.home, providers.env()));
   const mcpLogins = new McpLoginService({
     start: (cwd, name, agent) => {
       const other = providerOf(agent);
@@ -341,11 +345,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     db,
     templates,
     projects: () => projects.all(),
-    ask: (prompt, schema) => {
-      const c = claudeFor();
-      if (!c.path) throw new Error(tr().core.app.claudeMissing);
-      return runtime.completeJson(prompt, schema, { cwd: opts.dataDir, env: c.env, claudePath: c.path, model: ASSIST_MODEL, purpose: "templates" });
-    },
+    ask: async (prompt, schema) => (await sessions.tasks.completeJson(prompt, schema, { cwd: opts.dataDir, model: ASSIST_MODEL, purpose: "templates" })).value,
     learned: (names) => emit({ event: "templates.learned", payload: { names } }),
     log: (m) => opts.log?.(m),
   });
@@ -359,15 +359,12 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     enabled: () => db.getSettings().updateChecks,
     log: (m) => opts.log?.(m),
     claudeReady: async () => {
+      const who = sessions.tasks.available();
+      if (!who) return "no-claude";
       const c = claudeFor();
-      if (!c.path) return "no-claude";
-      return (await readAuth(c.path, c.env)).loggedIn ? "ok" : "no-login";
+      return who !== "claude" || (c.path && (await readAuth(c.path, c.env)).loggedIn) || providers.offered().length ? "ok" : "no-login";
     },
-    writeChangelog: (prompt) => {
-      const c = claudeFor();
-      if (!c.path) throw new Error(tr().system.claudeConfig.claudeNotInstalled);
-      return runtime.complete(prompt, { cwd: opts.dataDir, env: c.env, claudePath: c.path, model: ASSIST_MODEL, purpose: "changelog" });
-    },
+    writeChangelog: async (prompt) => (await sessions.tasks.complete(prompt, { cwd: opts.dataDir, model: ASSIST_MODEL, purpose: "changelog" })).text,
   });
   const installs = new FullInstallService({
     emit: (payload) => emit({ event: "install.updated", payload }),
@@ -387,6 +384,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     file: usageStatsFile(opts.dataDir),
   });
   const backups = new BackupService({
+    providerRoots: () => configRoots,
     dir: path.join(opts.dataDir, "backups"),
     db,
     appVersion: process.env.FORGE_APP_VERSION ?? "dev",
@@ -413,6 +411,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
   };
   sessions.useProjectAdmin((method, params) => invokeHandler(viaHandlers(), method, params));
   sync = new SyncService({
+    providerRoots: () => configRoots,
     stateFile: path.join(opts.dataDir, "sync", "state.json"),
     appVersion: process.env.FORGE_APP_VERSION ?? "dev",
     remote: github,

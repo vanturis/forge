@@ -50,6 +50,8 @@ export async function detectTechnologies(dir: string): Promise<string[]> {
   if (entries.some((e) => e.endsWith(".csproj") || e.endsWith(".sln"))) tech.add(".NET");
   if (has("Dockerfile") || has("docker-compose.yml") || has("compose.yaml")) tech.add("Docker");
   if (has("CLAUDE.md") || has(".claude")) tech.add("Claude");
+  if (has(".codex")) tech.add("Codex");
+  if (has("GEMINI.md") || has(".gemini")) tech.add("Antigravity");
   return [...tech];
 }
 

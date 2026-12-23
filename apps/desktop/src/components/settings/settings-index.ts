@@ -45,6 +45,8 @@ export const SETTING_OPTIONS: ReadonlyArray<{ id: string; label: string; section
   { id: "default-model", label: t.layout.actions.options.defaultModel, section: "providers", keywords: "standardmodell modell model default opus sonnet haiku" },
   { id: "default-effort", label: t.layout.actions.options.defaultEffort, section: "providers", keywords: "denkaufwand aufwand effort thinking nachdenken default" },
   { id: "subagent-effort", label: t.layout.actions.options.subagentEffort, section: "providers", keywords: "subagenten denkaufwand aufwand effort subagent agents verbrauch limit" },
+  { id: "lead-agent", label: t.providers.settings.leadLabel, section: "providers", keywords: "neue sessions führt anbieter claude codex antigravity standard default leads new sessions provider" },
+  { id: "small-tasks", label: t.providers.settings.smallLabel, section: "providers", keywords: "commit nachricht titel zusammenfassung kurze texte anbieter commit message title summary short texts provider" },
   { id: "default-profile", label: t.layout.actions.options.defaultProfile, section: "sessions", keywords: "profil rechte profile permission safe balanced auto mode automatisch klassifizierer classifier autonomous" },
   { id: "project-dir", label: t.layout.actions.options.projectDir, section: "general", keywords: "ordner pfad verzeichnis folder path directory projects" },
   { id: "github", label: t.layout.actions.options.github, section: "github", keywords: "github anmeldung konto login account sign in" },

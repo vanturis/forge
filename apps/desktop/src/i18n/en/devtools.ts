@@ -79,7 +79,7 @@ export const devtools: typeof De = {
   },
   env: {
     title: "Test .env",
-    description1: "Variables in .env format for dev server and tests. They stay in FORGE and never end up in the project folder or in Git. Claude only sees the names.",
+    description1: "Variables in .env format for dev server and tests. They stay in FORGE and never end up in the project folder or in Git. The AI only sees the names.",
     description2: "Example: API_URL=http://localhost:4000. Next.js, Vite and dotenv give these values precedence over entries of the same name in the project's .env files.",
     loading: "Loading test .env",
     importedFrom: (name) => `# from ${name}`,

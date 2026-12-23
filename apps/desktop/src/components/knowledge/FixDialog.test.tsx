@@ -97,7 +97,7 @@ describe("FixDialog", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }));
     });
-    expect(screen.getByRole("status", { name: "Claude schreibt den Entwurf" })).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Die KI schreibt den Entwurf" })).toBeTruthy();
     expect((screen.getByRole("button", { name: "Übernehmen" }) as HTMLButtonElement).disabled).toBe(true);
     release({ ...summary(deploy), content: deploy.content, model: "sonnet" });
   });
@@ -148,6 +148,6 @@ describe("KnowledgeTab with stale entries", () => {
       wrap(<KnowledgeTab project={{ id: "p1", parentId: null } as never} />);
     });
     expect(callMock).toHaveBeenCalledWith("knowledge.fixDraft", { projectId: "p1", id: "deploy" });
-    expect(screen.getByRole("dialog", { name: "Mit Claude prüfen" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Mit der KI prüfen" })).toBeTruthy();
   });
 });

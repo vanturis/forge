@@ -82,7 +82,7 @@ describe("session prompts in English", () => {
     // The caller waits in silence on the line.
     expect(prompts[0]!.effort).toBe("low");
     expect(prompts[0]!.p).toMatch(/^The user asks about their Claude Code sessions on the phone\./);
-    expect(prompts[0]!.p).toContain("Question: What is left?\n\n=== Session S2 Passkeys\nUSER: Add passkey login\nCLAUDE: Passkeys work, Safari is untested.");
+    expect(prompts[0]!.p).toContain("Question: What is left?\n\n=== Session S2 Passkeys\nUSER: Add passkey login\nASSISTANT: Passkeys work, Safari is untested.");
   });
 
   it("writes the pull request prompt in English and reads an English fallback answer", async () => {

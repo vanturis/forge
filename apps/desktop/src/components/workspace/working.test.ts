@@ -35,9 +35,9 @@ describe("working indicator", () => {
   it("says why a request is sent again and when", () => {
     const now = Date.parse("2026-10-10T10:05:00.000Z");
     const retry = { attempt: 2, maxRetries: 10, retryAt: "2026-10-10T10:05:07.200Z", errorStatus: 529 as number | null, error: "overloaded" };
-    expect(retryText(retry, now)).toBe("Die Claude-API ist überlastet. Neuer Versuch in 8 s (2 von 10).");
+    expect(retryText(retry, now)).toBe("Der Dienst des Anbieters ist überlastet. Neuer Versuch in 8 s (2 von 10).");
     // past the waiting time the attempt runs
-    expect(retryText(retry, now + 8000)).toBe("Die Claude-API ist überlastet. Neuer Versuch läuft (2 von 10).");
+    expect(retryText(retry, now + 8000)).toBe("Der Dienst des Anbieters ist überlastet. Neuer Versuch läuft (2 von 10).");
     expect(retryText({ ...retry, errorStatus: null, error: "unknown" }, now)).toContain("antwortet nicht");
     expect(retryText({ ...retry, errorStatus: 500, error: "server_error" }, now)).toContain("HTTP 500");
     expect(retryText({ ...retry, errorStatus: 429, error: "rate_limit" }, now)).toContain("keine weiteren Anfragen");

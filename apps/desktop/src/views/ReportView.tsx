@@ -1,3 +1,4 @@
+import { writerName } from "@/lib/agents";
 import { useEffect, useState, type ReactNode } from "react";
 import { keepPreviousData, useMutation, useQuery, type UseMutationResult } from "@tanstack/react-query";
 import {
@@ -236,7 +237,7 @@ function SummaryCard({ m, onClose }: { m: UseMutationResult<ResultOf<"reports.da
       {m.data && (
         <>
           <Markdown text={m.data.summary} />
-          <p className="mt-3 text-caption text-subtle">{rp.summary.byline(modelLabel(m.data.model))}</p>
+          <p className="mt-3 text-caption text-subtle">{rp.summary.byline(writerName(m.data.model, modelLabel))}</p>
         </>
       )}
     </section>

@@ -82,8 +82,9 @@ export const providers = {
   contextUsed: "Belegt",
   contextFree: "Frei",
   attachedAt: (path: string) => `Angehängte Datei: ${path}`,
-  leadNote: (claudeMd: boolean, knowledge: boolean) =>
-    ["[FORGE] Du arbeitest in FORGE, einer Desktop-Oberfläche. Der Nutzer sieht deine Antworten als Markdown.", claudeMd && "Die Projektregeln stehen in CLAUDE.md. Lies sie, bevor du etwas änderst, und halte dich daran.", knowledge && "Gesammeltes Projektwissen liegt als Markdown in .forge/knowledge. Sieh dort nach, wenn du in einem Bereich arbeitest, zu dem es einen passenden Eintrag gibt."].filter(Boolean).join(" "),
+  leadRules: (rules: string) => `Die Projektregeln aus CLAUDE.md. Halte dich daran:\n\n${rules}`,
+  leadNote: (knowledge: boolean) =>
+    ["[FORGE] Du arbeitest in FORGE, einer Desktop-Oberfläche. Der Nutzer sieht deine Antworten als Markdown.", knowledge && "Gesammeltes Projektwissen liegt als Markdown in .forge/knowledge. Sieh dort nach, wenn du in einem Bereich arbeitest, zu dem es einen passenden Eintrag gibt."].filter(Boolean).join(" "),
   leadToolsNote:
     "Rückfragen mit Auswahl stellst du mit mcp__forge__ask_user, der Nutzer sieht sie als Karte. Im Planmodus legst du deinen fertigen Plan mit mcp__forge__present_plan vor. Um Erlaubnis für die FORGE-Werkzeuge musst du nicht bitten: FORGE fragt den Nutzer selbst, wo es nötig ist.",
   leadPlanNote: (tool: boolean) =>
@@ -119,6 +120,20 @@ export const providers = {
   commandCompact: "Fasst das Gespräch zusammen und macht den Kontext wieder frei",
   commandReview: "Prüft die Änderungen im Projekt und nennt Fehler nach Wichtigkeit",
   commandReviewHint: "[worauf achten]",
+  // agents/capabilities.ts
+  capabilities: {
+    waitsForTurn: "Nachrichten während der Arbeit kommen nach dem Durchlauf dran",
+    modes: "Freigaben, Planmodus und Profile setzt FORGE durch",
+    policy: "FORGE prüft jeden Schritt vor der Freigabe",
+    attachments: "Bilder direkt, PDFs und Textdateien als Pfad",
+    rewind: "Über Git-Stände je Durchlauf, nur in Projekten mit Git",
+    forkReplay: "Ganz direkt, vor einer Nachricht mit dem Verlauf als Text",
+    forgeTools: "FORGE-Werkzeuge",
+    forgeToolsNote: "Lokaler MCP-Server, eigenes Token je Session",
+    noFast: "Bietet Antigravity nicht an",
+    noRemote: "Gibt es nur in der Claude-App",
+  },
+  jsonOnly: (schema: string) => `Antworte nur mit einem JSON-Objekt nach diesem Schema, ohne weiteren Text:\n${schema}`,
   notCopied: (name: string) => `${name} hat keine Kopie des Gesprächs angelegt. Versuche es noch einmal.`,
   noFastMode: "Antigravity hat keinen Fast Mode.",
   sideNote: (question: string) => `[FORGE] Nebenfrage des Nutzers. Beantworte sie kurz aus dem, was du aus diesem Gespräch weißt. Benutze keine Werkzeuge und arbeite an nichts weiter.\n\n${question}`,

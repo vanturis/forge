@@ -75,6 +75,7 @@ beforeEach(() => {
     autoBackgroundTasks: false,
     bashBackgroundMinutes: 30,
     defaultAgent: "claude",
+    smallTasksAgent: null,
     disabledPolicyRules: [],
     setupDone: false,
     syncEnabled: false,

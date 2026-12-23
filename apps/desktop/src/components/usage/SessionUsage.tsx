@@ -59,18 +59,21 @@ export function SessionUsageMeter({ sessionId, title }: { sessionId: string; tit
   );
 }
 
-/** Tokens of the session by kind and its share of every usage window; in the dialog and in /usage. */
-export function SessionUsageDetails({ sessionId }: { sessionId: string }) {
+/**
+ * Tokens of the session by kind and its share of every usage window; in the dialog and in /usage.
+ * `planShown`: the plan's limits already stand above, only this session's share would be new.
+ */
+export function SessionUsageDetails({ sessionId, planShown }: { sessionId: string; planShown?: boolean }) {
   const qc = useQueryClient();
   const q = useSessionUsage(sessionId);
   // Opening is a request for the current numbers.
   useEffect(() => void qc.invalidateQueries({ queryKey: keys.sessionUsage(sessionId) }), [qc, sessionId]);
   if (q.isError && !q.data) return <ErrorBanner>{`${t.usage.session.failed}: ${errorMessage(q.error)}`}</ErrorBanner>;
   if (!q.data) return <SessionUsageSkeleton />;
-  return <UsageBreakdown u={q.data} />;
+  return <UsageBreakdown u={q.data} planShown={planShown} />;
 }
 
-function UsageBreakdown({ u }: { u: SessionUsage }) {
+function UsageBreakdown({ u, planShown }: { u: SessionUsage; planShown?: boolean }) {
   const m = t.usage.session;
   if (u.totalTokens === 0) return <div className="text-body text-muted">{m.none}</div>;
   const rows: Array<[string, number]> = [
@@ -97,7 +100,7 @@ function UsageBreakdown({ u }: { u: SessionUsage }) {
         </div>
         {u.costUsd > 0 && <div className="mt-1 text-caption text-subtle">{m.apiValue(u.costUsd.toLocaleString(locale, { style: "currency", currency: "USD" }))}</div>}
       </div>
-      {u.windows.length > 0 ? (
+      {planShown && u.shareUnknown ? null : u.windows.length > 0 ? (
         <div className="space-y-3">
           <div className="text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{u.shareUnknown ? m.windowsTitleTotal : m.windowsTitle}</div>
           {u.windows.map((w) =>

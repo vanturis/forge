@@ -71,6 +71,7 @@ import { tr } from "../i18n/index.js";
 /** Entry point for everything session related; wires the session modules and keeps the public API in one place. */
 /** how long a scan of terminal transcripts is reused */
 const EXTERNAL_CACHE_MS = 20_000;
+const OTHERS_CACHE_MS = 30_000;
 /** after the start, so deleting leftover agent folders does not compete with opening the app */
 const REMAINS_DELAY_MS = 15_000;
 
@@ -350,6 +351,7 @@ export class SessionService {
   /** Tools that reach other AI providers, for sessions started from now on, and their programs, which can lead a session themselves. */
   useProviders(deps: ProviderToolDeps, agents: AgentRuntime | null = null) {
     this.providers = deps;
+    this.assist.tasks.useProviders(deps.service);
     this.lifecycle.agents = agents;
     if (agents) agents.snapshots = new TurnSnapshots(this.db, this.git, (id) => {
       const projectId = this.db.getSession(id)?.projectId;
@@ -462,19 +464,38 @@ export class SessionService {
     const all = this.db.listSessions(projectId).map((r) => this.core.toSession(r));
     let external: ExternalSession[] = [];
     if (project.exists) {
-      const known = new Set(all.map((s) => s.claudeSessionId).filter(Boolean));
+      const jobs = (await this.providers?.runs.ownThreads().catch(() => null)) ?? [];
+      const known = new Set<string | null>([...all.map((s) => s.claudeSessionId), ...jobs]);
       try {
         // What the terminal archived stays hidden here too.
         external = (await this.externalSessions(project.path)).filter((e) => !known.has(e.claudeSessionId) && !e.archived);
       } catch {
         external = [];
       }
+      const others = this.externalOfOthers(project.path, projectId).filter((e) => !known.has(e.claudeSessionId));
+      if (others.length) external = [...external, ...others].sort((a, b) => b.lastModified.localeCompare(a.lastModified));
     }
     return { sessions: all.filter((s) => !s.archived), external, archived: all.filter((s) => s.archived) };
   }
 
   /** Transcript scans per project folder, briefly cached: the list is asked for often, the files change rarely. */
   private readonly externalCache = new Map<string, { at: number; list: Promise<ExternalSession[]> }>();
+
+  private readonly othersCache = new Map<string, { at: number; list: ExternalSession[] }>();
+
+  /** Asking the other programs starts them, so the list shows what is known and comes again once they answered. */
+  private externalOfOthers(dir: string, projectId: string): ExternalSession[] {
+    const hit = this.othersCache.get(dir);
+    if (this.lifecycle.agents && (!hit || Date.now() - hit.at > OTHERS_CACHE_MS)) {
+      const list = hit?.list ?? [];
+      this.othersCache.set(dir, { at: Date.now(), list });
+      void this.lifecycle.agents.external(dir).then((next) => {
+        this.othersCache.set(dir, { at: Date.now(), list: next });
+        if (JSON.stringify(next) !== JSON.stringify(list)) this.core.emit({ event: "project.updated", payload: { projectId } });
+      }, () => {});
+    }
+    return hit?.list ?? [];
+  }
 
   private externalSessions(dir: string): Promise<ExternalSession[]> {
     const hit = this.externalCache.get(dir);
@@ -576,6 +597,11 @@ export class SessionService {
     if (agent === "claude") return this.catalog.commands(projectId);
     if (!this.lifecycle.agents) return Promise.resolve([]);
     return this.lifecycle.agents.commands(agent, projectId ? this.projects.requireExisting(projectId).path : process.cwd());
+  }
+
+  /** Who writes FORGE's short texts (commit messages, titles, summaries). */
+  get tasks() {
+    return this.assist.tasks;
   }
 
   suggestCommitMessage(projectId: string, paths?: string[]) {

@@ -48,7 +48,7 @@ describe("agentCall", () => {
 describe("composerText", () => {
   it("says honestly who gets the message", () => {
     expect(composerText("agent", false).placeholder).toBe("Nachricht an den Subagenten");
-    expect(composerText("shell", false)).toMatchObject({ placeholder: "Nachricht an Claude zu dieser Aufgabe" });
+    expect(composerText("shell", false)).toMatchObject({ placeholder: "Nachricht an die KI zu dieser Aufgabe" });
     expect(composerText("shell", false).hint).toMatch(/liest keine Eingaben/);
     expect(composerText("shell", true).hint).toMatch(/^Gesendet/);
     for (const kind of ["agent", "shell"] as const) for (const sent of [false, true]) expect(Object.values(composerText(kind, sent)).join(" ")).not.toMatch(/[–—]/);

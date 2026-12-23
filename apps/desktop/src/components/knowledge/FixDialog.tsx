@@ -1,3 +1,4 @@
+import { writerName } from "@/lib/agents";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { KnowledgeMissingRef } from "@forge/protocol";
@@ -157,7 +158,7 @@ export function FixDialog({
                 </div>
               </>
             )}
-            <p className="text-caption text-subtle">{t.knowledge.common.draftBy(draft.model)}</p>
+            <p className="text-caption text-subtle">{t.knowledge.common.draftBy(writerName(draft.model, (x) => x))}</p>
           </>
         )}
       </div>

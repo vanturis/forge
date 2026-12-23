@@ -172,7 +172,7 @@ describe("OpenSessions", () => {
     expect(t.getAttribute("aria-label")).toContain("Pausiert");
     expect(tabNames()).toEqual(["Titel a1", "Titel old", "Titel w1"]);
     // nothing to end without a process
-    expect(screen.queryByRole("button", { name: "Claude-Prozess von Titel old beenden" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Prozess von Titel old beenden" })).toBeNull();
   });
 
   it("closes an idle session, but offers no close while Claude works or waits", async () => {
@@ -182,10 +182,10 @@ describe("OpenSessions", () => {
       tab(session("a3", "app", "2026-10-11T10:03:00Z", { status: "waiting_approval" })),
     ];
     setup();
-    fireEvent.click(await screen.findByRole("button", { name: "Claude-Prozess von Titel a1 beenden" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Prozess von Titel a1 beenden" }));
     expect(callMock).toHaveBeenCalledWith("sessions.close", { sessionId: "a1" });
-    expect(screen.queryByRole("button", { name: "Claude-Prozess von Titel a2 beenden" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Claude-Prozess von Titel a3 beenden" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Prozess von Titel a2 beenden" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Prozess von Titel a3 beenden" })).toBeNull();
     expect(screen.getByRole("tab", { name: /^Titel a3/ }).getAttribute("aria-label")).toContain("Freigabe nötig");
   });
 

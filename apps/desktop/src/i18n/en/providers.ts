@@ -2,11 +2,14 @@ import type { providers as de } from "../de/providers";
 
 export const providers: typeof de = {
   settings: {
-    intro: "Each program runs with your account at the provider, FORGE reads no credentials. A provider can lead sessions, or Claude hands it work when you name it in the chat: “Do that with Codex”. It only starts then. When FORGE starts, all programs are updated.",
+    intro: "Every program runs with your account at the provider, FORGE reads no credentials. Each can lead sessions and gets the same FORGE features for it. Name another one in the chat and the leading one hands it work: \"Do this with Codex\".",
     leads: "Leads new sessions",
     leadTitle: "New sessions",
-    leadDescription: "The leading program gets your messages and works in the project. You can change it in the model menu of the input before a session starts, after that it stays. Branching, rewinding, slash commands, parallel agents and jobs for other providers only work with Claude Code.",
+    leadDescription: "The leading program gets your messages and works in the project. You can change it in the model menu of the input before a session starts, after that it stays.",
     leadLabel: "Leads new sessions",
+    smallLabel: "Writes short texts",
+    smallDescription: "Commit messages, titles, summaries and suggestions. Automatic means: Claude Code, otherwise whoever is signed in.",
+    smallAuto: "Automatic",
     leadModelDescription: "For new sessions, unless the project has its own.",
     effortDescription: "How thoroughly the model thinks. Which levels there are depends on the model.",
     subagentDefault: "Chosen by the provider",
@@ -15,7 +18,7 @@ export const providers: typeof de = {
     accountDescription: (vendor) => `Signed in at ${vendor}.`,
     details: (name) => `Settings for ${name}`,
     loading: "Loading providers",
-    dataNote: (vendor) => `Switched on, contents of your projects go to ${vendor} as soon as the provider leads a session or Claude gives it a job.`,
+    dataNote: (vendor) => `Switched on, contents of your projects go to ${vendor} as soon as the provider leads a session or gets a job from one.`,
     planNote: {
       antigravity: "Counts towards the limits of your Google account.",
       codex: "Counts towards the limits of your ChatGPT account. OpenAI recommends an API key for automation and says nothing about using the plan from other programs.",

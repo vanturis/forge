@@ -20,13 +20,13 @@ export const PROFILE_MODE: Record<Project["profile"], PermissionMode> = { safe: 
  * Model, effort and plan mode for the composer. A running session changes them over RPC; for a session
  * that has not started yet they are kept in the draft of the project, so they do not leak to another one.
  */
-export function useComposerOptions(project: Project, session: Session | null, draftKey: string, claudeOnly = false) {
+export function useComposerOptions(project: Project, session: Session | null, draftKey: string, resumed: AgentId | null = null) {
   const settings = useSettings();
   const qc = useQueryClient();
   const options = useDrafts((s) => s.drafts[draftKey]?.options ?? NO_OPTIONS);
   const planOnly = options.planOnly ?? project.tags.includes("plan-first");
-  // A conversation from the terminal is one of Claude Code.
-  const agent: AgentId = session ? agentOf(session) : claudeOnly ? "claude" : (options.agent ?? defaultAgent(settings.data));
+  // A conversation from the terminal stays with the program it was held in.
+  const agent: AgentId = session ? agentOf(session) : (resumed ?? (options.agent ?? defaultAgent(settings.data)));
   const own = agent === "claude" ? { model: project.defaultModel ?? settings.data?.defaultModel, effort: project.defaultEffort ?? settings.data?.defaultEffort } : settings.data?.providers[agent];
   const model = session ? session.model : (options.model ?? own?.model ?? null);
   const effort = session ? session.effort : (options.effort ?? own?.effort ?? null);

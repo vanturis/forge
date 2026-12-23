@@ -96,7 +96,7 @@ export async function collectDiagnostics(opts: {
   claudePathSetting: string | null;
   dataDir: string;
   capabilities: Capability[];
-}): Promise<Diagnostics> {
+}): Promise<Omit<Diagnostics, "agents">> {
   const env = sessionEnv();
   const claudeBin = locateClaude(opts.claudePathSetting);
   const gitTool = resolveTool("git");

@@ -78,7 +78,7 @@ export const devtools = {
   },
   env: {
     title: "Test-.env",
-    description1: "Variablen im .env-Format für Dev-Server und Tests. Sie bleiben in FORGE und landen nie im Projektordner oder im Git. Claude sieht nur die Namen.",
+    description1: "Variablen im .env-Format für Dev-Server und Tests. Sie bleiben in FORGE und landen nie im Projektordner oder im Git. Die KI sieht nur die Namen.",
     description2: "Beispiel: API_URL=http://localhost:4000. Next.js, Vite und dotenv lassen diese Werte vor gleichnamigen Einträgen aus .env-Dateien des Projekts gelten.",
     loading: "Lädt Test-.env",
     importedFrom: (name: string) => `# aus ${name}`,

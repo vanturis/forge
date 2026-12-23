@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AGENT_NAMES, PROVIDER_IDS, type AgentId, type ModelInfo, type ProviderId, type ProviderModel, type Session, type Settings } from "@forge/protocol";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
 import { ClaudeMark } from "@/components/workspace/ClaudeMark";
-import { call, keys } from "@/lib/queries";
+import { call, keys, useProviders } from "@/lib/queries";
 
 export const agentOf = (s: Pick<Session, "agent"> | null | undefined): AgentId => s?.agent ?? "claude";
 
@@ -36,6 +36,19 @@ export function leadingAgents(settings: Settings | undefined): AgentId[] {
 export function defaultAgent(settings: Settings | undefined): AgentId {
   const wanted = settings?.defaultAgent ?? "claude";
   return leadingAgents(settings).includes(wanted) ? wanted : "claude";
+}
+
+/** Another provider is switched on and signed in: FORGE works without Claude Code then. */
+export function useOtherAgentReady(): boolean {
+  return useProviders().data?.some((p) => p.enabled && p.loggedIn) ?? false;
+}
+
+/** Who wrote one of FORGE's short texts: "haiku" is Claude's model, "codex:gpt-x" that of another provider. */
+export function writerName(model: string, labelOf: (model: string) => string): string {
+  const id = PROVIDER_IDS.find((p) => model.startsWith(`${p}:`));
+  if (!id) return `Claude (${labelOf(model)})`;
+  const own = model.slice(id.length + 1);
+  return own ? `${AGENT_NAMES[id]} (${own})` : AGENT_NAMES[id];
 }
 
 /** The models of a provider, kept for a day by the sidecar; asked for only once they are needed. */

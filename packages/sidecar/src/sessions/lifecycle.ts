@@ -115,6 +115,13 @@ export class SessionLifecycle {
     return this.agents.ready(agent);
   }
 
+  /** Who leads sessions FORGE starts by itself (a merge conflict, a task from the phone): the same as new ones of the user. */
+  private defaultAgent(): AgentId {
+    const { defaultAgent, providers } = this.core.db.getSettings();
+    const id = providerOf(defaultAgent);
+    return id && providers[id].enabled && this.agents ? id : "claude";
+  }
+
   /** Model and effort of a new session: what the start names, else the defaults of whoever leads it. */
   private choice(agent: AgentId, params: StartParams, project: { defaultModel: string | null; defaultEffort: string | null }) {
     const settings = this.core.db.getSettings();
@@ -141,7 +148,7 @@ export class SessionLifecycle {
     const { db } = this.core;
     const project = this.projects.requireExisting(params.projectId);
     const profile = resolveProfile(project.profile, project.tags);
-    const agent = params.resumeClaudeSessionId ? "claude" : (params.agent ?? "claude");
+    const agent = params.agent ?? (params.resumeClaudeSessionId ? "claude" : this.defaultAgent());
     const claudePath = await this.programOf(agent, project.tags, tr().core.sessions.claudeNotFoundCheckPath);
 
     const now = new Date().toISOString();
@@ -170,7 +177,7 @@ export class SessionLifecycle {
     db.insertSession(rec);
 
     await this.exclusive(rec.id, async () => {
-      if (params.resumeClaudeSessionId) await this.importHistory(rec.id, params.resumeClaudeSessionId, project.path);
+      if (params.resumeClaudeSessionId) await this.importHistory(rec.id, params.resumeClaudeSessionId, project.path, agent);
       // Idle sessions keep their CLI process but do not touch files; only busy ones can collide.
       const others = [...this.core.live.entries()].filter(([id, l]) => l.projectDir === project.path && BUSY.includes(db.getSession(id)?.status ?? "stopped")).length;
       let first: BuiltTurn | null;
@@ -516,8 +523,13 @@ export class SessionLifecycle {
   }
 
   /** Imports the transcript of a session started outside FORGE so the timeline is complete. */
-  private async importHistory(sessionId: string, claudeSessionId: string, dir: string) {
+  private async importHistory(sessionId: string, claudeSessionId: string, dir: string, agent: AgentId) {
+    const provider = providerOf(agent);
     try {
+      if (provider) {
+        for (const body of (await this.agents?.history(provider, claudeSessionId, dir)) ?? []) this.core.record(sessionId, body);
+        return;
+      }
       const msgs = await this.runtime.sessionHistory(claudeSessionId, dir);
       const n = new Normalizer();
       for (const m of msgs) {

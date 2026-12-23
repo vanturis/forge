@@ -6,8 +6,8 @@ export const setup = {
   languageTitle: "Sprache · Language",
 
   steps: {
-    welcome: { label: "Willkommen", hint: "Was FORGE kann", title: "Willkommen bei FORGE", lead: "FORGE arbeitet mit Claude Code und deinem Claude-Abo." },
-    claude: { label: "Claude Code", hint: "Installieren und anmelden", title: "Claude Code" },
+    welcome: { label: "Willkommen", hint: "Was FORGE kann", title: "Willkommen bei FORGE", lead: "FORGE arbeitet mit Claude Code, Codex und Antigravity über deine eigenen Abos." },
+    claude: { label: "Anbieter", hint: "Installieren und anmelden", title: "Womit willst du arbeiten?" },
     github: {
       label: "GitHub",
       hint: "Konto und Synchronisierung",
@@ -25,7 +25,8 @@ export const setup = {
   syncFailed: "Synchronisieren fehlgeschlagen",
   notSaved: "Nicht gespeichert",
   claudeReady: "Alles bereit.",
-  claudeMissing: "Fehlt Claude Code, installiert FORGE es selbst. Danach meldest du dich mit deinem Claude-Konto an.",
+  claudeMissing: "Einer reicht. Claude Code installiert FORGE selbst, danach meldest du dich mit deinem Konto an.",
+  otherProviders: "Statt oder neben Claude Code kannst du Codex mit einem ChatGPT-Abo und Antigravity mit einem Google-Konto nutzen.",
   title: "FORGE einrichten",
   changeLater: "Alles lässt sich später unter Einstellungen ändern.",
   stepsLabel: "Schritte",
@@ -42,7 +43,7 @@ export const setup = {
     agents: { title: "Parallele Agenten", text: "Teilaufgaben laufen gleichzeitig, jede auf einem eigenen Branch." },
     phone: { title: "Telefon", text: "FORGE per Anruf steuern und bei Rückfragen anrufen lassen." },
   },
-  nextUp: "Als Nächstes: Claude Code anmelden, GitHub verbinden, Ordner und Standards festlegen.",
+  nextUp: "Als Nächstes: beim Anbieter anmelden, GitHub verbinden, Ordner und Standards festlegen.",
   githubMissing: "Die GitHub-Anbindung fehlt in dieser Installation. Bitte FORGE neu installieren.",
 
   basics: {

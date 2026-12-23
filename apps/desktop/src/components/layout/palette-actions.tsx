@@ -547,7 +547,7 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
 
     for (const id of PROJECT_SETTINGS_SECTIONS) {
       const def = byId(PROJECT_SECTION_DEFS, id);
-      setting(`project-settings-${id}`, t.layout.actions.projectSettings(def.label), icon(def.Icon), () => ui.openProjectSettings(id), { hint: def.hint, keywords: `projekt-einstellungen project settings ${project.name}` });
+      setting(`project-settings-${id}`, t.layout.actions.projectSettings(def.label), icon(def.Icon), () => ui.openProjectSettings(id), { hint: def.hint, keywords: `projekt-einstellungen project settings ${id === "rules" ? "projektregeln project rules claude.md agents.md claude codex antigravity" : ""} ${project.name}` });
     }
     if (!project.parentId) {
       const on = project.gitEnabled;

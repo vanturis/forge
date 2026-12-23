@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { agentOf, agentText } from "@/lib/agents";
 import { ELICITATION_TOOL, type ResultOf, type SessionEvent } from "@forge/protocol";
 import { rpc } from "./rpc";
 import { desktopNotify, type NotifyTarget } from "./native";
@@ -58,14 +59,14 @@ export async function notifyAutoContinue(qc: QueryClient, ev: SessionEvent) {
   if (b.type !== "auto_continue" || (b.state !== "resumed" && b.state !== "exhausted" && b.state !== "failed")) return;
   const ctx = await sessionContext(qc, ev.sessionId);
   if (!ctx) return;
-  if (b.state === "resumed") notify(qc, t.lib.notifications.autoResumed, [ctx.where, t.lib.notifications.autoResumedBody], ctx.open);
+  if (b.state === "resumed") notify(qc, t.lib.notifications.autoResumed, [ctx.where, agentText(t.lib.notifications.autoResumedBody, agentOf(ctx.session))], ctx.open);
   else notify(qc, t.lib.notifications.notAutoResumed, [ctx.where, b.message], ctx.open);
 }
 
 /** Windows notification for a finished job: the turn, its background tasks and the agents it started. */
 export async function notifyDone(qc: QueryClient, sessionId: string) {
   const ctx = await sessionContext(qc, sessionId);
-  if (ctx) notify(qc, t.lib.notifications.done, [ctx.where], ctx.open);
+  if (ctx) notify(qc, agentText(t.lib.notifications.done, agentOf(ctx.session)), [ctx.where], ctx.open);
 }
 
 /** Windows notification for a needed decision or an error. */
@@ -73,16 +74,17 @@ export async function notifySession(qc: QueryClient, ev: SessionEvent, kind: Exc
   const ctx = await sessionContext(qc, ev.sessionId);
   if (!ctx) return;
   const { where, open } = ctx;
+  const say = (text: string) => agentText(text, agentOf(ctx.session));
   const b = ev.body;
   const detail =
     b.type === "approval.request" ? (b.title ?? b.toolName) : b.type === "error" ? b.message : b.type === "turn.result" && b.isError ? (b.text ?? b.subtype) : null;
   if (b.type === "notify") {
-    notify(qc, b.urgent ? t.lib.notifications.needsYou : t.lib.notifications.message, [where, b.message], open);
+    notify(qc, say(b.urgent ? t.lib.notifications.needsYou : t.lib.notifications.message), [where, b.message], open);
     return;
   }
   if (kind === "approval") {
     const tool = b.type === "approval.request" ? b.toolName : "";
-    const title = tool === "AskUserQuestion" || tool === ELICITATION_TOOL ? t.lib.notifications.question : tool === "ExitPlanMode" ? t.lib.notifications.planApproval : t.lib.notifications.approval;
+    const title = tool === "AskUserQuestion" || tool === ELICITATION_TOOL ? say(t.lib.notifications.question) : tool === "ExitPlanMode" ? t.lib.notifications.planApproval : t.lib.notifications.approval;
     const text = tool === "AskUserQuestion" || tool === "ExitPlanMode" ? null : detail;
     notify(qc, title, [where, text], open);
   } else notify(qc, t.lib.notifications.error, [where, detail?.slice(0, 300)], open);

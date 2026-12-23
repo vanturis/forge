@@ -14,9 +14,8 @@ import type { ProviderConfig } from "./types.js";
 const TIMEOUT_MS = 30_000;
 const INSTALL_MS = 180_000;
 const LOGIN_MS = 5 * 60_000;
-const SEARCH_LIMIT = 40;
-/** Usually 5 seconds, sometimes half a minute. */
-const SEARCH_MS = 60_000;
+/** Codex fetches each hit on its own: ten take 4 seconds, forty half a minute (0.180.0). */
+const SEARCH_LIMIT = 10;
 const HOOK_EVENTS = new Set(["SessionStart", "SessionEnd", "PreToolUse", "PermissionRequest", "PostToolUse", "PreCompact", "PostCompact", "UserPromptSubmit", "SubagentStart", "SubagentStop", "Stop", "Interrupt", "PreModelRequest", "PostModelRequest"]);
 
 const list = (v: unknown): Json[] => (Array.isArray(v) ? v : []).map(obj);
@@ -301,7 +300,7 @@ export class CodexConfig implements ProviderConfig {
       }),
     search: (query) =>
       this.server(this.d.home, async (rpc) => {
-        const r = await rpc.call("plugin/search", { searchTerm: query, limit: SEARCH_LIMIT }, SEARCH_MS);
+        const r = await rpc.call("plugin/search", { searchTerm: query, limit: SEARCH_LIMIT }, TIMEOUT_MS);
         return list(r.data).filter((x) => obj(x.plugin).availability === "AVAILABLE").map((x) => codexPlugin(obj(x.plugin), text(x.marketplaceName)));
       }),
     install: (id) =>

@@ -5,8 +5,8 @@ export const setup: typeof De = {
   languageTitle: "Language · Sprache",
 
   steps: {
-    welcome: { label: "Welcome", hint: "What FORGE does", title: "Welcome to FORGE", lead: "FORGE works with Claude Code and your Claude subscription." },
-    claude: { label: "Claude Code", hint: "Install and sign in", title: "Claude Code" },
+    welcome: { label: "Welcome", hint: "What FORGE does", title: "Welcome to FORGE", lead: "FORGE works with Claude Code, Codex and Antigravity through your own subscriptions." },
+    claude: { label: "Providers", hint: "Install and sign in", title: "What do you want to work with?" },
     github: {
       label: "GitHub",
       hint: "Account and sync",
@@ -24,7 +24,8 @@ export const setup: typeof De = {
   syncFailed: "Sync failed",
   notSaved: "Not saved",
   claudeReady: "All set.",
-  claudeMissing: "If Claude Code is missing, FORGE installs it. Then you sign in with your Claude account.",
+  claudeMissing: "One is enough. FORGE installs Claude Code itself, then you sign in with your account.",
+  otherProviders: "Instead of or next to Claude Code you can use Codex with a ChatGPT plan and Antigravity with a Google account.",
   title: "Set up FORGE",
   changeLater: "You can change everything later in settings.",
   stepsLabel: "Steps",
@@ -41,7 +42,7 @@ export const setup: typeof De = {
     agents: { title: "Parallel agents", text: "Subtasks run at the same time, each on its own branch." },
     phone: { title: "Phone", text: "Control FORGE by calling it, and have it call you when it has a question." },
   },
-  nextUp: "Next: sign in to Claude Code, connect GitHub, set the folder and defaults.",
+  nextUp: "Next: sign in at the provider, connect GitHub, set the folder and defaults.",
   githubMissing: "The GitHub connection is missing from this installation. Please reinstall FORGE.",
 
   basics: {

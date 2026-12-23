@@ -55,6 +55,29 @@ describe("TitleTooltips", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
+  it("leaves the browser nothing to show after a click or when the title changes under the pointer", async () => {
+    const ui = (title: string) => (
+      <>
+        <TitleTooltips />
+        <button title={title}>a</button>
+      </>
+    );
+    const { rerender } = render(ui("Nutzung von Codex anzeigen"));
+    const button = screen.getByRole("button");
+    fireEvent.pointerOver(button);
+    act(() => vi.advanceTimersByTime(450));
+    rerender(ui("Nutzung von Claude Code anzeigen"));
+    await act(async () => {});
+    expect(button.hasAttribute("title")).toBe(false);
+    expect(screen.getAllByRole("tooltip").map((x) => x.textContent)).toEqual(["Nutzung von Claude Code anzeigen"]);
+
+    fireEvent.pointerDown(button);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(button.hasAttribute("title")).toBe(false);
+    fireEvent.pointerOut(button, { relatedTarget: document.body });
+    expect(button.getAttribute("title")).toBe("Nutzung von Claude Code anzeigen");
+  });
+
   it("keeps the accessible name of an icon-only button while the title is removed", () => {
     render(
       <>

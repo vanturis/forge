@@ -280,6 +280,7 @@ export const phoneTools = {
     description: "Globale Einstellungen von FORGE. Nur angeben, was sich ändern soll; ohne Angaben sagt es den Stand. policy_rule mit policy_rule_on schaltet eine Regel der Sperrliste, die Claude gefährliche Befehle verbietet; ausschalten nur, wenn der Anrufer das ausdrücklich will.",
     params: {
       default_agent: "wer neue Sessions führt: claude, antigravity oder codex",
+      small_tasks_agent: "wer Commit-Nachrichten, Titel und Zusammenfassungen schreibt; auto: Claude Code, sonst wer angemeldet ist",
       default_model: "Standardmodell neuer Sessions: opus, sonnet, haiku oder eine Modell-ID; default nimmt das von Claude Code",
       default_effort: "Standard-Denkaufwand; default nimmt den von Claude Code",
       default_profile: "Profil neuer Projekte",

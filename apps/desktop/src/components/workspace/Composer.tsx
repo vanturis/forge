@@ -92,6 +92,8 @@ interface ComposerProps {
   project: Project;
   session: Session | null;
   resumeClaudeSessionId?: string;
+  /** whose conversation that is; missing: Claude Code's */
+  resumeAgent?: AgentId;
   prefill?: string | null;
   onPrefillConsumed?: () => void;
 }
@@ -102,7 +104,7 @@ export function Composer(props: ComposerProps) {
 }
 
 /** Memoized: the chat re-renders while text streams in, the composer has nothing to do with that. */
-const ComposerInput = memo(function ComposerInput({ project, session, resumeClaudeSessionId, prefill, onPrefillConsumed }: ComposerProps) {
+const ComposerInput = memo(function ComposerInput({ project, session, resumeClaudeSessionId, resumeAgent, prefill, onPrefillConsumed }: ComposerProps) {
   const slot = useChatSlot();
   const key = draftKey(project.id, session?.id ?? null, resumeClaudeSessionId, slot.pane);
   const text = useDrafts((s) => s.drafts[key]?.text ?? "");
@@ -110,7 +112,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   const frame = useRef<HTMLDivElement>(null);
   const attachments = useAttachments(key, { within: frame });
   const { files } = attachments;
-  const options = useComposerOptions(project, session, key, !!resumeClaudeSessionId);
+  const options = useComposerOptions(project, session, key, resumeClaudeSessionId ? (resumeAgent ?? "claude") : null);
   const say = (text: string) => agentText(text, options.agent);
   const { send, sending: onItsWay } = useSendMessage({ project, session, draftKey: key, resumeClaudeSessionId, options, slot });
   /** a message waits for its pasted files; a second Enter must not send it twice */

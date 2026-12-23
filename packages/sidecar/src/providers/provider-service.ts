@@ -14,7 +14,10 @@ import type { ProviderAdapter, RunAdapter } from "./types.js";
  * Keys that would bill the vendor's API instead of the user's plan. The key for phone calls (phone settings)
  * never gets here either: other providers work with the sign-in of their own tool only.
  */
-const API_KEYS = ["OPENAI_API_KEY", "CODEX_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "ANTIGRAVITY_API_KEY"];
+const API_KEYS: Record<ProviderId, readonly string[]> = {
+  codex: ["OPENAI_API_KEY", "CODEX_API_KEY"],
+  antigravity: ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "ANTIGRAVITY_API_KEY"],
+};
 const ASK_TIMEOUT_MS = 20_000;
 /** How long version, sign-in and models are taken from memory. */
 const STATE_MAX_AGE_MS = 60_000;
@@ -27,7 +30,7 @@ const IDLE: ProviderSetup = { task: null, phase: "idle", url: null, log: [], mes
 /** The environment of the providers' tools: that of a session, without API keys. */
 export function providerEnv(base: NodeJS.ProcessEnv = process.env): Record<string, string> {
   const env = sessionEnv(base);
-  for (const k of API_KEYS) delete env[k];
+  for (const k of Object.values(API_KEYS).flat()) delete env[k];
   return env;
 }
 
@@ -89,6 +92,11 @@ export class ProviderService {
     const c = this.d.claude?.();
     if (!c?.path) throw new ForgeError("CLAUDE_NOT_INSTALLED", tr().core.sessions.claudeNotFound);
     return { program: c.path, adapter: claude, env: sessionEnv(), model: model ?? c.model, effort: c.effort, subagentEffort: null };
+  }
+
+  /** API keys of the vendor in the environment that its program does not get to see. */
+  strippedKeys(id: ProviderId): string[] {
+    return API_KEYS[id].filter((k) => !!process.env[k]);
   }
 
   get home() {

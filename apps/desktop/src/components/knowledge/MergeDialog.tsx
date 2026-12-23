@@ -1,3 +1,4 @@
+import { writerName } from "@/lib/agents";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Search } from "lucide-react";
@@ -223,7 +224,7 @@ export function MergeDialog({
           <div className="h-80">
             <CodeEditor value={draft.content} onChange={(content) => edit({ content })} language="markdown" ariaLabel={t.knowledge.merge.content} />
           </div>
-          <p className="text-caption text-subtle">{t.knowledge.common.draftBy(draft.model)}</p>
+          <p className="text-caption text-subtle">{t.knowledge.common.draftBy(writerName(draft.model, (x) => x))}</p>
         </div>
       )}
     </Dialog>

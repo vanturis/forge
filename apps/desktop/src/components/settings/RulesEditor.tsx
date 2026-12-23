@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { AGENT_NAMES, type AgentId, type MemoryScope } from "@forge/protocol";
-import { AgentMark, leadingAgents } from "@/lib/agents";
+import type { AgentId, MemoryScope } from "@forge/protocol";
+import { leadingAgents } from "@/lib/agents";
 import { useSettings } from "@/lib/queries";
-import { cn } from "@/lib/utils";
+import { AgentTabs } from "./AgentTabs";
 import { MemoryEditor } from "./MemoryEditor";
 import { t } from "@/i18n";
 
@@ -20,25 +20,7 @@ export function RulesEditor({ projectId, scopes }: { projectId?: string; scopes:
   const m = t.settings.memory;
   return (
     <div className="flex flex-col gap-4">
-      {agents.length > 1 && (
-        <div role="tablist" aria-label={m.whose} className="flex w-fit gap-1 rounded-lg bg-surface-2 p-1">
-          {agents.map((a) => (
-            <button
-              key={a}
-              type="button"
-              role="tab"
-              aria-selected={a === agent}
-              onClick={() => setPicked(a)}
-              className={cn(
-                "flex h-7 items-center gap-1.5 rounded-md px-3 text-small font-medium transition-[color,background-color,box-shadow] duration-120",
-                a === agent ? "bg-surface text-fg shadow-xs" : "text-muted hover:text-fg",
-              )}
-            >
-              <AgentMark agent={a} size={14} /> {AGENT_NAMES[a]}
-            </button>
-          ))}
-        </div>
-      )}
+      {agents.length > 1 && <AgentTabs agents={agents} value={agent} onChange={setPicked} label={m.whose} />}
       {agent !== "claude" && <p className="text-small text-muted">{m.others[agent]}</p>}
       <MemoryEditor key={agent} agent={agent} projectId={projectId} scopes={agent === "claude" ? scopes : OTHER_SCOPES.filter((s) => scopes.includes(s))} />
     </div>

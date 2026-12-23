@@ -302,6 +302,7 @@ export const phoneTools: typeof De = {
       "Global settings of FORGE. Only give what should change; without anything it tells the current settings. policy_rule with policy_rule_on switches a rule of the blocklist that forbids Claude dangerous commands; switch one off only if the caller explicitly wants it.",
     params: {
       default_agent: "who leads new sessions: claude, antigravity or codex",
+      small_tasks_agent: "who writes commit messages, titles and summaries; auto: Claude Code, otherwise whoever is signed in",
       default_model: "Default model of new sessions: opus, sonnet, haiku or a model ID; default uses the one from Claude Code",
       default_effort: "Default thinking effort; default uses the one from Claude Code",
       default_profile: "Profile of new projects",

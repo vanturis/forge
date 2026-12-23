@@ -1,4 +1,4 @@
-import type { PlanUsage, ProviderId, RewindResult, SlashCommand } from "@forge/protocol";
+import type { ExternalSession, PlanUsage, ProviderId, RewindResult, SessionEventBody, SlashCommand } from "@forge/protocol";
 import type { RuntimeSession, SessionSink, StartOptions } from "../claude/runtime.js";
 import type { ProviderRuns } from "../providers/provider-runs.js";
 import type { ProviderService } from "../providers/provider-service.js";
@@ -55,6 +55,16 @@ export class AgentRuntime {
   /** Removes a conversation from the program's own list as well. */
   async deleteConversation(agent: ProviderId, id: string, cwd: string) {
     await CONVERSATIONS[agent].delete(await this.access(agent, cwd), id);
+  }
+
+  async history(agent: ProviderId, id: string, cwd: string): Promise<SessionEventBody[]> {
+    return CONVERSATIONS[agent].history(await this.access(agent, cwd), id);
+  }
+
+  /** Conversations of this folder from the terminal, of the providers in use. */
+  async external(cwd: string): Promise<ExternalSession[]> {
+    const lists = this.service.offered().map(async (agent) => CONVERSATIONS[agent].list(await this.access(agent, cwd)).catch(() => []));
+    return (await Promise.allSettled(lists)).flatMap((r) => (r.status === "fulfilled" ? r.value : []));
   }
 
   /** What the program offers with "/" in this folder. */

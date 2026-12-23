@@ -229,7 +229,7 @@ export const extensions: typeof De = {
       codex: "Plugins for Codex. Without a search you see the installed ones. Only install what you know.",
       antigravity: "Plugins for Antigravity. There is no marketplace: they are installed from GitHub, another address or a folder.",
     },
-    searchCodex: "Search OpenAI's catalog",
+    searchCodex: "Search OpenAI's catalog (the 10 best matches)",
     searchInstalled: "Search installed plugins",
     searching: "Searching the catalog",
     notSearched: "Search failed",

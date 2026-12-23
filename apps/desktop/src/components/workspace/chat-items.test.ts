@@ -291,9 +291,9 @@ describe("restart for an update", () => {
       ev({ type: "user.message", text: "FORGE wurde gerade aktualisiert …", source: "auto" }),
       ev({ type: "app.updated", from: "0.1.41", to: "0.1.41" }),
     ]);
-    expect(items[0]).toMatchObject({ kind: "notice", card: { title: "FORGE aktualisiert", detail: "0.1.40 → 0.1.41 · Claude macht dort weiter, wo der Neustart unterbrochen hat", icon: "update" } });
+    expect(items[0]).toMatchObject({ kind: "notice", card: { title: "FORGE aktualisiert", detail: "0.1.40 → 0.1.41 · Die KI macht dort weiter, wo der Neustart unterbrochen hat", icon: "update" } });
     expect(items[1]).toMatchObject({ kind: "user", auto: true });
-    expect(items[2]).toMatchObject({ card: { title: "FORGE neu gestartet", detail: "Claude macht dort weiter, wo der Neustart unterbrochen hat" } });
+    expect(items[2]).toMatchObject({ card: { title: "FORGE neu gestartet", detail: "Die KI macht dort weiter, wo der Neustart unterbrochen hat" } });
   });
 });
 
@@ -491,8 +491,8 @@ describe("what newer Claude Code versions report", () => {
     ]);
     const cards = items.map((i) => (i.kind === "notice" ? { tone: i.tone, icon: i.card?.icon, title: i.card?.title, detail: i.card?.detail } : null));
     expect(cards).toEqual([
-      { tone: "warning", icon: "cli", title: "Warnung von Claude Code", detail: "PreToolUse: Hook callback failed." },
-      { tone: "info", icon: "cli", title: "Hinweis von Claude Code", detail: "Hinweis" },
+      { tone: "warning", icon: "cli", title: "Warnung des Programms", detail: "PreToolUse: Hook callback failed." },
+      { tone: "info", icon: "cli", title: "Hinweis des Programms", detail: "Hinweis" },
       { tone: "warning", icon: "refusal", title: "Antwort abgelehnt", detail: "claude-fable-5-2 hat die Antwort abgelehnt. Formuliere die Nachricht um oder wähle ein anderes Modell." },
       { tone: "danger", icon: "disk", title: "Verlauf nicht gespeichert", detail: "Der Datenträger ist voll. Teile dieser Unterhaltung wurden nicht gespeichert. Schaffe Platz, bevor du weiterarbeitest." },
       { tone: "info", icon: "memory", title: "Aus dem Memory geholt", detail: "2 Einträge: stil.md, regeln.md" },

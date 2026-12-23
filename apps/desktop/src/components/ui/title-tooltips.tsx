@@ -39,10 +39,34 @@ export function TitleTooltips() {
       delete el.dataset.forgeTitle;
     };
 
-    const restore = () => {
+    const hide = () => {
       window.clearTimeout(timer);
       if (showing) warmUntil = Date.now() + WARM_MS;
       showing = false;
+      setTip(null);
+    };
+
+    /** Takes the title off the element, so the browser has nothing to show. */
+    const mute = (el: HTMLElement) => {
+      el.dataset.forgeTitle = el.getAttribute("title") ?? "";
+      el.removeAttribute("title");
+      renewed.observe(el, { attributeFilter: ["title"] });
+    };
+
+    // React writes a changed title back while the pointer is still there: a second, native tooltip beside ours.
+    const renewed = new MutationObserver((changes) => {
+      for (const el of new Set(changes.map((c) => c.target as HTMLElement))) {
+        const text = el.getAttribute("title")?.trim();
+        if (text === undefined || (el !== target && !muted.includes(el))) continue;
+        el.dataset.forgeTitle = text;
+        el.removeAttribute("title");
+        if (el === target && showing) setTip((tip) => (tip && text ? { ...tip, text } : null));
+      }
+    });
+
+    const restore = () => {
+      hide();
+      renewed.disconnect();
       if (target) unmute(target);
       muted.forEach(unmute);
       muted = [];
@@ -51,7 +75,6 @@ export function TitleTooltips() {
         delete target.dataset.forgeAriaLabel;
       }
       target = null;
-      setTip(null);
     };
 
     const onOver = (e: PointerEvent) => {
@@ -68,11 +91,9 @@ export function TitleTooltips() {
         el.setAttribute("aria-label", text);
         el.dataset.forgeAriaLabel = "";
       }
-      el.dataset.forgeTitle = el.getAttribute("title") ?? "";
-      el.removeAttribute("title");
+      mute(el);
       for (let p = el.parentElement?.closest<HTMLElement>("[title]"); p; p = p.parentElement?.closest<HTMLElement>("[title]")) {
-        p.dataset.forgeTitle = p.getAttribute("title") ?? "";
-        p.removeAttribute("title");
+        mute(p);
         muted.push(p);
       }
       const warm = Date.now() < warmUntil;
@@ -80,7 +101,7 @@ export function TitleTooltips() {
         () => {
           if (target !== el || !el.isConnected) return;
           showing = true;
-          setTip({ text, rect: el.getBoundingClientRect(), warm });
+          setTip({ text: el.dataset.forgeTitle?.trim() || text, rect: el.getBoundingClientRect(), warm });
         },
         warm ? 0 : DELAY_MS,
       );
@@ -89,9 +110,10 @@ export function TitleTooltips() {
     const onOut = (e: PointerEvent) => {
       if (target && !target.contains(e.relatedTarget as Node | null)) restore();
     };
-    // Clicking or typing ends the warm phase: the next tooltip waits again.
+    // Clicking or typing ends the warm phase: the next tooltip waits again. The title stays off until the
+    // pointer leaves, else the browser shows it natively.
     const cool = () => {
-      restore();
+      hide();
       warmUntil = 0;
     };
 
@@ -99,7 +121,7 @@ export function TitleTooltips() {
     document.addEventListener("pointerout", onOut, true);
     document.addEventListener("pointerdown", cool, true);
     document.addEventListener("keydown", cool, true);
-    window.addEventListener("scroll", restore, true);
+    window.addEventListener("scroll", hide, true);
     window.addEventListener("blur", restore);
     return () => {
       restore();
@@ -107,7 +129,7 @@ export function TitleTooltips() {
       document.removeEventListener("pointerout", onOut, true);
       document.removeEventListener("pointerdown", cool, true);
       document.removeEventListener("keydown", cool, true);
-      window.removeEventListener("scroll", restore, true);
+      window.removeEventListener("scroll", hide, true);
       window.removeEventListener("blur", restore);
     };
   }, []);

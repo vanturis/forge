@@ -972,6 +972,7 @@ Sicherheit:
   /** a global setting as said on the phone */
   settings: {
     on,
+    smallTasksAgent: (name: string | null) => `kurze Texte schreibt ${name ?? "automatisch, wer da ist"}`,
     defaultAgent: (name: string) => `neue Sessions führt ${name}`,
     defaultModel: (m: string | null) => `Standardmodell ${m ?? "von Claude Code"}`,
     defaultEffort: (e: string | null) => `Denkaufwand ${e ?? "von Claude Code"}`,

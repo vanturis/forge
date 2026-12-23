@@ -229,7 +229,7 @@ export const extensions = {
       codex: "Plugins für Codex. Ohne Suche siehst du die installierten. Installiere nur, was du kennst.",
       antigravity: "Plugins für Antigravity. Einen Marketplace gibt es nicht: Installiert wird von GitHub, einer anderen Adresse oder aus einem Ordner.",
     } as Record<string, string>,
-    searchCodex: "Im Katalog von OpenAI suchen",
+    searchCodex: "Im Katalog von OpenAI suchen (die 10 besten Treffer)",
     searchInstalled: "Installierte Plugins durchsuchen",
     searching: "Sucht im Katalog",
     notSearched: "Suche fehlgeschlagen",

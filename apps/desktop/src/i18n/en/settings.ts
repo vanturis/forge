@@ -8,7 +8,7 @@ export const settings: typeof De = {
 
   gitIdentity: {
     title: "Name and email for commits",
-    description: "The author of the commits on this computer, including those by Claude and FORGE.",
+    description: "The author of the commits on this computer, including those by the AI and FORGE.",
     loading: "Loading Git name and email",
     name: "Git name",
     namePlaceholder: "First and last name",
@@ -91,12 +91,12 @@ export const settings: typeof De = {
       pushDelete: { label: "Delete remote branches", info: "git push --delete and git push origin :branch." },
       pushMirror: { label: "Push with --mirror or --prune", info: "Both delete branches on the remote that do not exist locally." },
       resetHard: { label: "git reset --hard", info: "Discards uncommitted changes with no way back." },
-      branchDelete: { label: "Delete local branches", info: "git branch -d, -D and --delete. Off by default so Claude can delete the branches of finished agents." },
+      branchDelete: { label: "Delete local branches", info: "git branch -d, -D and --delete. Off by default so the AI can delete the branches of finished agents." },
       cleanForce: { label: "git clean -f", info: "Permanently deletes untracked files." },
     },
     files: {
       title: "Files and folders",
-      description: "Where Claude may write and what Claude may delete.",
+      description: "Where the AI may write and what the AI may delete.",
       writeOutside: {
         label: "Writing outside the project",
         info: "Only in the Autonomous profile: Write and Edit change no files outside the project folder. Reading outside is not blocked.",
@@ -129,7 +129,7 @@ export const settings: typeof De = {
       settings: "Settings",
       projects: "Projects",
       phone: "Phone",
-      claude: "Claude Code configuration",
+      claude: "Provider configuration",
       git: "Git name and email",
       templates: "Templates",
     },
@@ -163,7 +163,7 @@ export const settings: typeof De = {
     github: {
       waitingPassphrase: "Sync is waiting for the sync password. Until then none of this is on GitHub.",
       localOnly:
-        "The backups below are only on this PC. With GitHub sync, settings, projects, phone and Claude configuration are also stored encrypted on GitHub, with all earlier versions.",
+        "The backups below are only on this PC. With GitHub sync, settings, projects, phone and the providers' configuration are also stored encrypted on GitHub, with all earlier versions.",
       failed: (error: string) => `The last sync with GitHub failed: ${error}`,
       unknownError: "unknown error",
       pushing: "Changes are going to GitHub.",
@@ -335,7 +335,7 @@ export const settings: typeof De = {
   },
   sync: {
     included:
-      "Settings, projects with their settings and dev tools, the phone with passwords and keys, Git name and email, and Claude Code: CLAUDE.md, settings.json, agents, commands, skills and MCP servers.",
+      "Settings, projects with their settings and dev tools, the phone with passwords and keys, Git name and email, and the configuration of Claude Code, Codex and Antigravity: rules, hooks, agents, commands, skills and MCP servers.",
     excluded:
       "Everything except the PC's name is encrypted with your sync password, GitHub only sees unreadable data. Chat histories, call logs and project files are not included. Paths on this PC stay here, as does whether the phone and desk phone run on this PC.",
     title: "Sync",
@@ -467,7 +467,7 @@ export const settings: typeof De = {
     notifyNumbersEmpty: "No number entered. FORGE does not call on its own.",
     notifyOn: {
       done: { label: "When a session is done", hint: "with a short summary of the result" },
-      approval: { label: "When Claude needs an approval, answer or plan decision", hint: "after 15 seconds without a response at the computer" },
+      approval: { label: "When the AI needs an approval, answer or plan decision", hint: "after 15 seconds without a response at the computer" },
       error: { label: "On errors", hint: "aborted runs and error messages" },
     },
     controlTitle: "Control by phone",

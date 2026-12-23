@@ -1,11 +1,14 @@
 export const providers = {
   // components/settings/ProviderSettings.tsx
   settings: {
-    intro: "Jedes Programm läuft mit deinem Konto beim Anbieter, FORGE liest keine Zugangsdaten. Ein Anbieter kann Sessions führen, oder Claude gibt ihm Arbeit, wenn du ihn im Chat nennst: „Mach das mit Codex“. Gestartet wird er erst dann. Beim Start von FORGE werden alle Programme aktualisiert.",
+    intro: "Jedes Programm läuft mit deinem Konto beim Anbieter, FORGE liest keine Zugangsdaten. Jeder kann Sessions führen und bekommt dafür dieselben Funktionen von FORGE. Nennst du im Chat einen anderen, gibt der führende ihm Arbeit ab: „Mach das mit Codex“.",
     leads: "Führt neue Sessions",
     leadTitle: "Neue Sessions",
-    leadDescription: "Das führende Programm bekommt deine Nachrichten und arbeitet im Projekt. Vor dem Start einer Session lässt es sich im Modellmenü des Eingabefelds wechseln, danach steht es fest. Verzweigen, Zurücksetzen, Slash-Befehle, parallele Agenten und Aufträge an andere Anbieter gibt es nur mit Claude Code.",
+    leadDescription: "Das führende Programm bekommt deine Nachrichten und arbeitet im Projekt. Vor dem Start einer Session lässt es sich im Modellmenü des Eingabefelds wechseln, danach steht es fest.",
     leadLabel: "Führt neue Sessions",
+    smallLabel: "Schreibt kurze Texte",
+    smallDescription: "Commit-Nachrichten, Titel, Zusammenfassungen und Vorschläge. Automatisch heißt: Claude Code, sonst wer angemeldet ist.",
+    smallAuto: "Automatisch",
     leadModelDescription: "Gilt für neue Sessions, wenn das Projekt kein eigenes hat.",
     effortDescription: "Wie gründlich das Modell nachdenkt. Welche Stufen es gibt, hängt vom Modell ab.",
     subagentDefault: "Wahl des Anbieters",
@@ -14,7 +17,7 @@ export const providers = {
     accountDescription: (vendor: string) => `Angemeldet bei ${vendor}.`,
     details: (name: string) => `Einstellungen für ${name}`,
     loading: "Lädt Anbieter",
-    dataNote: (vendor: string) => `Eingeschaltet gehen Inhalte deiner Projekte an ${vendor}, sobald der Anbieter eine Session führt oder Claude ihn beauftragt.`,
+    dataNote: (vendor: string) => `Eingeschaltet gehen Inhalte deiner Projekte an ${vendor}, sobald der Anbieter eine Session führt oder von einer beauftragt wird.`,
     planNote: {
       antigravity: "Zählt auf die Limits deines Google-Kontos.",
       codex: "Zählt auf die Limits deines ChatGPT-Kontos. OpenAI empfiehlt für Automatisierung einen API-Key und äußert sich nicht zur Nutzung des Abos aus anderen Programmen.",

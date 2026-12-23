@@ -19,8 +19,8 @@ import {
   Sparkles,
   SquareTerminal,
 } from "lucide-react";
-import type { EffortLevel, ProfileId, Settings } from "@forge/protocol";
-import { call, keys, useDiagnostics, useGitHubAccount, useGitIdentity, useRuntimeInfo, useSettings, useSyncProbe, useSyncStatus } from "@/lib/queries";
+import { AGENT_NAMES, type EffortLevel, type ProfileId, type Settings } from "@forge/protocol";
+import { call, keys, useDiagnostics, useGitHubAccount, useGitIdentity, useProviders, useRuntimeInfo, useSettings, useSyncProbe, useSyncStatus } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { pickFolder } from "@/lib/native";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,8 @@ import { Select } from "@/components/ui/select";
 import { IconTile, SectionTitle } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { ClaudeSetupCard } from "@/components/settings/ClaudeSetupCard";
+import { ProviderCards } from "@/components/settings/ProviderSettings";
+import { useOtherAgentReady } from "@/lib/agents";
 import { GitHubAccountCard, useAutoOpenGitHub } from "@/components/github/GitHubPanel";
 import { SyncAvailableList } from "@/components/settings/SyncSettings";
 import { effortOptions, fromChoice, modelOptions, toChoice } from "@/components/settings/model-options";
@@ -48,7 +50,7 @@ const ts = t.setup;
 
 const STEPS = [
   { ...ts.steps.welcome, Icon: Sparkles },
-  // the lead of this step says whether Claude Code is ready
+  // the lead of this step says whether somebody can lead a session
   { ...ts.steps.claude, Icon: SquareTerminal, lead: "" },
   { ...ts.steps.github, Icon: Cloud },
   { ...ts.steps.basics, Icon: SlidersHorizontal },
@@ -142,8 +144,9 @@ function Wizard({ s }: { s: Settings }) {
 
   const last = step === STEPS.length - 1;
   const meta = STEPS[step]!;
+  const otherReady = useOtherAgentReady();
   const claudeReady = !!diagnostics.data?.claude.found && !!diagnostics.data.auth.loggedIn;
-  const lead = step === 1 ? (claudeReady ? ts.claudeReady : ts.claudeMissing) : meta.lead;
+  const lead = step === 1 ? (claudeReady || otherReady ? ts.claudeReady : ts.claudeMissing) : meta.lead;
   return (
     <Dialog
       open
@@ -182,8 +185,12 @@ function Wizard({ s }: { s: Settings }) {
             {step === 0 && <WelcomeStep />}
 
             {step === 1 && (
-              <div className="rounded-lg border border-border bg-surface-2/40 p-4">
-                <ClaudeSetupCard />
+              <div className="flex flex-col gap-4">
+                <div className="rounded-lg border border-border bg-surface-2/40 p-4">
+                  <ClaudeSetupCard />
+                </div>
+                <p className="text-small text-muted">{ts.otherProviders}</p>
+                <ProviderCards s={s} />
               </div>
             )}
 
@@ -420,6 +427,8 @@ const PROJECT_STARTS: { mode: NewProjectMode; Icon: typeof FolderOpen; label: st
 function DoneStep({ s, claudeReady, onProject }: { s: Settings; claudeReady: boolean | null; onProject: (mode: NewProjectMode) => void }) {
   const st = useSyncStatus().data;
   const account = useGitHubAccount();
+  // Only those the user switched on; the rest is an offer, not something missing.
+  const others = useProviders().data?.filter((p) => p.enabled) ?? [];
   return (
     <div className="flex flex-col gap-6">
       <section>
@@ -455,6 +464,9 @@ function DoneStep({ s, claudeReady, onProject }: { s: Settings; claudeReady: boo
         <SectionTitle>{ts.doneStep.summary}</SectionTitle>
         <ul className="divide-y divide-border rounded-lg border border-border bg-surface-2/40">
           <SummaryRow label="Claude Code" ok={claudeReady} value={claudeReady === null ? null : claudeReady ? ts.doneStep.signedIn : ts.doneStep.notSignedIn} />
+          {others.map((p) => (
+            <SummaryRow key={p.id} label={AGENT_NAMES[p.id]} ok={p.loggedIn === true} value={p.loggedIn ? ts.doneStep.signedIn : ts.doneStep.notSignedIn} />
+          ))}
           <SummaryRow label="GitHub" ok={account.isPending ? null : !!account.data} value={account.isPending ? null : account.data ? ts.doneStep.connectedAs(account.data.login) : ts.doneStep.notConnected} />
           <SummaryRow label={ts.doneStep.sync} ok={s.syncEnabled} value={s.syncEnabled ? ts.doneStep.on : ts.doneStep.off} />
           <SummaryRow label={ts.doneStep.projectDir} ok={!!s.defaultProjectDir} value={s.defaultProjectDir ?? ts.doneStep.notSet} mono={!!s.defaultProjectDir} />

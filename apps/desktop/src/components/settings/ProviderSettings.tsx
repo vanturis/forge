@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, CheckCircle2, ChevronDown, CircleDashed, Download, ExternalLink, LogIn, LogOut, RefreshCw, TriangleAlert } from "lucide-react";
-import { AGENT_NAMES, PROVIDER_IDS, PROVIDER_NAMES, PROVIDER_VENDORS, SUBAGENT_EFFORT_PROVIDERS, type AgentId, type EffortLevel, type MethodName, type ParamsOf, type ProviderId, type ProviderState, type Settings } from "@forge/protocol";
+import { AGENT_NAMES, PROVIDER_IDS, PROVIDER_NAMES, PROVIDER_VENDORS, SUBAGENT_EFFORT_PROVIDERS, type AgentId, type Diagnostics, type EffortLevel, type MethodName, type ParamsOf, type ProviderId, type ProviderState, type Settings } from "@forge/protocol";
 import { ProviderTile } from "@/components/providers/ProviderLogo";
 import { Button } from "@/components/ui/button";
 import { Collapse } from "@/components/ui/collapse";
@@ -34,7 +34,6 @@ type Health = "ok" | "todo" | "busy" | "warning";
 
 /** Every AI FORGE works with, the same way: who it is, whether it is ready, and what can be set. */
 export function ProviderSettings({ s, save }: PageProps) {
-  const providers = useProviders();
   return (
     <>
       <p className="-mt-1 text-body text-muted">{tp.intro}</p>
@@ -42,8 +41,27 @@ export function ProviderSettings({ s, save }: PageProps) {
         <Row label={tp.leadLabel}>
           <Select<AgentId> value={defaultAgent(s)} onChange={(v) => void save({ defaultAgent: v })} className="w-64" options={leadingAgents(s).map((a) => ({ value: a, label: AGENT_NAMES[a], icon: <AgentMark agent={a} size={16} /> }))} aria-label={tp.leadLabel} />
         </Row>
+        <Row label={tp.smallLabel} description={tp.smallDescription}>
+          <Select<AgentId | typeof AUTO>
+            value={s.smallTasksAgent ?? AUTO}
+            onChange={(v) => void save({ smallTasksAgent: v === AUTO ? null : v })}
+            className="w-64"
+            options={[{ value: AUTO, label: tp.smallAuto }, ...leadingAgents(s).map((a) => ({ value: a, label: AGENT_NAMES[a], icon: <AgentMark agent={a} size={16} /> }))]}
+            aria-label={tp.smallLabel}
+          />
+        </Row>
       </Group>
       <ClaudeCard s={s} save={save} lead={defaultAgent(s) === "claude"} />
+      <ProviderCards s={s} />
+    </>
+  );
+}
+
+/** The other providers; in the settings and in the setup assistant. */
+export function ProviderCards({ s }: { s: Settings }) {
+  const providers = useProviders();
+  return (
+    <>
       {PROVIDER_IDS.map((id) => {
         const state = providers.data?.find((p) => p.id === id);
         return state ? <ProviderCardRow key={id} p={state} lead={defaultAgent(s) === id} /> : providers.isError ? <ErrorBanner key={id}>{errorMessage(providers.error)}</ErrorBanner> : <CardSkeleton key={id} />;
@@ -116,7 +134,7 @@ function CardSkeleton() {
   );
 }
 
-/** Claude Code leads every session, so it has no switch; without it and its sign-in nothing works. */
+/** Claude Code comes with FORGE, so it has no switch. */
 function ClaudeCard({ s, save, lead }: PageProps & { lead: boolean }) {
   const models = useRuntimeInfo().data?.models ?? [];
   const d = useDiagnostics().data;
@@ -199,6 +217,9 @@ function ProviderCardRow({ p, lead }: { p: ProviderState; lead: boolean }) {
   const configure = async (patch: Omit<ParamsOf<"providers.configure">, "provider">) => {
     try {
       put(await call("providers.configure", { provider: p.id, ...patch }));
+      const d = qc.getQueryData<Diagnostics>(keys.diagnostics);
+      // Without Claude Code new sessions would have nobody to lead them.
+      if (patch.enabled && d && !(d.claude.found && d.auth.loggedIn) && qc.getQueryData<Settings>(keys.settings)?.defaultAgent === "claude") qc.setQueryData(keys.settings, await call("settings.update", { defaultAgent: p.id }));
       toast.saved();
     } catch (e) {
       toast.error(tp.failed, errorMessage(e));

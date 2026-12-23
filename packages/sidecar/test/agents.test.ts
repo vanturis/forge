@@ -176,10 +176,10 @@ describe("sessions another provider leads", () => {
   });
 
   it("gives FORGE's context and the project's rules to the program as system instructions", async () => {
-    writeFileSync(path.join(tmp.dir, "CLAUDE.md"), "x");
+    writeFileSync(path.join(tmp.dir, "CLAUDE.md"), "Antworte kurz.");
     start("antigravity", "default", { context: "KONTEXT" });
     await until(() => results().length === 1);
-    expect(JSON.stringify(sent("session/new")[0]!.params._meta)).toMatch(/CLAUDE\.md.*KONTEXT/);
+    expect(JSON.stringify(sent("session/new")[0]!.params._meta)).toMatch(/CLAUDE\.md.*Antworte kurz\..*KONTEXT/);
     expect(JSON.stringify(sent("session/prompt")[0]!.params)).not.toContain("KONTEXT");
   });
 

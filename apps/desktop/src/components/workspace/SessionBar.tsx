@@ -24,6 +24,7 @@ import { SummaryButton, SummaryDialog } from "./SummaryButton";
 import { CHAT_VIEWS, chatView, ChatViewToggle, setChatView } from "./chat-view";
 import { DeleteSessionDialog } from "./DeleteSessionDialog";
 import { useSplitLayout } from "./chat-slot";
+import { AgentMark } from "@/lib/agents";
 import { t } from "@/i18n";
 
 /**
@@ -144,7 +145,7 @@ export function SessionBar({
               label: e.summary,
               hint: taken(EXTERNAL_PREFIX + e.claudeSessionId) ? m.openBeside : m.terminal,
               disabled: taken(EXTERNAL_PREFIX + e.claudeSessionId),
-              icon: <Terminal className="h-3.5 w-3.5 text-muted" />,
+              icon: e.agent ? <AgentMark agent={e.agent} size={14} /> : <Terminal className="h-3.5 w-3.5 text-muted" />,
               onSelect: () => onSelect(EXTERNAL_PREFIX + e.claudeSessionId),
             })),
             // The archive stays folded: one entry with the count, the list opens in its own dialog.

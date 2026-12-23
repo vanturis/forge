@@ -1,3 +1,4 @@
+import { writerName } from "@/lib/agents";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, Clock, Combine, Pause } from "lucide-react";
@@ -216,7 +217,7 @@ export function AutoMergeDialog({
               </li>
             ))}
           </ul>
-          {model && <p className="text-caption text-subtle">{t.knowledge.autoMerge.planBy(model)}</p>}
+          {model && <p className="text-caption text-subtle">{t.knowledge.autoMerge.planBy(writerName(model, (x) => x))}</p>}
         </div>
       )}
     </Dialog>

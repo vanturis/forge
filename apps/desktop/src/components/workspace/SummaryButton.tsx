@@ -1,3 +1,4 @@
+import { writerName } from "@/lib/agents";
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { NotebookText } from "lucide-react";
@@ -54,7 +55,7 @@ export function SummaryDialog({ sessionId, title, open, onOpenChange }: { sessio
         {m.data && (
           <>
             <Markdown text={m.data.summary} />
-            <p className="mt-3 text-caption text-subtle">{t.chat.summary.footer(modelLabel(m.data.model))}</p>
+            <p className="mt-3 text-caption text-subtle">{t.chat.summary.footer(writerName(m.data.model, modelLabel))}</p>
           </>
         )}
       </Dialog>

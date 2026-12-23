@@ -484,6 +484,8 @@ function settingText(s: Settings, key: keyof ForgeSettingsPatch | "alwaysOnTop")
       return m.settings.defaultModel(s.defaultModel);
     case "defaultAgent":
       return m.settings.defaultAgent(AGENT_NAMES[s.defaultAgent]);
+    case "smallTasksAgent":
+      return m.settings.smallTasksAgent(s.smallTasksAgent && AGENT_NAMES[s.smallTasksAgent]);
     case "defaultEffort":
       return m.settings.defaultEffort(s.defaultEffort);
     case "defaultProfile":
@@ -3354,6 +3356,10 @@ export class PhoneService {
             update.defaultAgent = patch.defaultAgent;
             changed.push("defaultAgent");
           }
+          if (patch.smallTasksAgent) {
+            update.smallTasksAgent = patch.smallTasksAgent === "auto" ? null : patch.smallTasksAgent;
+            changed.push("smallTasksAgent");
+          }
           if (patch.defaultEffort) {
             update.defaultEffort = patch.defaultEffort === "default" ? null : patch.defaultEffort;
             changed.push("defaultEffort");
@@ -3409,7 +3415,7 @@ export class PhoneService {
             update.disabledPolicyRules = patch.policyRuleOn ? off : [...off, rule];
             changed.push("policyRule");
           }
-          if (!changed.length) return `${(["defaultAgent", "defaultModel", "defaultEffort", "defaultProfile", "defaultProjectDir", ...flags, "updateChannel", "subagentEffort", "idleCloseMinutes", "bashBackgroundMinutes", "longSessionTokens", "language", "alwaysOnTop", "colorScheme", "transparency", "policyRule"] as const).map((k) => settingText(cur, k)).join(", ")}.`;
+          if (!changed.length) return `${(["defaultAgent", "smallTasksAgent", "defaultModel", "defaultEffort", "defaultProfile", "defaultProjectDir", ...flags, "updateChannel", "subagentEffort", "idleCloseMinutes", "bashBackgroundMinutes", "longSessionTokens", "language", "alwaysOnTop", "colorScheme", "transparency", "policyRule"] as const).map((k) => settingText(cur, k)).join(", ")}.`;
           const next = await call("settings.update", update);
           return tr().phone.settings.saved(changed.map((k) => settingText(next, k)).join(", "));
         }),
@@ -3477,6 +3483,7 @@ export class PhoneService {
               d.claude.found ? sy.claudeThere(d.claude.version || null) : sy.claudeMissing(d.claude.error || null),
               !d.auth.checked ? "" : d.auth.loggedIn ? sy.signedIn(d.auth.subscriptionType ? planName(d.auth.subscriptionType, d.auth.rateLimitTier) : null) : sy.notSignedIn(d.auth.error || null),
               d.apiKeyEnvPresent ? sy.apiKeyHidden : "",
+              ...d.agents.filter((a) => a.enabled || a.check.found).map((a) => tr().phone.providers.state(AGENT_NAMES[a.agent], a.check.found, a.loggedIn, a.enabled)),
               d.git.found ? sy.gitThere(d.git.version || null) : sy.gitMissing,
               d.gh.found ? (d.gh.authenticated === false ? sy.ghNotSignedIn : sy.ghThere) : sy.ghMissing,
               d.python.found ? sy.pythonThere(d.python.version ?? null, !!d.python.bundled) : sy.pythonMissing,
@@ -3695,7 +3702,7 @@ export class PhoneService {
             const s = resolve(o.session);
             const hits = db.searchEvents(query, 5, { sessionId: s.id, phrase: o.phrase, order: "time" });
             if (!hits.length) return sr.noneInSession(refFor(s.id));
-            return [sr.sessionHeader(refFor(s.id), asData(s.title ?? tr().phone.untitled)), ...hits.map((h) => sr.sessionLine(dateTime(h.ts), sr.roles[h.role], excerptData(plain(h.snippet), 300)))].join("\n");
+            return [sr.sessionHeader(refFor(s.id), asData(s.title ?? tr().phone.untitled)), ...hits.map((h) => sr.sessionLine(dateTime(h.ts), h.role === "assistant" && h.agent ? AGENT_NAMES[h.agent] : sr.roles[h.role], excerptData(plain(h.snippet), 300)))].join("\n");
           }
           const p = o?.project?.trim() ? findProject(o.project) : null;
           const lines: string[] = [];

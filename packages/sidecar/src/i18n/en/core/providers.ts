@@ -80,8 +80,9 @@ export const providers: typeof de = {
   contextUsed: "Used",
   contextFree: "Free",
   attachedAt: (path) => `Attached file: ${path}`,
-  leadNote: (claudeMd, knowledge) =>
-    ["[FORGE] You work in FORGE, a desktop interface. The user sees your answers as Markdown.", claudeMd && "The project rules are in CLAUDE.md. Read them before you change anything, and follow them.", knowledge && "Collected project knowledge is in .forge/knowledge as Markdown. Look there when you work in an area with a matching entry."].filter(Boolean).join(" "),
+  leadRules: (rules) => `The project rules from CLAUDE.md. Follow them:\n\n${rules}`,
+  leadNote: (knowledge) =>
+    ["[FORGE] You work in FORGE, a desktop interface. The user sees your answers as Markdown.", knowledge && "Collected project knowledge is in .forge/knowledge as Markdown. Look there when you work in an area with a matching entry."].filter(Boolean).join(" "),
   leadToolsNote:
     "Ask questions with choices through mcp__forge__ask_user, the user sees them as a card. In plan mode, present your finished plan with mcp__forge__present_plan. You need not ask for permission to use FORGE's tools: FORGE asks the user itself where that is needed.",
   leadPlanNote: (tool) =>
@@ -117,6 +118,20 @@ export const providers: typeof de = {
   commandCompact: "Summarizes the conversation and frees up the context",
   commandReview: "Reviews the changes in the project and lists problems by importance",
   commandReviewHint: "[what to look for]",
+  // agents/capabilities.ts
+  capabilities: {
+    waitsForTurn: "Messages sent while it works wait for the end of the turn",
+    modes: "FORGE enforces approvals, plan mode and profiles",
+    policy: "FORGE checks every step before it is approved",
+    attachments: "Images directly, PDFs and text files as a path",
+    rewind: "Through Git states per turn, only in projects with Git",
+    forkReplay: "The whole directly, before a message with the history as text",
+    forgeTools: "FORGE tools",
+    forgeToolsNote: "Local MCP server, own token per session",
+    noFast: "Antigravity does not offer it",
+    noRemote: "Only exists in the Claude app",
+  },
+  jsonOnly: (schema) => `Answer only with a JSON object following this schema, without any other text:\n${schema}`,
   notCopied: (name) => `${name} did not make a copy of the conversation. Try again.`,
   noFastMode: "Antigravity has no fast mode.",
   sideNote: (question) => `[FORGE] A side question from the user. Answer it briefly from what you know from this conversation. Use no tools and don't work on anything else.\n\n${question}`,

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { CalendarDays, CheckCircle2, ChevronRight, Database, Download, ExternalLink, FolderOpen, FolderPlus, GitBranch, GitPullRequestArrow, MessageSquare, MessageSquareDashed, Phone, Play, RotateCcw, Server, ShieldQuestion, Sparkles, SquareTerminal } from "lucide-react";
 import type { ResultOf } from "@forge/protocol";
+import { useOtherAgentReady } from "@/lib/agents";
 import { call, keys, useAppUpdate, useClaudeSetup, useDiagnostics, useLiveSessions, usePhoneState, useProjects } from "@/lib/queries";
 import { useModelLabel } from "@/lib/models";
 import { splitProjects } from "@/lib/project-tree";
@@ -457,7 +458,8 @@ function SetupButton() {
 function ApiKeyWarning() {
   const d = useDiagnostics().data;
   const setup = useClaudeSetup().data;
-  if (!d) return null;
+  const other = useOtherAgentReady();
+  if (!d || other) return null;
   if (!d.claude.found && setup?.task === "install" && setup.phase === "running")
     return (
       <div className="mb-5 flex items-center gap-2.5 rounded-lg border border-accent/30 bg-accent-soft px-3 py-2.5 text-body">

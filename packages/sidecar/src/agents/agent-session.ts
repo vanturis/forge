@@ -13,6 +13,8 @@ import { ASK_USER, leadTools, PRESENT_PLAN } from "./lead-tools.js";
 import { readsOnly } from "./read-only.js";
 import type { ToolImage } from "./tool-images.js";
 
+const MAX_RULES_CHARS = 128 * 1024;
+
 /** They show themselves as the cards of AskUserQuestion and ExitPlanMode. */
 const OWN_CARDS = new Set([ASK_USER, PRESENT_PLAN].map((n) => `mcp__${FORGE_MCP}__${n}`));
 const IMAGE_TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
@@ -145,7 +147,9 @@ export class AgentSession implements RuntimeSession, DriverHost {
     if (this.d.mcp && tools.length) this.access = await this.d.mcp.offer(tools, (c) => this.callTool(c));
     if (this.closed) return this.release();
     const has = (...p: string[]) => existsSync(path.join(this.o.cwd, ...p));
-    const instructions = [m.leadNote(!this.driver.readsClaudeMd && has("CLAUDE.md") && !has("AGENTS.md"), !tools.length && has(".forge", "knowledge")), this.o.context, tools.length && !this.o.denyPrompts ? m.leadToolsNote : ""].filter(Boolean).join("\n\n");
+    // Programs that do not know CLAUDE.md get it told, as Claude Code does with it.
+    const rules = this.driver.readsClaudeMd || has("AGENTS.md") ? "" : await readFile(path.join(this.o.cwd, "CLAUDE.md"), "utf8").catch(() => "");
+    const instructions = [m.leadNote(!tools.length && has(".forge", "knowledge")), rules.trim() && m.leadRules(rules.trim().slice(0, MAX_RULES_CHARS)), this.o.context, tools.length && !this.o.denyPrompts ? m.leadToolsNote : ""].filter(Boolean).join("\n\n");
     this.instructions = instructions;
     const { conversationId, model } = await this.connect(instructions);
     this.options.resume = conversationId;

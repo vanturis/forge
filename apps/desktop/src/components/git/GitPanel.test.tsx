@@ -74,7 +74,7 @@ describe("GitPanel commit flow", () => {
     setup();
     await screen.findByRole("checkbox", { name: "src/a.ts auswählen" });
     fireEvent.click(screen.getByRole("checkbox", { name: "src/a.ts auswählen" }));
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Commit-Nachricht mit Claude erzeugen" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Commit-Nachricht mit der KI erzeugen" })));
     expect(callMock).toHaveBeenCalledWith("git.suggestCommitMessage", { projectId: "p1", paths: ["src/a.ts"] });
     expect((screen.getByLabelText("Commit-Nachricht") as HTMLTextAreaElement).value).toBe("feat: neue Datei a");
   });

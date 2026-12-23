@@ -1,6 +1,6 @@
 import { hash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
@@ -22,7 +22,7 @@ import {
   type SyncVersion,
   TMP_CHAT_TAG,
 } from "@forge/protocol";
-import { CLAUDE_DIRS, MAX_FILE_BYTES, TEXT_FILE } from "../backup/backup.js";
+import { claudeRoot, ConfigFiles, MAX_FILE_BYTES, type ConfigRoot } from "../config/config-files.js";
 import { claudeHome, writeAtomic } from "../config/claude-config.js";
 import { githubRepoFromRemote } from "../github/github.js";
 import { claudeJsonPath } from "../util/paths.js";
@@ -43,10 +43,6 @@ const CHECK_MS = 1_500;
 const LOCAL_CHECK_MS = 60_000;
 /** remotes of project folders rarely change; checks between syncs reuse them */
 const REMOTE_CACHE_MS = 5 * 60_000;
-/** Claude files looked at in parallel; a folder of skills holds thousands */
-const STAT_BATCH = 64;
-const CLAUDE_FILES = ["CLAUDE.md", "settings.json"];
-
 /**
  * Settings that belong to this computer: paths, the setup and sync flags themselves and the update
  * channel (the dev channel depends on the GitHub login of this computer), and the providers (path and
@@ -204,6 +200,8 @@ export interface SyncDeps {
   device?: string;
   claudeDir?: string;
   claudeJson?: string;
+  /** configuration of the other providers' programs; their items are "claude:@codex/AGENTS.md" */
+  providerRoots?: () => ConfigRoot[];
   /** cheaper key derivation in tests */
   kdfN?: number;
 }
@@ -377,8 +375,8 @@ export class SyncService {
     this.account = this.state?.login;
   }
 
-  private get claudeDir() {
-    return this.d.claudeDir ?? claudeHome();
+  private get files() {
+    return new ConfigFiles([claudeRoot(this.d.claudeDir ?? claudeHome()), ...(this.d.providerRoots?.() ?? [])]);
   }
 
   private get claudeJson() {
@@ -1120,46 +1118,30 @@ export class SyncService {
     return { items, projects, unknown, projectKeys };
   }
 
-  /** The texts of the Claude files, or with `digests` only their digests. */
+  /** The texts of the programs' configuration files, or with `digests` only their digests. */
   private async readClaudeFiles(digests: boolean): Promise<{ files: Record<string, string>; skipped: string[] }> {
     const files: Record<string, string> = {};
     const skipped: string[] = [];
-    const rels = [...CLAUDE_FILES];
-    for (const dir of CLAUDE_DIRS) {
-      const entries = await readdir(path.join(this.claudeDir, dir), { recursive: true, withFileTypes: true }).catch(() => []);
-      for (const e of entries) {
-        if (!e.isFile() || !TEXT_FILE.test(e.name)) continue;
-        rels.push(path.relative(this.claudeDir, path.join(e.parentPath, e.name)));
-      }
-    }
     const known = this.fileDigests;
     const seen = new Map<string, { stamp: string; digest: string }>();
     let total = 0;
-    for (let i = 0; i < rels.length; i += STAT_BATCH) {
-      const batch = rels.slice(i, i + STAT_BATCH);
-      const stats = await Promise.all(batch.map((rel) => stat(path.join(this.claudeDir, rel)).catch(() => null)));
-      for (const [j, rel] of batch.entries()) {
-        const s = stats[j];
-        if (!s?.isFile()) continue;
-        const name = rel.split(path.sep).join("/");
-        // In this order: which files still fit must not depend on how they are read.
-        if (s.size > MAX_FILE_BYTES || total + s.size > MAX_CLAUDE_BYTES) {
-          skipped.push(name);
-          continue;
-        }
-        total += s.size;
-        const stamp = `${s.size}:${s.mtimeMs}:${s.ctimeMs}`;
-        const hit = known.get(name);
-        if (digests && hit?.stamp === stamp) {
-          files[name] = hit.digest;
-          seen.set(name, hit);
-          continue;
-        }
-        const text = await readFile(path.join(this.claudeDir, rel), "utf8");
-        const entry = { stamp, digest: digest(text) };
-        seen.set(name, entry);
-        files[name] = digests ? entry.digest : text;
+    for (const f of await this.files.list()) {
+      // In this order: which files still fit must not depend on how they are read.
+      if (f.size > MAX_FILE_BYTES || total + f.size > MAX_CLAUDE_BYTES) {
+        skipped.push(f.name);
+        continue;
       }
+      total += f.size;
+      const hit = known.get(f.name);
+      if (digests && hit?.stamp === f.stamp) {
+        files[f.name] = hit.digest;
+        seen.set(f.name, hit);
+        continue;
+      }
+      const text = await f.read();
+      const entry = { stamp: f.stamp, digest: digest(text) };
+      seen.set(f.name, entry);
+      files[f.name] = digests ? entry.digest : text;
     }
     this.fileDigests = seen;
     return { files, skipped };
@@ -1279,7 +1261,7 @@ export class SyncService {
     if (kind === "project") {
       const p = projects.get(key);
       if (p) await this.d.removeProject(p.id);
-    } else if (kind === "claude") await rm(this.claudeTarget(id), { force: true });
+    } else if (kind === "claude") await this.files.remove(id);
     else if (kind === "mcp") await this.writeMcpServers((servers) => delete servers[id]);
     else if (kind === "template") this.d.templates.remove(id);
     else if (kind === "secret") {
@@ -1295,21 +1277,8 @@ export class SyncService {
     await writeAtomic(this.claudeJson, JSON.stringify({ ...current, mcpServers: servers }, null, 2));
   }
 
-  /** Only the files FORGE syncs itself, inside the Claude folder. */
-  private claudeTarget(rel: string): string {
-    const parts = rel.split("/");
-    const allowed = CLAUDE_FILES.includes(rel) || (parts.length > 1 && CLAUDE_DIRS.includes(parts[0]!) && TEXT_FILE.test(rel));
-    if (!allowed || parts.some((p) => p === ".." || p === "" || p.includes("\\") || p.includes(":"))) throw new Error("Pfad nicht erlaubt");
-    const root = path.resolve(this.claudeDir);
-    const target = path.resolve(root, ...parts);
-    if (path.relative(root, target).startsWith("..")) throw new Error("Pfad nicht erlaubt");
-    return target;
-  }
-
-  private async writeClaudeFile(rel: string, content: string) {
-    const target = this.claudeTarget(rel);
-    await mkdir(path.dirname(target), { recursive: true });
-    await writeAtomic(target, content);
+  private async writeClaudeFile(name: string, content: string) {
+    if (!(await this.files.write(name, content))) throw new Error("Pfad nicht erlaubt");
   }
 
   private describe(localOnly: string[], projects: Map<string, Project>, items: Items): SyncLocalOnly[] {

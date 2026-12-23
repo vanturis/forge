@@ -2,11 +2,11 @@ import { ForgeError, type KnowledgeEntry, type KnowledgeMissingRef } from "@forg
 import { buildFixPrompt, buildMergePlanPrompt, buildMergePrompt, cleanMergePlan, MERGE_PLAN_SCHEMA, MERGE_SCHEMA, type KnowledgeOverlap } from "../knowledge/knowledge.js";
 import { z } from "zod";
 import type { ClaudeRuntime } from "../claude/runtime.js";
-import { locateClaude, sessionEnv } from "../claude/environment.js";
 import type { Db } from "../persistence/db.js";
 import { isSensitiveFile, type GitEngine } from "../git/git.js";
 import { buildCommitPrompt, cleanCommitMessage } from "../git/commit-message.js";
 import { redactText } from "../policy/redact.js";
+import { SmallTasks } from "./small-tasks.js";
 import { tr } from "../i18n/index.js";
 import type { ProjectManager } from "../projects/project-manager.js";
 
@@ -32,26 +32,22 @@ function prSchema() {
   };
 }
 
-/** One-shot Claude calls that write text for the user: commit messages, PR texts, session summaries and titles. */
+/** One-shot calls (small-tasks.ts decides who answers) that write text for the user: commit messages, PR texts, session summaries and titles. */
 export class ClaudeAssist {
   constructor(
     private readonly db: Db,
     private readonly projects: ProjectManager,
     private readonly git: GitEngine,
-    private readonly runtime: ClaudeRuntime,
-  ) {}
-
-  private claude() {
-    const settings = this.db.getSettings();
-    const claudePath = locateClaude(settings.claudePath);
-    if (!claudePath) throw new ForgeError("CLAUDE_NOT_INSTALLED", tr().core.sessions.claudeNotFound);
-    return { claudePath, env: sessionEnv() };
+    runtime: ClaudeRuntime,
+  ) {
+    this.tasks = new SmallTasks(db, runtime);
   }
+
+  readonly tasks: SmallTasks;
 
   /** Drafts a commit message for the selected (or all) changed files with a one-shot Claude call. */
   async suggestCommitMessage(projectId: string, paths?: string[]) {
     const project = this.projects.requireExisting(projectId);
-    const { claudePath, env } = this.claude();
     const status = await this.git.status(project.path);
     const wanted = paths?.length ? new Set(paths) : null;
     const files = status.files.filter((f) => !wanted || wanted.has(f.path));
@@ -63,8 +59,7 @@ export class ClaudeAssist {
       diffs.push(await this.git.diff(project.path, f.path, f.staged && !f.unstaged, status));
     }
     const recent = (await this.git.log(project.path, 15)).map((c) => c.subject);
-    const model = ASSIST_MODEL;
-    const raw = await this.runtime.complete(buildCommitPrompt(diffs, recent, skipped), { cwd: project.path, env, claudePath, model, purpose: "commit" });
+    const { text: raw, model } = await this.tasks.complete(buildCommitPrompt(diffs, recent, skipped), { cwd: project.path, model: ASSIST_MODEL, purpose: "commit" });
     const message = cleanCommitMessage(raw);
     if (!message) throw new ForgeError("CLAUDE_RUNTIME", tr().core.sessions.noCommitMessage);
     return { message, model, skipped };
@@ -77,13 +72,12 @@ export class ClaudeAssist {
   async summarize(sessionId: string) {
     const rec = this.db.getSession(sessionId);
     if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
-    const { claudePath, env } = this.claude();
     const m = tr().core.sessions;
     const transcript = this.transcript(sessionId, 30_000);
     if (!transcript) throw new ForgeError("VALIDATION", m.noHistory);
     const prompt = [...m.summaryPrompt, "", transcript].join("\n");
-    const summary = await this.runtime.complete(prompt, { cwd: rec.cwd, env, claudePath, model: ASSIST_MODEL, purpose: "summary" });
-    return { summary: summary.trim(), model: ASSIST_MODEL };
+    const { text, model } = await this.tasks.complete(prompt, { cwd: rec.cwd, model: ASSIST_MODEL, purpose: "summary" });
+    return { summary: text.trim(), model };
   }
 
   /**
@@ -92,7 +86,6 @@ export class ClaudeAssist {
    */
   async answerQuestion(question: string, sessions: Array<{ id: string; label: string }>) {
     const m = tr().core.sessions;
-    const { claudePath, env } = this.claude();
     // The budget is shared, so one long session does not crowd out the others.
     const each = Math.floor(ANSWER_BUDGET / Math.max(1, sessions.length));
     const parts = sessions.flatMap((s) => {
@@ -103,8 +96,8 @@ export class ClaudeAssist {
     const cwd = this.db.getSession(sessions[0]!.id)?.cwd ?? process.cwd();
     const prompt = [...m.answerPrompt, "", `${m.answerQuestion}: ${question}`, "", ...parts].join("\n");
     // The caller waits in silence: low effort halves the time (measured 5.8 s to 2.7 s) with the same answer.
-    const answer = await this.runtime.complete(prompt, { cwd, env, claudePath, model: ASSIST_MODEL, purpose: "phone", effort: "low" });
-    return { answer: answer.trim(), model: ASSIST_MODEL };
+    const { text, model } = await this.tasks.complete(prompt, { cwd, model: ASSIST_MODEL, purpose: "phone", effort: "low" });
+    return { answer: text.trim(), model };
   }
 
   /** The recorded history as plain lines, newest part kept when it is longer than `max`; "" without history. */
@@ -115,7 +108,7 @@ export class ClaudeAssist {
     for (const e of this.db.listEvents(sessionId)) {
       const b = e.body;
       if (b.type === "user.message") lines.push(`${l.user}: ${b.text}`);
-      else if (b.type === "assistant.text") lines.push(`${b.parentToolUseId ? "SUBAGENT" : "CLAUDE"}: ${b.text}`);
+      else if (b.type === "assistant.text") lines.push(`${b.parentToolUseId ? "SUBAGENT" : "ASSISTANT"}: ${b.text}`);
       else if (b.type === "tool.use") lines.push(`TOOL ${b.name}: ${JSON.stringify(b.input).slice(0, 200)}`);
       else if (b.type === "turn.result") lines.push(`${l.result}: ${b.isError ? l.error : l.done}`);
       else if (b.type === "automation" && b.action === "commit" && b.ok) lines.push(`COMMIT: ${b.message}`);
@@ -126,25 +119,21 @@ export class ClaudeAssist {
 
   /** Summary of the daily report; the prompt carries the report's facts (see reports/daily-report.ts). */
   async summarizeDailyReport(prompt: string, cwd: string): Promise<{ text: string; model: string }> {
-    const { claudePath, env } = this.claude();
-    return { text: await this.runtime.complete(prompt, { cwd, env, claudePath, model: ASSIST_MODEL, purpose: "report" }), model: ASSIST_MODEL };
+    return this.tasks.complete(prompt, { cwd, model: ASSIST_MODEL, purpose: "report" });
   }
 
   /** Raw session title for the prompt built by the title refresh; the caller cleans it up. */
   async sessionTitle(sessionId: string, prompt: string): Promise<string> {
     const rec = this.db.getSession(sessionId);
     if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
-    const { claudePath, env } = this.claude();
-    return this.runtime.complete(prompt, { cwd: rec.cwd, env, claudePath, model: ASSIST_MODEL, purpose: "title" });
+    return (await this.tasks.complete(prompt, { cwd: rec.cwd, model: ASSIST_MODEL, purpose: "title" })).text;
   }
 
   /** Merged text for knowledge entries on one topic; the caller shows or saves it. */
   async mergeKnowledge(projectId: string, entries: KnowledgeEntry[]) {
     if (entries.length < 2) throw new ForgeError("VALIDATION", tr().core.sessions.mergeNeedsTwo);
     const project = this.projects.requireExisting(projectId);
-    const { claudePath, env } = this.claude();
-    const model = MERGE_MODEL;
-    const raw = await this.runtime.completeJson(buildMergePrompt(entries), MERGE_SCHEMA, { cwd: project.path, env, claudePath, model, purpose: "knowledge" });
+    const { value: raw, model } = await this.tasks.completeJson(buildMergePrompt(entries), MERGE_SCHEMA, { cwd: project.path, model: MERGE_MODEL, purpose: "knowledge" });
     const out = MergeDraft.safeParse(raw);
     if (!out.success || !out.data.content.trim()) throw new ForgeError("CLAUDE_RUNTIME", tr().core.sessions.noMergedEntry);
     return {
@@ -159,9 +148,7 @@ export class ClaudeAssist {
   /** Corrected text for an entry whose references go nowhere; the caller shows or saves it. */
   async fixKnowledge(projectId: string, ctx: { entry: KnowledgeEntry; missing: KnowledgeMissingRef[]; details: string }) {
     const project = this.projects.requireExisting(projectId);
-    const { claudePath, env } = this.claude();
-    const model = MERGE_MODEL;
-    const raw = await this.runtime.completeJson(buildFixPrompt(ctx.entry, ctx.missing, ctx.details), MERGE_SCHEMA, { cwd: project.path, env, claudePath, model, purpose: "knowledge" });
+    const { value: raw, model } = await this.tasks.completeJson(buildFixPrompt(ctx.entry, ctx.missing, ctx.details), MERGE_SCHEMA, { cwd: project.path, model: MERGE_MODEL, purpose: "knowledge" });
     const out = MergeDraft.safeParse(raw);
     if (!out.success || !out.data.content.trim()) throw new ForgeError("CLAUDE_RUNTIME", tr().core.sessions.noFixedEntry);
     const tags = [...new Set(out.data.tags.map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 8);
@@ -176,11 +163,10 @@ export class ClaudeAssist {
 
   /** Which entries cover the same topic and should be merged; nothing is changed here. */
   async planKnowledgeMerge(projectId: string, entries: KnowledgeEntry[], pairs: KnowledgeOverlap[]) {
-    const model = MERGE_MODEL;
-    if (entries.length < 2) return { groups: [], model };
+    if (entries.length < 2) return { groups: [], model: MERGE_MODEL };
     const project = this.projects.requireExisting(projectId);
-    const { claudePath, env } = this.claude();
-    const out = MergePlan.safeParse(await this.runtime.completeJson(buildMergePlanPrompt(entries, pairs), MERGE_PLAN_SCHEMA, { cwd: project.path, env, claudePath, model, purpose: "knowledge" }));
+    const { value, model } = await this.tasks.completeJson(buildMergePlanPrompt(entries, pairs), MERGE_PLAN_SCHEMA, { cwd: project.path, model: MERGE_MODEL, purpose: "knowledge" });
+    const out = MergePlan.safeParse(value);
     if (!out.success) throw new ForgeError("CLAUDE_RUNTIME", tr().core.sessions.noMergePlan);
     return { groups: cleanMergePlan(out.data.groups, entries), model };
   }
@@ -188,7 +174,6 @@ export class ClaudeAssist {
   /** Drafts PR title and body from the branch's commits and diff against the default branch. */
   async suggestPullRequest(projectId: string) {
     const project = this.projects.requireExisting(projectId);
-    const { claudePath, env } = this.claude();
     const m = tr().core.sessions;
     const head = await this.git.currentBranch(project.path);
     if (!head) throw new ForgeError("GIT_FAILED", m.noBranch);
@@ -197,13 +182,13 @@ export class ClaudeAssist {
     if (!commits.length) throw new ForgeError("VALIDATION", m.noCommitsAhead(base));
     const facts = [`Branch: ${head} -> ${base}`, "Commits:", ...commits.map((c) => `- ${c}`), "", m.prDiff, redactText(diff)];
     const task = m.prPrompt;
-    const opts = { cwd: project.path, env, claudePath, model: ASSIST_MODEL, purpose: "pr" as const };
+    const opts = { cwd: project.path, model: ASSIST_MODEL, purpose: "pr" as const };
     // Structured output first, so nothing has to be parsed out of free text; the text format stays as fallback.
     try {
-      const out = PrDraft.parse(await this.runtime.completeJson([...task, "", ...facts].join("\n"), prSchema(), opts));
+      const out = PrDraft.parse((await this.tasks.completeJson([...task, "", ...facts].join("\n"), prSchema(), opts)).value);
       return { title: out.title.trim().slice(0, 256) || commits[0]!, body: out.body.trim(), base, head };
     } catch {
-      const raw = await this.runtime.complete([...task, ...m.prFormat, "", ...facts].join("\n"), opts);
+      const { text: raw } = await this.tasks.complete([...task, ...m.prFormat, "", ...facts].join("\n"), opts);
       const title = /(?:TITEL|TITLE):\s*(.+)/.exec(raw)?.[1]?.trim() ?? commits[0]!;
       const body = raw.split(/(?:BESCHREIBUNG|DESCRIPTION):\s*/)[1]?.trim() ?? raw.trim();
       return { title: title.slice(0, 256), body, base, head };

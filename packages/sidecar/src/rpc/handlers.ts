@@ -1,4 +1,5 @@
 import { ForgeError, methods, providerOf, type AgentId, type MethodName, type ParamsOf, type ParsedParamsOf, type ProviderId, type ResultOf, type ServerEvent, type Settings } from "@forge/protocol";
+import { agentCapabilities } from "../agents/capabilities.js";
 import type { ProviderConfig } from "../config/providers/types.js";
 import { startIntegrationSession } from "../git/integration-prompt.js";
 import { PushAll } from "../git/push-all.js";
@@ -134,7 +135,7 @@ export function createHandlers(s: Services): Handlers {
     if (url) s.emit({ event: "plugin.signIn", payload: { name: list.find((p) => p.id === target)?.name ?? target, url } });
     return extensionsChanged(list, agent);
   };
-  let diagCache: ResultOf<"system.diagnostics"> | null = null;
+  let diagCache: Awaited<ReturnType<typeof collectDiagnostics>> | null = null;
 
   const projectDir = (projectId: string) => s.projects.requireExisting(projectId).path;
   /** Folder of a project that works with git; projects set to work without git refuse every git action. */
@@ -166,7 +167,15 @@ export function createHandlers(s: Services): Handlers {
           capabilities: s.sessions.capabilities(),
         });
       }
-      return { ...diagCache, capabilities: s.sessions.capabilities() };
+      const agents = (await s.providers.list(refresh)).map((p) => ({
+        agent: p.id,
+        enabled: p.enabled,
+        check: { found: !!p.path, bundled: false, version: p.version, path: p.path, error: null },
+        loggedIn: p.loggedIn,
+        keysStripped: s.providers.strippedKeys(p.id),
+        capabilities: agentCapabilities(p.id),
+      }));
+      return { ...diagCache, capabilities: s.sessions.capabilities(), agents };
     },
     "system.runtimeInfo": () => s.sessions.runtimeInfo(),
     "system.usage": ({ refresh }) => s.sessions.planUsage(refresh === true),

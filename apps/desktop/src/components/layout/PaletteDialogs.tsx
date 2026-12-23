@@ -1,3 +1,4 @@
+import { writerName } from "@/lib/agents";
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call, keys } from "@/lib/queries";
@@ -100,7 +101,7 @@ function SummaryDialog({ sessionId, title, onClose }: { sessionId: string; title
       {m.data && (
         <>
           <Markdown text={m.data.summary} />
-          <p className="mt-3 text-caption text-subtle">{t.layout.paletteDialogs.summaryBy(modelLabel(m.data.model))}</p>
+          <p className="mt-3 text-caption text-subtle">{t.layout.paletteDialogs.summaryBy(writerName(m.data.model, modelLabel))}</p>
         </>
       )}
     </Dialog>

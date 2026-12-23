@@ -544,6 +544,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoBackgroundTasks: false,
   bashBackgroundMinutes: 30,
   defaultAgent: "claude",
+  smallTasksAgent: null,
   longSessionTokens: 600_000,
   updateChecks: true,
   updateChannel: "stable",
@@ -1623,12 +1624,18 @@ export class Db {
     }));
   }
 
-  /** Claude calls that ended in [from, to), oldest first; rootIds narrows to those projects (calls outside a session drop out). */
+  /** Claude calls and the turns other providers led that ended in [from, to), oldest first, for the daily report; rootIds narrows to those projects (calls outside a session drop out). */
   claudeUsageBetween(from: string, to: string, rootIds: ReadonlySet<string> | null): ClaudeUsageRow[] {
     const rows = this.stmt(
       `SELECT ts, kind, purpose, project_id, root_id, root_name, duration_ms, api_calls, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens FROM claude_usage
-       WHERE ts >= ? AND ts < ? ORDER BY ts`,
-    ).all(from, to) as Array<{ ts: string; kind: string; purpose: string | null; project_id: string | null; root_id: string | null; root_name: string | null; duration_ms: number; api_calls: number; input_tokens: number; output_tokens: number; cache_read_tokens: number; cache_write_tokens: number }>;
+       WHERE ts >= ? AND ts < ?
+       UNION ALL
+       SELECT e.ts, 'session', NULL, s.project_id, COALESCE(p.parent_id, s.project_id), COALESCE(r.name, p.name), COALESCE(json_extract(e.body, '$.durationMs'), 0), COALESCE(json_extract(e.body, '$.numTurns'), 0),
+         COALESCE(json_extract(e.body, '$.inputTokens'), 0), COALESCE(json_extract(e.body, '$.outputTokens'), 0), COALESCE(json_extract(e.body, '$.cacheReadTokens'), 0), COALESCE(json_extract(e.body, '$.cacheWriteTokens'), 0)
+       FROM sessions s JOIN events e ON e.session_id = s.id AND e.type = 'turn.result' JOIN projects p ON p.id = s.project_id LEFT JOIN projects r ON r.id = p.parent_id
+       WHERE s.agent <> 'claude' AND e.ts >= ? AND e.ts < ?
+       ORDER BY ts`,
+    ).all(from, to, from, to) as Array<{ ts: string; kind: string; purpose: string | null; project_id: string | null; root_id: string | null; root_name: string | null; duration_ms: number; api_calls: number; input_tokens: number; output_tokens: number; cache_read_tokens: number; cache_write_tokens: number }>;
     return rows
       .filter((r) => !rootIds || (r.root_id !== null && rootIds.has(r.root_id)))
       .map((r) => ({
@@ -1714,7 +1721,7 @@ export class Db {
     const order = opts.order === "time" ? "e.ts DESC, e.seq DESC" : "e.type IN ('tool.use', 'tool.result'), f.rank, e.ts DESC";
     const rows = this.sql
       .prepare(
-        `SELECT e.session_id, e.seq, e.ts, e.type, s.project_id, s.title, s.archived, p.name AS project_name,
+        `SELECT e.session_id, e.seq, e.ts, e.type, s.project_id, s.title, s.archived, s.agent, p.name AS project_name,
                 snippet(events_fts, 0, '${SEARCH_MARK_START}', '${SEARCH_MARK_END}', '…', 16) AS snippet
          FROM events_fts f
          JOIN events e ON e.rowid = f.rowid
@@ -1724,7 +1731,7 @@ export class Db {
          ORDER BY ${order}
          LIMIT ?`,
       )
-      .all(...args, limit) as Array<{ session_id: string; seq: number; ts: string; type: string; project_id: string; title: string | null; archived: number; project_name: string; snippet: string }>;
+      .all(...args, limit) as Array<{ session_id: string; seq: number; ts: string; type: string; project_id: string; title: string | null; archived: number; agent: AgentId; project_name: string; snippet: string }>;
     return rows.map((r) => ({
       sessionId: r.session_id,
       projectId: r.project_id,
@@ -1734,6 +1741,7 @@ export class Db {
       seq: r.seq,
       ts: r.ts,
       role: r.type === "user.message" ? "user" : r.type === "assistant.text" ? "assistant" : "tool",
+      ...(r.agent !== "claude" ? { agent: r.agent } : {}),
       snippet: r.snippet,
     }));
   }
