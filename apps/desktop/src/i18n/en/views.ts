@@ -267,7 +267,7 @@ export const views: typeof De = {
       "How long a shell command may run in the background, such as a dev server or a long build. After that Claude Code stops it. Claude Code uses 30 minutes, more than 2 hours is not possible. Takes effect the next time a session starts.",
     idleCompactionDescription: "Claude Code summarizes a conversation of 200,000 tokens or more after about 54 idle minutes, before the prompt cache expires. That makes the next message cheaper, but the summary uses tokens itself. Takes effect the next time a session starts.",
     idleCloseLabel: "Close idle sessions after",
-    idleCloseDescription: "Only ends the Claude process. The session keeps its history and continues with the next message.",
+    idleCloseDescription: "Only ends the Claude process. The session keeps its history and continues with the next message. When the computer runs low on memory, FORGE closes them after 10 minutes already.",
     longSessionLabel: "Report long sessions",
     longSessionDescription:
       "Every message sends the whole history again. Once the context is this large, FORGE suggests a new session above the input field that carries the knowledge over as a summary.",

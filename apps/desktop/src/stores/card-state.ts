@@ -7,7 +7,7 @@ const MAX_ENTRIES = 500;
 interface CardStateStore {
   values: Map<string, unknown>;
   set: (key: string, value: unknown) => void;
-  /** drops all values of one session, e.g. when its buffer is evicted or it is deleted */
+  /** drops all values of one session when it is deleted; they stay when only its events leave the memory */
   dropSession: (sessionId: string) => void;
 }
 

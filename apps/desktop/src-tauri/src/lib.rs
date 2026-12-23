@@ -2,6 +2,7 @@ mod chat_windows;
 mod i18n;
 mod job;
 mod mic;
+mod resting;
 mod shell_env;
 mod sidecar;
 mod terminal;
@@ -168,10 +169,12 @@ pub fn run() {
             chat_windows::show_main_window,
             mic::mic_access,
             mic::mic_settings,
+            resting::set_window_resting,
             transparency::transparency_supported,
             transparency::set_window_transparency
         ])
         .on_window_event(|window, event| {
+            resting::on_window_event(window, event);
             if let WindowEvent::Destroyed = event {
                 let app = window.app_handle();
                 // Chat windows belong to the main window: closing it quits FORGE as before.

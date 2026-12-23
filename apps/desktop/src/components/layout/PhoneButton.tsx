@@ -4,7 +4,7 @@ import { Phone, PhoneCall, PhoneOff, PhoneOutgoing, Power, RotateCw, Settings, S
 import type { PhoneSetupIncomplete, PhoneState } from "@forge/protocol";
 import { call, keys, usePhoneConfig, usePhoneState } from "@/lib/queries";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
-import { cn } from "@/lib/utils";
+import { cn, clockTime } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
@@ -65,19 +65,30 @@ export function PhoneButton() {
   }
 
   if (!state.enabled) {
+    const ready = !!config?.hasPassword;
     return (
-      <Tooltip content={config?.hasPassword ? t.layout.phone.enable : t.layout.phone.setUp}>
-        <Button size="icon" variant="ghost" className="h-9 w-9 " aria-label={t.layout.phone.enable} onClick={() => void (config?.hasPassword ? enable() : openSettings())}>
-          <PhoneOff className="h-4 w-4" />
-        </Button>
-      </Tooltip>
+      <DropdownMenu
+        header={ready ? t.layout.phone.offLabel : t.layout.phone.notSetUpLabel}
+        trigger={
+          <Button size="icon" variant="ghost" className="h-9 w-9 " aria-label={t.layout.phone.offShort} title={t.layout.phone.offShort}>
+            <PhoneOff className="h-4 w-4" />
+          </Button>
+        }
+        items={[
+          ...(ready ? [{ label: t.layout.phone.enable, icon: <Power className="h-3.5 w-3.5" />, onSelect: () => void enable() }] : []),
+          { label: ready ? t.layout.phone.settings : t.layout.phone.setUp, icon: <Settings className="h-3.5 w-3.5" />, onSelect: openSettings },
+        ]}
+      />
     );
   }
 
   const calls = (config?.notifyNumbers ?? []).filter((n) => n.enabled).map((n) => n.label || n.number);
-  const tone = state.registration === "registered" ? "text-success" : state.registration === "failed" ? "text-danger" : "text-warning animate-soft-pulse";
-  const label =
-    state.registration === "registered"
+  const paused = state.registration === "paused";
+  const tone = state.registration === "registered" ? "text-success" : state.registration === "failed" ? "text-danger" : paused ? "text-muted" : "text-warning animate-soft-pulse";
+  const Icon = paused ? PhoneOff : Phone;
+  const label = paused
+    ? phonePausedText(state)
+    : state.registration === "registered"
       ? t.layout.phone.on(calls, state.desk?.reachable === false)
       : state.registration === "failed"
         ? t.layout.phone.failedLabel(state.message ?? t.layout.phone.registrationFailed)
@@ -87,14 +98,14 @@ export function PhoneButton() {
       header={label}
       trigger={
         <Button size="icon" variant="ghost" className="h-9 w-9 " aria-label={label} title={label}>
-          <Phone className={cn("h-4 w-4", tone)} />
+          <Icon className={cn("h-4 w-4", tone)} />
         </Button>
       }
       items={[
         ...(state.registration === "registered" && calls.length
           ? [{ label: t.layout.phone.testCall, icon: <PhoneOutgoing className="h-3.5 w-3.5" />, onSelect: () => void run(() => call("phone.testCall", {}), t.layout.phone.testCallFailed) }]
           : []),
-        ...(state.registration === "failed" ? [{ label: t.layout.phone.reconnect, icon: <RotateCw className="h-3.5 w-3.5" />, onSelect: () => void enable() }] : []),
+        ...(state.registration === "failed" || paused ? [{ label: paused ? t.layout.phone.connectNow : t.layout.phone.reconnect, icon: <RotateCw className="h-3.5 w-3.5" />, onSelect: () => void enable() }] : []),
         { label: t.layout.phone.settings, icon: <Settings className="h-3.5 w-3.5" />, onSelect: openSettings },
         { label: t.layout.phone.turnOff, icon: <Power className="h-3.5 w-3.5" />, onSelect: () => void disable() },
       ]}
@@ -102,11 +113,17 @@ export function PhoneButton() {
   );
 }
 
+/** Why the line rests and when FORGE tries again. */
+export function phonePausedText(state: PhoneState): string {
+  return t.layout.phone.paused(state.message?.replace(/[.\s]+$/, "") || null, state.retryAt ? clockTime(state.retryAt) : null);
+}
+
 export function PhoneStatusBadge({ state }: { state: PhoneState }) {
   if (state.call?.state === "ringing") return <Badge tone="warning">{state.call.direction === "out" ? t.layout.phone.badgeRinging : t.layout.phone.badgeConnecting}</Badge>;
   if (state.call) return <Badge tone="success">{t.layout.phone.inCall}</Badge>;
   if (!state.enabled) return <Badge>{t.layout.phone.off}</Badge>;
   if (state.registration === "registered") return <Badge tone="success">{t.layout.phone.registered}</Badge>;
+  if (state.registration === "paused") return <Badge>{t.layout.phone.pausedShort}</Badge>;
   if (state.registration === "failed") return <Badge tone="danger">{t.layout.phone.registrationFailed}</Badge>;
   return <Badge tone="warning">{t.layout.phone.registeringShort}</Badge>;
 }

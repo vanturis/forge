@@ -30,7 +30,7 @@ import { findTask, TASK_EVENT_TYPES, taskNote, type TaskQuery } from "./task-mes
 import { subagentEvents } from "./subagent-history.js";
 import { transcriptImagesOf } from "./transcript-images.js";
 import { claudeHome } from "../config/claude-config.js";
-import { IdleClose } from "./idle-close.js";
+import { IdleClose, memoryIsLow } from "./idle-close.js";
 import { HISTORY_PAGE_LIMIT, type Db } from "../persistence/db.js";
 import type { GitEngine } from "../git/git.js";
 import type { KnowledgeOverlap } from "../knowledge/knowledge.js";
@@ -233,6 +233,7 @@ export class SessionService {
     this.idle = new IdleClose(
       {
         minutes: () => db.getSettings().idleCloseMinutes,
+        lowMemory: () => this.lowMemory(),
         liveIds: () => [...core.live.keys()],
         inUse: (id) => this.inUse(id),
         close: (id) => this.lifecycle.close(id, idleClosedDetail()),
@@ -660,6 +661,9 @@ export class SessionService {
   useCallFocus(focus: () => string | null) {
     this.callFocus = focus;
   }
+
+  /** Whether idle processes should end early; replaced in tests. */
+  lowMemory: () => boolean = memoryIsLow;
 
   /** Something still needs the session's process, so the idle check leaves it open. */
   private inUse(id: string): boolean {

@@ -31,6 +31,9 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Securit
 
 # The Windows build decides whether the blurred backdrop is offered (transparency.rs); the version Tauri already uses.
 windows-version = "0.1"
+# Memory target and visibility of the webview (resting.rs); the versions Tauri already uses.
+webview2-com = "0.39"
+windows-core = "0.62"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

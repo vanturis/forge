@@ -4,7 +4,7 @@ import { useMcpLogin } from "@/stores/mcp-login";
 import { useSessionEvents } from "@/stores/session-events";
 import { useDevOutput } from "@/stores/dev-output";
 import { useTokenRate } from "@/stores/token-rate";
-import { useUi } from "@/stores/ui";
+import { shownSessions, useUi } from "@/stores/ui";
 import { toast } from "@/stores/toast";
 import { call, keys } from "./queries";
 import { openExternal } from "./native";
@@ -19,8 +19,8 @@ import { t } from "@/i18n";
 
 const GIT_REFRESH_DELAY_MS = 400;
 const EVICT_INTERVAL_MS = 60_000;
-/** Session buffers kept besides the live and the shown ones. */
-const MAX_IDLE_BUFFERS = 12;
+/** Session buffers kept besides the shown ones, for switching back without a wait. */
+const MAX_IDLE_BUFFERS = 5;
 
 /** Tools that never change files: their results need no git refresh (each one costs a git status). */
 const READ_ONLY_TOOLS = new Set(["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "TodoWrite", "ToolSearch", "AskUserQuestion", "BashOutput", "TaskOutput"]);
@@ -112,7 +112,9 @@ export function patchSessionLists(qc: QueryClient, s: Session) {
 export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEvent) {
   switch (e.event) {
     case "session.event": {
-      useSessionEvents.getState().apply(e.payload);
+      const chats = useSessionEvents.getState();
+      if (chats.buffers[e.payload.sessionId]?.open) chats.apply(e.payload);
+      else chats.applyBackground(e.payload);
       const t = e.payload.body.type;
       const kind = notifyKind(e.payload.body);
       if (kind && shouldNotify(e.payload.sessionId, kind)) {
@@ -297,20 +299,15 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
       // Dev tools are kept under the project a worktree belongs to (DevToolsTab); the phone and the sync change them too.
       const project = qc.getQueryData<ResultOf<"projects.get">>(keys.project(id)) ?? qc.getQueryData<ResultOf<"projects.list">>(keys.projects)?.find((p) => p.id === id);
       void qc.invalidateQueries({ queryKey: keys.devTools(project?.parentId ?? id) });
-      void qc.invalidateQueries({ queryKey: keys.projects });
-      void qc.invalidateQueries({ queryKey: keys.project(id) });
+      void refreshProjectInList(qc, id);
       break;
     }
   }
 }
 
-/** Live sessions and the session each project shows keep their buffer; the rest is evicted by age. */
-export function evictSessionBuffers(qc: QueryClient, max = MAX_IDLE_BUFFERS) {
-  const keep = new Set<string>();
-  for (const s of qc.getQueryData<ResultOf<"sessions.listLive">>(keys.liveSessions) ?? []) keep.add(s.id);
-  for (const id of Object.values(useUi.getState().activeSession)) if (id) keep.add(id);
-  for (const p of useUi.getState().splitPanes) if (p.active) keep.add(p.active);
-  useSessionEvents.getState().evict(keep, max);
+/** The sessions on screen keep their buffer; the rest is evicted by age and comes back from the database. */
+export function evictSessionBuffers(max = MAX_IDLE_BUFFERS) {
+  useSessionEvents.getState().evict(shownSessions(useUi.getState()), max);
 }
 
 type EventSource = Pick<typeof rpc, "subscribe" | "onStatus">;
@@ -331,7 +328,7 @@ export function startServerEvents(qc: QueryClient, source: EventSource = rpc): (
     }
     lastUp = up;
   });
-  const evictTimer = setInterval(() => evictSessionBuffers(qc), EVICT_INTERVAL_MS);
+  const evictTimer = setInterval(() => evictSessionBuffers(), EVICT_INTERVAL_MS);
   return () => {
     offEvents();
     offStatus();

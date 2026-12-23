@@ -536,6 +536,8 @@ export function forgeSessionTools(rec: SessionRecord, d: ForgeToolDeps): { tools
         d.agents.release(wt.id);
         // Nothing was done in it yet: an empty worktree and branch would only be left to clean up by hand.
         await d.worktrees.remove(wt, true, { deleteBranch: true }).catch(() => null);
+        // The removed one too: windows only reload the project an event names.
+        d.emit({ event: "project.updated", payload: { projectId: wt.id } });
         d.emit({ event: "project.updated", payload: { projectId: root.id } });
         throw e;
       }

@@ -789,7 +789,7 @@ export class AgentSdkRuntime implements ClaudeRuntime {
     const ac = new AbortController();
     const q = query({
       prompt: input,
-      options: { cwd: opts.cwd, env: opts.env, pathToClaudeCodeExecutable: opts.claudePath, settingSources: ["user", "project", "local"], persistSession: false, abortController: ac },
+      options: { cwd: opts.cwd, env: opts.env, pathToClaudeCodeExecutable: opts.claudePath, settingSources: ["user", "project", "local"], strictMcpConfig: true, persistSession: false, abortController: ac },
     });
     return this.oneShot(tr().core.claude.oneShotCommands, q, ac, q.supportedCommands().then((list) => list.map(toCommand)), () => input.end());
   }
@@ -887,6 +887,8 @@ export class AgentSdkRuntime implements ClaudeRuntime {
         env: opts.env,
         pathToClaudeCodeExecutable: opts.claudePath,
         settingSources: ["user"],
+        // Models, commands and the account only: the user's MCP servers would start just to be ended again.
+        strictMcpConfig: true,
         persistSession: false,
         abortController: ac,
       },

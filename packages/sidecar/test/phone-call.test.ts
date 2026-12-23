@@ -651,6 +651,63 @@ describe("PhoneService end to end with a test PBX", () => {
     start.mockRestore();
   });
 
+  it("pauses a line that stays unreachable, closes everything and comes back by itself", async () => {
+    timing.lineRetryMs = 20;
+    timing.pauseAfterMs = 50;
+    timing.pausedRetryMs = 150;
+    const start = vi.spyOn(SipUserAgent.prototype, "start").mockRejectedValue(new Error("getaddrinfo ENOTFOUND pbx"));
+    try {
+      await svc.setEnabled(true);
+      expect(svc.state()).toMatchObject({ registration: "failed", retryAt: null });
+      await until(() => svc.state().registration === "paused", 5000, "paused");
+      expect(svc.state()).toMatchObject({ enabled: true, desk: null });
+      expect(Date.parse(svc.state().retryAt!)).toBeGreaterThan(Date.now() - 1000);
+      // A single try now and then, invisible as long as it fails.
+      const tries = start.mock.calls.length;
+      const seen = events.length;
+      await until(() => start.mock.calls.length > tries, 5000, "a try of the paused line");
+      await sleep(30);
+      const shown = events.slice(seen).filter((e) => e.event === "phone.updated").map((e) => (e.payload as PhoneState).registration);
+      expect(new Set(shown)).toEqual(new Set(["paused"]));
+    } finally {
+      start.mockRestore();
+    }
+    await until(() => svc.state().registration === "registered", 5000, "registered again");
+    expect(svc.state()).toMatchObject({ retryAt: null, message: null });
+  });
+
+  it("tries a paused line when the user is back or switches it on again, and not after it was switched off", async () => {
+    timing.lineRetryMs = 20;
+    timing.pauseAfterMs = 0;
+    timing.pausedReturnMs = 0;
+    const start = vi.spyOn(SipUserAgent.prototype, "start").mockRejectedValue(new Error("getaddrinfo ENOTFOUND pbx"));
+    await svc.setEnabled(true);
+    await until(() => svc.state().registration === "paused", 5000, "paused");
+    await svc.setEnabled(false);
+    expect(svc.state()).toMatchObject({ enabled: false, registration: "off", retryAt: null });
+    const tries = start.mock.calls.length;
+    svc.userReturned();
+    await sleep(60);
+    expect(start.mock.calls.length).toBe(tries);
+
+    await svc.setEnabled(true);
+    await until(() => svc.state().registration === "paused", 5000, "paused again");
+    start.mockRestore();
+    svc.userReturned();
+    await until(() => svc.state().registration === "registered", 5000, "registered after the user came back");
+  });
+
+  it("pauses a line whose registration keeps being refused", async () => {
+    timing.pauseAfterMs = 0;
+    await svc.saveConfig({ password: "falsch" });
+    await svc.setEnabled(true);
+    await until(() => svc.state().registration === "paused", 5000, "paused");
+    expect(svc.state().message).toContain("403");
+    // New credentials connect right away.
+    await svc.saveConfig({ password: pbx.password });
+    await until(() => svc.state().registration === "registered", 5000, "registered");
+  });
+
   it("rejects numbers that are not allowed, talks with allowed callers and unlocks steering with the PIN", async () => {
     expect(svc.config()).toMatchObject({ hasPassword: true, hasOpenAiKey: true, hasPin: true, allowedCallers: [{ number: "+49 30 1112233", enabled: true }] });
     await svc.setEnabled(true);

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
+import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, RotateCw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
 import { isTmpChat, mentionable } from "@forge/protocol";
 import { openTempChat } from "@/lib/temp-chat";
 import { insertMentionSoon } from "@/lib/project-mention";
@@ -610,6 +610,9 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
   if (ctx.phone) {
     const phoneOn = ctx.phone.enabled;
     act("phone", phoneOn ? t.layout.actions.phoneOff : t.layout.actions.phoneOn, icon(phoneOn ? PhoneOff : Phone), () => void setPhone(qc, !phoneOn), { keywords: "telefon einschalten ausschalten anruf sprache phone turn on off call voice" });
+    if (phoneOn && (ctx.phone.registration === "paused" || ctx.phone.registration === "failed")) {
+      act("phone-reconnect", t.layout.actions.phoneReconnect, icon(RotateCw), () => void setPhone(qc, true), { keywords: "telefon verbinden erneut pausiert nicht erreichbar anlage phone reconnect connect paused unreachable pbx" });
+    }
     if (ctx.phone.registration === "registered") {
       act("phone-test", t.layout.actions.testCall, icon(PhoneOutgoing), () => {
         call("phone.testCall", {})

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ForgeError, type Project, type PromptTemplate, type Settings, type SyncStatus } from "@forge/protocol";
@@ -19,6 +19,9 @@ class FakeGitHub implements SyncRemote {
   login: string | null = "me";
   repos = new Map<string, { private: boolean; commits: Array<{ sha: string; text: string; message: string; date: string }> }>();
   writes = 0;
+  /** downloads of the whole file, and looks at its sha only */
+  reads = 0;
+  shaReads = 0;
   private seq = 0;
   /** runs once right before the next write is checked: another computer pushing in between */
   beforeWrite: (() => void) | null = null;
@@ -34,9 +37,14 @@ class FakeGitHub implements SyncRemote {
     this.repos.set(`${this.login}/${name}`, { private: true, commits: [] });
   }
   async readRepoFile(fullName: string, _file: string, ref?: string) {
+    this.reads++;
     const commits = this.repos.get(fullName)?.commits ?? [];
     const c = ref ? commits.find((x) => x.sha === ref) : commits.at(-1);
     return c ? { sha: c.sha, text: c.text } : null;
+  }
+  async repoFileSha(fullName: string) {
+    this.shaReads++;
+    return this.repos.get(fullName)?.commits.at(-1)?.sha ?? null;
   }
   async writeRepoFile(fullName: string, _file: string, text: string, sha: string | null, message: string) {
     const hook = this.beforeWrite;
@@ -46,6 +54,7 @@ class FakeGitHub implements SyncRemote {
     if ((r.commits.at(-1)?.sha ?? null) !== sha) throw new ForgeError("CONFLICT", "Die Datei wurde inzwischen geändert.");
     this.push(r, text, message);
     this.writes++;
+    return r.commits.at(-1)!.sha;
   }
   async repoFileHistory(fullName: string) {
     return [...(this.repos.get(fullName)?.commits ?? [])].reverse().map(({ sha, date, message }) => ({ sha, date, message }));
@@ -117,6 +126,8 @@ function computer(gh: FakeGitHub, device: string) {
     identity: { name: null as string | null, email: null as string | null },
     devTools: new Map<string, unknown>(),
     phone: null as Record<string, unknown> | null,
+    /** in a call: synced phone settings are refused */
+    phoneBusy: false,
     phoneApplied: [] as Array<Record<string, unknown>>,
     secrets: new Map<string, string>(),
     templates: [] as PromptTemplate[],
@@ -190,6 +201,7 @@ function computer(gh: FakeGitHub, device: string) {
     phone: {
       config: () => c.phone,
       apply: async (cfg) => {
+        if (c.phoneBusy) throw new Error("im Gespräch");
         c.phone = cfg;
         c.phoneApplied.push(cfg);
       },
@@ -215,6 +227,8 @@ function computer(gh: FakeGitHub, device: string) {
   c.svc = new SyncService(deps);
   return c;
 }
+
+type Computer = ReturnType<typeof computer>;
 
 /** A computer that switched sync on and set the password. */
 async function joined(gh: FakeGitHub, device: string, setup?: (c: ReturnType<typeof computer>) => void) {
@@ -492,6 +506,64 @@ describe("encrypted sync over a private GitHub repository", () => {
     await a.svc.now();
     await a.svc.now();
     expect(gh.writes).toBe(1);
+  });
+
+  it("downloads nothing while neither side changed, also after a restart, and notices each kind of change", async () => {
+    const gh = new FakeGitHub();
+    const skill = (c: Computer) => path.join(c.claudeDir, "skills", "x", "SKILL.md");
+    const write = (c: Computer, text: string) => {
+      mkdirSync(path.dirname(skill(c)), { recursive: true });
+      writeFileSync(skill(c), text);
+    };
+    const a = await joined(gh, "PC-A", (c) => write(c, "eins"));
+    const b = await joined(gh, "PC-B");
+    expect(readFileSync(skill(b), "utf8")).toBe("eins");
+    await a.svc.now();
+
+    const reads = gh.reads;
+    const before = a.svc.status().lastSyncAt!;
+    await new Promise((r) => setTimeout(r, 5));
+    await a.svc.now();
+    a.restart();
+    await a.svc.now();
+    expect(gh.reads).toBe(reads);
+    expect(Date.parse(a.svc.status().lastSyncAt!)).toBeGreaterThan(Date.parse(before));
+
+    // Same length: only the time of the file tells.
+    write(a, "zwei");
+    await a.svc.now();
+    expect(gh.reads).toBeGreaterThan(reads);
+    await b.svc.now();
+    expect(readFileSync(skill(b), "utf8")).toBe("zwei");
+
+    // The texts of files nobody changed are still in the repository after a merge of something else.
+    b.settings = { ...b.settings, sounds: false };
+    await b.svc.now();
+    expect(gh.items(b.key!)["claude:skills/x/SKILL.md"]).toBe("zwei");
+    await a.svc.now();
+    expect(a.settings.sounds).toBe(false);
+    expect(readFileSync(skill(a), "utf8")).toBe("zwei");
+
+    // Deleted here: gone from the repository, only local on the other computer.
+    rmSync(skill(a));
+    await a.svc.now();
+    expect(gh.items(a.key!)["claude:skills/x/SKILL.md"]).toBeUndefined();
+    await b.svc.now();
+    expect(b.svc.status().localOnly.map((x) => x.key)).toEqual(["claude:skills/x/SKILL.md"]);
+  });
+
+  it("tries again what could not be taken over although the repository did not change", async () => {
+    const gh = new FakeGitHub();
+    const a = await joined(gh, "PC-A", (c) => (c.phone = { number: "+491" }));
+    const b = await joined(gh, "PC-B", (c) => (c.phone = { number: "+491" }));
+    a.phone = { number: "+492" };
+    await a.svc.now();
+    b.phoneBusy = true;
+    await b.svc.now();
+    expect(b.phone).toEqual({ number: "+491" });
+    b.phoneBusy = false;
+    await b.svc.now();
+    expect(b.phone).toEqual({ number: "+492" });
   });
 
   it("does not write back and forth once two computers agree", async () => {

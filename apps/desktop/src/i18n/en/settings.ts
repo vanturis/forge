@@ -410,7 +410,7 @@ export const settings: typeof De = {
     secretUnset: "not set",
     remove: "Remove",
     title: "Phone",
-    descriptionOn: "The phone is on. Turning it off ends the registration with the PBX and the desk phone.",
+    descriptionOn: "The phone is on. Turning it off ends the registration with the PBX and the desk phone. When the PBX cannot be reached for 5 minutes, FORGE pauses the phone by itself.",
     descriptionOff: "Call FORGE, ask for the status, give approvals and start agents by voice. When off, FORGE takes no calls and does not call back.",
     registeredAs: (user: string, server: string) => `Registered as ${user} on ${server}.`,
     enterCredentials: "Enter your PBX credentials below and turn the phone on.",

@@ -1063,6 +1063,8 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-opener",
  "webkit2gtk",
+ "webview2-com",
+ "windows-core",
  "windows-sys 0.61.2",
  "windows-version",
 ]

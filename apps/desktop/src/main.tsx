@@ -4,7 +4,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { App } from "./App";
 import { queryClient } from "./lib/queries";
-import { startServerEvents } from "./lib/server-events";
+import { evictSessionBuffers, startServerEvents } from "./lib/server-events";
+import { startResting } from "./lib/resting";
 import { startPresenceReporting } from "./lib/presence";
 import { chatWindowTarget, prepareChatWindowUi, startChatWindowTracking } from "./lib/chat-windows";
 import { startChatWindowEvents } from "./lib/chat-window-events";
@@ -25,6 +26,8 @@ if (chatWindow) {
   void startPushOnClose().catch(() => {});
 }
 startPresenceReporting();
+// In the background only the chats on screen stay loaded.
+startResting(() => evictSessionBuffers(0));
 void startChatWindowTracking().catch(() => {});
 
 root.render(

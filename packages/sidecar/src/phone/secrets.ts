@@ -80,6 +80,8 @@ export function defaultCipher(dir: string, platform: NodeJS.Platform = process.p
   return masterKeyCipher(platform === "darwin" ? [keychainKey()] : [keyFile(dir, true), secretServiceKey(), keyFile(dir)], hasSecrets);
 }
 
+const DPAPI_TIMEOUT_MS = 30_000;
+
 /** Runs DPAPI through Windows PowerShell; the secret travels via stdin, never on the command line. */
 function dpapi(op: "protect" | "unprotect", input: string): Promise<string> {
   const script =
@@ -87,7 +89,9 @@ function dpapi(op: "protect" | "unprotect", input: string): Promise<string> {
       ? "[Console]::InputEncoding=[Text.Encoding]::UTF8; [Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Security; $t=[Console]::In.ReadToEnd(); $b=[Text.Encoding]::UTF8.GetBytes($t); [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect($b,$null,'CurrentUser'))"
       : "[Console]::InputEncoding=[Text.Encoding]::UTF8; [Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Security; $t=[Console]::In.ReadToEnd().Trim(); $b=[Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($t),$null,'CurrentUser'); [Text.Encoding]::UTF8.GetString($b)";
   return new Promise((resolve, reject) => {
-    const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+    // The limit: a PowerShell held up by an antivirus scan or a policy would otherwise stay forever.
+    const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, stdio: ["pipe", "pipe", "pipe"], timeout: DPAPI_TIMEOUT_MS });
+    child.stdin.on("error", () => {});
     let out = "";
     let err = "";
     child.stdout.on("data", (d: Buffer) => (out += d.toString("utf8")));

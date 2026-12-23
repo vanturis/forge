@@ -26,6 +26,8 @@ export function mcpSection(claudeJson: string): string {
 }
 
 const WATCH_INTERVAL_MS = 10_000;
+/** While nobody uses FORGE the change only has to be known by the time somebody does. */
+const AWAY_INTERVAL_MS = 60_000;
 
 /**
  * Notices changes made outside FORGE too (a terminal, Claude itself, another tool), so nobody has to
@@ -37,6 +39,7 @@ export class ExtensionWatch {
   private claudeJsonStamp = -1;
   private servers: string | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private lastCheck = 0;
 
   constructor(
     private readonly deps: {
@@ -45,6 +48,8 @@ export class ExtensionWatch {
       claudeJson: () => string;
       onChange: () => void;
       configDir?: string;
+      /** whether somebody uses FORGE right now; without it always */
+      present?: () => boolean;
     },
   ) {}
 
@@ -55,7 +60,10 @@ export class ExtensionWatch {
 
   start() {
     void this.check();
-    this.timer = setInterval(() => void this.check(), WATCH_INTERVAL_MS);
+    this.timer = setInterval(() => {
+      if (this.deps.present?.() === false && Date.now() - this.lastCheck < AWAY_INTERVAL_MS) return;
+      void this.check();
+    }, WATCH_INTERVAL_MS);
     this.timer.unref?.();
   }
 
@@ -66,6 +74,7 @@ export class ExtensionWatch {
 
   /** Tells about changes since the last look. */
   async check(): Promise<boolean> {
+    this.lastCheck = Date.now();
     const changed = await this.scan();
     if (changed) this.deps.onChange();
     return changed;

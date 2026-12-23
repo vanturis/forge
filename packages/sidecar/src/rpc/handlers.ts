@@ -405,6 +405,7 @@ export function createHandlers(s: Services): Handlers {
     "app.updateState": () => s.updates.get(),
     "app.presence": ({ focused, active, window }) => {
       s.presence.report(window, focused, active);
+      if (focused && active) s.phone.userReturned();
       return {};
     },
     "app.chatWindows": ({ sessions, pinned }) => {

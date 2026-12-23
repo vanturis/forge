@@ -215,6 +215,14 @@ export class GitHubService {
     return { sha: j.sha, text: raw.stdout };
   }
 
+  /** The blob sha of a file without its content; null when the file or the repository is missing or empty. */
+  async repoFileSha(fullName: string, file: string): Promise<string | null> {
+    const r = await this.gh_(["api", `repos/${checkFullName(fullName)}/contents/${file}`, "--jq", ".sha"], 60_000);
+    if (r.code === 0) return r.stdout.trim() || null;
+    if (isNotFound(r)) return null;
+    throw new ForgeError("INTERNAL", ghError(r, tr().system.github.readFailed));
+  }
+
   /** Commits that changed a file, newest first; empty for an empty repository. */
   async repoFileHistory(fullName: string, file: string, limit = 50): Promise<Array<{ sha: string; date: string; message: string }>> {
     const r = await this.gh_(["api", `repos/${checkFullName(fullName)}/commits?path=${encodeURIComponent(file)}&per_page=${limit}`], 60_000);
@@ -230,14 +238,14 @@ export class GitHubService {
    * Writes a text file as one commit. `sha` is the blob that was read (null for a new file); when
    * the file changed in the meantime GitHub refuses and this throws CONFLICT.
    */
-  async writeRepoFile(fullName: string, file: string, text: string, sha: string | null, message: string): Promise<void> {
+  async writeRepoFile(fullName: string, file: string, text: string, sha: string | null, message: string): Promise<string | null> {
     const dir = await mkdtemp(path.join(os.tmpdir(), "forge-gh-"));
     try {
       // The body goes through a file: the content is far longer than a Windows command line.
       const body = path.join(dir, "body.json");
       await writeFile(body, JSON.stringify({ message, content: Buffer.from(text, "utf8").toString("base64"), ...(sha ? { sha } : {}) }), "utf8");
-      const r = await this.gh_(["api", "-X", "PUT", `repos/${checkFullName(fullName)}/contents/${file}`, "--input", body], 120_000);
-      if (r.code === 0) return;
+      const r = await this.gh_(["api", "-X", "PUT", `repos/${checkFullName(fullName)}/contents/${file}`, "--input", body, "--jq", ".content.sha"], 120_000);
+      if (r.code === 0) return r.stdout.trim() || null;
       // 422 also covers real validation errors (content too large); only the missing or old sha is a conflict.
       const out = r.stdout + r.stderr;
       if (/HTTP 409/.test(out) || (/HTTP 422/.test(out) && /\bsha\b/i.test(out))) throw new ForgeError("CONFLICT", tr().system.github.fileChanged);

@@ -11,6 +11,7 @@ import { GitEngine } from "../src/git/git.js";
 import { Db } from "../src/persistence/db.js";
 import { ProjectManager } from "../src/projects/project-manager.js";
 import { HANDOFF_COMPACT, SessionService } from "../src/sessions/session-service.js";
+import { memoryIsLow } from "../src/sessions/idle-close.js";
 import { UploadStore } from "../src/claude/uploads.js";
 import {
   AUTO_CONTINUE_PROMPT,
@@ -2355,6 +2356,7 @@ describe("closing idle sessions", () => {
   beforeEach(() => {
     clock = Date.parse("2026-10-14T08:00:00.000Z");
     svc2 = new SessionService(db, projects, new GitEngine(), rt, (e) => emitted.push(e), () => clock);
+    svc2.lowMemory = () => false;
   });
   afterEach(async () => {
     await svc2.drain();
@@ -2386,6 +2388,31 @@ describe("closing idle sessions", () => {
     expect(rt.started).toHaveLength(2);
     expect(rt.started[1]).toMatchObject({ resume: CLAUDE_ID, firstMessage: expect.objectContaining({ text: "weiter" }) });
     expect(svc2.get(s.id)).toMatchObject({ live: true, status: "running" });
+  });
+
+  it("ends idle processes earlier while memory is short, but not when closing is switched off", async () => {
+    const s = await idleSession();
+    svc2.lowMemory = () => true;
+    clock += 9 * MIN;
+    expect(svc2.checkIdle()).toEqual([]);
+    db.updateSettings({ idleCloseMinutes: 0 });
+    clock += 5 * MIN;
+    expect(svc2.checkIdle()).toEqual([]);
+    db.updateSettings({ idleCloseMinutes: 60 });
+    // Seen as open all along: the wait starts with the first look after switching it on.
+    clock += 10 * MIN;
+    svc2.checkIdle();
+    clock += 10 * MIN;
+    svc2.checkIdle();
+    expect(svc2.get(s.id).live).toBe(false);
+  });
+
+  it("knows when memory is short; macOS always reports little", () => {
+    const GB = 1024 ** 3;
+    expect(memoryIsLow(3 * GB, 32 * GB, "win32")).toBe(true);
+    expect(memoryIsLow(4 * GB, 32 * GB, "linux")).toBe(false);
+    expect(memoryIsLow(0.9 * GB, 8 * GB, "win32")).toBe(true);
+    expect(memoryIsLow(0.1 * GB, 8 * GB, "darwin")).toBe(false);
   });
 
   it("counts from the last activity and follows the setting, 0 never closes", async () => {
