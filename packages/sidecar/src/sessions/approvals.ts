@@ -94,8 +94,14 @@ export class ApprovalGate {
     return v;
   }
 
+  /** A prompt of the CLI: answered here where the user already decided, otherwise shown as a card. */
+  fromCli(id: string, live: LiveSession, req: ApprovalRequest, signal: AbortSignal): Promise<ApprovalDecision> {
+    if (this.runsUnasked(id, req) || this.readsMentionedProject(id, live, req)) return Promise.resolve({ behavior: "allow", scope: "once" });
+    return this.request(id, live, req, signal);
+  }
+
+  /** Always asks the user, in every profile. */
   request(id: string, live: LiveSession, req: ApprovalRequest, signal: AbortSignal): Promise<ApprovalDecision> {
-    if (this.readsMentionedProject(id, live, req)) return Promise.resolve({ behavior: "allow", scope: "once" });
     const allowSessionScope = live.profile.allowSessionScope && !req.suppressAlwaysAllow && !INTERACTIVE_TOOLS.has(req.toolName);
     const { input, truncated } = truncateInput(req.input);
     this.core.record(id, {
@@ -151,22 +157,37 @@ export class ApprovalGate {
   }
 
   /**
+   * bypassPermissions still prompts for some calls: Claude Code asks before every rm or rmdir whose target
+   * it cannot work out (variables, globs after a cd, bash -c). Without questions means without these too;
+   * FORGE's own policy check ran before. Questions and plans are answers only the user can give.
+   */
+  private runsUnasked(id: string, req: ApprovalRequest): boolean {
+    if (INTERACTIVE_TOOLS.has(req.toolName) || this.core.db.getSession(id)?.permissionMode !== "bypassPermissions") return false;
+    this.logAllowed(id, req, "profile", req.reason);
+    return true;
+  }
+
+  private logAllowed(id: string, req: ApprovalRequest, source: "mention" | "profile", reason: string | null) {
+    this.core.db.recordApproval({
+      sessionId: id,
+      requestId: req.requestId,
+      toolName: req.toolName,
+      input: redact(truncateInput(req.input).input),
+      decision: "allow",
+      scope: "once",
+      source,
+      reason,
+    });
+  }
+
+  /**
    * Reading in a project the user mentioned with "@Name" needs no prompt: the mention is the go-ahead.
    * The hard policy check (credentials) ran before; writes there still ask or are refused.
    */
   private readsMentionedProject(id: string, live: LiveSession, req: ApprovalRequest): boolean {
     try {
       if (!this.host.mentionedDirs || !readsInside(req.toolName, req.input, live.projectDir, this.host.mentionedDirs(id), os.homedir())) return false;
-      this.core.db.recordApproval({
-        sessionId: id,
-        requestId: req.requestId,
-        toolName: req.toolName,
-        input: redact(truncateInput(req.input).input),
-        decision: "allow",
-        scope: "once",
-        source: "mention",
-        reason: null,
-      });
+      this.logAllowed(id, req, "mention", null);
       return true;
     } catch {
       // Unsure whether it applies: the user decides as usual.

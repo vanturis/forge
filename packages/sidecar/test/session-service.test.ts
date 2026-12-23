@@ -724,6 +724,28 @@ describe("SessionService", () => {
     expect(() => svc.respondApproval(s.id, "r1", "allow", "once")).toThrow(/nicht mehr offen/);
   });
 
+  it("answers Claude Code's own prompts in Autonomous without the user, except questions and plan mode", async () => {
+    projects.update(projectId, { profile: "autonomous" });
+    const s = await svc.start({ projectId, prompt: "x" });
+    const reason = "Dangerous rm operation on 'out/*'";
+    const ask = (requestId: string, toolName: string, input: Record<string, unknown>) =>
+      rt.sinks[0]!.onApproval({ requestId, toolUseId: requestId, toolName, input, title: null, description: null, reason, suppressAlwaysAllow: true }, new AbortController().signal);
+    await expect(ask("r1", "Bash", { command: "cd build && rm -rf out/*" })).resolves.toEqual({ behavior: "allow", scope: "once" });
+    expect(persistedTypes(s.id)).not.toContain("approval.request");
+    expect(svc.get(s.id).status).toBe("running");
+    expect(db.sql.prepare("SELECT tool_name, decision, source, reason FROM approvals").all()).toEqual([{ tool_name: "Bash", decision: "allow", source: "profile", reason }]);
+
+    void ask("q1", "AskUserQuestion", { questions: [] });
+    expect(svc.pendingRequests().map((p) => p.request.requestId)).toEqual(["q1"]);
+    svc.respondApproval(s.id, "q1", "deny", "once");
+
+    // Plan mode in an autonomous project: nothing is changed before the plan is accepted.
+    await svc.setPermissionMode(s.id, "plan");
+    void ask("r2", "Bash", { command: "rm -rf out" });
+    expect(svc.pendingRequests().map((p) => p.request.requestId)).toEqual(["r2"]);
+    svc.respondApproval(s.id, "r2", "deny", "once");
+  });
+
   it("lists the open requests of all sessions, the longest waiting first", async () => {
     const a = await svc.start({ projectId, prompt: "eins" });
     const b = await svc.start({ projectId, prompt: "zwei" });
