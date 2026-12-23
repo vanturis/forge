@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { ProviderRun, ProvidersSettings } from "@forge/protocol";
+import { setLanguage } from "../src/i18n/index.js";
 import { GitEngine } from "../src/git/git.js";
 import { antigravity, antigravityWindows } from "../src/providers/antigravity.js";
 import { claude } from "../src/providers/claude.js";
@@ -384,6 +385,9 @@ describe("runs", () => {
     expect(u).toMatchObject({ provider: "antigravity", account: "a@example.invalid" });
     expect(await first.knownUsage()).toEqual([u]);
     expect(await make().knownUsage()).toEqual([{ ...u, account: null }]);
+    setLanguage("en");
+    expect((await make().knownUsage())[0]!.windows[0]!.label).toBe("5 hours");
+    setLanguage("de");
     settings.antigravity.enabled = false;
     expect(await make().knownUsage()).toEqual([]);
   });

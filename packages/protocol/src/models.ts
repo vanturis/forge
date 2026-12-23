@@ -327,6 +327,8 @@ export const PendingRequest = z.object({
   projectName: z.string(),
   title: z.string().nullable(),
   cwd: z.string(),
+  /** who leads the session; missing: Claude Code */
+  agent: AgentId.optional(),
   ts: z.string(),
   request: ApprovalRequestBody,
 });

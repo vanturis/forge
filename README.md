@@ -35,9 +35,9 @@
 </p>
 
 <p align="center">
-  <img src=".github/assets/tour.gif" alt="A tour through FORGE: the home page with a request waiting for approval, projects, a session in which Claude adds a price toggle to a web page and checks it with screenshots, two sessions side by side, the Git view, dev server, project knowledge, search and color schemes" width="100%">
+  <img src=".github/assets/tour.gif" alt="A tour through FORGE: the home page with a request waiting for approval, projects, a session in which Claude adds a price toggle to a web page, checks it with screenshots and has Codex review it, the Git view, dev server, project knowledge, a session of Claude and one of Codex side by side, search, the providers and color schemes" width="100%">
   <br>
-  <sub>One task from prompt to commit: Claude adds a price toggle and checks it in the running page, FORGE commits the result. Then split view, Git, dev server, project knowledge, search and color schemes.</sub>
+  <sub>One task from prompt to commit: Claude adds a price toggle and checks it in the running page, Codex reviews it, FORGE commits the result. Then Git, dev server, project knowledge, split view with Codex, search, providers and color schemes.</sub>
 </p>
 
 ---
@@ -47,21 +47,21 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src=".github/assets/screenshots/en/start.webp" alt="Home: a command waiting for approval, a running dev server and recently edited sessions">
+      <img src=".github/assets/screenshots/en/start.webp" alt="Home: a command of Codex waiting for approval, a running dev server and recently edited sessions">
       <br><b>See what is waiting for you</b><br>
       Home collects the open requests of all sessions. You allow or deny them there, without opening the chat.
     </td>
     <td width="50%" valign="top">
-      <img src=".github/assets/screenshots/en/session.webp" alt="A session: Claude reports its result with a table and links to the changed files, FORGE has committed the change">
+      <img src=".github/assets/screenshots/en/session.webp" alt="A session: Claude reports its result with a table and what Codex found in its review, FORGE has committed the change">
       <br><b>Follow every step</b><br>
       Tool calls, screenshots, the answer and the commit, in one timeline. Model and effort are one click away.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src=".github/assets/screenshots/en/split.webp" alt="Split view: two sessions from different projects side by side, one is asking for approval">
+      <img src=".github/assets/screenshots/en/split.webp" alt="Split view: a session of Claude Code and one of Codex side by side, Codex is asking for approval">
       <br><b>Work on several things at once</b><br>
-      Put sessions side by side in split view, also from different projects.
+      Put sessions side by side in split view, also from different projects and with different providers.
     </td>
     <td width="50%" valign="top">
       <img src=".github/assets/screenshots/en/git.webp" alt="Git view: history on the left, a commit with its files and diff on the right">
@@ -70,6 +70,12 @@
     </td>
   </tr>
 </table>
+
+<p align="center">
+  <img src=".github/assets/screenshots/en/providers.webp" alt="Settings, Providers: Claude Code, Antigravity and Codex with sign-in, version and used limits, above them who leads new sessions" width="75%">
+  <br>
+  <sub>Claude Code, Codex and Antigravity: sign in where you have an account and choose who leads new sessions.</sub>
+</p>
 
 ### Working with the AI
 

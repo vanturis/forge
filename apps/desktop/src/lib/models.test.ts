@@ -27,6 +27,8 @@ describe("model names", () => {
     expect(modelLabel("opus", models)).toBe("Opus 5.5");
     expect(modelLabel("claude-sonnet-5-5", models)).toBe("Sonnet 5.5");
     expect(prettyModel("claude-haiku-4-5-20251001")).toBe("Haiku 4.5");
+    expect(prettyModel("gpt-6-luna")).toBe("GPT-6-Luna");
+    expect(prettyModel("gemini-helium")).toBe("Gemini Helium");
   });
 
   it("finds the model entry for aliases, resolved IDs and the default", () => {

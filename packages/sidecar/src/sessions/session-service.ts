@@ -528,7 +528,7 @@ export class SessionService {
         const projectName = this.projects.get(rec.projectId).name;
         return this.db.listEventsOfTypes(id, ["approval.request"]).flatMap(({ ts, body }) =>
           body.type === "approval.request" && live.pending.has(body.requestId)
-            ? [{ sessionId: id, projectId: rec.projectId, projectName, title: rec.title, cwd: rec.cwd, ts, request: body }]
+            ? [{ sessionId: id, projectId: rec.projectId, projectName, title: rec.title, cwd: rec.cwd, ...(rec.agent ? { agent: rec.agent } : {}), ts, request: body }]
             : [],
         );
       })

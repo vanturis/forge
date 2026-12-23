@@ -4,6 +4,10 @@ import { t } from "@/i18n";
 
 /** "claude-opus-5-5" → "Opus 5.5"; used when Claude Code does not list the model. */
 export function prettyModel(m: string): string {
+  const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  // The way Codex and Antigravity write their own: "GPT-6-Luna", "Gemini Helium".
+  if (m.startsWith("gpt-")) return ["GPT", ...m.split("-").slice(1).map(title)].join("-");
+  if (m.startsWith("gemini-")) return m.split("-").map(title).join(" ");
   const core = m.replace(/^claude-/, "").replace(/-\d{8}$/, "").replace(/-(\d+)-(\d+)$/, " $1.$2").replace(/-(\d+)$/, " $1");
   return core.charAt(0).toUpperCase() + core.slice(1);
 }

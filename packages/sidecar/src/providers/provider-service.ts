@@ -59,6 +59,16 @@ type StoredModels = Partial<Record<ProviderId, { at: number; models: ProviderSta
 type Facts = Pick<ProviderState, "version" | "loggedIn" | "models">;
 const UNKNOWN: Facts = { version: null, loggedIn: null, models: [] };
 
+/** A kept reading in the language of now: the windows were named when it was taken. */
+function worded(u: ProviderUsage): ProviderUsage {
+  const name = (key: string) => {
+    const at = key.lastIndexOf(":");
+    const minutes = Number(key.slice(at + 1));
+    return tr().core.providers.windowLabel(Number.isFinite(minutes) ? minutes : null, key.slice(0, at) || null);
+  };
+  return { ...u, windows: u.windows.map((w) => ({ ...w, label: name(w.key) })) };
+}
+
 /** Finds, installs and signs in the providers' tools. The tools keep the credentials; FORGE only asks whether there are any. */
 export class ProviderService {
   private readonly setups = new Map<ProviderId, ProviderSetup>();
@@ -251,7 +261,7 @@ export class ProviderService {
   /** The last reading of the providers in use, also one from before a restart. */
   knownUsage(): Promise<ProviderUsage[]> {
     const stored = this.storedUsage();
-    return Promise.resolve(this.offered().flatMap((id) => stored[id] ?? []));
+    return Promise.resolve(this.offered().flatMap((id) => (stored[id] ? worded(stored[id]) : [])));
   }
 
   private storedUsage(): Partial<Record<ProviderId, ProviderUsage>> {
@@ -277,13 +287,13 @@ export class ProviderService {
 
   private usageOf(id: ProviderId, refresh: boolean): Promise<ProviderUsage> {
     const hit = this.usages.get(id);
-    if (!refresh && hit && this.now() - hit.at < USAGE_MAX_AGE_MS) return hit.usage;
+    if (!refresh && hit && this.now() - hit.at < USAGE_MAX_AGE_MS) return hit.usage.then(worded);
     const path = this.locate(id)!;
     const t = tr().core.providers;
     const usage = this.adapter(id)
       .account({ path, env: this.env(), home: this.home, ask: (args) => this.ask(path, args) })
       .then(
-        (a) => ({ plan: a.plan, account: a.account, error: null, windows: a.windows.map((w, i) => ({ key: `${w.scope ?? ""}:${w.minutes ?? i}`, label: t.windowLabel(w.minutes, w.scope), utilization: Math.max(0, Math.min(100, Math.round(w.utilization * 10) / 10)), resetsAt: w.resetsAt })) }),
+        (a) => ({ plan: a.plan, account: a.account, error: null, windows: a.windows.map((w, i) => ({ key: `${w.scope ?? ""}:${w.minutes ?? `#${i}`}`, label: t.windowLabel(w.minutes, w.scope), utilization: Math.max(0, Math.min(100, Math.round(w.utilization * 10) / 10)), resetsAt: w.resetsAt })) }),
         (e: unknown) => ({ plan: null, account: null, windows: [], error: e instanceof Error ? e.message : String(e) }),
       )
       .then((u): ProviderUsage => {

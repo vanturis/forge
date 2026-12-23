@@ -8,7 +8,7 @@ const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * Readable name of a Claude model ID: "claude-opus-4-7" is "Opus 4.7", "claude-3-5-sonnet-20241022"
  * "Sonnet 3.5". "[1m]" (the same model with the 1M context window) is dropped, so both count as one model.
  * Provider prefixes (us.anthropic.) and suffixes (-v1:0) are ignored. Models of Codex and Antigravity: "gpt-6-luna"
- * is "GPT-6 Luna", "gemini-helium" "Gemini Helium"; "codex" stands for a run without a named model. Anything else stays as it is.
+ * is "GPT-6-Luna", "gemini-helium" "Gemini Helium"; "codex" stands for a run without a named model. Anything else stays as it is.
  */
 export function modelLabel(id: string): string {
   const base = id.toLowerCase().replace(/\[1m\]$/, "");
@@ -22,8 +22,8 @@ export function modelLabel(id: string): string {
   if (name) return name;
   const other = /^(gpt|gemini)-([a-z0-9.]+(?:-[a-z0-9.]+)*)$/.exec(base);
   if (other) {
-    const [first = "", ...rest] = other[2]!.split("-");
-    return [other[1] === "gpt" ? `GPT-${first}` : `Gemini ${title(first)}`, ...rest.map(title)].join(" ");
+    const parts = other[2]!.split("-").map(title);
+    return other[1] === "gpt" ? ["GPT", ...parts].join("-") : ["Gemini", ...parts].join(" ");
   }
   return base === "codex" || base === "antigravity" ? title(base) : id;
 }

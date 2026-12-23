@@ -20,8 +20,8 @@ describe("modelLabel", () => {
   });
 
   it("names the models of the other providers", () => {
-    expect(modelLabel("gpt-6-luna")).toBe("GPT-6 Luna");
-    expect(modelLabel("gpt-5.1-codex")).toBe("GPT-5.1 Codex");
+    expect(modelLabel("gpt-6-luna")).toBe("GPT-6-Luna");
+    expect(modelLabel("gpt-5.1-codex")).toBe("GPT-5.1-Codex");
     expect(modelLabel("gemini-helium")).toBe("Gemini Helium");
     expect(modelLabel("gemini-3.5-flash")).toBe("Gemini 3.5 Flash");
     expect(modelLabel("codex")).toBe("Codex");

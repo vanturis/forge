@@ -35,9 +35,9 @@
 </p>
 
 <p align="center">
-  <img src=".github/assets/tour.gif" alt="Ein Rundgang durch FORGE: die Startseite mit einer Anfrage, die auf Freigabe wartet, Projekte, eine Session, in der Claude einen Preisumschalter in eine Webseite einbaut und mit Screenshots prüft, zwei Sessions nebeneinander, Git-Ansicht, Dev-Server, Projektwissen, Suche und Farbschemata" width="100%">
+  <img src=".github/assets/tour.gif" alt="Ein Rundgang durch FORGE: die Startseite mit einer Anfrage, die auf Freigabe wartet, Projekte, eine Session, in der Claude einen Preisumschalter in eine Webseite einbaut, mit Screenshots prüft und von Codex gegenlesen lässt, Git-Ansicht, Dev-Server, Projektwissen, eine Session von Claude und eine von Codex nebeneinander, Suche, Anbieter und Farbschemata" width="100%">
   <br>
-  <sub>Ein Auftrag vom Prompt bis zum Commit: Claude baut einen Preisumschalter ein und prüft ihn in der laufenden Seite, FORGE committet das Ergebnis. Danach geteilte Ansicht, Git, Dev-Server, Projektwissen, Suche und Farbschemata.</sub>
+  <sub>Ein Auftrag vom Prompt bis zum Commit: Claude baut einen Preisumschalter ein und prüft ihn in der laufenden Seite, Codex liest gegen, FORGE committet das Ergebnis. Danach Git, Dev-Server, Projektwissen, geteilte Ansicht mit Codex, Suche, Anbieter und Farbschemata.</sub>
 </p>
 
 ---
@@ -47,21 +47,21 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src=".github/assets/screenshots/start.webp" alt="Startseite: ein Befehl wartet auf Freigabe, ein Dev-Server läuft, darunter zuletzt bearbeitete Sessions">
+      <img src=".github/assets/screenshots/start.webp" alt="Startseite: ein Befehl von Codex wartet auf Freigabe, ein Dev-Server läuft, darunter zuletzt bearbeitete Sessions">
       <br><b>Sehen, was auf dich wartet</b><br>
       Die Startseite sammelt die offenen Anfragen aller Sessions. Du erlaubst sie dort oder lehnst sie ab, ohne den Chat zu öffnen.
     </td>
     <td width="50%" valign="top">
-      <img src=".github/assets/screenshots/session.webp" alt="Eine Session: Claude meldet das Ergebnis mit Tabelle und Links zu den geänderten Dateien, FORGE hat die Änderung committet">
+      <img src=".github/assets/screenshots/session.webp" alt="Eine Session: Claude meldet das Ergebnis mit Tabelle und dem, was Codex beim Gegenlesen fand, FORGE hat die Änderung committet">
       <br><b>Jeden Schritt verfolgen</b><br>
       Werkzeugaufrufe, Screenshots, Antwort und Commit stehen in einem Verlauf. Modell und Effort wechselst du über einen Knopf.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src=".github/assets/screenshots/split.webp" alt="Geteilte Ansicht: zwei Sessions aus verschiedenen Projekten nebeneinander, eine fragt nach einer Freigabe">
+      <img src=".github/assets/screenshots/split.webp" alt="Geteilte Ansicht: eine Session von Claude Code und eine von Codex nebeneinander, Codex fragt nach einer Freigabe">
       <br><b>An mehreren Dingen gleichzeitig arbeiten</b><br>
-      Die geteilte Ansicht zeigt Sessions nebeneinander, auch aus verschiedenen Projekten.
+      Die geteilte Ansicht zeigt Sessions nebeneinander, auch aus verschiedenen Projekten und mit verschiedenen Anbietern.
     </td>
     <td width="50%" valign="top">
       <img src=".github/assets/screenshots/git.webp" alt="Git-Ansicht: links der Verlauf, rechts ein Commit mit Dateien und Diff">
@@ -70,6 +70,12 @@
     </td>
   </tr>
 </table>
+
+<p align="center">
+  <img src=".github/assets/screenshots/providers.webp" alt="Einstellungen, Anbieter: Claude Code, Antigravity und Codex mit Anmeldung, Version und genutzten Limits, darüber, wer neue Sessions führt" width="75%">
+  <br>
+  <sub>Claude Code, Codex und Antigravity: Melde dich an, wo du ein Konto hast, und wähle, wer neue Sessions führt.</sub>
+</p>
 
 ### Mit der KI arbeiten
 

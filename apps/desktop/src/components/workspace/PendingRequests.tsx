@@ -1,5 +1,6 @@
 import { MessageSquare } from "lucide-react";
 import { ELICITATION_TOOL, type ResultOf } from "@forge/protocol";
+import { AgentContext } from "@/lib/agents";
 import { usePendingRequests } from "@/lib/queries";
 import { contextItems } from "@/lib/context-menu";
 import { clockTime } from "@/lib/utils";
@@ -15,7 +16,7 @@ import { t } from "@/i18n";
 type Pending = ResultOf<"sessions.pending">[number];
 
 /**
- * Everything Claude waits for, of all sessions, to be answered right here. The same cards as in the
+ * Everything the sessions wait for, of all sessions, to be answered right here. The same cards as in the
  * chat, which shows them as well: what is typed or picked in one place is there in the other.
  */
 export function PendingRequests() {
@@ -53,7 +54,9 @@ function PendingCard({ pending: p }: { pending: Pending }) {
           <MessageSquare className="h-3.5 w-3.5" /> {t.views.home.openChat}
         </Button>
       </header>
-      <RequestCard pending={p} />
+      <AgentContext.Provider value={p.agent ?? "claude"}>
+        <RequestCard pending={p} />
+      </AgentContext.Provider>
     </article>
   );
 }
