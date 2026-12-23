@@ -1,22 +1,22 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Download } from "lucide-react";
 import logo from "@/assets/forge-wordmark.png";
 import { donations, type Donations } from "@/lib/donations";
 import { SupportButton } from "@/components/donations";
-import { TopLinks } from "@/components/nav";
-import { DOWNLOAD_PAGE, REPO_URL } from "@/lib/constants";
+import { Footer } from "@/components/footer";
+import { BackToTop, ScrollMark, TopLinks } from "@/components/nav";
+import { DOWNLOAD_PAGE } from "@/lib/constants";
 import { LanguageSwitch, LocaleProvider } from "@/components/locale";
 import { localePath, type LocaleBase } from "@/lib/i18n";
 import { getLocale, getRoute } from "@/lib/locale-server";
 import { i18n } from "@/lib/messages";
 import { siteMetadata } from "@/lib/seo";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/mona-sans/wdth.css";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
 import "./globals.css";
 import "./pages.css";
-
-const IMPRINT_URL = "https://vanturis.de/impressum";
-const PRIVACY_URL = "https://vanturis.de/datenschutz";
+import "./landing.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   return siteMetadata(await getLocale());
@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // The app has only its dark theme; the page follows it.
 export const viewport: Viewport = {
   colorScheme: "dark",
-  themeColor: "#111112",
+  themeColor: "#0b0b0c",
 };
 
 /** What the support dialog shows as given so far; left out without a Stripe key or when Stripe fails. */
@@ -56,8 +56,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <LocaleProvider locale={locale} base={base}>
           {/* Without JavaScript nothing scrolls into view: show the charts as they are. */}
           <noscript>
-            <style>{".reveal{opacity:1;transform:none}.reveal .col-bar,.reveal .share-fill{animation:none}.reveal .area{opacity:1}"}</style>
+            <style>{".reveal{opacity:1;transform:none}.reveal .col-bar,.reveal .share-fill{animation:none}.reveal .area{opacity:1}[data-appear]{opacity:1!important;transform:none!important;filter:none!important}"}</style>
           </noscript>
+          <ScrollMark />
           <header className="topbar">
             <div className="container">
               <div className="topbar-inner">
@@ -65,36 +66,17 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <nav className="topbar-nav" aria-label={t.header.nav}>
                   <TopLinks />
                   <SupportButton donations={given} />
-                  <a className="btn btn-primary" href={DOWNLOAD_PAGE} aria-label={t.header.download}>
-                    <Download aria-hidden />
-                    <span className="nav-label">{t.header.download}</span>
+                  <LanguageSwitch />
+                  <a className="btn btn-primary" href={DOWNLOAD_PAGE}>
+                    {t.header.download}
                   </a>
                 </nav>
               </div>
             </div>
           </header>
           {children}
-          <footer className="footer">
-            <div className="container">
-              <div className="footer-inner">
-                <div className="footer-brand">
-                  <Logo label={t.header.home} height={24} base={base} />
-                  <p>{t.footer.license}</p>
-                  <p>{t.footer.disclaimer}</p>
-                </div>
-                <div className="footer-side">
-                  <nav className="footer-links" aria-label={t.header.nav}>
-                    <a href={localePath("/stats", base)}>{t.header.liveStats}</a>
-                    <a href={localePath("/changelog", base)}>{t.header.changelog}</a>
-                    <a href={REPO_URL}>{t.header.github}</a>
-                    <a href={IMPRINT_URL}>{t.footer.imprint}</a>
-                    <a href={PRIVACY_URL}>{t.footer.privacy}</a>
-                  </nav>
-                  <LanguageSwitch />
-                </div>
-              </div>
-            </div>
-          </footer>
+          <Footer locale={locale} base={base} />
+          <BackToTop />
         </LocaleProvider>
       </body>
     </html>

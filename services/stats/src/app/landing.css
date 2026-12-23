@@ -1,0 +1,959 @@
+/*
+ * The start page (components/landing.tsx and components/landing). Its picture is a living pixel smithy that does
+ * what FORGE does (smithy-scene.ts); around it large type set wide, on the left edge, few words and much room.
+ * prefers-reduced-motion (globals.css, useStill) shows a still picture.
+ */
+
+/* registered, so a change of the color scheme glides through the whole page */
+@property --color-bg { syntax: "<color>"; inherits: true; initial-value: #0b0b0c; }
+@property --color-surface { syntax: "<color>"; inherits: true; initial-value: #131314; }
+@property --color-surface-2 { syntax: "<color>"; inherits: true; initial-value: #1d1d1f; }
+@property --color-surface-3 { syntax: "<color>"; inherits: true; initial-value: #29292b; }
+@property --color-border { syntax: "<color>"; inherits: true; initial-value: #262628; }
+@property --color-border-strong { syntax: "<color>"; inherits: true; initial-value: #3f3f43; }
+@property --color-fg { syntax: "<color>"; inherits: true; initial-value: #ececee; }
+@property --color-muted { syntax: "<color>"; inherits: true; initial-value: #a3a3a8; }
+@property --color-accent { syntax: "<color>"; inherits: true; initial-value: #f97316; }
+
+:root:has(.landing) {
+  transition:
+    --color-bg 700ms var(--ease-out),
+    --color-surface 700ms var(--ease-out),
+    --color-surface-2 700ms var(--ease-out),
+    --color-surface-3 700ms var(--ease-out),
+    --color-border 700ms var(--ease-out),
+    --color-border-strong 700ms var(--ease-out),
+    --color-fg 700ms var(--ease-out),
+    --color-muted 700ms var(--ease-out),
+    --color-accent 700ms var(--ease-out);
+}
+
+.landing {
+  /* the hero starts behind the floating top bar */
+  margin-top: -68px;
+  overflow-x: clip;
+}
+
+.landing .btn-lg {
+  height: 52px;
+  padding: 0 24px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.landing-section {
+  padding-top: clamp(80px, 9vw, 136px);
+  padding-bottom: clamp(80px, 9vw, 136px);
+}
+
+.landing-head h2 {
+  max-width: 15ch;
+  font-size: clamp(34px, 5.6vw, 80px);
+  font-weight: 650;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.landing-head p {
+  max-width: 33rem;
+  margin-top: 24px;
+  color: var(--color-muted);
+  font-size: clamp(17px, 1.4vw, 20px);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+/* ---- entrances of the first screen: plain CSS, so they run before any script */
+
+/* the letters are drawn out to their width, like metal under the hammer */
+@keyframes draw-out {
+  from {
+    opacity: 0;
+    font-stretch: 75%;
+    font-weight: 300;
+    filter: blur(6px);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+.rise-word {
+  display: inline-block;
+  white-space: pre;
+  animation: draw-out 1300ms var(--ease-out) backwards;
+}
+
+.rise {
+  animation: rise-in 900ms var(--ease-out) backwards;
+}
+
+/* ---- hero: the title, and below it the smithy across the whole window */
+
+/* the dark upper third of the smithy lies behind the buttons, so both fit into the first screen */
+.hero {
+  position: relative;
+  height: max(100svh, 640px);
+  max-height: 1500px;
+  padding-top: clamp(104px, 14vh, 230px);
+}
+
+.hero .smithy {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.hero-text {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.hero-title {
+  font-size: clamp(27px, min(7.2vw, 11vh), 116px);
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+}
+
+.hero-title > span {
+  display: block;
+  white-space: nowrap;
+}
+
+.hero-lead {
+  max-width: 24rem;
+  margin-top: 28px;
+  font-size: clamp(18px, 1.6vw, 23px);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.hero-actions a {
+  pointer-events: auto;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 36px;
+}
+
+.landing .btn-light {
+  background: var(--color-fg);
+  color: var(--color-bg);
+}
+
+.landing .btn-light:hover {
+  background: #fff;
+}
+
+/* ---- the smithy: a small picture scaled up in whole pixels */
+
+.smithy {
+  position: relative;
+}
+
+.smithy canvas {
+  display: block;
+  width: 100%;
+  background: var(--color-bg);
+  color: var(--color-accent);
+  image-rendering: pixelated;
+}
+
+.landing kbd {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--color-surface-3);
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin: 0 -1px;
+  background: var(--color-accent);
+  vertical-align: -0.18em;
+  animation: caret 1s steps(2, jump-none) infinite;
+}
+
+@keyframes caret {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---- agents: the graph runs through the whole window */
+
+.graph {
+  margin-top: 56px;
+}
+
+.graph svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.graph .graph-narrow {
+  display: none;
+}
+
+.graph path {
+  fill: none;
+  stroke-width: 3.5;
+}
+
+.graph-track {
+  stroke: var(--color-border);
+  stroke-width: 1.5;
+}
+
+.graph-main {
+  stroke: var(--color-fg);
+}
+
+.graph-branch {
+  stroke: var(--color-accent);
+}
+
+.graph-dot {
+  fill: var(--ground);
+  stroke: var(--color-accent);
+  stroke-width: 2.5;
+}
+
+.graph-label,
+.graph-merged {
+  fill: var(--color-fg);
+  font-family: var(--font-mono);
+  font-size: 14px;
+}
+
+.graph-merged {
+  fill: var(--color-success);
+}
+
+/* ---- four parts to look at, of different width */
+
+.lits {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 48px;
+}
+
+.lit-approval,
+.lit-phone {
+  grid-column: span 7;
+}
+
+.lit-profiles,
+.lit-search {
+  grid-column: span 5;
+}
+
+.lit {
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 28px 30px 30px;
+  border-radius: 24px;
+  background: var(--color-surface);
+}
+
+/* a soft light under the pointer */
+.lit::before {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(460px circle at var(--mx, 50%) var(--my, 0), color-mix(in srgb, var(--color-fg) 7%, transparent), transparent);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 400ms;
+}
+
+.lit:hover::before {
+  opacity: 1;
+}
+
+.lit h3 {
+  font-size: clamp(21px, 1.8vw, 25px);
+  font-stretch: 112%;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+.lit > p {
+  max-width: 27rem;
+  margin-top: 6px;
+  color: var(--color-muted);
+  font-size: 15.5px;
+  line-height: 1.55;
+}
+
+.lit-visual {
+  display: grid;
+  flex: 1;
+  align-items: end;
+  padding-top: 26px;
+}
+
+.lit-visual > div {
+  position: relative;
+  width: 100%;
+}
+
+.lit-visual svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+/* the one card in the accent colour */
+.lit-phone .lit {
+  background: var(--color-accent);
+  color: #160800;
+}
+
+.lit-phone .lit > p {
+  color: #160800cc;
+}
+
+.lit-phone .lit::before {
+  background: radial-gradient(460px circle at var(--mx, 50%) var(--my, 0), rgb(255 255 255 / 0.22), transparent);
+}
+
+/* the command, and beside it the question that becomes a yes */
+.ask {
+  --tone: #ffd166;
+  display: flex;
+  height: 64px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 20px;
+  border-radius: 14px;
+  background: var(--color-bg);
+}
+
+.ask[data-allowed="true"] {
+  --tone: var(--color-success);
+}
+
+.ask code {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-state {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.ask-state b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tone);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* four levels as a bar that fills */
+.profiles ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  color: var(--color-subtle);
+  font-size: 14px;
+  font-weight: 500;
+  list-style: none;
+}
+
+.profiles li {
+  transition: color 400ms;
+}
+
+.profiles li[data-now="true"] {
+  color: var(--color-fg);
+}
+
+.profiles i {
+  display: block;
+  height: 6px;
+  margin-bottom: 10px;
+  border-radius: 3px;
+  background: var(--color-surface-3);
+  transition: background-color 400ms;
+}
+
+.profiles li[data-on="true"] i {
+  background: var(--color-accent);
+}
+
+.profiles p {
+  margin-top: 12px;
+  color: var(--color-fg-soft);
+  font-size: 15px;
+  line-height: 22px;
+  animation: rise-in 400ms var(--ease-out);
+}
+
+.palette {
+  height: 173px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--color-surface-2);
+  box-shadow:
+    inset 0 0 0 1px var(--color-border),
+    0 24px 48px -20px rgb(0 0 0 / 0.7);
+}
+
+.palette-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  margin: 0 14px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 14px;
+}
+
+.palette-input svg,
+.palette li svg {
+  color: var(--color-subtle);
+}
+
+.palette ul {
+  position: relative;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+}
+
+.palette li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.palette li[data-first="true"] {
+  background: var(--color-surface-3);
+}
+
+.palette small {
+  margin-left: auto;
+  color: var(--color-subtle);
+  font-size: 11.5px;
+}
+
+.call-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.call-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-success);
+  color: #0b0b0c;
+}
+
+.call-bars {
+  display: flex;
+  height: 38px;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.call-bars i {
+  width: 3px;
+  border-radius: 2px;
+  background: var(--color-fg-soft);
+  opacity: 0.3;
+  transform: scaleY(0.15);
+  transition:
+    transform 500ms,
+    opacity 500ms;
+}
+
+.call-bars[data-on="true"] i {
+  opacity: 0.9;
+  animation: voice 900ms ease-in-out infinite alternate;
+}
+
+@keyframes voice {
+  from {
+    transform: scaleY(0.2);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.call-lines {
+  display: flex;
+  height: 88px;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  font-size: 14px;
+}
+
+.call-lines p {
+  max-width: 86%;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: var(--color-surface-3);
+}
+
+.call-lines .call-you {
+  align-self: flex-end;
+  border-bottom-right-radius: 4px;
+}
+
+.call-lines .call-forge {
+  align-self: flex-start;
+  border-bottom-left-radius: 4px;
+  background: var(--color-accent-soft);
+}
+
+.lit-phone .call-icon {
+  background: #160800;
+  color: var(--color-accent);
+}
+
+.lit-phone .call-bars i {
+  background: #160800;
+}
+
+.lit-phone .call-lines .call-you {
+  background: #160800;
+  color: #fff;
+}
+
+.lit-phone .call-lines .call-forge {
+  background: rgb(255 255 255 / 0.92);
+}
+
+/* ---- color schemes: their names in three columns; the chosen one in its colour, at the same size, so nothing moves */
+
+.schemes {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 10px 32px;
+  margin-top: 52px;
+  font-size: clamp(30px, 4.5vw, 64px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.schemes button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: color-mix(in srgb, var(--color-fg) 30%, var(--color-bg));
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 400ms var(--ease-out);
+}
+
+.schemes button:hover,
+.schemes button[aria-pressed="true"] {
+  color: var(--own);
+}
+
+/* ---- figures: the first as wide as the page */
+
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+
+.numbers > div {
+  display: flex;
+  flex-direction: column;
+  padding: 32px 0 40px;
+  border-top: 1px solid var(--color-border);
+}
+
+.numbers > div:first-child {
+  grid-column: 1 / -1;
+}
+
+.numbers dd {
+  margin: 0;
+  font-size: clamp(44px, 7.4vw, 108px);
+  font-stretch: 116%;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.numbers > div:first-child dd {
+  color: var(--color-accent);
+  font-size: clamp(54px, 14.6vw, 226px);
+  line-height: 0.92;
+}
+
+.numbers dt {
+  margin-top: 16px;
+  color: var(--color-muted);
+  font-size: clamp(16px, 1.4vw, 20px);
+}
+
+.landing-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.landing-link svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 300ms var(--ease-out);
+}
+
+.landing-link:hover svg {
+  transform: translateX(5px);
+}
+
+/* ---- questions: an index, and the answer to the chosen one large beside it */
+
+.faq {
+  position: relative;
+  min-height: 340px;
+  margin: 64px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.faq h3 {
+  width: 42%;
+}
+
+.faq button {
+  position: relative;
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  background: none;
+  color: var(--color-subtle);
+  font: inherit;
+  font-size: clamp(18px, 1.65vw, 23px);
+  font-weight: 550;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color 300ms,
+    transform 400ms var(--ease-out);
+}
+
+.faq button::before {
+  position: absolute;
+  top: 50%;
+  left: -26px;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-accent);
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 400ms var(--ease-out);
+}
+
+.faq li[data-on="true"] button {
+  color: var(--color-fg);
+  transform: translateX(26px);
+}
+
+.faq li[data-on="true"] button::before {
+  transform: none;
+}
+
+.faq-answer {
+  position: absolute;
+  top: 6px;
+  right: 0;
+  width: 50%;
+  animation: rise-in 500ms var(--ease-out);
+}
+
+.faq-answer p {
+  font-size: clamp(19px, 2vw, 29px);
+  font-weight: 450;
+  line-height: 1.42;
+  letter-spacing: -0.015em;
+  text-wrap: pretty;
+}
+
+/* ---- the download once more: a slab in the accent colour with the mark cut into it */
+
+.closing {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(44px, 6vw, 88px);
+  border-radius: 40px;
+  background: var(--color-accent);
+  color: #160800;
+}
+
+.closing > svg {
+  position: absolute;
+  top: 50%;
+  right: -5%;
+  width: min(56%, 760px);
+  fill: #160800;
+  opacity: 0.1;
+  transform: translateY(-50%);
+}
+
+.closing h2 {
+  position: relative;
+  max-width: 9ch;
+  font-size: clamp(32px, 6.4vw, 92px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+.closing p {
+  position: relative;
+  max-width: 26rem;
+  margin: 24px 0 36px;
+  font-size: clamp(17px, 1.4vw, 20px);
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.landing .closing .btn {
+  position: relative;
+  background: #160800;
+  color: #fff;
+}
+
+.landing .closing .btn:hover {
+  background: #2b1204;
+}
+
+/* ---- very wide windows: the page grows with them instead of standing small in the middle */
+
+@media (min-width: 2200px) {
+  :root:has(.landing) {
+    --page-width: 1640px;
+  }
+
+  .hero-title {
+    font-size: min(10vh, 150px);
+  }
+
+  .hero-lead {
+    max-width: 32rem;
+    font-size: 28px;
+  }
+
+  .landing-head h2 {
+    font-size: 108px;
+  }
+
+  .landing-head p {
+    max-width: 42rem;
+    font-size: 24px;
+  }
+
+  .lit > p {
+    font-size: 18px;
+  }
+
+  .lit {
+    padding: 38px 40px 40px;
+  }
+
+  .lit-visual > div {
+    zoom: 1.2;
+  }
+
+  .schemes {
+    font-size: 88px;
+  }
+
+  .numbers > div:first-child dd {
+    font-size: 300px;
+  }
+
+  .faq button {
+    font-size: 27px;
+  }
+
+  .faq-answer p {
+    font-size: 34px;
+  }
+
+  .faq {
+    min-height: 420px;
+  }
+}
+
+/* ---- narrower screens */
+
+@media (max-width: 900px) {
+  .lit-approval,
+  .lit-phone,
+  .lit-profiles,
+  .lit-search {
+    grid-column: 1 / -1;
+  }
+
+  /* the answer below its question */
+  .faq {
+    min-height: 0;
+  }
+
+  .faq h3 {
+    width: auto;
+  }
+
+  .faq-answer {
+    position: static;
+    width: auto;
+    padding: 4px 0 18px 26px;
+  }
+
+  .faq-answer p {
+    color: var(--color-fg-soft);
+    font-size: 17px;
+    line-height: 1.55;
+    letter-spacing: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .hero-title {
+    font-size: clamp(23px, 8.1vw, 48px);
+    font-stretch: 104%;
+    line-height: 1.05;
+  }
+
+  .hero {
+    padding-top: 124px;
+  }
+
+  .landing-head h2 {
+    font-size: 36px;
+    font-stretch: 108%;
+  }
+
+  .graph .graph-wide {
+    display: none;
+  }
+
+  .graph .graph-narrow {
+    display: block;
+    max-width: 380px;
+    margin: 0 auto;
+  }
+
+  .lits {
+    gap: 12px;
+    margin-top: 36px;
+  }
+
+  .lit {
+    padding: 24px 20px;
+    border-radius: 20px;
+  }
+
+  .schemes {
+    grid-template-columns: repeat(2, auto);
+    margin-top: 32px;
+    font-size: 27px;
+  }
+
+  .profiles ul {
+    font-size: 11.5px;
+  }
+
+  .ask {
+    padding: 0 14px;
+  }
+
+  .ask code,
+  .ask-state b {
+    font-size: 13px;
+  }
+
+  .numbers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .numbers > div {
+    padding: 22px 0 26px;
+  }
+
+  .numbers dd {
+    font-size: 48px;
+  }
+
+  .faq {
+    margin-top: 32px;
+  }
+
+  .closing {
+    padding: 40px 26px 30px;
+    border-radius: 28px;
+  }
+
+  .closing .btn {
+    width: 100%;
+  }
+}

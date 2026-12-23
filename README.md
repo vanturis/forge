@@ -35,7 +35,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/assets/demo.gif" alt="A tour through FORGE: the home page with a request waiting for approval, projects, a session in which Claude adds a price toggle to a web page and checks it with screenshots, two sessions side by side, the Git view, dev server, project knowledge, search and color schemes" width="100%">
+  <img src=".github/assets/tour.gif" alt="A tour through FORGE: the home page with a request waiting for approval, projects, a session in which Claude adds a price toggle to a web page and checks it with screenshots, two sessions side by side, the Git view, dev server, project knowledge, search and color schemes" width="100%">
   <br>
   <sub>One task from prompt to commit: Claude adds a price toggle and checks it in the running page, FORGE commits the result. Then split view, Git, dev server, project knowledge, search and color schemes.</sub>
 </p>

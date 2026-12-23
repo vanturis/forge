@@ -2,11 +2,9 @@
 
 import { useEffect, useState } from "react";
 import type { Online, Totals } from "@/lib/db";
-import { LiveDot, Spark, Stat } from "./blocks";
-import { StatsCharts } from "./charts";
+import { LiveDot } from "./blocks";
+import { Overview, StatsCharts } from "./charts";
 import { useI18n } from "./locale";
-import { AnimatedNumber } from "./motion";
-import { tiles } from "./tiles";
 
 /** The online count is cheap and changes often; the totals are cached for five minutes on the server anyway. */
 const ONLINE_EVERY_MS = 30_000;
@@ -55,37 +53,15 @@ function useLiveTotals(initial: Totals): Totals {
 
 export function LiveStats({ initial }: { initial: Totals }) {
   const totals = useLiveTotals(initial);
-  const { locale, t, f } = useI18n();
+  const { t, f } = useI18n();
   const online = totals.onlineInstalls > 0;
-
   return (
     <>
-      <div className="stats-meta">
-        <span className={online ? "live-badge live-badge-on" : "live-badge"} title={t.stats.liveTitle}>
-          <LiveDot on={online} />
-          {t.stats.live}
-        </span>
-        <span>{t.stats.updated(f.dateTime(totals.updatedAt))}</span>
-      </div>
-      <div className="stats-grid">
-        {tiles(totals, locale).map(({ value, format, spark, sparkAccent, live, ...s }, i) => (
-          <Stat
-            key={s.label}
-            {...s}
-            index={i}
-            value={<AnimatedNumber value={value} format={format} />}
-            spark={
-              spark ? (
-                <Spark values={spark} accent={sparkAccent} title={t.stats.tiles.sparkTitle} />
-              ) : (
-                <span className="stat-live" title={t.stats.liveTitle}>
-                  <LiveDot on={!!live} />
-                </span>
-              )
-            }
-          />
-        ))}
-      </div>
+      <p className="stats-live" title={t.stats.updated(f.dateTime(totals.updatedAt))}>
+        <LiveDot on={online} />
+        {t.stats.online(f.count(totals.onlineInstalls))}
+      </p>
+      <Overview totals={totals} />
       <StatsCharts totals={totals} />
     </>
   );

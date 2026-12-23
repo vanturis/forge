@@ -35,7 +35,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/assets/demo.gif" alt="Ein Rundgang durch FORGE: die Startseite mit einer Anfrage, die auf Freigabe wartet, Projekte, eine Session, in der Claude einen Preisumschalter in eine Webseite einbaut und mit Screenshots prüft, zwei Sessions nebeneinander, Git-Ansicht, Dev-Server, Projektwissen, Suche und Farbschemata" width="100%">
+  <img src=".github/assets/tour.gif" alt="Ein Rundgang durch FORGE: die Startseite mit einer Anfrage, die auf Freigabe wartet, Projekte, eine Session, in der Claude einen Preisumschalter in eine Webseite einbaut und mit Screenshots prüft, zwei Sessions nebeneinander, Git-Ansicht, Dev-Server, Projektwissen, Suche und Farbschemata" width="100%">
   <br>
   <sub>Ein Auftrag vom Prompt bis zum Commit: Claude baut einen Preisumschalter ein und prüft ihn in der laufenden Seite, FORGE committet das Ergebnis. Danach geteilte Ansicht, Git, Dev-Server, Projektwissen, Suche und Farbschemata.</sub>
 </p>

@@ -1,22 +1,16 @@
-import { EyeOff, Fingerprint, ToggleLeft, Trash2, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import type { Totals } from "@/lib/db";
 import type { Locale } from "@/lib/i18n";
 import { i18n } from "@/lib/messages";
-import { Feature, Skeleton, SparkSkeleton, Stat } from "./blocks";
-import { ChartsSkeleton } from "./charts";
+import { Skeleton } from "./blocks";
+import { StatsSkeleton } from "./charts";
 import { LiveStats } from "./live-stats";
-import { tileShapes } from "./tiles";
 
 export type PageState = { kind: "loading" } | { kind: "error" } | { kind: "ok"; totals: Totals };
 
-const PRIVACY = [
-  { key: "off", icon: ToggleLeft },
-  { key: "anonymous", icon: Fingerprint },
-  { key: "notCollected", icon: EyeOff },
-  { key: "delete", icon: Trash2 },
-] as const;
+const PRIVACY = ["off", "anonymous", "notCollected", "delete"] as const;
 
-/** Live stats: head, nine cards, the chart cards and what is collected. */
+/** Live stats: the main figures with their history, four groups of panels and what is collected. */
 export function StatsPage({ state, locale }: { state: PageState; locale: Locale }) {
   const { t } = i18n(locale);
   const s = t.stats;
@@ -25,7 +19,7 @@ export function StatsPage({ state, locale }: { state: PageState; locale: Locale 
       <section className="container stats-body" aria-busy={state.kind === "loading" || undefined}>
         <header className="stats-head">
           <h1>
-            {s.title} <span className="stats-title-accent">{s.titleAccent}</span>
+            {s.title} {s.titleAccent}
           </h1>
           <p>{s.lead}</p>
         </header>
@@ -42,38 +36,27 @@ export function StatsPage({ state, locale }: { state: PageState; locale: Locale 
           <LiveStats initial={state.totals} />
         ) : (
           <>
-            <div className="stats-meta">
-              <Skeleton width="4.25rem" style={{ height: 28, borderRadius: 9999 }} />
-              <Skeleton width="16rem" />
-            </div>
-            <div className="stats-grid">
-              {tileShapes(locale).map((tile, i) => (
-                <Stat
-                  key={tile.label}
-                  icon={tile.icon}
-                  label={tile.label}
-                  index={i}
-                  value={<Skeleton width={`${45 + ((i * 23) % 30)}%`} />}
-                  sub={tile.sub}
-                  spark={<SparkSkeleton />}
-                />
-              ))}
-            </div>
-            <ChartsSkeleton />
+            <p className="stats-live">
+              <Skeleton width="7rem" />
+            </p>
+            <StatsSkeleton />
           </>
         )}
       </section>
 
       <section className="container stats-privacy" aria-labelledby="privacy-title">
-        <header className="section-head">
+        <header>
           <h2 id="privacy-title">{s.privacy.title}</h2>
           <p>{s.privacy.text}</p>
         </header>
-        <div className="features">
-          {PRIVACY.map(({ key, icon }, i) => (
-            <Feature key={key} icon={icon} title={s.privacy.items[key].title} text={s.privacy.items[key].text} index={i} />
+        <dl>
+          {PRIVACY.map((key) => (
+            <div key={key}>
+              <dt>{s.privacy.items[key].title}</dt>
+              <dd>{s.privacy.items[key].text}</dd>
+            </div>
           ))}
-        </div>
+        </dl>
         <p className="footnote">{s.footnote}</p>
       </section>
     </main>

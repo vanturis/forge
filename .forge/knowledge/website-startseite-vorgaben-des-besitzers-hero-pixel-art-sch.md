@@ -1,36 +1,46 @@
 ---
-title: "Website-Startseite: Vorgaben des Besitzers (Hero mit Schmiede-Bild, Pixel-Art, Schaublöcke, keine Eyebrows, Ultrawide)"
-summary: "Was der Besitzer für die Startseite von forge.vanturis.de festgelegt und abgelehnt hat: Hero mit Pixel-Art-Schmiede rechts, Pixel-Ecken, Schaublöcke, keine Eyebrows, Hero als eigene Fläche über 1920 px. Vor jeder Änderung an landing.tsx oder am Hero-CSS lesen."
-tags: ["stats","ui","konvention","stolperfalle"]
-updated: "2026-11-15T10:48:30.427Z"
+title: "Website-Design seit 2026-12-23: lebende Pixel-Schmiede (smithy-scene.ts), Mona Sans, Live Stats, FAQ, Footer"
+summary: "Gestaltung von forge.vanturis.de nach dem Umbau vom 2026-12-23: Regeln, Aufbau, was der Besitzer verlangt und abgelehnt hat, Stolperfallen, Prüfen mit Bildfolgen. Vor jeder Änderung an Startseite, Live Stats, Footer oder CSS der Website lesen."
+tags: ["stats","ui","konvention","stolperfalle","preview"]
+updated: "2026-12-23T12:35:38.954Z"
 ---
 
-# Website-Startseite: Vorgaben des Besitzers
+# Design der Website (services/stats)
 
-Ergänzt den Eintrag `statistik-dienst-services-stats-forge-stats-vanturis-de-cool` (Aufbau, Tokens, Deploy). Hier steht nur, was der Besitzer zur Startseite (`services/stats/src/components/landing.tsx`, `src/app/pages.css`) entschieden hat. Wo sich beide Einträge widersprechen, gilt dieser. **Der andere Eintrag beschreibt den Hero noch mit geneigtem App-Fenster (`.hero-inner`, `.hero-shot`, Neigung per Mauszeiger): das gibt es seit dem Abend des 2026-11-14 nicht mehr.**
+Geht bei Widerspruch dem Eintrag `statistik-dienst-services-stats-forge-stats-vanturis-de-cool` vor (dort: Technik, Deploy, Daten).
 
-## Abgelehnt (nicht wieder versuchen)
-- **Eyebrows**: kleine Versal-Zeilen über Überschriften, auch mit orangem Quadrat davor. „Finde ich scheiße und sind übel KI-like, lass die weg.“ Sie sind auf der ganzen Website entfernt (Startseite und `/stats`); die Klasse `.eyebrow`, der Baustein `Eyebrow` und die Texte `landing.eyebrow`, `stats.eyebrow` gibt es nicht mehr. Auch aus Bildvorlagen nicht übernehmen.
-- **Hero mit Text rechts neben dem Titel und großem flachem App-Fenster darunter** („Bühne“): „sieht extrem fehlplatziert aus“, „Bild viel zu groß“.
-- **Banner/Social Preview mit App-Screenshot** statt Icon (siehe Eintrag zum Branding).
-- **Auf Ultrawide: Bild und Pixel-Ecken am Fensterrand** (2026-11-15, erster Anlauf): „scheiße platziert“.
-- **Auf Ultrawide: Bild und Pixel-Ecken an einem unsichtbaren, zentrierten Rahmen von 1920 px** (2026-11-15, zweiter Anlauf, war kurz live): „Das sieht so scheiße aus.“ Das Bild hing als Rechteck mit weichem rechten Rand mitten im Raum, die Pixel-Ecken standen frei auf der Linie, links blieb ein Drittel leer. Lehre: Was auf Ultrawide keinen sichtbaren Halt hat, wirkt verloren. Nicht mit Masken und Versatz nachbessern.
+## Auftrag des Besitzers (2026-12-23)
+„Du bist Grafikdesigner“, clean, starke Animationen, wenig Text, **eigene Idee, die zu FORGE passt**. Am Einstieg nacheinander abgelehnt: statische Screenshots in Karten; großes App-Fenster; 3D-Logo mit Hammerschlag; Glutverlauf in Rippen und riesige Einzelwörter mit Balken („brutal AI-made“). Die Pixel-Schmiede: „sieht schon cool aus“.
 
-## Gewünscht
-- Schwebende Kopfzeile als Pill bleibt.
-- **Hero mit Schmiede-Bild (seit 2026-11-14 abends):** links Titel, Lead, zwei Buttons, drei Fakten-Badges. Rechts das Pixel-Art-Bild des Besitzers (dunkle Schmiede mit Amboss, Schild „Code / Build / Sync“, Banner, Esse). Umsetzung bis 1920 px: `.hero-art` in `pages.css`, absolut rechts am Fensterrand, 62vw breit, 72px nach oben hinter die Kopfzeile, per CSS-Maske nach links und nach unten ausgeblendet (keine Kante, kein Rahmen). Bis 1080px steht das Bild unter dem Text über die volle Breite. Assets `src/assets/smithy-960.webp` und `smithy-1536.webp` (Quelle 1536 x 1024). Mindesthöhe `clamp(460px, 37vw, 640px)`. Unter dem Hero eine feine Linie über die volle Fensterbreite.
-- **Pixel-Art als Akzent**: Cluster oranger Quadrate in den unteren Ecken des Hero und in einer Ecke jedes Schaublocks. Baustein `components/pixels.tsx` (`Pixels`, `STEPS`, `flip`). Unter 1080px ausgeblendet. Ein grob gepixelter Amboss als eigener Baustein sah schlecht aus und wurde verworfen.
-- **Überschrift über den Funktionskarten** („Alles für deinen AI-Workflow.“), linksbündig; Icons der Karten frei stehend (`.features-plain`).
-- **Schaublöcke mit eigenen Grafiken** (`.showcase`, abwechselnd mit `.showcase-flip`): eine kleine nachgebaute Fläche der App (`.mock`), daneben Titel und zwei Sätze. Bisher Git und parallele Agenten. Weitere Blöcke nach demselben Muster sind erwünscht.
-- Texte der Blöcke in `messages.ts` unter `landing.showcase` und `landing.featuresTitle`, Deutsch und Englisch. Nur beschreiben, was FORGE wirklich kann.
-- Fußzeile: einzeilig in jeder Sprache, Links rechts.
+**Lehre:** Er lehnt ab, was austauschbar wirkt. Erst fragen, was es nur bei FORGE gibt (Schmiede, Agenten, Commits, Pixel-Art aus seinem Banner), dann zeichnen.
 
-## Breite Bildschirme (über 1920 px, seit 2026-11-15, dritter Anlauf)
-Der Besitzer nutzt 3440 px. Auftrag nach zwei abgelehnten Versuchen: „passe das an, dass es einfach schöner aussieht, lass dir was einfallen“.
-- **Lösung:** Ab 1921 px ist der Hero eine eigene Fläche wie die Schaublöcke (`@media (min-width: 1921px)` in `pages.css` direkt hinter `.hero-art img`): Breite Seitenspalte plus 88 px je Seite (1440 px), `--radius-card`, Rahmen, `--color-surface`, `--shadow-raised`, die warme Linie der Schaublöcke am unteren Rand, 20 px Abstand zur Kopfzeile. Das Bild füllt die rechten 60 % bis an die runde Kante und läuft nicht mehr hinter die Kopfzeile, die Pixel-Ecken sitzen in den unteren Ecken der Fläche. Der Text bleibt bündig mit Kopfzeile und Funktionskarten, weil `.container` in der Fläche zentriert ist.
-- Das Bild ist dort fast unbeschnitten (864 x 620 bei 3:2). Die Maske zum Text hin ist in der Fläche gestuft statt linear: Auf der helleren Fläche zeigt ein linearer Verlauf, wo das Bild anfängt.
-- **Bis 1920 px ist nichts geändert** (bytegleich geprüft bei 1920 und 1440 px). Die früheren Variablen `--hero-frame` und `--hero-inset` gibt es nicht mehr.
-- Ob dem Besitzer die Fläche gefällt, ist noch nicht bestätigt (Stand 2026-11-15).
+## Regeln
+- **Die Schmiede ist reines Bewegtbild**: keine Sprechblasen, Schilder oder Knöpfe darüber. Auch die vier Boxen laufen von selbst, ohne Knöpfe. Ausnahme mit seinem Einverständnis: die Farbschemata.
+- **Abschnitte klar trennen**: jeder zweite Abschnitt trägt `.band` (hellerer Grund über die ganze Fensterbreite, gerasterte Pixelkante oben und unten). Ohne Band ging ihm „alles ineinander über“.
+- **Sprachwahl im Header** als „EN | DE“, ohne Flaggen; unter 900 px im Menü.
+- **Nichts darf beim Umschalten springen oder umbrechen**: Farbnamen stehen in festen Spalten, die Auswahl ändert nur die Farbe.
+- Boxen niedrig halten, kein leerer Raum um kleine Schaubilder.
+- **Wenig Text**: ein Satz je Abschnitt, FAQ mit sechs Fragen.
+- **Schrift:** Mona Sans mit Breitenachse, Titel breit. **Kein `tabular-nums`**: Mona Sans zeigt damit Schreibmaschinen-Ziffern.
+- Linksbündig, große Titel, keine Eyebrows. Orange als Fläche nur bei Telefon-Karte und Schlussblock.
+- Die Seite sagt offen, dass FORGE mit Claude Code gebaut ist (FAQ, Footer).
+
+## Pixel-Schmiede (`landing/smithy-scene.ts`, `smithy.tsx`)
+- Im Code gezeichnet, 116 Pixel hoch, in ganzen Schritten vergrößert (3 bis 8), 24 Bilder pro Sekunde. Ebenen `body` (beleuchtet) und `glow` (leuchtet selbst), dann Licht je Pixel in sechs Stufen mit Bayer-Raster. Helligkeit gemeinsam stufen, nicht je Farbkanal (sonst Grün- und Rotstich).
+- Ablauf je Roboter: `idle`, `called` (Zettel fällt), `fetch`, `carry`, `work`, `ask` (hebt kurz die Hand), `deliver`, `back`.
+- Der Zeiger ist nur eine Lichtquelle. Feuerfarben folgen dem Farbschema. „Weniger Bewegung“: ein Standbild.
+
+## Live Stats
+Zwei Fassungen abgelehnt (Kacheln mit Icons; eine Riesenzahl mit 14 gleich lauten Diagrammen: „unübersichtlich“). Jetzt vom Ganzen zum Detail: eine Fläche mit sechs Hauptzahlen als Reiter, darunter der Verlauf der gewählten (`Overview`), dann vier Gruppen gleicher Felder (`Group`, `Panel`): Wer, Womit, Wann, Im Detail. Erklärungen zu Zahlen nur als Titel beim Überfahren. `StatsSkeleton` nutzt dieselben Bausteine.
+
+## Übriges
+- Farbschemata sind aus `packages/protocol/src/design.ts` kopiert und färben die ganze Seite. Ab 2200 px wächst die Startseite mit (der Besitzer nutzt 3440 px).
+- Linkvorschau `og-{de,en}.png`: Aufnahme des Einstiegs bei 1200x630 ohne Kopfzeile und Knöpfe (mit `site.mjs`), kein Skript. Nach Änderungen am Einstieg neu aufnehmen.
+
+## Stolperfallen
+- `useReducedMotion` aus motion führt zu React-Fehler 418, `useStill` nehmen. `layoutId` verrutscht in bewegten Flächen.
+- `AnimatedNumber` rendert selbst `span`: Regeln wie `span:first-child` treffen es mit, direkte Kinder ansprechen.
+- `next dev` startet beendete Kindprozesse neu und schreibt Blöcke in `AGENTS.md`.
 
 ## Prüfen
-1440x900, 1100 und 390 px, dazu 1920, 1921, 2560 und 3440 px, Deutsch und Englisch. `preview_screenshot` geht bis 2560px Breite und verkleinert das Bild auf 1568 px. Für 3440px und für Aufnahmen in voller Auflösung: `Start-Process chrome.exe -ArgumentList "--headless=new","--hide-scrollbars","--window-size=3440,1440","--virtual-time-budget=8000","--user-data-dir=<temp>","--screenshot=<datei.png>","http://localhost:<port>/de" -Wait` über das PowerShell-Werkzeug (aus Git Bash gestartet endet Chrome mit Code 13). Alt gegen neu vergleichen: `git stash push -- <css>`, aufnehmen, `git stash pop`, neu aufnehmen, MD5 der PNG-Dateien vergleichen (bei gleichem Bild bytegleich). Dev-Server der Website läuft ohne Datenbank, für die Startseite reicht das: `pnpm exec next dev -p <eigener Port>` in `services/stats`, Adresse `http://localhost:<port>`.
+Alles in `apps/desktop/node_modules/.cache/forge-preview/` (nur lokal): `serve.ps1` startet den fertigen Build auf Port 4100 mit der Testdatenbank; `site.mjs <url> <b> <h> <ordner> <port> '<schritte>'` scrollt, klickt und nimmt Bildfolgen auf; `sheet.mjs` legt sie nebeneinander. Größen parallel mit eigenen Ports: 390, 1366x700, 1440, 3440 px, beide Sprachen, Chrome mit `--force-prefers-reduced-motion`. Zahlen brauchen Demodaten in der Testdatenbank (IDs `00000000-0000-4000-8000-0000000000…`).

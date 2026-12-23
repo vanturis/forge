@@ -18,7 +18,7 @@ export function ChangelogPage({ state, locale }: { state: ChangelogState; locale
     <main className="container changelog" aria-busy={state.kind === "loading" || undefined}>
       <header className="stats-head">
         <h1>
-          {c.title} <span className="stats-title-accent">{c.titleAccent}</span>
+          {c.title} {c.titleAccent}
         </h1>
         <p>{c.lead}</p>
       </header>

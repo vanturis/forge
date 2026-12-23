@@ -336,7 +336,7 @@ export class SessionLifecycle {
   private sinkFor(id: string, live: LiveSession): SessionSink {
     return {
       onMessage: (msg) => this.stream.handle(id, live, msg),
-      onApproval: (req, signal) => this.approvals.request(id, live, req, signal),
+      onApproval: (req, signal) => this.approvals.fromCli(id, live, req, signal),
       onElicitation: (req, signal) => this.approvals.elicit(id, live, req, signal),
       preToolUse: (toolName, input, toolUseId) => this.approvals.guard(id, live, toolName, input, toolUseId),
       onInterrupt: (info) => this.stream.interrupted(id, live, info),
