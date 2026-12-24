@@ -617,6 +617,8 @@ export const methods = {
   "uiCompare.latest": { params: z.object({ sessionId: id.optional(), projectId: id.optional() }), result: UiCompare.nullable() },
   "sessions.close": { params: sessionRef, result: Session },
   "sessions.setModel": { params: sessionRef.extend({ model: z.string().max(100) }), result: Session },
+  /** hands the session to another program; without a model it takes the default of the project or the settings */
+  "sessions.setAgent": { params: sessionRef.extend({ agent: AgentId, model: z.string().max(100).nullable().default(null) }), result: Session },
   "sessions.setEffort": { params: sessionRef.extend({ effort: z.string().max(30).nullable() }), result: Session },
   /** Fast Mode for this session; Claude Code may still keep it off (usage credits, model), see Session.fast */
   "sessions.setFastMode": { params: sessionRef.extend({ on: z.boolean() }), result: Session },

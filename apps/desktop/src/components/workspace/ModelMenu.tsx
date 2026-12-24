@@ -11,7 +11,7 @@ import { DEFAULT_MODEL as DEFAULT, type OtherAgent } from "./useModelChoice";
 import { t } from "@/i18n";
 
 /**
- * Who answers and how: the program that leads (only before the session starts), model, effort and Fast Mode behind one button of the composer, which names the
+ * Who answers and how: the program that leads, model, effort and Fast Mode behind one button of the composer, which names the
  * choice ("Opus 5.6 · high"). Switching Fast Mode on costs money beyond the plan (usage credits), so
  * that asks first; switching it off does not.
  */
@@ -32,7 +32,7 @@ export function ModelMenu({
   onFast,
 }: {
   agent: AgentId;
-  /** who else could lead this session; empty once it runs */
+  /** who else could lead this session */
   others: OtherAgent[];
   onAgent: (agent: AgentId, model: string | null) => void;
   onOpen: () => void;
@@ -46,7 +46,7 @@ export function ModelMenu({
   effortLevels: readonly string[] | null;
   effort: string | null;
   onEffort: (effort: string | null) => void;
-  /** model and effort stay as they are while Claude works */
+  /** program, model and effort stay as they are while Claude works */
   disabled: boolean;
   /** the session when its model has Fast Mode, else null */
   fastSession: Session | null;
@@ -95,8 +95,8 @@ export function ModelMenu({
                   label: AGENT_NAMES[o.agent],
                   icon: <AgentMark agent={o.agent} size={16} />,
                   items: [
-                    { label: c.defaultModel, onSelect: () => onAgent(o.agent, null) },
-                    ...(o.models ? o.models.map((m) => ({ label: m.label, onSelect: () => onAgent(o.agent, m.value) })) : [{ label: c.loadingModels, disabled: true, onSelect: () => {} }]),
+                    { label: c.defaultModel, disabled, onSelect: () => onAgent(o.agent, null) },
+                    ...(o.models ? o.models.map((m) => ({ label: m.label, disabled, onSelect: () => onAgent(o.agent, m.value) })) : [{ label: c.loadingModels, disabled: true, onSelect: () => {} }]),
                   ],
                 })),
               ]
@@ -106,9 +106,14 @@ export function ModelMenu({
           ...(older.length ? [{ label: t.ui.olderModels, hint: chosenOlder?.label, items: older.map(modelItem) }] : []),
           ...(effortLevels
             ? [
-                { heading: c.effort },
-                { label: c.effortDefault, checked: effort === null, disabled, onSelect: () => onEffort(null) },
-                ...effortLevels.map((l) => ({ label: l, checked: l === effort, disabled, onSelect: () => onEffort(l) })),
+                {
+                  label: c.effort,
+                  hint: effort ?? c.effortDefault,
+                  items: [
+                    { label: c.effortDefault, checked: effort === null, disabled, onSelect: () => onEffort(null) },
+                    ...effortLevels.map((l) => ({ label: l, checked: l === effort, disabled, onSelect: () => onEffort(l) })),
+                  ],
+                },
               ]
             : []),
           ...(fastSession

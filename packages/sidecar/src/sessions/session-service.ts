@@ -33,7 +33,7 @@ import { subagentEvents } from "./subagent-history.js";
 import { transcriptImagesOf } from "./transcript-images.js";
 import { claudeHome } from "../config/claude-config.js";
 import { IdleClose, memoryIsLow } from "./idle-close.js";
-import { HISTORY_PAGE_LIMIT, type Db } from "../persistence/db.js";
+import { HISTORY_PAGE_LIMIT, type Db, type SessionRecord } from "../persistence/db.js";
 import type { GitEngine } from "../git/git.js";
 import type { KnowledgeOverlap } from "../knowledge/knowledge.js";
 import type { ProjectManager } from "../projects/project-manager.js";
@@ -177,6 +177,7 @@ export class SessionService {
       },
       spill: (name, data) => uploads.write(name, data),
       note: (id) => this.agentReturn.takeNote(id),
+      unread: (id, uuid) => this.lifecycle.takeUnread(id, uuid),
       mentions: (id, text) => {
         const rec = db.getSession(id);
         return rec ? mentionNote(projects, rec.projectId, text) : null;
@@ -471,7 +472,7 @@ export class SessionService {
     let external: ExternalSession[] = [];
     if (project.exists) {
       const jobs = (await this.providers?.runs.ownThreads().catch(() => null)) ?? [];
-      const known = new Set<string | null>([...all.map((s) => s.claudeSessionId), ...jobs]);
+      const known = new Set<string | null>([...all.map((s) => s.claudeSessionId), ...this.db.leftConversationIds(projectId), ...jobs]);
       try {
         // What the terminal archived stays hidden here too.
         external = (await this.externalSessions(project.path)).filter((e) => !known.has(e.claudeSessionId) && !e.archived);
@@ -682,10 +683,11 @@ export class SessionService {
       this.lifecycle.close(sessionId, tr().core.sessions.archivedDetail);
     }
     this.core.publish(this.db.updateSession(sessionId, { archived }));
-    if (rec.claudeSessionId) {
+    const left = this.db.leftConversations(sessionId).map((c) => ({ agent: c.agent, id: c.conversation }));
+    for (const { agent, id } of [...(rec.claudeSessionId ? [{ agent: rec.agent, id: rec.claudeSessionId }] : []), ...left]) {
       // The program's own mark is an extra: without it the session is archived in FORGE all the same.
-      const provider = providerOf(rec.agent);
-      await (provider ? this.lifecycle.agents?.archiveConversation(provider, rec.claudeSessionId, rec.cwd, archived) : this.runtime.archiveTranscript(rec.claudeSessionId, archived, rec.cwd))?.catch(() => {});
+      const provider = providerOf(agent);
+      await (provider ? this.lifecycle.agents?.archiveConversation(provider, id, rec.cwd, archived) : this.runtime.archiveTranscript(id, archived, rec.cwd))?.catch(() => {});
     }
     return this.get(sessionId);
   }
@@ -825,6 +827,10 @@ export class SessionService {
   /** Restores the files Claude changed after the given message (SDK file checkpointing). */
   async rewind(sessionId: string, messageUuid: string, dryRun: boolean) {
     const { agent, cwd } = this.get(sessionId);
+    // Checkpoints and snapshots each cover only the turns of one program: going back past a switch would restore half of it.
+    const events = this.db.listEventsOfTypes(sessionId, ["user.message", "agent.switched"]);
+    const at = events.findIndex((e) => e.body.type === "user.message" && e.body.uuid === messageUuid);
+    if (at >= 0 && events.slice(at).some((e) => e.body.type === "agent.switched")) return { canRewind: false, error: tr().core.providers.rewindSwitched, filesChanged: [], insertions: 0, deletions: 0 };
     const claude = async () => {
       if (!this.core.live.has(sessionId)) await this.resume(sessionId, null);
       const live = this.core.live.get(sessionId);
@@ -851,23 +857,31 @@ export class SessionService {
     if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
     const ev = this.db.getEvent(sessionId, seq);
     const body = ev?.body;
-    if (rec.agent) {
-      const key = body?.type === "tool.result" ? body.toolUseId : body?.type === "user.message" && body.uuid ? messageImages(body.uuid) : null;
-      const images = key ? await this.lifecycle.agents?.images?.read(sessionId, key) : null;
-      if (!images) throw new ForgeError("NOT_FOUND", tr().core.sessions.imageMissing);
-      return images;
+    const tool = body?.type === "tool.result" ? body.toolUseId : null;
+    const message = body?.type === "user.message" ? body.uuid : null;
+    if (!tool && !message) throw new ForgeError(rec.agent ? "NOT_FOUND" : "VALIDATION", rec.agent ? tr().core.sessions.imageMissing : tr().core.sessions.noAttachments);
+    const kept = await this.lifecycle.agents?.images?.read(sessionId, tool || messageImages(message!));
+    if (kept) return kept;
+    return this.fromTranscripts(rec, async (id) => {
+      const history = await this.runtime.sessionHistory(id, rec.cwd);
+      return tool ? transcriptToolImages(history, tool) : transcriptImages(history, message!);
+    });
+  }
+
+  /** The conversations the session had with Claude Code, the present one first. */
+  private claudeConversations(rec: SessionRecord): string[] {
+    const left = this.db.leftConversations(rec.id).flatMap((c) => (c.agent === "claude" ? [c.conversation] : []));
+    return !rec.agent && rec.claudeSessionId ? [rec.claudeSessionId, ...left] : left;
+  }
+
+  /** Images from the first transcript of Claude Code that has them. */
+  private async fromTranscripts<T>(rec: SessionRecord, read: (conversation: string) => Promise<T | null>): Promise<T> {
+    const conversations = this.claudeConversations(rec);
+    for (const id of conversations) {
+      const images = await read(id);
+      if (images) return images;
     }
-    if (body?.type === "tool.result" && body.toolUseId) {
-      if (!rec.claudeSessionId) throw new ForgeError("NOT_FOUND", tr().core.sessions.imageNotYet);
-      const images = transcriptToolImages(await this.runtime.sessionHistory(rec.claudeSessionId, rec.cwd), body.toolUseId);
-      if (!images) throw new ForgeError("NOT_FOUND", tr().core.sessions.imageMissing);
-      return images;
-    }
-    if (body?.type !== "user.message" || !body.uuid) throw new ForgeError("VALIDATION", tr().core.sessions.noAttachments);
-    if (!rec.claudeSessionId) throw new ForgeError("NOT_FOUND", tr().core.sessions.imageNotYet);
-    const images = transcriptImages(await this.runtime.sessionHistory(rec.claudeSessionId, rec.cwd), body.uuid);
-    if (!images) throw new ForgeError("NOT_FOUND", tr().core.sessions.imageMissing);
-    return images;
+    throw new ForgeError("NOT_FOUND", conversations.length || rec.agent ? tr().core.sessions.imageMissing : tr().core.sessions.imageNotYet);
   }
 
   /**
@@ -877,13 +891,9 @@ export class SessionService {
   async toolImages(sessionId: string, toolUseId: string, agentToolUseId: string | null) {
     const rec = this.db.getSession(sessionId);
     if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
-    if (!rec.claudeSessionId) throw new ForgeError("NOT_FOUND", tr().core.sessions.imageNotYet);
-    const images = rec.agent
-      ? ((await this.lifecycle.agents?.images?.read(sessionId, toolUseId)) ?? null)
-      : await transcriptImagesOf(claudeHome(), rec.claudeSessionId, rec.cwd, toolUseId, !!agentToolUseId);
+    const kept = await this.lifecycle.agents?.images?.read(sessionId, toolUseId);
     // The result reaches the transcript a moment after the event; the frontend asks again.
-    if (!images) throw new ForgeError("NOT_FOUND", tr().core.sessions.imageMissing);
-    return images;
+    return kept ?? this.fromTranscripts(rec, (id) => transcriptImagesOf(claudeHome(), id, rec.cwd, toolUseId, !!agentToolUseId));
   }
 
   /** Stops one background task or subagent of a running session. */
@@ -917,10 +927,11 @@ export class SessionService {
   async subagentHistory(sessionId: string, toolUseId: string) {
     const rec = this.db.getSession(sessionId);
     if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
-    if (!rec.claudeSessionId || rec.agent) return { found: false, events: [] };
-    const messages = await this.runtime.subagentHistory(rec.claudeSessionId, rec.cwd, toolUseId);
-    if (!messages) return { found: false, events: [] };
-    return { found: true, events: subagentEvents(sessionId, messages, toolUseId) };
+    for (const id of this.claudeConversations(rec)) {
+      const messages = await this.runtime.subagentHistory(id, rec.cwd, toolUseId);
+      if (messages) return { found: true, events: subagentEvents(sessionId, messages, toolUseId) };
+    }
+    return { found: false, events: [] };
   }
 
   /** A side question to the running session (/btw); stays out of the conversation and does not wait for the turn. */
@@ -948,7 +959,10 @@ export class SessionService {
     const rec = this.db.getSession(sessionId);
     if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
     if (BUSY.includes(rec.status)) throw new ForgeError("SESSION_BUSY", tr().core.sessions.stopBeforeFork);
-    if (!rec.claudeSessionId && !rec.agent) throw new ForgeError("VALIDATION", tr().core.sessions.noClaudeHistory);
+    const switched = this.db.listEventsOfTypes(sessionId, ["agent.switched"]).at(-1)?.seq ?? 0;
+    if (!rec.claudeSessionId && !rec.agent && !switched) throw new ForgeError("VALIDATION", tr().core.sessions.noClaudeHistory);
+    /** the program has no conversation up to there: another one led then */
+    let elsewhere = !rec.claudeSessionId;
     let prompt: string | null = null;
     let promptUuid: string | null = null;
     /** undefined: copy everything; null: nothing before the prompt */
@@ -958,7 +972,8 @@ export class SessionService {
       if (ev?.body.type !== "user.message" || !ev.body.uuid) throw new ForgeError("VALIDATION", tr().core.sessions.cannotForkHere);
       prompt = ev.body.text;
       promptUuid = ev.body.uuid;
-      if (rec.agent) upTo = this.saidBefore(sessionId, opts.beforeSeq) ? promptUuid : null;
+      if (opts.beforeSeq < switched) elsewhere = true;
+      if (rec.agent || elsewhere) upTo = this.saidBefore(sessionId, opts.beforeSeq) ? promptUuid : null;
       else {
         const messages = (await this.runtime.sessionHistory(rec.claudeSessionId!, rec.cwd)) as Array<{ uuid?: unknown }>;
         const i = messages.findIndex((m) => m.uuid === promptUuid);
@@ -975,16 +990,18 @@ export class SessionService {
     const title = tr().core.sessions.forkTitle(rec.title ?? "Session");
     // Without a copy by its program the branch goes on from FORGE's timeline (lifecycle.ts, history).
     const provider = providerOf(rec.agent);
-    const claudeSessionId = provider
-      ? rec.claudeSessionId && this.lifecycle.agents
-        ? await this.lifecycle.agents.fork(provider, rec.claudeSessionId, rec.cwd, upTo ?? null)
-        : null
-      : await this.runtime.forkTranscript(rec.claudeSessionId!, rec.cwd, upTo ?? null, title);
+    const claudeSessionId = elsewhere
+      ? null
+      : provider
+        ? this.lifecycle.agents
+          ? await this.lifecycle.agents.fork(provider, rec.claudeSessionId!, rec.cwd, upTo ?? null)
+          : null
+        : await this.runtime.forkTranscript(rec.claudeSessionId!, rec.cwd, upTo ?? null, title);
     const now = new Date().toISOString();
     const branch = { ...rec, id: randomUUID(), claudeSessionId, title, archived: false, status: "stopped" as const, apiKeySource: null, createdAt: now, updatedAt: now, lastError: null };
     this.db.insertSession(branch);
     this.db.copyEvents(sessionId, branch.id, opts.beforeSeq);
-    if (rec.agent) this.db.copyTurnSnapshots(sessionId, branch.id);
+    if (rec.agent || switched) this.db.copyTurnSnapshots(sessionId, branch.id);
     this.core.publish(branch);
     return { session: this.get(branch.id), prompt, filesChanged };
   }
@@ -1029,7 +1046,9 @@ export class SessionService {
     /** the transcript entry before the prompt; null: the prompt was the first, the conversation starts over */
     let resumeAt: string | null = null;
     // The program looks the message up itself; without it, it goes on from FORGE's timeline.
-    if (rec.agent) resumeAt = this.saidBefore(sessionId, seq) ? (ev.body.uuid ?? null) : null;
+    // Another one led then: the present one starts anew and reads the chat up to there.
+    if (seq < (this.db.listEventsOfTypes(sessionId, ["agent.switched"]).at(-1)?.seq ?? 0)) resumeAt = null;
+    else if (rec.agent) resumeAt = this.saidBefore(sessionId, seq) ? (ev.body.uuid ?? null) : null;
     else if (rec.claudeSessionId) {
       const uuid = ev.body.uuid;
       const messages = (await this.runtime.sessionHistory(rec.claudeSessionId, rec.cwd)) as Array<{ uuid?: unknown }>;
@@ -1051,6 +1070,16 @@ export class SessionService {
     const live = this.core.live.get(sessionId);
     if (live) await live.rt.setModel(model);
     this.core.publish(this.db.updateSession(sessionId, { model }));
+    return this.get(sessionId);
+  }
+
+  /** Another program goes on with the session, with a model of its own. */
+  async setAgent(sessionId: string, agent: AgentId, model: string | null): Promise<Session> {
+    if ((this.get(sessionId).agent ?? "claude") === agent) return model ? this.setModel(sessionId, model) : this.get(sessionId);
+    if (this.isWorking(sessionId) || this.automation.isBusy(sessionId) || this.turns.isSending(sessionId)) throw new ForgeError("SESSION_BUSY", tr().core.sessions.switchBusy);
+    await this.lifecycle.switchAgent(sessionId, agent, model);
+    // It waited for the limit of the one that led before.
+    this.autoContinue.cancel(sessionId, tr().core.sessions.autoContinueSwitched);
     return this.get(sessionId);
   }
 

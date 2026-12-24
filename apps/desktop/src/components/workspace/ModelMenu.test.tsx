@@ -19,11 +19,12 @@ function show(over: Partial<Parameters<typeof ModelMenu>[0]> = {}) {
 }
 
 describe("model button of the composer", () => {
-  it("names model and effort, and changes both from one menu", () => {
+  it("names model and effort, and changes both from one menu", async () => {
     const p = show();
     expect(screen.getByRole("menuitemcheckbox", { name: "Opus 5.6" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByText("Ältere Modelle")).toBeTruthy();
-    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "low" }));
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: /^Effort/ }), { key: "ArrowRight" });
+    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "low" }));
     expect(p.onEffort).toHaveBeenCalledWith("low");
   });
 
@@ -33,12 +34,19 @@ describe("model button of the composer", () => {
     expect(p.onModel).not.toHaveBeenCalled();
   });
 
-  it("lets another provider lead a session that has not started, with one of its models", async () => {
+  it("lets another provider lead the session, with one of its models", async () => {
     const p = show({ others: [{ agent: "codex", models: [{ value: "gpt-6-luna", label: "GPT-6-Luna" }] }, { agent: "antigravity", models: null }] });
     expect(p.onOpen).toHaveBeenCalled();
     fireEvent.keyDown(screen.getByRole("menuitem", { name: /Codex/ }), { key: "ArrowRight" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "GPT-6-Luna" }));
     expect(p.onAgent).toHaveBeenCalledWith("codex", "gpt-6-luna");
+  });
+
+  it("keeps the provider while the session works", async () => {
+    const p = show({ disabled: true, others: [{ agent: "codex", models: [{ value: "gpt-6-luna", label: "GPT-6-Luna" }] }] });
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: /Codex/ }), { key: "ArrowRight" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "GPT-6-Luna" }));
+    expect(p.onAgent).not.toHaveBeenCalled();
   });
 
   it("asks before Fast Mode costs money, not when switching it off", async () => {

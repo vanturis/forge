@@ -419,6 +419,7 @@ Sicherheit:
     stopped: (ref: string) => `${ref} gestoppt.`,
     closed: (ref: string) => `${ref} geschlossen.`,
     model: (m: string) => `Modell ${m}`,
+    ledBy: (name: string) => `Anbieter ${name}`,
     effort: (e: string) => `Denkaufwand ${e}`,
     fastOn: "Fast Mode an (läuft im Abo nur über Nutzungsguthaben, nicht über das Abo-Kontingent)",
     fastOff: "Fast Mode aus",

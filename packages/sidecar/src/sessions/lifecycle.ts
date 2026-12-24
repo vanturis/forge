@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { AGENT_NAMES, EffortLevel, ForgeError, isTmpChat, providerDefaults, providerOf, TMP_CHAT_TAG, type AgentId, type Attachment, type Project, type ProviderId, type Session, type TextSpan } from "@forge/protocol";
-import { HISTORY_TYPES, replayText } from "../agents/history.js";
+import { HISTORY_TYPES, replayText, surviving } from "../agents/history.js";
 import type { AgentRuntime } from "../agents/index.js";
 import { PROVIDER_BLOCKING_TAGS } from "./provider-tools.js";
 import { fallbackFor, type ClaudeRuntime, type OutgoingMessage, type RuntimeSession, type SessionSink, type SessionTool, type StartOptions } from "../claude/runtime.js";
@@ -76,6 +76,8 @@ export class SessionLifecycle {
    * message starts a new one. Only in memory: after a restart the CLI reports it once more.
    */
   private readonly lostConversations = new Set<string>();
+  /** sessions whose program lacks a part of the chat: the last event it knows, null for none; read with the next message */
+  private readonly behind = new Map<string, number | null>();
   private readonly automation: TurnAutomation;
   private readonly remote: RemoteBridge;
   private readonly turns: TurnDispatch;
@@ -209,19 +211,21 @@ export class SessionLifecycle {
     const { db } = this.core;
     const rec = db.getSession(sessionId);
     if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
-    // Another provider's program goes on from FORGE's own timeline then (a branch it could not make).
-    if (!rec.claudeSessionId && !rec.agent) {
+    // Without a conversation the program goes on from FORGE's own timeline: after a switch, or a branch it could not make.
+    if (!rec.claudeSessionId && !rec.agent && !db.listEventsOfTypes(sessionId, ["assistant.text", "agent.switched"]).length) {
       throw new ForgeError("CLAUDE_RUNTIME", tr().core.sessions.noClaudeSessionId);
     }
     if (!existsSync(rec.cwd)) throw new ForgeError("PATH_NOT_ACCESSIBLE", tr().core.sessions.cwdGone(rec.cwd));
     const project = this.projects.requireExisting(rec.projectId);
     const profile = resolveProfile(project.profile, project.tags);
     const permissionMode = rec.permissionMode === "plan" ? "plan" : profile.permissionMode;
-    const claudeSessionId = this.lostConversations.delete(sessionId) ? null : rec.claudeSessionId;
+    const lost = this.lostConversations.delete(sessionId);
+    const claudeSessionId = lost ? null : rec.claudeSessionId;
     await this.exclusive(sessionId, async () => {
       // Inside: a second message meanwhile has to find this start and wait for it.
       const claudePath = await this.programOf(rec.agent ?? "claude", project.tags, tr().core.sessions.claudeNotFound);
       const hold = this.automation.isBusy(sessionId);
+      if (!lost) this.noteBehind(rec, claudeSessionId);
       const first = prompt === null ? null : await this.turns.build(sessionId, prompt, attachments, !hold, source, task);
       if (first) this.turns.record(sessionId, first);
       db.updateSession(sessionId, { status: "starting", lastError: null, permissionMode });
@@ -262,6 +266,7 @@ export class SessionLifecycle {
       // Inside: a second message meanwhile has to find this start and wait for it.
       const claudePath = await this.programOf(rec.agent ?? "claude", project.tags, tr().core.sessions.claudeNotFound);
       beforePrompt();
+      this.noteBehind(rec, resume);
       const hold = this.automation.isBusy(sessionId);
       const first = await this.turns.build(sessionId, prompt, [], !hold, undefined, plain.length ? { plain } : undefined);
       this.turns.record(sessionId, first);
@@ -269,6 +274,69 @@ export class SessionLifecycle {
       const next = { ...rec, claudeSessionId: resume, permissionMode, profile: profile.id };
       const started = this.attach(next, profile, claudePath, resume, hold ? null : this.turns.withNote(sessionId, first.msg), resume ? resumeAt : null);
       if (hold) this.turns.hold(sessionId, started, first.msg);
+    });
+    return this.core.get(sessionId);
+  }
+
+  /** Before a start: does the program lack a part of the chat? The others ask for the whole of it by themselves (agent-session.ts). */
+  private noteBehind(rec: SessionRecord, resume: string | null) {
+    this.behind.delete(rec.id);
+    if (!resume) {
+      if (!rec.agent) this.behind.set(rec.id, null);
+      return;
+    }
+    const events = surviving(this.core.db.listEventsOfTypes(rec.id, HISTORY_TYPES));
+    const last = events.findLast((e) => e.body.type === "agent.switched");
+    if (last?.body.type !== "agent.switched" || last.body.since === null) return;
+    // An answer since the switch: the program has read it.
+    if (!events.some((e) => e.seq > last.seq && e.body.type === "assistant.text")) this.behind.set(rec.id, last.body.since);
+  }
+
+  /** What the session's program does not know of the chat yet, told once with the message `uuid`. */
+  takeUnread(sessionId: string, uuid: string): string | null {
+    const since = this.behind.get(sessionId);
+    if (since === undefined) return null;
+    this.behind.delete(sessionId);
+    return replayText(this.core.db.listEventsOfTypes(sessionId, HISTORY_TYPES), uuid, since);
+  }
+
+  /**
+   * Hands the session to another program. The old process ends; the new one starts with the next message and
+   * reads the chat so far. One that led the session before goes on with its own conversation from then.
+   */
+  async switchAgent(sessionId: string, agent: AgentId, model: string | null): Promise<Session> {
+    for (let p = this.attaching.get(sessionId); p; p = this.attaching.get(sessionId)) await p.catch(() => {});
+    const { db } = this.core;
+    await this.exclusive(sessionId, async () => {
+      const rec = db.getSession(sessionId);
+      if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
+      const from = rec.agent ?? "claude";
+      if (from === agent) return;
+      const project = this.projects.requireExisting(rec.projectId);
+      // Before anything changes: it may be switched off, not installed or not signed in.
+      await this.programOf(agent, project.tags, tr().core.sessions.claudeNotFound);
+      const live = this.core.live.get(sessionId);
+      if (live) {
+        this.remote.drop(sessionId);
+        await endLive(live, 1_500);
+        if (this.core.live.has(sessionId)) throw new ForgeError("SESSION_BUSY", tr().core.sessions.wontEnd);
+      }
+      const events = db.listEventsOfTypes(sessionId, HISTORY_TYPES);
+      const lost = this.lostConversations.delete(sessionId);
+      // What it was told but never answered it may not know: then it counts as left before that.
+      const now = db.getSession(sessionId)!;
+      const switched = surviving(events).findLast((e) => e.body.type === "agent.switched");
+      const answered = !switched || surviving(events).some((e) => e.seq > switched.seq && e.body.type === "assistant.text");
+      const knows = !answered && switched.body.type === "agent.switched" ? (switched.body.since ?? 0) : (events.at(-1)?.seq ?? 0);
+      if (now.claudeSessionId && !lost) db.leaveConversation(sessionId, { agent: from, conversation: now.claudeSessionId, leftSeq: knows });
+      // A conversation still holds what an edit took back since: that one is of no use any more.
+      const back = db.leftConversations(sessionId).find((c) => c.agent === agent && !events.some((e) => e.body.type === "message.edited" && e.seq > c.leftSeq && e.body.fromSeq <= c.leftSeq));
+      if (back) db.dropLeftConversation(sessionId, back.conversation);
+      const choice = this.choice(agent, { projectId: rec.projectId, prompt: "", model }, project);
+      db.setSessionContext(sessionId, null);
+      db.updateSession(sessionId, { agent, claudeSessionId: back?.conversation ?? null, ...choice, fastMode: false, apiKeySource: null, status: "stopped", lastError: null });
+      this.core.record(sessionId, { type: "agent.switched", from, to: agent, model: choice.model, since: back?.leftSeq ?? null });
+      this.core.publish(db.getSession(sessionId));
     });
     return this.core.get(sessionId);
   }
@@ -495,14 +563,24 @@ export class SessionLifecycle {
         }
       }
     }
-    if (rec.agent) await this.agents?.images?.forget(sessionId);
+    await this.agents?.images?.forget(sessionId);
     const provider = providerOf(rec.agent);
     if (deleteTranscript && rec.claudeSessionId && provider && this.agents) {
       // The program may be gone or signed out; the session goes all the same.
       transcriptDeleted = await this.agents.deleteConversation(provider, rec.claudeSessionId, existsSync(rec.cwd) ? rec.cwd : process.cwd()).then(() => true, () => false);
     }
+    if (deleteTranscript) await this.deleteLeft(rec);
     this.automation.forget(sessionId);
     return { deleted: this.core.db.deleteSession(sessionId), transcriptDeleted };
+  }
+
+  /** The conversations with programs that led the session earlier; one that is gone already keeps nothing from being deleted. */
+  private async deleteLeft(rec: SessionRecord) {
+    const cwd = existsSync(rec.cwd) ? rec.cwd : process.cwd();
+    for (const { agent, conversation } of this.core.db.leftConversations(rec.id)) {
+      const provider = providerOf(agent);
+      await (provider ? this.agents?.deleteConversation(provider, conversation, cwd) : this.runtime.deleteTranscript(conversation, rec.cwd))?.catch(() => {});
+    }
   }
 
   /**

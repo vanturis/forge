@@ -667,6 +667,8 @@ export const chat = {
     automationSkipped: "Automatik übersprungen",
     rewoundText: (files: number) => `Dateien zurückgesetzt: ${files} Datei(en)`,
     rewoundNone: "Zurückgesetzt, keine Dateien geändert",
+    agentSwitched: (name: string) => `Weiter mit ${name}`,
+    agentSwitchedDetail: (from: string) => `Vorher führte ${from}. Der bisherige Verlauf geht mit der nächsten Nachricht mit.`,
     filesRewound: "Dateien zurückgesetzt",
     rewoundDetail: (files: number) => `${files} Datei(en) auf den früheren Stand`,
     noFilesChanged: "Keine Dateien geändert",
@@ -881,6 +883,8 @@ export const chat = {
     sliderLabel: "Grenze zwischen Vorher und Nachher",
   },
   send: {
+    agentNotChanged: (name: string) => `Wechsel zu ${name} nicht möglich`,
+    continueWith: (name: string) => `Weiter mit ${name}`,
     modelNotChanged: "Modell nicht gewechselt",
     effortNotChanged: "Effort nicht gewechselt",
     fastNotChanged: "Fast Mode nicht umgeschaltet",

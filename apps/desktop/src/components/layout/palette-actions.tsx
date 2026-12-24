@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { agentOf, leadingAgents, type asModelInfo } from "@/lib/agents";
+import { AgentMark, agentOf, leadingAgents, type asModelInfo } from "@/lib/agents";
 import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, ImagePlus, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquareOff, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, RotateCw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
 import { AGENT_IDS, AGENT_NAMES, findProviderMentions, isTmpChat, mentionable, type AgentId } from "@forge/protocol";
 import { openTempChat } from "@/lib/temp-chat";
@@ -69,6 +69,7 @@ import { focusComposer } from "@/components/workspace/chat-slot";
 import { useSessionUsageDialog } from "@/stores/session-usage";
 import { refreshProviderUsage } from "@/components/usage/ProviderUsage";
 import { useSessionArchiveDialog } from "@/stores/session-archive";
+import { otherAgents, switchAgent } from "@/components/workspace/session-agent";
 import { archiveSession, canArchive, unarchiveSession } from "@/components/workspace/session-archive";
 import { revealInProject } from "@/components/workspace/file-links";
 import { taskViewOf } from "@/components/workspace/WorkingIndicator";
@@ -435,6 +436,12 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
         act("session-archive", t.layout.actions.sessionArchive, icon(Archive), () => void archiveSession(s), { keywords: "archiv ausblenden aufräumen ablegen weglegen archive hide tidy put away" });
       }
       act("session-delete", t.layout.actions.sessionDelete, icon(Trash2), () => ctx.openDialog({ kind: "delete-session", session: s }), { keywords: "session löschen entfernen delete remove" });
+      for (const agent of otherAgents(s, settings)) {
+        act(`session-agent-${agent}`, t.chat.send.continueWith(AGENT_NAMES[agent]), <AgentMark agent={agent} size={16} />, () => void switchAgent(s.id, agent, null), {
+          keywords: `anbieter wechseln modell umstellen weiterführen übergeben ki switch provider model hand over continue ${agent} ${AGENT_NAMES[agent]} chatgpt openai gemini google anthropic`,
+          hint: t.layout.actions.now(AGENT_NAMES[agentOf(s)]),
+        });
+      }
       for (const m of claude ? ctx.models : ctx.leadModels) {
         if (m.value === "default" || m.value === s.model) continue;
         act(`session-model-${m.value}`, t.layout.actions.switchModel(m.displayName || m.value), icon(Cpu), () => {

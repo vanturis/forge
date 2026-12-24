@@ -417,6 +417,7 @@ Security:
     stopped: (ref: string) => `Stopped ${ref}.`,
     closed: (ref: string) => `Closed ${ref}.`,
     model: (m: string) => `model ${m}`,
+    ledBy: (name: string) => `provider ${name}`,
     effort: (e: string) => `thinking effort ${e}`,
     fastOn: "Fast Mode on (on a subscription it is billed from usage credits only, not from the plan's limits)",
     fastOff: "Fast Mode off",

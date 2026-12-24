@@ -13,6 +13,8 @@ export const sessions = {
   // archive
   archiveBusy: "Die Session arbeitet noch. Erst stoppen, dann archivieren.",
   archivedDetail: "Archiviert, Prozess beendet.",
+  switchBusy: "Die Session arbeitet noch. Erst stoppen oder abwarten, dann den Anbieter wechseln.",
+  autoContinueSwitched: "Anbieter gewechselt.",
   autoContinueArchived: "Session archiviert.",
 
   // live-session.ts

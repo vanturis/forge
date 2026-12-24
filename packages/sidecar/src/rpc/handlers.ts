@@ -493,6 +493,7 @@ export function createHandlers(s: Services): Handlers {
     "sessions.cancelAutoContinue": ({ sessionId }) => s.sessions.cancelAutoContinue(sessionId),
     "sessions.close": ({ sessionId }) => s.sessions.close(sessionId),
     "sessions.setModel": ({ sessionId, model }) => s.sessions.setModel(sessionId, model),
+    "sessions.setAgent": ({ sessionId, agent, model }) => s.sessions.setAgent(sessionId, agent, model),
     "sessions.setEffort": ({ sessionId, effort }) => s.sessions.setEffort(sessionId, effort),
     "sessions.setFastMode": ({ sessionId, on }) => s.sessions.setFastMode(sessionId, on),
     "sessions.setPermissionMode": ({ sessionId, mode }) => s.sessions.setPermissionMode(sessionId, mode),

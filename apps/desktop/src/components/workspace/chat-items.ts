@@ -1,4 +1,4 @@
-import { isIdleClosedDetail, isUsageLimitText, type SessionEvent, type SessionEventBody, type TaskMessageRef, type AgentReturnRef, type ProviderMessageRef, type TextSpan } from "@forge/protocol";
+import { AGENT_NAMES, type AgentId, isIdleClosedDetail, isUsageLimitText, type SessionEvent, type SessionEventBody, type TaskMessageRef, type AgentReturnRef, type ProviderMessageRef, type TextSpan } from "@forge/protocol";
 import { pathInside } from "@/lib/platform";
 import { limitLabel, limitTime } from "@/lib/rate-limit";
 import { formatDuration } from "@/lib/utils";
@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 
 type Body<T extends SessionEventBody["type"]> = Extract<SessionEventBody, { type: T }>;
 
-export type NoticeIcon = "commit" | "push" | "merge" | "skip" | "rewind" | "compact" | "background" | "limit" | "notify" | "update" | "cli" | "refusal" | "disk" | "memory" | "goal" | "interrupt";
+export type NoticeIcon = "commit" | "push" | "merge" | "skip" | "rewind" | "compact" | "background" | "limit" | "notify" | "update" | "cli" | "refusal" | "disk" | "memory" | "goal" | "interrupt" | "agent";
 
 /** What a button on a notice card does. */
 export type NoticeAction = "settings";
@@ -45,6 +45,8 @@ export type ChatItem =
       tone: "info" | "warning" | "success" | "danger";
       /** shown as an event card when set: title, a highlighted reference (hash, branch) and a detail line */
       card?: { title: string; ref: string | null; detail: string; icon: NoticeIcon; action?: NoticeAction };
+      /** another provider leads from here on */
+      switched?: { from: AgentId; to: AgentId };
     }
   | { kind: "check"; key: string; ts: string; body: Body<"check.result"> }
   /** before/after screenshots of the web app around a turn that changed UI files */
@@ -52,6 +54,29 @@ export type ChatItem =
   /** a long session went on in a new one, or this one continues an older one */
   | { kind: "handoff"; key: string; ts: string; body: Body<"session.handoff"> }
   | AutoContinueItem;
+
+function switchItem(ev: SessionEvent, from: AgentId, to: AgentId): ChatItem {
+  const title = t.chat.events.agentSwitched(AGENT_NAMES[to]);
+  const detail = t.chat.events.agentSwitchedDetail(AGENT_NAMES[from]);
+  return { kind: "notice", key: `x${ev.seq}`, ts: ev.ts, text: `${title}: ${detail}`, tone: "info", card: { title, ref: null, detail, icon: "agent" }, switched: { from, to } };
+}
+
+interface LeadSwitch {
+  ts: string;
+  from: AgentId;
+  to: AgentId;
+}
+
+/** Where the provider changed, oldest first. */
+export function switchesOf(items: readonly ChatItem[]): LeadSwitch[] {
+  return items.flatMap((i) => (i.kind === "notice" && i.switched ? [{ ts: i.ts, ...i.switched }] : []));
+}
+
+/** Who led when the item came about; `now` leads the session at present. */
+export function leadAt(switches: readonly LeadSwitch[], ts: string | null, now: AgentId): AgentId {
+  if (!switches.length || ts === null) return now;
+  return switches.findLast((s) => s.ts <= ts)?.to ?? switches[0]!.from;
+}
 
 /** Automatic continuation after a usage limit; `open`: no later message or step replaced this plan. */
 export type AutoContinueItem = { kind: "autoContinue"; key: string; ts: string; body: Body<"auto_continue">; open: boolean };
@@ -333,6 +358,9 @@ function itemFolder(thread: string | null = null) {
         });
         break;
       }
+      case "agent.switched":
+        items.push(switchItem(ev, b.from, b.to));
+        break;
       case "files.rewound":
         items.push({
           kind: "notice",
@@ -480,7 +508,10 @@ function itemFolder(thread: string | null = null) {
       case "message.edited": {
         // Claude no longer sees the old prompt and what followed it; the edited one takes its place.
         const from = startSeq.findIndex((s) => s >= b.fromSeq);
+        const switches = from < 0 ? [] : switchesOf(items.slice(from));
         if (from >= 0) truncate(from);
+        // The provider stays the one the session has now, so its takeover moves in front of the edited prompt.
+        if (switches.length && switches[0]!.from !== switches.at(-1)!.to) items.push(switchItem(ev, switches[0]!.from, switches.at(-1)!.to));
         editedNext = true;
         break;
       }

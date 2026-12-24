@@ -77,8 +77,9 @@ export const phoneTools: typeof De = {
     description: "Closes a session (ends its Claude process). It keeps its history and can be continued with send_message.",
   },
   session_settings: {
-    description: "Changes the model, thinking effort or mode of a session. Only give what should change.",
+    description: "Changes the provider, model, thinking effort or mode of a session. Only give what should change.",
     params: {
+      led_by: "who leads the session from now on (Gemini = antigravity, ChatGPT = codex). The chat so far goes along. Only while the session is not working",
       model: "opus, sonnet, haiku or a model ID",
       effort: "Thinking effort",
       fast_mode: "Fast Mode on or off: faster answers with Opus and Fable, on a subscription billed from usage credits only. Tell the caller about the cost before switching it on",

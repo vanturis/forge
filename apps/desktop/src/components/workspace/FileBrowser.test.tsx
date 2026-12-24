@@ -12,7 +12,7 @@ function setup(panel = false) {
   const find = vi.fn();
   render(
     <QueryClientProvider client={qc}>
-      <FileBrowser projectId="p" findInFile={panel ? undefined : { current: find }}><button>Ordner</button></FileBrowser>
+      <FileBrowser project={{ id: "p", path: "C:/p" }} findInFile={panel ? undefined : { current: find }}><button>Ordner</button></FileBrowser>
     </QueryClientProvider>,
   );
   return { find, input: screen.getByRole("textbox") as HTMLInputElement };
@@ -29,7 +29,10 @@ it("searches unopened folders, navigates with the keyboard and returns to the tr
   fireEvent.keyDown(input, { key: "Enter" });
   expect(useUi.getState().selectedFile.p).toBe("two/A.ts");
   fireEvent.change(input, { target: { value: "TWO\\b" } });
-  expect(screen.getByText("b.js")).toBeTruthy();
+  expect(screen.getByTitle("two/b.js")).toBeTruthy();
+  // A name that matches comes before a folder that does.
+  fireEvent.change(input, { target: { value: "b" } });
+  expect(screen.getAllByTitle(/\//)[0]?.title).toBe("two/b.js");
   fireEvent.keyDown(input, { key: "Escape" });
   expect(input.value).toBe("");
   expect(screen.getByRole("button", { name: "Ordner" })).toBeTruthy();

@@ -14,6 +14,8 @@ export const sessions: typeof De = {
   // archive
   archiveBusy: "The session is still working. Stop it first, then archive it.",
   archivedDetail: "Archived, process ended.",
+  switchBusy: "The session is still working. Stop it or wait, then switch the provider.",
+  autoContinueSwitched: "Provider switched.",
   autoContinueArchived: "Session archived.",
 
   // live-session.ts

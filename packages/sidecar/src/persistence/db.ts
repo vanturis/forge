@@ -459,6 +459,16 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE projects ADD COLUMN provider_models TEXT NOT NULL DEFAULT '{}';
   `,
+  // Conversations a session left when another program took over; `left_seq` is the last event they know.
+  `
+  CREATE TABLE left_conversations (
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    agent TEXT NOT NULL,
+    conversation TEXT NOT NULL,
+    left_seq INTEGER NOT NULL,
+    PRIMARY KEY (session_id, conversation)
+  );
+  `,
 ];
 
 /** user_version once the agents_enabled migration ran */
@@ -687,6 +697,13 @@ export interface ClaudeUsageRow {
   outputTokens: number;
   cacheReadTokens: number;
   cacheWriteTokens: number;
+}
+
+/** A conversation with one program the session went on without. */
+export interface LeftConversation {
+  agent: AgentId;
+  conversation: string;
+  leftSeq: number;
 }
 
 export interface AgentLogEntry {
@@ -1306,6 +1323,7 @@ export class Db {
       title: "title",
       model: "model",
       effort: "effort",
+      agent: "agent",
       profile: "profile",
       permissionMode: "permission_mode",
       status: "status",
@@ -1351,6 +1369,26 @@ export class Db {
   /** Not via updateSession: a new context value is no activity and must not move the session up the list. */
   setSessionContext(id: string, context: ContextUsage | null) {
     this.stmt("UPDATE sessions SET context = ? WHERE id = ?").run(context ? JSON.stringify(context) : null, id);
+  }
+
+  leaveConversation(sessionId: string, c: LeftConversation) {
+    this.stmt("INSERT OR REPLACE INTO left_conversations(session_id, agent, conversation, left_seq) VALUES (?, ?, ?, ?)").run(sessionId, c.agent, c.conversation, c.leftSeq);
+  }
+
+  /** The session goes on with it again, or it can no longer be used. */
+  dropLeftConversation(sessionId: string, conversation: string) {
+    this.stmt("DELETE FROM left_conversations WHERE session_id = ? AND conversation = ?").run(sessionId, conversation);
+  }
+
+  /** Newest first. */
+  leftConversations(sessionId: string): LeftConversation[] {
+    return this.stmt("SELECT agent, conversation, left_seq AS leftSeq FROM left_conversations WHERE session_id = ? ORDER BY left_seq DESC").all(sessionId) as unknown as LeftConversation[];
+  }
+
+  /** Ids of all conversations sessions of the project left: they are no sessions of the terminal. */
+  leftConversationIds(projectId: string): string[] {
+    const rows = this.stmt("SELECT c.conversation FROM left_conversations c JOIN sessions s ON s.id = c.session_id WHERE s.project_id = ?").all(projectId) as Array<{ conversation: string }>;
+    return rows.map((r) => r.conversation);
   }
 
   /** The session that started this one as an agent. */

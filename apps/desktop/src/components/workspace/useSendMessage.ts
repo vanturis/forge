@@ -10,6 +10,7 @@ import { uiSound } from "@/lib/ui-sounds";
 import { NO_OPTIONS, NO_PLAIN, useDrafts, type PendingFile } from "@/stores/drafts";
 import { usePendingMessages } from "@/stores/pending-messages";
 import { useSessionEvents } from "@/stores/session-events";
+import { switchAgent } from "./session-agent";
 import { isClearCommand } from "./SlashCommandMenu";
 import { composerFocused, focusComposer, handFocusTo, MAIN_SLOT, type ChatSlot } from "./chat-slot";
 import { t } from "@/i18n";
@@ -51,8 +52,8 @@ export function useComposerOptions(project: Project, session: Session | null, dr
     if (next) await update({ model: next }, () => call("sessions.setModel", { sessionId: session.id, model: next }), t.chat.send.modelNotChanged);
   };
 
-  /** Only before the start: model and effort of one program mean nothing to another. */
-  const changeAgent = (next: AgentId, nextModel: string | null) => useDrafts.getState().setOptions(draftKey, { agent: next, model: nextModel ?? undefined, effort: undefined });
+  /** Model and effort of one program mean nothing to another, so they start from its defaults. */
+  const changeAgent = (next: AgentId, nextModel: string | null) => (session ? void switchAgent(session.id, next, nextModel) : useDrafts.getState().setOptions(draftKey, { agent: next, model: nextModel ?? undefined, effort: undefined }));
 
   const changeEffort = async (next: string | null) => {
     if (!session) return useDrafts.getState().setOptions(draftKey, { effort: next });

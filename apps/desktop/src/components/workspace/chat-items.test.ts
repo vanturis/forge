@@ -1,12 +1,33 @@
 import { describe, expect, it } from "vitest";
 import { idleClosedDetail, type SessionEvent, type SessionEventBody } from "@forge/protocol";
-import { appendStreaming, buildChatItems, buildEventItems, IncrementalItems, isSlashCommand, itemIndexForSeq, lastUserPrompt, reuseStableItems, rowSpacing, toolDisplayName, toolSummary } from "./chat-items";
+import { appendStreaming, buildChatItems, buildEventItems, IncrementalItems, isSlashCommand, itemIndexForSeq, lastUserPrompt, leadAt, reuseStableItems, rowSpacing, switchesOf, toolDisplayName, toolSummary } from "./chat-items";
 import { useSessionEvents } from "@/stores/session-events";
 
 let seq = 0;
 const ev = (body: SessionEventBody, s = ++seq): SessionEvent => ({ seq: s, sessionId: "s1", ts: "2026-10-10T12:00:00.000Z", body });
 
 describe("buildChatItems", () => {
+  it("knows who led when, also after an edit of a prompt from before the change", () => {
+    seq = 0;
+    const at = (minute: number, body: SessionEventBody): SessionEvent => ({ ...ev(body), ts: `2026-10-10T12:0${minute}:00.000Z` });
+    const events = [
+      at(0, { type: "user.message", text: "Eins", uuid: "u1" }),
+      at(1, { type: "assistant.text", messageId: "m1", index: 0, text: "Von Claude" }),
+      at(2, { type: "agent.switched", from: "claude", to: "codex", model: null, since: null }),
+      at(3, { type: "user.message", text: "Zwei", uuid: "u2" }),
+      at(4, { type: "assistant.text", messageId: "m2", index: 0, text: "Von Codex" }),
+    ];
+    const leads = (list: SessionEvent[]) => {
+      const items = buildEventItems(list);
+      const switches = switchesOf(items);
+      return items.flatMap((i) => (i.kind === "assistant" ? [`${i.text}: ${leadAt(switches, i.ts, "codex")}`] : i.kind === "notice" ? [i.text.split(":")[0]] : []));
+    };
+    expect(leads(events)).toEqual(["Von Claude: claude", "Weiter mit Codex", "Von Codex: codex"]);
+    expect(leadAt([], "2026-10-10T12:00:00.000Z", "antigravity")).toBe("antigravity");
+    const edited = [...events, at(5, { type: "message.edited", fromSeq: 1 }), at(6, { type: "user.message", text: "Eins, neu", uuid: "u3" }), at(7, { type: "assistant.text", messageId: "m3", index: 0, text: "Neu" })];
+    expect(leads(edited)).toEqual(["Weiter mit Codex", "Neu: codex"]);
+  });
+
   it("hides an edited prompt and everything after it; the new prompt is marked as edited", () => {
     seq = 0;
     const events = [

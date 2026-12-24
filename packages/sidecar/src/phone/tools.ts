@@ -3,6 +3,8 @@ import { z } from "zod";
 import { tr, type SidecarMessages } from "../i18n/index.js";
 
 export interface SessionSettingsPatch {
+  /** another program goes on with the session */
+  ledBy?: AgentId;
   model?: string;
   effort?: EffortLevel;
   fastMode?: boolean;
@@ -617,13 +619,14 @@ const TOOL_DEFS: readonly ToolDef[] = [
     name: "session_settings",
     params: {
       session,
+      led_by: { type: "string", optional: true, enum: AGENT_IDS },
       model: { type: "string", optional: true },
       effort: { type: "string", optional: true, enum: EffortLevel.options },
       fast_mode: { type: "boolean", optional: true },
       permission_mode: { type: "string", optional: true, enum: PermissionMode.options },
     },
     run: (t, a) =>
-      t.sessionSettings(str(a.session), { model: opt(a.model), effort: opt(a.effort) as EffortLevel | undefined, fastMode: optBool(a.fast_mode), permissionMode: opt(a.permission_mode) as PermissionMode | undefined }),
+      t.sessionSettings(str(a.session), { ledBy: AGENT_IDS.find((x) => x === a.led_by), model: opt(a.model), effort: opt(a.effort) as EffortLevel | undefined, fastMode: optBool(a.fast_mode), permissionMode: opt(a.permission_mode) as PermissionMode | undefined }),
   },
   {
     name: "cancel_auto_continue",

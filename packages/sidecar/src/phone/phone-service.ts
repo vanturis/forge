@@ -2111,8 +2111,12 @@ export class PhoneService {
           const m = tr().phone.session;
           const s = resolve(ref);
           const done: string[] = [];
-          const model = patch.model?.trim();
-          if (model) {
+          const lead = s.agent ?? "claude";
+          const model = await modelOf(patch.ledBy ?? lead, patch.model);
+          if (patch.ledBy && patch.ledBy !== lead) {
+            await sessions.setAgent(s.id, patch.ledBy, model ?? null);
+            done.push(m.ledBy(AGENT_NAMES[patch.ledBy]), ...(model ? [m.model(model)] : []));
+          } else if (model) {
             await sessions.setModel(s.id, model);
             done.push(m.model(model));
           }

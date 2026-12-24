@@ -14,14 +14,14 @@ export interface OtherAgent {
   models: ModelOption[] | null;
 }
 
-/** What the model menu shows: the models of whoever leads, their efforts, and for a new session everyone else who could lead it. */
+/** What the model menu shows: the models of whoever leads, their efforts, and everyone else who could lead the session. */
 export function useModelChoice(session: Session | null, options: ReturnType<typeof useComposerOptions>, fixed: boolean) {
   const { agent } = options;
   const settings = useSettings().data;
   const runtime = useRuntimeInfo().data?.models ?? [];
   /** the menu was opened once: only then the lists of the other providers are needed */
   const [opened, setOpened] = useState(false);
-  const agents = session || fixed ? [agent] : leadingAgents(settings);
+  const agents = fixed ? [agent] : leadingAgents(settings);
   // One query per provider, in a fixed order.
   const lists = {} as Record<ProviderId, ReturnType<typeof useAgentModels>["data"]>;
   // eslint-disable-next-line react-hooks/rules-of-hooks -- PROVIDER_IDS is a constant

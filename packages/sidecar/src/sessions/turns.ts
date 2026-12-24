@@ -17,6 +17,8 @@ export interface TurnHost {
   spill: Spill;
   /** a further note for Claude with the next message (returned agents); null: none */
   note?: (sessionId: string) => string | null;
+  /** what the program does not know of the chat, before the message `uuid`; null: nothing */
+  unread?: (sessionId: string, uuid: string) => string | null;
   /** other AI providers the text names: the note that hands them the work, and who; null: none */
   providers?: (sessionId: string, text: string, plain: readonly TextSpan[]) => Promise<{ note: string; choices: ProviderMessageRef[] } | null>;
   /** where the other projects lie that the text mentions with "@Name"; null: it mentions none */
@@ -134,7 +136,7 @@ export class TurnDispatch {
    * Taken at delivery, after the post-turn work is done; the timeline keeps showing only the user's text.
    */
   withNote(sessionId: string, msg: OutgoingMessage): OutgoingMessage {
-    const notes = [this.automation.takeNote(sessionId), this.host.note?.(sessionId) ?? null].filter((n): n is string => !!n);
+    const notes = [this.host.unread?.(sessionId, msg.uuid) ?? null, this.automation.takeNote(sessionId), this.host.note?.(sessionId) ?? null].filter((n): n is string => !!n);
     return notes.length ? { ...msg, blocks: [...notes.map((text) => ({ type: "text" as const, text })), ...msg.blocks] } : msg;
   }
 

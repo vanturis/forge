@@ -24,7 +24,7 @@ import { CHAT_VIEWS, chatView, filterChatItems, setChatView, useChatView } from 
 import { questionMenuItems, QuestionRail } from "./QuestionRail";
 import { InChatWindowPane } from "./InChatWindowPane";
 import { LatestFileView } from "./LatestFileView";
-import { appendStreaming, IncrementalItems, itemIndexForSeq, lastUserPrompt, reuseStableItems, rowSpacing, startsAnswer, type ChatItem, type RowSpacing } from "./chat-items";
+import { appendStreaming, IncrementalItems, itemIndexForSeq, lastUserPrompt, leadAt, reuseStableItems, rowSpacing, startsAnswer, switchesOf, type ChatItem, type RowSpacing } from "./chat-items";
 import { Composer } from "./Composer";
 import { SessionBar } from "./SessionBar";
 import { ChatSurface } from "./chat-surface";
@@ -251,6 +251,8 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
   const items = filtered.items;
   const retryPrompt = useMemo(() => lastUserPrompt(events), [events]);
   const agent = agentOf(session);
+  // Rows from before a change of provider keep the mark and the name of the one that wrote them.
+  const switches = useMemo(() => switchesOf(eventItems), [eventItems]);
   const working = isWorking(session?.status);
   const startedAt = useMemo(() => (working ? (turnStartedAt(events) ?? session?.updatedAt ?? null) : null), [working, events, session?.updatedAt]);
   const [retryText, setRetryText] = useState<string | null>(null);
@@ -477,6 +479,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
             {virtualizer.getVirtualItems().map((v) => {
               const item = items[v.index]!;
               const turnStart = filtered.turnStarts.has(item.key);
+              const lead = leadAt(switches, item.ts, agent);
               const seq = view !== "all" && (item.kind === "user" || item.kind === "assistant") ? item.seq : null;
               return (
                 <div
@@ -494,9 +497,11 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
                       arrivals.isNew(String(v.key)) && "animate-slide-up-in",
                     )}
                   >
-                    <LeadMarker.Provider value={(view === "answers" ? turnStart : startsAnswer(items[v.index - 1], item)) ? LEADS[agent] : null}>
-                      <ItemView item={item} sessionId={sessionId} live={!!session?.live} projectDir={session?.cwd ?? project.path} onRetry={onRetry} />
-                    </LeadMarker.Provider>
+                    <AgentContext.Provider value={lead}>
+                      <LeadMarker.Provider value={(view === "answers" ? turnStart : startsAnswer(items[v.index - 1], item)) ? LEADS[lead] : null}>
+                        <ItemView item={item} sessionId={sessionId} live={!!session?.live} projectDir={session?.cwd ?? project.path} onRetry={onRetry} />
+                      </LeadMarker.Provider>
+                    </AgentContext.Provider>
                     {seq !== null && (
                       <Button
                         size="sm"

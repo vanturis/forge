@@ -2,11 +2,12 @@ import { useEffect, useImperativeHandle, useMemo, useState, type RefObject } fro
 import CodeMirror from "@uiw/react-codemirror";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
-import { EditorState, type Extension } from "@codemirror/state";
-import { openSearchPanel, search } from "@codemirror/search";
+import type { Extension } from "@codemirror/state";
+import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { createTheme } from "@uiw/codemirror-themes";
 import { tags as t } from "@lezer/highlight";
+import { useCodeFind } from "./code-find";
 import { languageFor, type LanguageDescription } from "./file-language";
 import { t as m } from "@/i18n";
 
@@ -64,14 +65,6 @@ const base = EditorView.theme({
   ".cm-content": { padding: "8px 0" },
   ".cm-gutters": { paddingLeft: "8px" },
   ".cm-lineNumbers .cm-gutterElement": { paddingRight: "12px" },
-  ".cm-panels": { backgroundColor: "var(--color-surface)", color: "var(--color-fg)", fontFamily: "var(--font-sans)" },
-  ".cm-panels-top": { borderColor: "var(--color-border)" },
-  ".cm-panel.cm-search": { padding: "6px 26px 6px 8px" },
-  ".cm-search .cm-textfield, .cm-search .cm-button": { background: "var(--color-surface-2)", border: "1px solid var(--color-border-strong)", borderRadius: "5px", color: "var(--color-fg)", padding: "3px 6px", textTransform: "none" },
-  ".cm-search .cm-button:hover": { background: "var(--color-surface-3)" },
-  ".cm-search input": { accentColor: "var(--color-accent)" },
-  ".cm-searchMatch": { backgroundColor: "color-mix(in srgb, var(--color-accent) 25%, transparent)" },
-  ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "color-mix(in srgb, var(--color-accent) 50%, transparent)", outline: "1px solid var(--color-accent)" },
 });
 
 export interface CodeViewProps {
@@ -82,13 +75,20 @@ export interface CodeViewProps {
   /** 1-based line to show in the middle and mark; `jumpKey` changes to jump there again */
   line?: number;
   jumpKey?: number;
+  /** opens the search in the file from outside */
   findRef?: RefObject<(() => void) | null>;
 }
 
 /** Read-only file preview with syntax highlighting picked from the file name. */
 export function CodeView({ path, content, truncated, line, jumpKey, findRef }: CodeViewProps) {
   const [view, setView] = useState<EditorView | null>(null);
-  useImperativeHandle(findRef, () => () => { if (view) openSearchPanel(view); }, [view]);
+  useImperativeHandle(
+    findRef,
+    () => () => {
+      if (view) openSearchPanel(view);
+    },
+    [view],
+  );
   useEffect(() => {
     if (!view || !line) return;
     const doc = view.state.doc;
@@ -114,10 +114,8 @@ export function CodeView({ path, content, truncated, line, jumpKey, findRef }: C
   const markdownExt = useMemo(() => (isMarkdown ? markdown({ base: markdownLanguage, codeLanguages: languages }) : null), [isMarkdown]);
   const lang = markdownExt ?? desc?.support ?? (loaded?.desc === desc ? loaded.ext : null);
 
-  const extensions = useMemo((): Extension[] => [
-    base, search({ top: true }), EditorState.phrases.of({ ...m.ui.codeView.search, close: m.ui.close }),
-    EditorView.contentAttributes.of({ "aria-label": path }), ...(lang ? [lang] : []),
-  ], [lang, path]);
+  const find = useCodeFind();
+  const extensions = useMemo((): Extension[] => [base, find.extension, EditorView.contentAttributes.of({ "aria-label": path }), ...(lang ? [lang] : [])], [lang, path, find.extension]);
 
   const lines = useMemo(() => content.split("\n").length, [content]);
 
@@ -131,8 +129,9 @@ export function CodeView({ path, content, truncated, line, jumpKey, findRef }: C
         onCreateEditor={setView}
         height="100%"
         className="min-h-0 flex-1 overflow-hidden"
-        basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true, highlightActiveLineGutter: true, autocompletion: false }}
+        basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true, highlightActiveLineGutter: true, autocompletion: false, searchKeymap: false, highlightSelectionMatches: false }}
       />
+      {find.bar}
       <div className="flex h-6 shrink-0 items-center gap-4 rule-t px-3 text-2xs text-muted">
         {truncated && <span className="text-warning">{m.ui.codeView.truncated}</span>}
         <span className="ml-auto">{m.ui.codeView.lines(lines)}</span>

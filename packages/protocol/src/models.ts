@@ -524,6 +524,15 @@ export const SessionEventBody = z.discriminatedUnion("type", [
     /** context of the old session when it was handed over */
     contextTokens: z.number().nullable(),
   }),
+  /** Another program leads the session from here on (sessions.setAgent); it gets the chat so far with the next message. */
+  z.object({
+    type: z.literal("agent.switched"),
+    from: AgentId,
+    to: AgentId,
+    model: z.string().nullable(),
+    /** it goes on with the conversation it had here before and only lacks what came after this event; null: it starts anew */
+    since: z.number().int().nullable(),
+  }),
   /** Claude asked FORGE to get the user's attention (tool notify); urgent ones may ring the phone */
   z.object({ type: z.literal("notify"), message: z.string(), urgent: z.boolean() }),
   z.object({

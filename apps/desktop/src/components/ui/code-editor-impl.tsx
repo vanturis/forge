@@ -5,6 +5,7 @@ import { json } from "@codemirror/lang-json";
 import { EditorView, keymap } from "@codemirror/view";
 import { createTheme } from "@uiw/codemirror-themes";
 import { tags as t } from "@lezer/highlight";
+import { useCodeFind } from "./code-find";
 
 // Colors reference the CSS tokens so the editor follows the app theme.
 const forgeTheme = createTheme({
@@ -58,11 +59,13 @@ export function CodeEditor({ value, onChange, language, onSave, readOnly, ariaLa
   // is not reconfigured on every keystroke.
   const onSaveRef = useRef(onSave);
   onSaveRef.current = onSave;
+  const find = useCodeFind();
   const extensions = useMemo(
     () => [
       language === "markdown" ? markdown({ base: markdownLanguage }) : language === "json" ? json() : [],
       EditorView.lineWrapping,
       base,
+      find.extension,
       EditorView.contentAttributes.of({ "aria-label": ariaLabel }),
       keymap.of([
         {
@@ -75,18 +78,21 @@ export function CodeEditor({ value, onChange, language, onSave, readOnly, ariaLa
         },
       ]),
     ],
-    [language, ariaLabel],
+    [language, ariaLabel, find.extension],
   );
   return (
-    <CodeMirror
-      value={value}
-      onChange={onChange}
-      theme={forgeTheme}
-      extensions={extensions}
-      readOnly={readOnly}
-      height="100%"
-      className="h-full overflow-hidden rounded-lg border border-border"
-      basicSetup={{ lineNumbers: true, foldGutter: false, highlightActiveLine: true, autocompletion: false }}
-    />
+    <>
+      <CodeMirror
+        value={value}
+        onChange={onChange}
+        theme={forgeTheme}
+        extensions={extensions}
+        readOnly={readOnly}
+        height="100%"
+        className="h-full overflow-hidden rounded-lg border border-border"
+        basicSetup={{ lineNumbers: true, foldGutter: false, highlightActiveLine: true, autocompletion: false, searchKeymap: false }}
+      />
+      {find.bar}
+    </>
   );
 }

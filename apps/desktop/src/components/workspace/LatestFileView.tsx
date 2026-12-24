@@ -12,7 +12,7 @@ import { CodeView, CodeViewSkeleton } from "@/components/ui/code-view";
 import { LoadError } from "@/components/ui/load-error";
 import { EmptyState } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
-import { fileIcon } from "./FileTree";
+import { fileIcon } from "./file-icon";
 import { MediaPreview, NoPreview, mediaType } from "./FilePreview";
 import { revealInProject } from "./file-links";
 import { latestEditedFile, lineOfEdit, type LatestFile } from "./latest-file";

@@ -664,6 +664,8 @@ export const chat: typeof De = {
     automationSkipped: "Automation skipped",
     rewoundText: (n) => `Files reset: ${files(n)}`,
     rewoundNone: "Reset, no files changed",
+    agentSwitched: (name) => `Continued with ${name}`,
+    agentSwitchedDetail: (from) => `${from} led before. The chat so far goes along with the next message.`,
     filesRewound: "Files reset",
     rewoundDetail: (n) => `${files(n)} back to the earlier state`,
     noFilesChanged: "No files changed",
@@ -876,6 +878,8 @@ export const chat: typeof De = {
     sliderLabel: "Divider between before and after",
   },
   send: {
+    agentNotChanged: (name) => `Could not switch to ${name}`,
+    continueWith: (name) => `Continue with ${name}`,
     modelNotChanged: "Model not changed",
     effortNotChanged: "Effort not changed",
     fastNotChanged: "Fast Mode not switched",

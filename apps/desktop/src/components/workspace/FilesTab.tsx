@@ -10,7 +10,7 @@ import { CodeView, CodeViewSkeleton } from "@/components/ui/code-view";
 import { LoadError } from "@/components/ui/load-error";
 import { EmptyState } from "@/components/ui/misc";
 import { useUi } from "@/stores/ui";
-import { fileIcon } from "./FileTree";
+import { FileIcon } from "./file-icon";
 import { FileBrowser } from "./FileBrowser";
 import { contextItems } from "@/lib/context-menu";
 import { revealInProject } from "./file-links";
@@ -27,7 +27,7 @@ export function FilesTab({ project }: { project: Project }) {
   return (
     <div className="grid h-full min-h-0 grid-cols-[300px_minmax(0,1fr)]">
       <div className="flex min-h-0 flex-col rule-r">
-        <FileBrowser key={project.id} projectId={project.id} findInFile={find}>
+        <FileBrowser key={project.id} project={project} findInFile={find}>
           <Dir projectId={project.id} dir="" depth={0} selected={file} onSelect={setFile} />
         </FileBrowser>
       </div>
@@ -79,7 +79,7 @@ function Dir({ projectId, dir, depth, selected, onSelect }: { projectId: string;
             ) : (
               <>
                 <span className="w-3 shrink-0" />
-                <FileIconFor name={e.name} />
+                <FileIcon name={e.name} />
               </>
             )}
             <span className="truncate">{e.name}</span>
@@ -89,11 +89,6 @@ function Dir({ projectId, dir, depth, selected, onSelect }: { projectId: string;
       ))}
     </ul>
   );
-}
-
-function FileIconFor({ name }: { name: string }) {
-  const [Icon, tone] = fileIcon(name);
-  return <Icon className={cn("h-3.5 w-3.5 shrink-0", tone)} />;
 }
 
 function FileViewer({ project, path, find }: { project: Project; path: string; find: RefObject<(() => void) | null> }) {

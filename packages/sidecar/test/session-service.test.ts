@@ -7,6 +7,7 @@ import { idleClosedDetail, TMP_CHAT_TAG } from "@forge/protocol";
 import { IDLE_CHECK_MS } from "../src/sessions/idle-close.js";
 import type { ClaudeRuntime, RuntimeSession, SessionSink, StartOptions } from "../src/claude/runtime.js";
 import { AgentSdkRuntime, REMOTE_UNAVAILABLE } from "../src/claude/runtime.js";
+import type { AgentRuntime } from "../src/agents/index.js";
 import { GitEngine } from "../src/git/git.js";
 import { Db } from "../src/persistence/db.js";
 import { ProjectManager } from "../src/projects/project-manager.js";
@@ -313,6 +314,124 @@ describe("SessionService", () => {
     const old = db.listEvents(s.id);
     expect(old.length).toBe(before + 1);
     expect(old.at(-1)!.body).toMatchObject({ type: "session.handoff", direction: "to", otherSessionId: next.id });
+  });
+
+  describe("with another program", () => {
+    const deleted: string[] = [];
+    let missing: Error | null;
+    /** the history AgentSession asks for when it starts without a conversation */
+    let told: string | null;
+    beforeEach(() => {
+      missing = null;
+      told = null;
+      deleted.length = 0;
+      svc["lifecycle"].agents = {
+        images: null,
+        env: () => ({}),
+        ready: async () => {
+          if (missing) throw missing;
+          return "codex.exe";
+        },
+        startSession: (_agent: string, ids: { history(except: string | null): string | null }, o: StartOptions, sink: SessionSink) => {
+          if (!o.resume) told = ids.history(o.firstMessage?.uuid ?? null);
+          return rt.startSession(o, sink);
+        },
+        fork: async () => "t-fork",
+        deleteConversation: async (_agent: string, id: string) => void deleted.push(id),
+        archiveConversation: async () => {},
+        external: async () => [],
+      } as unknown as AgentRuntime;
+    });
+    const CLAUDE = "d69118dc-ef0c-4925-9945-3091ab75cb15";
+    const turnOf = (conversation: string, answer: string) => {
+      const sink = rt.sinks.at(-1)!;
+      sink.onMessage({ type: "system", subtype: "init", session_id: conversation, model: "gpt-x", permissionMode: "acceptEdits", cwd: "", tools: [] });
+      sink.onMessage({ type: "assistant", message: { id: `m-${answer}`, content: [{ type: "text", text: answer }] } });
+      sink.onMessage({ type: "result", subtype: "success", is_error: false, result: answer, usage: {} });
+    };
+    const notes = () => (rt.started.at(-1)!.firstMessage?.blocks ?? []).flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n");
+
+    it("hands a session over with the chat so far, and back to the earlier conversation with what came since", async () => {
+      const s = await svc.start({ projectId, prompt: "Lies a.txt" });
+      await expect(svc.setAgent(s.id, "codex", null)).rejects.toThrow(/arbeitet noch/);
+      rt.replay();
+      const codex = await svc.setAgent(s.id, "codex", "gpt-x");
+      expect(codex).toMatchObject({ agent: "codex", model: "gpt-x", claudeSessionId: null, status: "stopped", live: false, context: null });
+      expect(db.listEvents(s.id).at(-1)!.body).toEqual({ type: "agent.switched", from: "claude", to: "codex", model: "gpt-x", since: null });
+
+      await svc.send(s.id, "Und b.txt?");
+      expect(rt.started.at(-1)).toMatchObject({ resume: null, model: "gpt-x" });
+      expect(told).toContain("bisher hat es eine andere KI geführt");
+      expect(told).toContain("Nutzer:\nLies a.txt");
+      expect(told).toContain("Claude Code:\n");
+      expect(told).not.toContain("Und b.txt?");
+      turnOf("t-1", "In b steht zwei");
+
+      // The conversation Claude had is no session of the terminal.
+      rt.external = [{ claudeSessionId: CLAUDE, summary: "Lies a.txt", lastModified: new Date().toISOString(), gitBranch: null, cwd: null }];
+      expect((await svc.list(projectId)).external).toEqual([]);
+
+      const back = await svc.setAgent(s.id, "claude", null);
+      expect(back.agent).toBeUndefined();
+      expect(back.claudeSessionId).toBe(CLAUDE);
+      await svc.send(s.id, "Und c.txt?");
+      expect(rt.started.at(-1)!.resume).toBe(CLAUDE);
+      expect(notes()).toContain("zurückgegeben");
+      expect(notes()).toContain("Codex:\nIn b steht zwei");
+      expect(notes()).toContain("Nutzer:\nUnd b.txt?");
+      expect(notes()).not.toContain("Lies a.txt");
+      expect(notes()).not.toContain("Und c.txt?");
+      turnOf(CLAUDE, "In c steht drei");
+
+      // Read once: the next start of the same program gets nothing.
+      svc.close(s.id);
+      await svc.send(s.id, "Weiter");
+      expect(notes()).toBe("");
+      turnOf(CLAUDE, "Gut");
+
+      await svc.delete(s.id, true);
+      expect(deleted).toEqual(["t-1"]);
+      expect(rt.deletedTranscripts).toEqual([CLAUDE]);
+    });
+
+    it("changes nothing when the other program cannot start, and nothing is lost by switching to and fro", async () => {
+      const s = await svc.start({ projectId, prompt: "Lies a.txt" });
+      rt.replay();
+      missing = new Error("Codex ist nicht angemeldet");
+      await expect(svc.setAgent(s.id, "codex", null)).rejects.toThrow(/nicht angemeldet/);
+      expect(svc.get(s.id)).toMatchObject({ claudeSessionId: CLAUDE, live: true });
+      missing = null;
+      await svc.setAgent(s.id, "codex", null);
+      await svc.setAgent(s.id, "claude", null);
+      await svc.send(s.id, "Weiter");
+      expect(rt.started.at(-1)!.resume).toBe(CLAUDE);
+      expect(notes()).toBe("");
+    });
+
+    it("lets Claude take over a session it never led, and edits a message from before the switch", async () => {
+      const s = await svc.start({ projectId, prompt: "Eins", agent: "codex" });
+      turnOf("t-1", "Antwort eins");
+      await svc.send(s.id, "Zwei");
+      turnOf("t-1", "Antwort zwei");
+      await svc.setAgent(s.id, "claude", "sonnet");
+      await svc.send(s.id, "Drei");
+      expect(rt.started.at(-1)).toMatchObject({ resume: null, model: "sonnet" });
+      expect(notes()).toContain("Codex:\nAntwort zwei");
+      turnOf("c-1", "Antwort drei");
+
+      const second = db.listEvents(s.id).find((e) => e.body.type === "user.message" && e.body.text === "Zwei")!;
+      expect(await svc.rewind(s.id, (second.body as { uuid: string }).uuid, true)).toMatchObject({ canRewind: false });
+      const branch = await svc.fork(s.id, { beforeSeq: second.seq });
+      expect(branch.session).toMatchObject({ claudeSessionId: null });
+      await svc.send(branch.session!.id, "Anders");
+      expect(notes()).toContain("Antwort eins");
+      expect(notes()).not.toContain("Antwort zwei");
+
+      await svc.edit(s.id, second.seq, "Zwei, neu");
+      expect(rt.started.at(-1)!.resume).toBeNull();
+      expect(notes()).toContain("Antwort eins");
+      expect(notes()).not.toContain("Antwort zwei");
+    });
   });
 
   it("edits a prompt: stops the running turn and resumes the conversation before it with the new text", async () => {

@@ -140,6 +140,7 @@ export const PHONE_TOOL_FOR: Partial<Record<MethodName, string>> = {
   "sessions.cancelAutoContinue": "cancel_auto_continue",
   "sessions.close": "close_session",
   "sessions.setModel": "session_settings",
+  "sessions.setAgent": "session_settings",
   "sessions.setEffort": "session_settings",
   "sessions.setFastMode": "session_settings",
   "sessions.setPermissionMode": "session_settings",

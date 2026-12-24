@@ -75,8 +75,9 @@ export const phoneTools = {
     description: "Schließt eine Session (beendet ihren Claude-Prozess). Sie bleibt mit Verlauf erhalten und lässt sich mit send_message wieder fortsetzen.",
   },
   session_settings: {
-    description: "Ändert Modell, Denkaufwand oder Modus einer Session. Nur angeben, was sich ändern soll.",
+    description: "Ändert Anbieter, Modell, Denkaufwand oder Modus einer Session. Nur angeben, was sich ändern soll.",
     params: {
+      led_by: "wer die Session ab jetzt führt (Gemini = antigravity, ChatGPT = codex). Der bisherige Verlauf geht mit. Nur wenn die Session gerade nicht arbeitet",
       model: "opus, sonnet, haiku oder eine Modell-ID",
       effort: "Denkaufwand",
       fast_mode: "Fast Mode an oder aus: schnellere Antworten bei Opus und Fable, im Abo nur über Nutzungsguthaben abgerechnet. Vor dem Einschalten den Anrufer auf die Kosten hinweisen",
