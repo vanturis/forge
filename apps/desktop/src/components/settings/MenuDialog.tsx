@@ -148,24 +148,30 @@ function SearchField({ query, onChange, placeholder, clear, field }: { query: st
 function Menu<Id extends string>({ groups, current, onSelect, label }: { groups: ReadonlyArray<MenuGroup<Id>>; current: Id | null; onSelect: (id: Id) => void; label: string }) {
   const nav = useRef<HTMLElement>(null);
   // Headings lie between the rows, so the mark behind the chosen one takes its place from the row itself.
-  const [mark, setMark] = useState<{ top: number; height: number } | null>(null);
+  const [mark, setMark] = useState<{ top: number; inset: number; height: number } | null>(null);
   useLayoutEffect(() => {
     const row = nav.current?.querySelector<HTMLElement>("[aria-current=page]");
-    setMark(row ? { top: row.offsetTop, height: row.offsetHeight } : null);
+    setMark(row ? { top: row.offsetTop, inset: row.offsetLeft, height: row.offsetHeight } : null);
     row?.scrollIntoView?.({ block: "nearest" });
   }, [current, groups]);
   return (
-    <nav ref={nav} className={cn("relative flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-4", groups.some((g) => g.submenu) ? "gap-1" : "gap-4")} aria-label={label}>
-      {mark && <span aria-hidden className="pointer-events-none absolute inset-x-3 top-0 rounded-md bg-surface-3 shadow-xs transition-transform duration-200 ease-snappy" style={{ height: mark.height, transform: `translateY(${mark.top}px)` }} />}
+    <nav ref={nav} className={cn("relative flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-4", groups.some((g) => g.submenu) ? "gap-2" : "gap-4")} aria-label={label}>
+      {mark && <span aria-hidden className="pointer-events-none absolute top-0 rounded-md bg-surface-3 shadow-xs transition-transform duration-200 ease-snappy" style={{ insetInline: mark.inset, height: mark.height, transform: `translateY(${mark.top}px)` }} />}
       {groups.map((g, i) => (
-        <div key={g.label ?? i} role="group" aria-label={g.label ?? undefined}>
+        // A submenu is a card of its own. It must stay unpositioned: the mark is placed from the nav.
+        <div
+          key={g.label ?? i}
+          role="group"
+          aria-label={g.label ?? undefined}
+          className={g.submenu && cn("shrink-0 rounded-lg border p-1 transition-colors duration-200", g.submenu.open ? "border-border-strong bg-surface" : "border-border")}
+        >
           {g.submenu && (
             <button
               type="button"
               onClick={g.submenu.onOpen}
               aria-expanded={g.submenu.open}
               className={cn(
-                "flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-body font-semibold transition-[color,background-color,transform] duration-120 active:scale-[0.98]",
+                "flex h-9 w-full items-center gap-2.5 rounded-md px-2 text-left text-body font-semibold transition-[color,background-color,transform] duration-120 active:scale-[0.98]",
                 g.submenu.open ? "text-fg" : "text-muted hover:bg-surface-2 hover:text-fg",
               )}
             >
@@ -185,8 +191,8 @@ function Menu<Id extends string>({ groups, current, onSelect, label }: { groups:
                 aria-current={active ? "page" : undefined}
                 title={x.hint}
                 className={cn(
-                  "relative flex h-8 w-full items-center gap-2.5 rounded-md text-left text-body font-medium transition-[color,background-color,transform] duration-120 active:scale-[0.98]",
-                  g.submenu ? "animate-fade-in pl-5 pr-2.5" : "px-2.5",
+                  "relative flex h-8 w-full items-center rounded-md text-left text-body font-medium transition-[color,background-color,transform] duration-120 active:scale-[0.98]",
+                  g.submenu ? "animate-fade-in gap-3 px-2.5" : "gap-2.5 px-2.5",
                   active ? "text-fg [&>svg]:text-accent" : "text-muted hover:bg-surface-2 hover:text-fg",
                 )}
               >
