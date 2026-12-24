@@ -19,7 +19,7 @@ export type HookListener = (event: Json) => Promise<string | null>;
  */
 const SCRIPT = `import { readFileSync } from "node:fs";
 import path from "node:path";
-const kind = process.argv[2], key = process.argv[3];
+const kind = process.argv[2], key = process.env.FORGE_GUARD_KEY && process.argv[3] === "-" ? process.env.FORGE_GUARD_KEY : process.argv[3];
 let body = "";
 for await (const d of process.stdin.setEncoding("utf8")) body += d;
 let event = {};
@@ -38,9 +38,12 @@ if (kind === "antigravity") process.stdout.write(JSON.stringify(call && refusal 
 else if (call && refusal) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: refusal } }));
 `;
 
+/** Tells the one hook all Codex processes share whose calls it is about; "-" for the process they share. */
+export const GUARD_KEY = "FORGE_GUARD_KEY";
+
 /**
- * FORGE's blocklist inside programs that also take orders from a phone. There the program decides itself
- * whom it asks, so FORGE hangs a hook in front of every call.
+ * FORGE's blocklist in front of every call of Codex and Antigravity. The programs decide themselves what they
+ * ask about: reading they do without a word, and with orders from a phone or rules of the user more than that.
  */
 export class RemoteGuard {
   private server: Server | null = null;
@@ -50,7 +53,7 @@ export class RemoteGuard {
 
   constructor(readonly dir: string) {}
 
-  /** `key`: whose events these are; Codex has one hook for all its conversations. */
+  /** `key`: whose events these are. */
   listen(kind: string, key: string, listener: HookListener): () => void {
     const id = `${kind}/${key}`;
     this.listeners.set(id, listener);

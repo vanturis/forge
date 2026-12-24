@@ -114,7 +114,7 @@ describe("Codex in the ChatGPT app", () => {
   const hubOf = (env: Record<string, string> = {}) => {
     const statuses: HubStatus[] = [];
     let session: AgentSession | null = null;
-    const hub = new CodexHub({ program: async () => process.execPath, env: () => ({ ...(process.env as Record<string, string>), ...env }), home: tmp.dir, hook: "x", args: [FAKE, "codex", log], onStatus: (s) => (statuses.push(s), session?.hubChanged(s)) });
+    const hub = new CodexHub({ program: async () => process.execPath, env: () => ({ ...(process.env as Record<string, string>), ...env }), home: tmp.dir, hookArgs: async () => [], args: [FAKE, "codex", log], onStatus: (s) => (statuses.push(s), session?.hubChanged(s)) });
     cleanup.push(() => hub.close());
     return { hub, statuses, remote: { hub, register: (_: string, s: AgentSession) => void (session = s), unregister: () => {} } };
   };

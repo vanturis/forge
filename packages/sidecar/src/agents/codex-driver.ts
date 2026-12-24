@@ -7,8 +7,7 @@ import { obj, text } from "../providers/types.js";
 import { diffSides } from "./diff.js";
 import { CannotGoBack, codexCommands, codexSkills, codexTurnOf, whenFree } from "./conversations.js";
 import type { AgentDriver, BackgroundCommand, DriverExtras, DriverHost, DriverOptions, DriverPrompt, TaskOutput, TurnEnd, TurnUsage } from "./driver.js";
-import type { CodexLink } from "./codex-hub.js";
-import { JsonRpc, type Json, type JsonRpcOptions } from "./json-rpc.js";
+import { connect, later, type Json, type JsonRpcOptions, type RpcLink } from "./json-rpc.js";
 import type { ToolImage } from "./tool-images.js";
 
 const CONNECT_MS = 60_000;
@@ -43,6 +42,9 @@ export function codexAccess(mode: PermissionMode, platform: NodeJS.Platform) {
   if (mode === "bypassPermissions" || platform === "win32") return { sandbox: "danger-full-access", approvalPolicy: "untrusted", policy: { type: "dangerFullAccess" } };
   return { sandbox: "workspace-write", approvalPolicy: "untrusted", policy: { type: "workspaceWrite", writableRoots: [], networkAccess: true, excludeTmpdirEnvVar: false, excludeSlashTmp: false } };
 }
+
+/** Named each time: some accounts default to a model that approves in the user's place ("auto_review"). */
+const REVIEWER = { approvalsReviewer: "user" };
 
 interface Shell {
   output: string;
@@ -91,7 +93,7 @@ const NOTHING: TurnUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0
 /** Codex over `codex app-server`, the interface of OpenAI's own editor extensions. */
 export class CodexDriver implements AgentDriver {
   readonly readsClaudeMd = true;
-  private readonly rpc: CodexLink;
+  private readonly rpc: RpcLink;
   private threadId = "";
   private turnId: string | null = null;
   private endTurn: ((e: TurnEnd) => void) | null = null;
@@ -103,6 +105,8 @@ export class CodexDriver implements AgentDriver {
   private atStart = NOTHING;
   private lastError: string | null = null;
   private limitHit = false;
+  /** stopped before Codex said which turn it is */
+  private stopped = false;
   private compacting = false;
   private readonly shell: string;
   /** helpers Codex started: their thread, and the call their steps belong to */
@@ -132,7 +136,7 @@ export class CodexDriver implements AgentDriver {
         host.exit(code === 0 ? null : new Error(stderr || `codex app-server: ${code ?? "?"}`));
       },
     };
-    this.rpc = o.hub ? later(o.hub.connect({ ...events, knows: (thread) => this.children.has(thread) || this.sides.has(thread) })) : new JsonRpc({ program: o.program, args, cwd: o.cwd, env: o.env, ...events });
+    this.rpc = o.hub ? later(o.hub.connect({ ...events, knows: (thread) => this.children.has(thread) || this.sides.has(thread) })) : connect({ program: o.program, args, cwd: o.cwd, env: o.env, ...events }, o.hookArgs);
   }
 
   async open({ mcp, instructions, before }: DriverExtras) {
@@ -140,7 +144,7 @@ export class CodexDriver implements AgentDriver {
     // In the shared process each conversation brings what a process of its own gets as arguments.
     const effort = this.o.hub && this.o.subagentEffort ? { agents: { default_subagent_reasoning_effort: this.o.subagentEffort } } : {};
     const { sandbox, approvalPolicy } = codexAccess(this.o.mode, this.o.platform);
-    const params = { cwd: this.o.cwd, sandbox, approvalPolicy, config: { ...forgeConfig(mcp).config, ...effort }, ...(instructions ? { developerInstructions: instructions } : {}), ...(this.o.model ? { model: this.o.model } : {}) };
+    const params = { cwd: this.o.cwd, sandbox, approvalPolicy, ...REVIEWER, config: { ...forgeConfig(mcp).config, ...effort }, ...(instructions ? { developerInstructions: instructions } : {}), ...(this.o.model ? { model: this.o.model } : {}) };
     let r: Json;
     if (this.o.resume && before) {
       const beforeTurnId = await codexTurnOf(this.rpc, this.o.resume, before);
@@ -166,6 +170,7 @@ export class CodexDriver implements AgentDriver {
   }
 
   async prompt(p: DriverPrompt): Promise<TurnEnd> {
+    this.stopped = false;
     const review = /^\/review(?:\s+([\s\S]*))?$/.exec(p.text.trim());
     if (review) return this.turn("review/start", { threadId: this.threadId, delivery: "inline", target: review[1]?.trim() ? { type: "custom", instructions: review[1].trim() } : { type: "uncommittedChanges" } });
     const { approvalPolicy, policy } = codexAccess(this.o.mode, this.o.platform);
@@ -173,6 +178,7 @@ export class CodexDriver implements AgentDriver {
       threadId: this.threadId,
       input: await this.input(p),
       approvalPolicy,
+      ...REVIEWER,
       sandboxPolicy: policy,
       clientUserMessageId: this.mine(p),
       ...(this.o.model ? { model: this.o.model } : {}),
@@ -190,10 +196,12 @@ export class CodexDriver implements AgentDriver {
   }
 
   compact() {
+    this.stopped = false;
     return this.turn("thread/compact/start", { threadId: this.threadId });
   }
 
   private async turn(method: string, params: Json): Promise<TurnEnd> {
+    if (this.stopped) return { ok: false, interrupted: true };
     this.atStart = this.total;
     this.lastError = null;
     this.limitHit = false;
@@ -203,6 +211,7 @@ export class CodexDriver implements AgentDriver {
     try {
       const r = await this.rpc.call(method, params);
       this.turnId ??= text(obj(r.turn).id) || null;
+      if (this.stopped) await this.interrupt().catch(() => {});
     } catch (e) {
       this.endTurn = null;
       const error = e instanceof Error ? e.message : String(e);
@@ -228,7 +237,17 @@ export class CodexDriver implements AgentDriver {
   }
 
   async interrupt() {
-    if (this.turnId) await this.rpc.call("turn/interrupt", { threadId: this.threadId, turnId: this.turnId }, 10_000);
+    this.stopped = true;
+    // Codex names the turn a moment before it begins, and refuses to stop it until then (0.180.0).
+    for (const wait of [50, 100, 200, 400, 800, 0]) {
+      if (!this.turnId) return;
+      try {
+        return void (await this.rpc.call("turn/interrupt", { threadId: this.threadId, turnId: this.turnId }, 10_000));
+      } catch (e) {
+        if (!wait) throw e;
+        await new Promise((r) => setTimeout(r, wait));
+      }
+    }
   }
 
   // Taken along by the next turn/start.
@@ -410,8 +429,8 @@ export class CodexDriver implements AgentDriver {
   private settingsChanged(s: Json) {
     if (!this.o.hub || !this.threadId) return;
     const { approvalPolicy, policy } = codexAccess(this.o.mode, this.o.platform);
-    if (s.approvalPolicy === approvalPolicy && obj(s.sandboxPolicy).type === policy.type) return;
-    void this.rpc.call("thread/settings/update", { threadId: this.threadId, approvalPolicy, sandboxPolicy: policy }, CONNECT_MS).catch(() => {});
+    if (s.approvalPolicy === approvalPolicy && obj(s.sandboxPolicy).type === policy.type && (s.approvalsReviewer ?? REVIEWER.approvalsReviewer) === REVIEWER.approvalsReviewer) return;
+    void this.rpc.call("thread/settings/update", { threadId: this.threadId, approvalPolicy, ...REVIEWER, sandboxPolicy: policy }, CONNECT_MS).catch(() => {});
   }
 
   /** Side questions and the helpers Codex starts run in threads of their own. */
@@ -568,16 +587,6 @@ export class CodexDriver implements AgentDriver {
     const r = await this.host.elicit({ serverName, mode, message: text(p.message), ...(mode === "url" ? { url: text(p.url) } : { schema: obj(p.requestedSchema) }) });
     return { action: r.action, content: r.content ?? null, _meta: null };
   }
-}
-
-/** A link that is still being made; what is asked meanwhile waits for it. */
-function later(link: Promise<CodexLink>): CodexLink {
-  link.catch(() => {});
-  return {
-    call: async (method, params, timeoutMs) => (await link).call(method, params, timeoutMs),
-    notify: (method, params) => void link.then((l) => l.notify(method, params), () => {}),
-    kill: (sync) => void link.then((l) => l.kill(sync), () => {}),
-  };
 }
 
 const READING = new Set(["read", "listFiles", "search"]);

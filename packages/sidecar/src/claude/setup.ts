@@ -79,6 +79,7 @@ export function browserRelay(platform: NodeJS.Platform = process.platform): { pr
  */
 export class ClaudeSetupService {
   private proc: ChildProcess | null = null;
+  private watcher: ((s: ClaudeSetupState) => void) | null = null;
   private state: ClaudeSetupState = { task: null, phase: "idle", url: null, log: [], message: null };
 
   constructor(
@@ -95,6 +96,7 @@ export class ClaudeSetupService {
     // An install or update changes the version.
     if (s.phase === "done") this.version = null;
     this.emit(this.state);
+    this.watcher?.(this.state);
   }
 
   private version: Promise<string | null> | null = null;
@@ -156,7 +158,7 @@ export class ClaudeSetupService {
     const base = { channel, checkedAt: new Date().toISOString() };
     const s = this.settings();
     const claude = locateClaude(s.claudePath);
-    // Both at once: FORGE's start waits for this answer (ClaudeStartUpdateService).
+    // Both at once: FORGE's start waits for this answer (StartUpdateService).
     const version = claude ? run(claude, ["--version"], { env: sessionEnv(), timeoutMs: 20_000 }).then((r) => parseVersion(r.stdout)) : Promise.resolve(null);
     const newest = fetchLatestVersion(channel).then(
       (latest) => ({ latest, error: null }),
@@ -203,6 +205,27 @@ export class ClaudeSetupService {
       });
     });
     return this.state;
+  }
+
+  /**
+   * update(), or the install that takes its place, until it is over; for the update at FORGE's start.
+   */
+  async updateToEnd(onLine: (line: string) => void): Promise<{ installed: string | null; cancelled?: boolean }> {
+    const ended = new Promise<ClaudeSetupState>((resolve) => {
+      this.watcher = (s) => {
+        const line = s.log.at(-1);
+        if (s.phase === "running" && line) onLine(line);
+        if (s.phase === "done" || s.phase === "error" || s.phase === "cancelled") resolve(s);
+      };
+    });
+    try {
+      this.update();
+      const s = await ended;
+      if (s.phase === "error") throw new Error(s.message ?? "");
+      return s.phase === "cancelled" ? { installed: null, cancelled: true } : { installed: await this.installedVersion() };
+    } finally {
+      this.watcher = null;
+    }
   }
 
   login(): ClaudeSetupState {

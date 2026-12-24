@@ -259,7 +259,7 @@ Projects, chat histories and settings stay on your computer: `%APPDATA%\forge` o
 
 - **Installing and updating Claude Code:** If Claude Code is missing, FORGE downloads the official installer from
   `claude.ai`. To tell you about new versions, FORGE reads the version number from `downloads.claude.ai`.
-  If there is a Claude Code update when FORGE starts, FORGE installs it before you can work.
+  When FORGE starts, it brings Claude Code and the installed programs of the other providers up to date and shows the result for each.
 - **Helper tasks:** Commit messages, session titles and the changelog in the update window also run through your
   Claude account, or through Codex or Antigravity if you choose that or do not use Claude.
 - **Phone (optional, off by default):** Depending on the setting, call audio goes to Google (Gemini) or to

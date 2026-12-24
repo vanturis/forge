@@ -103,8 +103,10 @@ export interface ProviderAdapter extends RunAdapter {
   /** lists the models, and how to read the answer */
   modelArgs: string[];
   parseModels(stdout: string): ProviderModel[];
-  /** brings the program up to date by itself */
+  /** brings the program up to date by itself; says so and ends with 0 when there is nothing newer */
   updateArgs: string[];
+  /** the newest version, where the program can say it without updating */
+  latest?: { args: string[]; parse(stdout: string): string | null };
   /** plan and limits, from what the tool offers officially */
   account(tool: ToolAccess): Promise<ProviderAccount>;
 }

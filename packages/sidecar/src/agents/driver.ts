@@ -18,6 +18,8 @@ export interface DriverOptions {
   fast: boolean;
   /** the program's own conversation to go on with */
   resume: string | null;
+  /** the arguments that put FORGE's check in front of every call; worked out before the program starts */
+  hookArgs?: () => Promise<string[]>;
   /** Remote Control is on: Codex runs together with the other sessions, where the phone finds it */
   hub?: CodexHub | null;
 }
@@ -128,11 +130,14 @@ export interface DriverHost {
 export interface AgentDriver {
   /** the program takes CLAUDE.md as its rules where there is no AGENTS.md */
   readonly readsClaudeMd?: boolean;
+  /** it asks before every command; the others run what they take for harmless without a word */
+  readonly asksEveryCommand?: boolean;
   /** connects and opens the conversation */
   open(extras: DriverExtras): Promise<{ conversationId: string; model: string | null }>;
   prompt(p: DriverPrompt): Promise<TurnEnd>;
-  /** adds to the running turn; false when the program cannot, the message then waits for the next turn */
+  /** adds to the running turn; false when the program cannot (now), the message then waits for the next turn */
   steer(p: DriverPrompt): Promise<boolean>;
+  /** ends the running turn, also one the program has not confirmed yet */
   interrupt(): Promise<void>;
   setModel(model: string): Promise<void>;
   setEffort(effort: string | null): Promise<void>;

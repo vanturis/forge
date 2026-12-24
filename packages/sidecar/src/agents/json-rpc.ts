@@ -21,6 +21,37 @@ export interface JsonRpcOptions {
 const STDERR_TAIL = 4000;
 const MAX_LINE = 32 * 1024 * 1024;
 
+/** How a driver talks to its program, alone with it or together with other sessions. */
+export interface RpcLink {
+  call(method: string, params?: Json, timeoutMs?: number): Promise<Json>;
+  notify(method: string, params?: Json): void;
+  kill(sync?: boolean): void;
+}
+
+/** A link that is still being made; what is asked meanwhile waits for it, and one no longer wanted ends at once. */
+export function later(link: Promise<RpcLink>): RpcLink {
+  let made: RpcLink | null = null;
+  let gone = false;
+  const ready = link.then((l) => {
+    if (gone) l.kill();
+    return (made = l);
+  });
+  ready.catch(() => {});
+  return {
+    call: async (method, params, timeoutMs) => (made ?? (await ready)).call(method, params, timeoutMs),
+    notify: (method, params) => (made ? made.notify(method, params) : void ready.then((l) => l.notify(method, params), () => {})),
+    kill: (sync) => {
+      gone = true;
+      made?.kill(sync);
+    },
+  };
+}
+
+/** Starts the program, with arguments that may take a moment to work out. */
+export function connect(o: JsonRpcOptions, more?: () => Promise<string[]>): RpcLink {
+  return more ? later(more().then((args) => new JsonRpc({ ...o, args: [...o.args, ...args] }))) : new JsonRpc(o);
+}
+
 /** JSON-RPC in both directions with a program over its stdin and stdout, one message per line. */
 export class JsonRpc {
   private readonly child: ChildProcess;

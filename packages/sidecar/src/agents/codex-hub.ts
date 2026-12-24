@@ -1,17 +1,10 @@
 import { tr } from "../i18n/index.js";
 import { greetCodex } from "../providers/codex-server.js";
+import { HookMissing } from "./program-hooks.js";
 import { obj, text } from "../providers/types.js";
-import { HOOK_TIMEOUT_S } from "./remote-guard.js";
-import { JsonRpc, type Json, type JsonRpcOptions } from "./json-rpc.js";
+import { JsonRpc, type Json, type JsonRpcOptions, type RpcLink } from "./json-rpc.js";
 
 const CALL_MS = 30_000;
-
-/** How a driver talks to its program, alone with it or together with other sessions. */
-export interface CodexLink {
-  call(method: string, params?: Json, timeoutMs?: number): Promise<Json>;
-  notify(method: string, params?: Json): void;
-  kill(sync?: boolean): void;
-}
 
 export interface CodexPort extends Pick<JsonRpcOptions, "onNotify" | "onRequest" | "onExit"> {
   /** a helper or side question of this session */
@@ -27,14 +20,12 @@ interface HubOptions {
   program(): Promise<string>;
   env(): Record<string, string>;
   home: string;
-  /** the hook in front of every call, whoever ordered it */
-  hook: string;
+  /** the arguments that put FORGE's check in front of every call, whoever ordered it */
+  hookArgs(program: string): Promise<string[]>;
   onStatus(s: HubStatus): void;
   /** for tests: the program's own arguments */
   args?: string[];
 }
-
-const toml = (s: string) => JSON.stringify(s);
 
 /**
  * One `codex app-server` for the Codex sessions that were running while Remote Control was on. ChatGPT sees a computer as one
@@ -87,7 +78,7 @@ export class CodexHub {
     return { code: text(r.manualPairingCode) || text(r.pairingCode), expiresAt: new Date(expires < 1e12 ? expires * 1000 : expires).toISOString() };
   }
 
-  async connect(port: CodexPort): Promise<CodexLink> {
+  async connect(port: CodexPort): Promise<RpcLink> {
     const threads = new Set<string>();
     this.ports.set(port, threads);
     let rpc: JsonRpc;
@@ -150,12 +141,12 @@ export class CodexHub {
 
   private async launch(): Promise<JsonRpc> {
     const program = await this.o.program();
-    const base = this.o.args ?? ["app-server", "-c", `hooks.PreToolUse=[{hooks=[{type="command",command=${toml(this.o.hook)},timeout=${HOOK_TIMEOUT_S}}]}]`];
-    const trust = this.o.args ? [] : await this.trust(program, base);
+    // Without the check nobody may give orders from outside.
+    const args = this.o.args ?? ["app-server", ...(await this.o.hookArgs(program).catch((e: unknown) => Promise.reject(e instanceof HookMissing ? new Error(tr().core.remote.noGuard) : e)))];
     this.said = "";
     const rpc: JsonRpc = new JsonRpc({
       program,
-      args: [...base, ...trust],
+      args,
       cwd: this.o.home,
       // Why ChatGPT refuses the computer stands only in the log.
       env: { ...this.o.env(), RUST_LOG: "error,codex_app_server_transport=warn" },
@@ -176,25 +167,6 @@ export class CodexHub {
     this.rpc = rpc;
     await greetCodex(rpc);
     return rpc;
-  }
-
-  /**
-   * Codex runs a hook only once its exact text is trusted. FORGE says so for its own, for this process alone:
-   * the user's config.toml stays as it is.
-   */
-  private async trust(program: string, args: string[]): Promise<string[]> {
-    const rpc = new JsonRpc({ program, args, cwd: this.o.home, env: this.o.env(), onNotify: () => {}, onRequest: () => Promise.reject(new Error("not supported")), onExit: () => {} });
-    try {
-      await greetCodex(rpc);
-      const r = await rpc.call("hooks/list", { cwds: [this.o.home] }, CALL_MS);
-      const hooks = (Array.isArray(r.data) ? r.data : []).map(obj).flatMap((d) => (Array.isArray(d.hooks) ? d.hooks : [])).map(obj);
-      const own = hooks.find((h) => h.command === this.o.hook && h.source === "sessionFlags");
-      // Without the check nobody may give orders from outside.
-      if (!own) throw new Error(tr().core.remote.noGuard);
-      return ["-c", `hooks.state={${toml(text(own.key))}={trusted_hash=${toml(text(own.currentHash))}}}`];
-    } finally {
-      rpc.kill();
-    }
   }
 
   private noteLog(s: string) {

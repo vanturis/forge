@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, KeyRound, LogIn, LogOut, Pencil, Plus, Power, RefreshCw, Server, ShieldCheck, Trash2 } from "lucide-react";
-import type { AgentId, McpServer } from "@forge/protocol";
+import { AGENT_FEATURES, type AgentId, type McpServer } from "@forge/protocol";
 import { call } from "@/lib/queries";
 import { contextItems, copyText } from "@/lib/context-menu";
 import { errorMessage } from "@/lib/rpc";
@@ -83,7 +83,7 @@ export function McpTab({ agent = "claude", projectId }: { agent?: AgentId; proje
   const menu = (s: McpServer) => [
     ...(s.status === "needs_auth" ? [{ label: m.login.signIn, icon: <LogIn className="h-3.5 w-3.5" />, onSelect: () => void startMcpLogin(s.name, projectId, agent) }] : []),
     ...(s.enabled !== undefined ? [{ label: s.enabled ? m.switchOff : m.switchOn, icon: <Power className="h-3.5 w-3.5" />, onSelect: () => void setEnabled(s, !s.enabled) }] : []),
-    ...(agent !== "antigravity" && s.remote && s.origin !== "builtin" && s.status === "connected" && !s.headerNames?.length ? [{ label: m.signOut, icon: <LogOut className="h-3.5 w-3.5" />, onSelect: () => void signOut(s) }] : []),
+    ...(AGENT_FEATURES[agent].mcpLogin && s.remote && s.origin !== "builtin" && s.status === "connected" && !s.headerNames?.length ? [{ label: m.signOut, icon: <LogOut className="h-3.5 w-3.5" />, onSelect: () => void signOut(s) }] : []),
     ...(canApprove(s) ? [{ label: m.approve, icon: <ShieldCheck className="h-3.5 w-3.5" />, onSelect: () => void approve(s) }] : []),
     ...(s.scope ? [{ label: m.editLabel, icon: <Pencil className="h-3.5 w-3.5" />, onSelect: () => setDialog({ edit: s.name }) }] : []),
     { label: m.copyName, icon: <Copy className="h-3.5 w-3.5" />, onSelect: () => copyText(s.name) },
@@ -106,7 +106,7 @@ export function McpTab({ agent = "claude", projectId }: { agent?: AgentId; proje
       >
         {m.title}
       </SectionTitle>
-      <p className="mb-3 text-small text-muted">{agent === "antigravity" ? m.introProbe : say(m.intro)}</p>
+      <p className="mb-3 text-small text-muted">{!AGENT_FEATURES[agent].mcpLogin ? m.introProbe : say(m.intro)}</p>
       {!servers && list.isLoading && (
         <SkeletonRegion label={m.loading} className="divide-y divide-border rounded-lg border border-border">
           {[30, 45, 25].map((w, i) => (
@@ -151,7 +151,7 @@ export function McpTab({ agent = "claude", projectId }: { agent?: AgentId; proje
                   </Button>
                 </Tooltip>
               )}
-              {s.status === "needs_auth" && agent !== "antigravity" && <McpLoginButton name={s.name} projectId={projectId} agent={agent} />}
+              {s.status === "needs_auth" && AGENT_FEATURES[agent].mcpLogin && <McpLoginButton name={s.name} projectId={projectId} agent={agent} />}
               {!list.data && !list.isError && s.status === "unknown" ? (
                 <SkeletonRegion label={m.checking}>
                   <Skeleton className="h-5 w-20 rounded-full" />

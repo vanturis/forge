@@ -15,6 +15,7 @@ Last full run: 2026-10-12, Windows 11 Pro 26200, Node 24.11, Claude Code with Ma
 | Rust shell | `cargo build` | no warnings |
 | Gemini Live and Gemini voice against the real service | `scripts/gemini-live-smoke.ts`, `scripts/gemini-voice-smoke.ts` | passed (2026-10-12) |
 | Structured answer with the real CLI | `scripts/structured-smoke.ts` | passed (Haiku, 4 s) |
+| Contract with the real Codex and Antigravity | `pnpm providers:contract` | Codex 0.180.0: 3 / 3 passed (2026-12-24). Antigravity 1.6.4: message into a turn and stopping passed; approval of file edits and handing a session over still open (weekly quota used up) |
 | Rust shell with bundled lines | `cargo build` | no errors |
 
 ## What the suites cover

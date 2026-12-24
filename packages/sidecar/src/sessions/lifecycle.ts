@@ -46,8 +46,8 @@ export interface LifecycleParts {
   catalog: RuntimeCatalog;
   /** FORGE tools and start context for a session's CLI */
   sessionTools?: (rec: SessionRecord) => { tools: SessionTool[]; context: string } | null;
-  /** something keeps CLI processes from starting right now (Claude Code is being updated): resolves when it is over; null when nothing does */
-  startHold?: () => Promise<void> | null;
+  /** something keeps the program from starting right now (it is being updated): resolves when it is over; null when nothing does */
+  startHold?: (agent: AgentId) => Promise<void> | null;
 }
 
 /**
@@ -147,12 +147,12 @@ export class SessionLifecycle {
 
   async start(params: StartParams): Promise<Session> {
     // Awaited only when something holds, so a start keeps its timing otherwise.
-    const held = this.startHold?.();
+    const agent = params.agent ?? (params.resumeClaudeSessionId ? "claude" : this.defaultAgent());
+    const held = this.startHold?.(agent);
     if (held) await held;
     const { db } = this.core;
     const project = this.projects.requireExisting(params.projectId);
     const profile = resolveProfile(project.profile, project.tags);
-    const agent = params.agent ?? (params.resumeClaudeSessionId ? "claude" : this.defaultAgent());
     const claudePath = await this.programOf(agent, project.tags, tr().core.sessions.claudeNotFoundCheckPath);
 
     const now = new Date().toISOString();
@@ -203,7 +203,7 @@ export class SessionLifecycle {
   /** Continues a stored session (also after an app restart) with a new prompt. */
   async resume(sessionId: string, prompt: string | null, attachments: Attachment[] = [], source?: MessageSource, task?: TaskTurn): Promise<Session> {
     // A message to a running process starts nothing and goes through.
-    const held = this.core.live.has(sessionId) ? null : this.startHold?.();
+    const held = this.core.live.has(sessionId) ? null : this.startHold?.(this.core.db.getSession(sessionId)?.agent ?? "claude");
     if (held) await held;
     // A start/resume of this session is in flight (double Enter, UI and phone): wait for it, then send to it.
     for (let p = this.attaching.get(sessionId); p; p = this.attaching.get(sessionId)) await p.catch(() => {});
@@ -242,7 +242,7 @@ export class SessionLifecycle {
    * starts over. `beforePrompt` runs right before the prompt reaches the timeline.
    */
   async restartAt(sessionId: string, resumeAt: string | null, prompt: string, beforePrompt: () => void, plain: TextSpan[] = []): Promise<Session> {
-    const held = this.startHold?.();
+    const held = this.startHold?.(this.core.db.getSession(sessionId)?.agent ?? "claude");
     if (held) await held;
     for (let p = this.attaching.get(sessionId); p; p = this.attaching.get(sessionId)) await p.catch(() => {});
     const { db } = this.core;

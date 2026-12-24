@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
-import { AGENT_IDS, AGENT_NAMES, EffortLevel, PROVIDER_IDS, providerOf, REMOTE_APPS, SUBAGENT_EFFORT_PROVIDERS, type AgentId,
+import { AGENT_FEATURES, AGENT_IDS, AGENT_NAMES, EffortLevel, PROVIDER_IDS, providerOf, REMOTE_APPS, SUBAGENT_EFFORT_PROVIDERS, type AgentId,
   ForgeError,
   GIT_TAGS,
   matchingFiles,
@@ -2243,7 +2243,7 @@ export class PhoneService {
           const m = tr().phone.remote;
           if (!st.enabled) return m.off;
           const connected = st.sessions.filter((x) => x.state !== "error");
-          const apps = (["claude", "codex", "antigravity"] as const).flatMap((a) => {
+          const apps = AGENT_IDS.flatMap((a) => {
             const n = connected.filter((x) => (x.agent ?? "claude") === a).length;
             return n ? [m.inApp(n, REMOTE_APPS[a])] : [];
           });
@@ -3308,19 +3308,19 @@ export class PhoneService {
             return only(xm.marketplaceOnly);
           }
           if (action === "import") {
-            if (agent !== "antigravity") return xm.importOnly;
+            if (!agent || AGENT_FEATURES[agent].plugins !== "source") return xm.importOnly;
             const list = await call("plugins.import", { agent });
             return xm.plugins(asData(list.map((x) => x.name).join(", ")));
           }
-          if (agent === "antigravity" && action === "add") {
+          if (agent && AGENT_FEATURES[agent].plugins === "source" && action === "add") {
             const target = o?.target?.trim() || name();
             await call("plugins.installFrom", { agent, target });
             return xm.pluginInstalled(target);
           }
           const listed = await call("plugins.catalog", { ...who });
-          // Codex' catalog is too large to list; what is asked for is looked up there.
+          // Some catalogs are too large to list; what is asked for is looked up there.
           const wanted = (o?.query ?? o?.name ?? "").trim();
-          const catalog = agent === "codex" && wanted.length >= 2 && (action === "list" || action === "read" || action === "add") ? [...listed, ...(await call("plugins.search", { agent, query: wanted })).filter((x) => !listed.some((l) => l.id === x.id))] : listed;
+          const catalog = agent && AGENT_FEATURES[agent].plugins === "search" && wanted.length >= 2 && (action === "list" || action === "read" || action === "add") ? [...listed, ...(await call("plugins.search", { agent, query: wanted })).filter((x) => !listed.some((l) => l.id === x.id))] : listed;
           const pluginState = (x: (typeof catalog)[number]) => (!x.installed ? xm.notInstalled : x.enabled === false ? xm.installedOff : xm.installed);
           if (action === "list" || action === "read") {
             const q = (o?.query ?? o?.name ?? "").trim().toLowerCase();
@@ -3576,9 +3576,8 @@ export class PhoneService {
             return tr().phone.error(c.message ?? sy.noDescription);
           }
           if (action === "claude_check") {
-            const atStart = await call("claude.startUpdateState", {});
-            if (atStart.phase === "failed") return sy.claudeStartFailed(atStart.message);
-            if (atStart.phase === "updating" && atStart.skippable) return sy.claudeStartSlow;
+            const atStart = (await call("startUpdate.state", {})).items.find((i) => i.agent === "claude");
+            if (atStart?.phase === "failed") return sy.programs([sy.program(AGENT_NAMES.claude, atStart)], "failed", false);
             const st = await call("claude.setupState", {});
             if (st.phase === "running" && st.task !== "login") return st.task === "install" ? sy.claudeInstalling : sy.claudeUpdating;
             const last = st.task === "update" || st.task === "install" ? (st.phase === "error" ? sy.lastFailed(st.message ?? null) : "") : "";
@@ -3587,17 +3586,24 @@ export class PhoneService {
             if (u.error) return sy.claudeLatestUnknown(u.installed, u.error, last);
             return `${u.available ? sy.claudeAvailable(u.latest ?? "", u.installed) : sy.claudeCurrent(u.installed)}${last}`;
           }
-          if (action === "claude_start_skip") {
-            const before = (await call("claude.startUpdateState", {})).phase;
-            if (before !== "checking" && before !== "updating" && before !== "failed") return sy.claudeStartNothing;
-            await call("claude.resolveStartUpdate", { action: "skip" });
-            return sy.claudeStartSkipped;
+          if (action === "programs_check" || action === "programs_retry" || action === "programs_skip") {
+            const before = await call("startUpdate.state", {});
+            if (!before.items.length) return sy.programsNone;
+            const waits = before.phase === "running" || before.phase === "failed";
+            if (action === "programs_skip") {
+              if (!waits) return sy.programsNothing;
+              await call("startUpdate.resolve", { action: "skip" });
+              return sy.programsSkipped;
+            }
+            if (action === "programs_retry" && !before.items.some((i) => i.phase === "failed")) return sy.programsNothing;
+            const s = action === "programs_retry" ? await call("startUpdate.resolve", { action: "retry" }) : before;
+            return sy.programs(s.items.map((i) => sy.program(AGENT_NAMES[i.agent], i)), s.phase, s.skippable);
           }
           if (action === "claude_update") {
             // The update of FORGE's start failed and the window still waits for an answer: this is the retry.
-            if ((await call("claude.startUpdateState", {})).phase === "failed") {
-              const next = await call("claude.resolveStartUpdate", { action: "retry" });
-              return next.phase === "failed" ? sy.claudeStartFailed(next.message) : sy.claudeUpdateStarted;
+            if ((await call("startUpdate.state", {})).items.some((i) => i.agent === "claude" && i.phase === "failed")) {
+              await call("startUpdate.resolve", { action: "retry" });
+              return sy.claudeUpdateStarted;
             }
             try {
               await call("claude.update", {});

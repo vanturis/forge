@@ -15,6 +15,7 @@ Please report vulnerabilities confidentially, as described in [SECURITY.md](../S
    - **Usage statistics (on by default, Settings > About FORGE > Privacy):** Nothing is sent before the setup assistant is through. After it and the sync question, FORGE tells once about them and offers to turn them off; closing the dialog shows it again at the next start. An earlier "no" stays in place. When on, FORGE sends anonymous totals to `https://forge.vanturis.de` every 5 minutes (random installation ID, version, operating system, interface language, type of Claude subscription, counter values such as tokens per model, runs per provider, sessions, tool calls, commits made by FORGE, projects, agents and the duration of phone calls). No content, names or paths; of tool calls and commits only the number. Switching them off deletes the record at the service. Details in `packages/sidecar/src/stats/usage-stats.ts`.
    - **Updates:** release list and files from the GitHub API, every file verified with an Ed25519 signature (ADR 0013).
    - **Claude Code version:** at startup and every six hours after that, the version number from `https://downloads.claude.ai/claude-code-releases/<latest|stable>` (the same endpoint the official installer uses, channel from `autoUpdatesChannel`), without sending any data. The update itself runs `claude update`.
+   - **Codex and Antigravity, if installed:** at startup FORGE lets the programs look for updates themselves and install them (`codex doctor`, `codex update`, `agy update`). What they send is up to them.
 
 ## Permission profiles
 
@@ -95,8 +96,16 @@ email address or org data of the Claude login.
   answers first, then the session's mode, then you. Commands that certainly only read run without a question
   (`agents/read-only.ts`). Plan mode: Codex runs in its `read-only` sandbox, on Windows
   without one, because there it would refuse reading commands too; FORGE itself refuses every change while planning.
-- **What such a session does without asking, the blocklist does not see:** reading files, and with Codex the commands it
-  counts as harmless itself. In the Autonomous profile, and on Windows in every profile, Codex has no sandbox of
+- **A hook of FORGE stands in front of every call** of these sessions, also of what the programs do without asking: reading files,
+  and with Codex the commands it counts as harmless itself (`agents/program-hooks.ts`). It holds for the one process and changes
+  nothing in the user's configuration. If FORGE cannot be reached, the call is refused. If a program does not take the hook, the
+  session runs without it and the chat says so; before changes and commands the program still asks. Codex is also told each time
+  that you approve, not a model in your place (`approvalsReviewer`).
+- **The programs update themselves, so FORGE watches that they keep asking** (`verify` in `agents/agent-session.ts`). A change or
+  command that neither the hook nor a question showed to FORGE ends the turn, with the reason in the chat. One the hook showed but
+  the program did not ask about is reported once: a rule saved in the program can be the reason.
+  `pnpm providers:contract` checks the same with the real programs.
+- In the Autonomous profile, and on Windows in every profile, Codex has no sandbox of
   its own around approved commands, like Claude Code. On Windows that sandbox stops every command that starts another
   one (tests, builds).
 - **FORGE's tools for these programs** come from an MCP server inside FORGE. It listens on `127.0.0.1` only and takes a random
@@ -105,7 +114,7 @@ email address or org data of the Claude login.
 - **Hooks of Codex** run only once their exact text is trusted. FORGE stores that trust when you save hooks in FORGE. When a file
   changed elsewhere, the extensions show it and wait for your confirmation.
 - **Remote Control of Codex and Antigravity** opens this computer to orders from the ChatGPT and the Antigravity app, for everybody
-  signed in to your account there. While it is on, a hook of FORGE stands in front of every call and applies the blocklist, also when
+  signed in to your account there. The hook in front of every call applies the blocklist there too, also when
   the phone asks for full rights; if FORGE cannot be reached, the call is refused. Both programs let a call through when a hook itself
   fails to start. ChatGPT sees all Codex conversations of the computer and can start new ones; the blocklist applies to them, the
   profile and tags of a project only to FORGE's sessions. Antigravity asks on the phone, by the rights of the session. Address and

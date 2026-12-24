@@ -15,6 +15,7 @@ Letzter vollständiger Lauf: 2026-10-12, Windows 11 Pro 26200, Node 24.11, Claud
 | Rust-Hülle | `cargo build` | ohne Warnungen |
 | Gemini Live und Gemini-Sprache gegen den echten Dienst | `scripts/gemini-live-smoke.ts`, `scripts/gemini-voice-smoke.ts` | bestanden (2026-10-12) |
 | Strukturierte Antwort mit der echten CLI | `scripts/structured-smoke.ts` | bestanden (Haiku, 4 s) |
+| Vertrag mit dem echten Codex und Antigravity | `pnpm providers:contract` | Codex 0.180.0: 3 / 3 bestanden (2026-12-24). Antigravity 1.6.4: Nachricht in den Durchlauf und Stoppen bestanden; Freigabe von Dateiänderungen und Übergabe einer Session noch offen (Wochenkontingent aufgebraucht) |
 | Rust-Hülle mit gebündelten Zeilen | `cargo build` | ohne Fehler |
 
 ## Was die Suites abdecken

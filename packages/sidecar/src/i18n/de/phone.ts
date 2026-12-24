@@ -1,4 +1,4 @@
-import type { BackupPart, PolicyRuleId, SearchHit } from "@forge/protocol";
+import type { BackupPart, PolicyRuleId, SearchHit, StartUpdate, StartUpdateItem } from "@forge/protocol";
 import type { AutomationTag } from "../../phone/tools.js";
 import { phoneTools } from "./phone-tools.js";
 
@@ -1089,11 +1089,37 @@ Sicherheit:
     claudeCurrent: (installed: string) => `Claude Code ist aktuell, Version ${installed}.`,
     claudeInstallStarted: "Claude Code wird installiert. Ob es geklappt hat, sagt claude_check.",
     claudeUpdateStarted: "Claude Code wird aktualisiert. Laufende Sessions nutzen die neue Version erst nach einem Neustart.",
-    claudeStartFailed: (msg: string | null) =>
-      `Das Update von Claude Code beim Start von FORGE ist fehlgeschlagen: ${msg ?? "unbekannter Fehler"} Das Fenster von FORGE wartet auf eine Antwort. claude_update versucht es erneut, claude_start_skip macht ohne Update weiter.`,
-    claudeStartSlow: "Claude Code wird seit dem Start von FORGE aktualisiert, und das dauert länger als üblich. Bis dahin startet keine Session. claude_start_skip macht ohne Update weiter.",
-    claudeStartSkipped: "FORGE macht ohne das Update von Claude Code weiter. Sessions können jetzt starten.",
-    claudeStartNothing: "Gerade wartet nichts auf ein Update von Claude Code.",
+    program: (name: string, i: Pick<StartUpdateItem, "phase" | "installed" | "previous" | "latest" | "message">): string => {
+      const v = i.installed ? ` ${i.installed}` : "";
+      const why = i.message ? `: ${i.message}` : "";
+      switch (i.phase) {
+        case "checking":
+          return `${name}${v} wird geprüft`;
+        case "updating":
+          return `${name}${v} wird aktualisiert${i.latest ? ` auf ${i.latest}` : ""}`;
+        case "current":
+          return `${name}${v} ist aktuell`;
+        case "updated":
+          return `${name} ist jetzt auf Version${v}${i.previous ? `, vorher ${i.previous}` : ""}`;
+        case "failed":
+          return `Das Update von ${name} ist fehlgeschlagen${why || ": unbekannter Fehler"}`;
+        case "unknown":
+          return `Ob ${name}${v} aktuell ist, ließ sich nicht prüfen${why}`;
+        case "skipped":
+          return `${name}${v}: ohne Update weitergemacht`;
+      }
+    },
+    programs: (list: string[], phase: StartUpdate["phase"], slow: boolean) =>
+      [
+        `${list.join(". ")}.`,
+        phase === "failed" ? "Das Fenster von FORGE wartet auf eine Antwort: programs_retry versucht es erneut, programs_skip macht ohne Update weiter." : "",
+        slow ? "Das dauert länger als üblich. programs_skip macht ohne die Updates weiter." : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    programsNone: "Beim Start von FORGE wurde kein Programm auf Updates geprüft.",
+    programsNothing: "Gerade wartet nichts auf ein Update.",
+    programsSkipped: "FORGE macht ohne die offenen Updates weiter. Sessions können jetzt starten.",
     confirmLogout: "Claude Code wird auf diesem Computer abgemeldet. Sessions brauchen danach eine neue Anmeldung, und die geht nur am Rechner",
     loggedOut: "Claude Code ist abgemeldet. Neu anmelden geht in FORGE am Rechner.",
     backupCreated: (parts: string) => `Backup angelegt: ${parts}.`,

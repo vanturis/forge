@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { ProviderStepKind } from "@forge/protocol";
+import { parseVersion } from "../claude/update.js";
 import { askCodexServer } from "./codex-server.js";
 import { runUsage, obj, text, type LineReader, type ProviderAccount, type ProviderAdapter, type ProviderEvent } from "./types.js";
 
@@ -118,6 +119,17 @@ export const codex: ProviderAdapter = {
   statusArgs: ["login", "status"],
   modelArgs: ["debug", "models"],
   updateArgs: ["update"],
+  latest: {
+    args: ["doctor", "--json"],
+    parse: (stdout) => {
+      try {
+        const status = obj(obj(obj(JSON.parse(stdout.slice(stdout.indexOf("{")))).checks)["updates.status"]);
+        return parseVersion(text(obj(status.details)["latest version"]));
+      } catch {
+        return null;
+      }
+    },
+  },
   parseModels: (stdout) => {
     try {
       const models = obj(JSON.parse(stdout)).models;

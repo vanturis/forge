@@ -15,6 +15,7 @@ Sicherheitslücken bitte vertraulich melden, wie in [SECURITY.md](../SECURITY.de
    - **Nutzungsstatistik (standardmäßig an, Einstellungen > Über FORGE > Datenschutz):** Vor dem Ende des Einrichtungsassistenten geht nichts raus. Danach und nach der Sync-Frage weist FORGE einmal darauf hin und bietet das Ausschalten an; wer den Dialog schließt, sieht ihn beim nächsten Start erneut. Ein früheres „Nein“ bleibt bestehen. Eingeschaltet schickt FORGE alle 5 Minuten anonyme Summen an `https://forge.vanturis.de` (zufällige Installations-ID, Version, Betriebssystem, Sprache der Oberfläche, Art des Claude-Abos, Zählerstände wie Tokens je Modell, Durchläufe je Anbieter, Sessions, Werkzeugaufrufe, Commits durch FORGE, Projekte, Agenten und die Dauer der Telefonate). Keine Inhalte, Namen oder Pfade; von Werkzeugaufrufen und Commits nur die Anzahl. Abschalten löscht den Datensatz beim Dienst. Details in `packages/sidecar/src/stats/usage-stats.ts`.
    - **Updates:** Release-Liste und Dateien von der GitHub-API, jede Datei mit Ed25519-Signatur geprüft (ADR 0013).
    - **Claude-Code-Version:** beim Start und danach alle sechs Stunden die Versionsnummer von `https://downloads.claude.ai/claude-code-releases/<latest|stable>` (derselbe Endpunkt wie der offizielle Installer, Kanal aus `autoUpdatesChannel`), ohne mitgeschickte Daten. Das Update selbst führt `claude update` aus.
+   - **Codex und Antigravity, falls installiert:** Beim Start lässt FORGE die Programme selbst nach Updates suchen und sie installieren (`codex doctor`, `codex update`, `agy update`). Was sie dabei senden, bestimmen sie.
 
 ## Permission-Profile
 
@@ -95,8 +96,16 @@ E-Mail-Adresse oder Org-Daten der Claude-Anmeldung.
   jedem Befehl. Zuerst antwortet die Sperrliste, dann der Modus der Session, dann du. Befehle, die sicher nur lesen,
   laufen ohne Rückfrage (`agents/read-only.ts`). Im Planmodus läuft Codex in seiner Sandbox `read-only`, unter
   Windows ohne sie, weil sie dort auch lesende Befehle verweigert. FORGE selbst lehnt beim Planen jede Änderung ab.
-- **Was eine solche Session ohne Rückfrage tut, sieht die Sperrliste nicht:** Dateien lesen, bei Codex auch Befehle, die es
-  selbst als harmlos einstuft. Im Profil Autonomous, und unter Windows in jedem Profil, hat Codex um freigegebene
+- **Ein Hook von FORGE steht vor jedem Aufruf** dieser Sessions, auch vor dem, was die Programme ohne Rückfrage tun: Dateien lesen,
+  bei Codex auch Befehle, die es selbst als harmlos einstuft (`agents/program-hooks.ts`). Er gilt nur für den einen Prozess und
+  ändert nichts an der Konfiguration des Nutzers. Ist FORGE nicht erreichbar, wird der Aufruf abgelehnt. Nimmt ein Programm den
+  Hook nicht an, läuft die Session ohne ihn, und der Chat sagt das; vor Änderungen und Befehlen fragt das Programm weiter. Codex
+  bekommt außerdem jedes Mal gesagt, dass du freigibst und kein Modell an deiner Stelle (`approvalsReviewer`).
+- **Die Programme aktualisieren sich selbst, deshalb achtet FORGE darauf, dass sie weiter fragen** (`verify` in
+  `agents/agent-session.ts`). Eine Änderung oder ein Befehl, den FORGE weder über den Hook noch über eine Rückfrage gesehen hat,
+  beendet den Durchlauf, mit der Begründung im Chat. Hat nur der Hook ihn gezeigt und das Programm nicht gefragt, meldet FORGE das
+  einmal: Der Grund kann eine im Programm gespeicherte Regel sein. `pnpm providers:contract` prüft dasselbe mit den echten Programmen.
+- Im Profil Autonomous, und unter Windows in jedem Profil, hat Codex um freigegebene
   Befehle keine eigene Sandbox, wie Claude Code. Unter Windows verhindert diese Sandbox jeden Befehl, der einen
   weiteren startet (Tests, Builds).
 - **Die Werkzeuge von FORGE** bekommen diese Programme über einen MCP-Server in FORGE. Er lauscht nur auf `127.0.0.1` und verlangt
@@ -105,7 +114,7 @@ E-Mail-Adresse oder Org-Daten der Claude-Anmeldung.
 - **Hooks von Codex** laufen erst, wenn ihrem genauen Wortlaut vertraut wird. Dieses Vertrauen hinterlegt FORGE, wenn du Hooks in
   FORGE speicherst. Wurde eine Datei anderswo geändert, zeigen die Erweiterungen das und warten auf deine Bestätigung.
 - **Die Remote-Steuerung von Codex und Antigravity** öffnet diesen Computer für Aufträge aus der ChatGPT- und der Antigravity-App, für
-  jeden, der dort mit deinem Konto angemeldet ist. Solange sie an ist, steht ein Hook von FORGE vor jedem Aufruf und wendet die
+  jeden, der dort mit deinem Konto angemeldet ist. Der Hook vor jedem Aufruf wendet auch hier die
   Sperrliste an, auch wenn das Handy volle Rechte verlangt; ist FORGE nicht erreichbar, wird der Aufruf abgelehnt. Startet der Hook
   selbst nicht, lassen beide Programme den Aufruf durch. ChatGPT sieht alle Codex-Gespräche des Computers und kann neue beginnen; für
   sie gilt die Sperrliste, Profil und Tags eines Projekts gelten nur für Sessions von FORGE. Antigravity fragt auf dem Handy, nach den

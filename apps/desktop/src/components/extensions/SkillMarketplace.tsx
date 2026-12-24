@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Import, PackageSearch, RefreshCw, Search, SlidersHorizontal, Store, Trash2 } from "lucide-react";
-import type { AgentId, MarketplacePlugin } from "@forge/protocol";
+import { AGENT_FEATURES, type AgentId, type MarketplacePlugin } from "@forge/protocol";
 import { call } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { cn } from "@/lib/utils";
@@ -42,6 +42,7 @@ export function SkillMarketplace({ agent = "claude" }: { agent?: AgentId }) {
   const catalog = useQuery({ queryKey: PLUGINS_KEY, queryFn: () => call("plugins.catalog", { agent }), staleTime: 10 * 60_000 });
   const [query, setQuery] = useState("");
   const [marketplace, setMarketplace] = useState("all");
+  const { plugins } = AGENT_FEATURES[agent];
   const [show, setShow] = useState<Show>("all");
   const [busy, setBusy] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -50,8 +51,8 @@ export function SkillMarketplace({ agent = "claude" }: { agent?: AgentId }) {
   const [sourcesOpen, setSourcesOpen] = useState(false);
 
   const asked = useDebouncedValue(query.trim(), 400);
-  const search = useQuery({ queryKey: [...PLUGINS_KEY, "search", asked], queryFn: () => call("plugins.search", { agent, query: asked }), enabled: agent === "codex" && asked.length >= 2, staleTime: 5 * 60_000 });
-  const searching = agent === "codex" && query.trim().length >= 2 && (asked !== query.trim() || search.isLoading);
+  const search = useQuery({ queryKey: [...PLUGINS_KEY, "search", asked], queryFn: () => call("plugins.search", { agent, query: asked }), enabled: plugins === "search" && asked.length >= 2, staleTime: 5 * 60_000 });
+  const searching = plugins === "search" && query.trim().length >= 2 && (asked !== query.trim() || search.isLoading);
 
   const list = useMemo(() => {
     if (!catalog.data || !search.data) return catalog.data;
@@ -145,7 +146,7 @@ export function SkillMarketplace({ agent = "claude" }: { agent?: AgentId }) {
           <span className="text-small text-muted">{claude ? m.intro : m.introOther[agent]}</span>
         </LabelWithInfo>
         <div className="flex shrink-0 gap-1">
-          {agent === "antigravity" ? (
+          {plugins === "source" ? (
             <Button size="sm" variant="ghost" onClick={() => void importClaude()} loading={busy === IMPORT} disabled={busy !== null}>
               <Import className="h-3.5 w-3.5" /> {m.importClaude}
             </Button>
@@ -160,11 +161,11 @@ export function SkillMarketplace({ agent = "claude" }: { agent?: AgentId }) {
         </div>
       </div>
 
-      {agent === "antigravity" && <InstallFrom busy={busy === FROM} onInstall={installFrom} />}
+      {plugins === "source" && <InstallFrom busy={busy === FROM} onInstall={installFrom} />}
       <div className="mb-3 flex gap-2">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-subtle" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={agent === "codex" ? m.searchCodex : agent === "antigravity" ? m.searchInstalled : m.searchPlaceholder} className="pl-8" aria-label={m.searchAria} autoFocus />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={plugins === "search" ? m.searchCodex : plugins === "source" ? m.searchInstalled : m.searchPlaceholder} className="pl-8" aria-label={m.searchAria} autoFocus />
         </div>
         <Select<string>
           value={marketplace}

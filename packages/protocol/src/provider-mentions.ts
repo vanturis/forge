@@ -1,5 +1,5 @@
 /** Other AI providers and their models named in a message: "mach das mit Codex", "Gemini Helium", "GPT-6.3-Astra". */
-import type { AgentId } from "./providers.js";
+import { AGENT_IDS, type AgentId } from "./providers.js";
 
 export interface ProviderCatalogEntry {
   id: AgentId;
@@ -29,6 +29,9 @@ const NAMES: Record<AgentId, readonly string[]> = {
   antigravity: ["anti gravity", "agy", "gemini", "jemini"],
   claude: ["claude code", "claude", "cloud code", "klaude", "klaud"],
 };
+
+/** Names of models that go without the provider's own: "mach das mit Opus". */
+const MODEL_NAMES: Partial<Record<AgentId, readonly string[]>> = { claude: ["opus", "sonnet", "haiku", "fable"] };
 
 /** Names long enough to be known with a slip of the keyboard, by what is no slip but another word. */
 const TYPED: ReadonlyArray<{ provider: AgentId; name: string; slips: number; not: RegExp }> = [
@@ -147,19 +150,17 @@ function shortNames(entry: ProviderCatalogEntry): Array<{ parts: string[]; model
  * Whoever leads the session is no one to hand work to; the caller leaves it out.
  */
 export function providersHinted(text: string): AgentId[] {
-  const out = new Set<AgentId>();
-  if (/codex|kodex|gpt|chat[\s\-_]*g(?:bt|tp)/i.test(text)) out.add("codex");
-  if (/anti[\s\-_(]*gravity|gemini|jemini|\bagy\b/i.test(text)) out.add("antigravity");
-  if (/claude|klaud|cloud[\s\-_(]*code|opus|sonnet|haiku|fable/i.test(text)) out.add("claude");
+  const out = new Set<AgentId>(AGENT_IDS.filter((id) => HINTS[id].test(text)));
   if (out.size < TYPED_PROVIDERS) {
     for (const m of text.matchAll(/(?<!\p{L})[acg]\p{L}{2,13}(?!\p{L})/giu)) {
       const typed = typedNameAt(text, m.index);
       if (typed) out.add(typed.provider);
     }
   }
-  return (["codex", "antigravity", "claude"] as const).filter((id) => out.has(id));
+  return AGENT_IDS.filter((id) => out.has(id));
 }
 
+const HINTS = Object.fromEntries(AGENT_IDS.map((id) => [id, new RegExp(`(?<!\\p{L})(?:${[...NAMES[id], ...(MODEL_NAMES[id] ?? [])].map((n) => loose(words(n))).join("|")})`, "iu")])) as Record<AgentId, RegExp>;
 const TYPED_PROVIDERS = new Set(TYPED.map((n) => n.provider)).size;
 
 /** The model named at `from`, right behind its provider; first as it is written, then with a slip in a long word. */

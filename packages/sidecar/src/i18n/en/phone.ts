@@ -1086,11 +1086,37 @@ Security:
     claudeCurrent: (installed: string) => `Claude Code is up to date, version ${installed}.`,
     claudeInstallStarted: "Claude Code is being installed. claude_check tells whether it worked.",
     claudeUpdateStarted: "Claude Code is being updated. Running sessions only use the new version after a restart.",
-    claudeStartFailed: (msg: string | null) =>
-      `The Claude Code update at the start of FORGE failed: ${msg ?? "unknown error"} The FORGE window is waiting for an answer. claude_update tries again, claude_start_skip goes on without the update.`,
-    claudeStartSlow: "Claude Code has been updating since FORGE started, and it takes longer than usual. No session starts until then. claude_start_skip goes on without the update.",
-    claudeStartSkipped: "FORGE goes on without the Claude Code update. Sessions can start now.",
-    claudeStartNothing: "Nothing is waiting for a Claude Code update right now.",
+    program: (name, i) => {
+      const v = i.installed ? ` ${i.installed}` : "";
+      const why = i.message ? `: ${i.message}` : "";
+      switch (i.phase) {
+        case "checking":
+          return `${name}${v} is being checked`;
+        case "updating":
+          return `${name}${v} is being updated${i.latest ? ` to ${i.latest}` : ""}`;
+        case "current":
+          return `${name}${v} is up to date`;
+        case "updated":
+          return `${name} is now at version${v}${i.previous ? `, before that ${i.previous}` : ""}`;
+        case "failed":
+          return `The update of ${name} failed${why || ": unknown error"}`;
+        case "unknown":
+          return `Whether ${name}${v} is up to date could not be checked${why}`;
+        case "skipped":
+          return `${name}${v}: went on without the update`;
+      }
+    },
+    programs: (list, phase, slow) =>
+      [
+        `${list.join(". ")}.`,
+        phase === "failed" ? "The FORGE window is waiting for an answer: programs_retry tries again, programs_skip goes on without the update." : "",
+        slow ? "It takes longer than usual. programs_skip goes on without the updates." : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    programsNone: "No program was checked for updates when FORGE started.",
+    programsNothing: "Nothing is waiting for an update right now.",
+    programsSkipped: "FORGE goes on without the open updates. Sessions can start now.",
     confirmLogout: "Claude Code will be signed out on this computer. Sessions then need a new sign-in, which is only possible on the computer",
     loggedOut: "Claude Code is signed out. Signing in again is done in FORGE on the computer.",
     backupCreated: (parts: string) => `Backup created: ${parts}.`,

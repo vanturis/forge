@@ -266,7 +266,7 @@ unter macOS in `~/Library/Application Support/forge` und unter Linux in `~/.conf
 
 - **Claude Code installieren und aktualisieren:** Fehlt Claude Code, lädt FORGE den offiziellen Installer von
   `claude.ai`. Für den Hinweis auf neue Versionen liest FORGE die Versionsnummer von `downloads.claude.ai`.
-  Gibt es beim Start von FORGE ein Update für Claude Code, installiert FORGE es, bevor du arbeiten kannst.
+  Beim Start bringt FORGE Claude Code und die installierten Programme der anderen Anbieter auf den neuesten Stand und zeigt für jedes das Ergebnis.
 - **Hilfsaufgaben:** Commit-Nachrichten, Sessiontitel und der Changelog im Update-Fenster laufen ebenfalls über
   dein Claude-Konto, oder über Codex oder Antigravity, wenn du das wählst oder Claude nicht nutzt.
 - **Telefon (optional, standardmäßig aus):** Gesprächsaudio geht je nach Einstellung an Google (Gemini) oder an

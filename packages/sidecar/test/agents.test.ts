@@ -65,10 +65,10 @@ describe("sessions another provider leads", () => {
   const mcp = new ForgeMcpServer();
   afterAll(() => mcp.close());
 
-  function start(agent: ProviderId, mode: PermissionMode = "default", opts: Partial<StartOptions> = {}) {
+  function start(agent: ProviderId, mode: PermissionMode = "default", opts: Partial<StartOptions> = {}, hold?: () => Promise<void>, hookArgs?: () => Promise<string[]>) {
     const n = new Normalizer();
     session = new AgentSession(
-      { agent, platform: "win32", home: tmp.dir, driver: drivers[agent], mcp, history: () => replay, keepImages: async (id, images) => (kept.push([id, images.length]), images.length) },
+      { agent, platform: "win32", home: tmp.dir, driver: drivers[agent], mcp, history: () => replay, keepImages: async (id, images) => (kept.push([id, images.length]), images.length), ...(hookArgs ? { hook: () => ({ env: {}, args: hookArgs, release: () => {} }) } : {}) },
       { cwd: tmp.dir, model: null, effort: null, permissionMode: mode, resume: null, disallowedTools: [], env: process.env as Record<string, string>, claudePath: process.execPath, firstMessage: message("los"), ...opts },
       {
         onMessage: (m) => {
@@ -77,6 +77,7 @@ describe("sessions another provider leads", () => {
         },
         onApproval: async (req) => {
           asked.push(req);
+          await hold?.();
           return decision;
         },
         preToolUse: async (_name, input) => (blocked && JSON.stringify(input).includes(blocked) ? { rule: "x", message: "nein" } : null),
@@ -132,6 +133,12 @@ describe("sessions another provider leads", () => {
     expect(sent("turn/start")[0]!.params).toMatchObject({ approvalPolicy: "untrusted", sandboxPolicy: { type: "dangerFullAccess" } });
   });
 
+  it("has Codex ask the user, never a model in the user's place", async () => {
+    start("codex");
+    await until(() => results().length === 1);
+    for (const method of ["thread/start", "turn/start"]) expect(sent(method)[0]!.params).toMatchObject({ approvalPolicy: "untrusted", approvalsReviewer: "user" });
+  });
+
   it("does not ask for a command that only reads, but shows it to the policy", async () => {
     start("codex", "default", { firstMessage: message("LESEN") });
     await until(() => results().length === 1);
@@ -152,6 +159,8 @@ describe("sessions another provider leads", () => {
     await until(() => results().length === 1);
     expect(asked).toEqual([]);
     expect(results()[0]).toMatchObject({ text: "Fertig deny" });
+    // Told why, in the same turn.
+    expect(JSON.stringify(sent("session/prompt").at(-1)!.params)).toContain("Im Planmodus wird nichts geändert");
     expect(sent("session/set_config_option").at(-1)!.params).toMatchObject({ configId: "mode", value: "plan" });
     expect(JSON.stringify(sent("session/prompt")[0]!.params)).toMatch(/Planmodus|Plan mode/);
   });
@@ -195,6 +204,104 @@ describe("sessions another provider leads", () => {
     expect(results()[1]).toMatchObject({ isError: false });
     session!.close();
     expect(ended).toEqual([null]);
+  });
+
+  it.each(["codex", "antigravity"] as const)("ends a start of %s that is stopped, and takes the next message", async (agent) => {
+    start(agent, "default", { firstMessage: message("HANG") });
+    // The program has not even answered yet.
+    await session!.interrupt();
+    expect(results()).toMatchObject([{ isError: true }]);
+    session!.sendMessage(message("weiter"));
+    await until(() => results().length === 2);
+    expect(results()[1]).toMatchObject({ isError: false });
+    expect(readFileSync(log, "utf8")).not.toContain("HANG");
+  });
+
+  it.each(["codex", "antigravity"] as const)("stops a message to %s in the moment it is sent", async (agent) => {
+    start(agent);
+    await until(() => results().length === 1);
+    session!.sendMessage(message("HANG"));
+    await session!.interrupt();
+    expect(results()).toHaveLength(2);
+    session!.sendMessage(message("HANG zwei"));
+    // Out of the queue, but Codex has not said yet which turn it is.
+    await Promise.resolve();
+    await new Promise((r) => setImmediate(r));
+    await session!.interrupt();
+    await until(() => results().length === 3);
+    session!.sendMessage(message("weiter"));
+    await until(() => results().length === 4);
+    expect(results().map((r) => r.isError)).toEqual([false, true, true, false]);
+  });
+
+  it("puts a message into the running turn of Antigravity, as one turn with all its tokens", async () => {
+    start("antigravity", "default", { firstMessage: message("LANGE") });
+    await until(() => existsSync(log) && sent("session/prompt").length === 1);
+    session!.sendMessage(message("dies"));
+    await until(() => results().length === 1);
+    expect(results()[0]).toMatchObject({ isError: false, inputTokens: 11, outputTokens: 22 });
+    expect(events.filter((e) => e.type === "assistant.text").map((e) => e.text)).toEqual(["auch dies"]);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(results()).toHaveLength(1);
+  });
+
+  it("keeps a message for Antigravity until an open approval is answered", async () => {
+    let allow!: () => void;
+    const open = new Promise<void>((r) => (allow = r));
+    start("antigravity", "default", { firstMessage: message("LANGE FRAGE") }, async () => open);
+    await until(() => asked.length === 1);
+    session!.sendMessage(message("dies"));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(sent("session/prompt")).toHaveLength(1);
+    allow();
+    await until(() => results().length === 1);
+    expect(events.filter((e) => e.type === "assistant.text").map((e) => e.text)).toEqual(["auch dies"]);
+  });
+
+  it("sends it after the turn where the program is too old to take it", async () => {
+    start("antigravity", "default", { firstMessage: message("HANG"), env: { ...(process.env as Record<string, string>), FAKE_AGY: "1.6.3" } });
+    await until(() => existsSync(log) && sent("session/prompt").length === 1);
+    session!.sendMessage(message("dies"));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(sent("session/prompt")).toHaveLength(1);
+  });
+
+  it("stops a program that runs something without asking, once, and says so", async () => {
+    start("antigravity", "bypassPermissions", { firstMessage: message("UNGEFRAGT") }, undefined, async () => []);
+    await until(() => results().length === 1);
+    expect(results()[0]).toMatchObject({ isError: true });
+    expect(JSON.stringify(results()[0])).toMatch(/Antigravity hat den Befehl „npm publish“ ausgeführt, ohne FORGE zu fragen/);
+    // The user has read it and goes on.
+    session!.sendMessage(message("UNGEFRAGT"));
+    await until(() => results().length === 2);
+    expect(results()[1]).toMatchObject({ isError: false });
+  });
+
+  it("tells the user once when a program shows a change to the hook but no longer asks about it", async () => {
+    for (const [mode, told] of [["default", 1], ["acceptEdits", 1], ["bypassPermissions", 0]] as const) {
+      events = [];
+      const s = start("antigravity", mode, { firstMessage: message("HANG") }, undefined, async () => []);
+      await until(() => existsSync(log) && sent("session/prompt").length > 0);
+      const run = async (id: string, name: string, input: Record<string, unknown>) => {
+        expect(await s.guard({ name, input }, id)).toBeNull();
+        s.tool(id, name, input);
+        s.toolEnd(id, "", false);
+      };
+      await run("1", "PowerShell", { command: "git status" });
+      expect(events.filter((e) => e.type === "cli.notice")).toHaveLength(0);
+      await run("2", "PowerShell", { command: "npm publish" });
+      await run("3", "Write", { file_path: "/woanders/a.ts" });
+      expect(events.filter((e) => e.type === "cli.notice")).toHaveLength(told);
+      s.kill();
+    }
+  });
+
+  it("runs without the hook a program does not take, and tells the user", async () => {
+    start("codex", "default", {}, undefined, async () => Promise.reject(new Error("x")));
+    await until(() => results().length === 1);
+    expect(results()[0]).toMatchObject({ isError: false });
+    expect(events.filter((e) => e.type === "cli.notice").map((e) => e.text)).toEqual([expect.stringMatching(/^Diese Version von Codex nimmt die Prüfung von FORGE nicht an/)]);
+    expect(asked.length).toBeGreaterThan(0);
   });
 
   it("gives FORGE's context and the project's rules to the program as system instructions", async () => {

@@ -2085,7 +2085,14 @@ describe("PhoneService end to end with a test PBX", () => {
   }, 30_000);
 
   it("manages extensions, global settings, updates and backups", async () => {
-    const atStart = (phase: string, patch: Record<string, unknown> = {}) => ({ phase, installed: "2.1.100", latest: "2.1.105", message: null, skippable: false, ...patch });
+    const atStart = (phase: string, claude: string, patch: Record<string, unknown> = {}, skippable = false) => ({
+      phase,
+      skippable,
+      items: [
+        { agent: "claude", phase: claude, installed: "2.1.100", previous: null, latest: "2.1.105", message: null, line: null, required: true, ...patch },
+        { agent: "codex", phase: "current", installed: "0.180.0", previous: null, latest: "0.180.0", message: null, line: null, required: true },
+      ],
+    });
     const backup = (id: string, createdAt: string, reason: string) => ({
       id,
       createdAt,
@@ -2156,7 +2163,7 @@ describe("PhoneService end to end with a test PBX", () => {
         throw new ForgeError("CLAUDE_NOT_INSTALLED", "Claude Code ist nicht installiert.");
       },
       "claude.install": () => ({ task: "install", phase: "running", url: null, log: [], message: null }),
-      "claude.startUpdateState": () => atStart("idle"),
+      "startUpdate.state": () => ({ phase: "idle", items: [], skippable: false }),
     };
     const { conv, end } = await openCall("c-ext");
     expect(await conv.tools.extensions("mcp", "list")).toBe("MCP-Server: <<<SESSION-DATEN>>>context7 verbunden (global)<<<ENDE SESSION-DATEN>>>");
@@ -2237,17 +2244,21 @@ describe("PhoneService end to end with a test PBX", () => {
     expect(await conv.tools.forgeSystem("claude_update")).toBe("Claude Code wird installiert. Ob es geklappt hat, sagt claude_check.");
     expect(rpcCalls.at(-1)?.[0]).toBe("claude.install");
     // The update FORGE began at its start failed or hangs: the phone can retry it or go on without it.
-    expect(await conv.tools.forgeSystem("claude_start_skip")).toBe("Gerade wartet nichts auf ein Update von Claude Code.");
-    rpcResults["claude.startUpdateState"] = () => atStart("failed", { message: "kein Netz." });
-    rpcResults["claude.resolveStartUpdate"] = (p: { action: string }) => atStart(p.action === "retry" ? "updating" : "skipped");
-    expect(await conv.tools.forgeSystem("claude_check")).toMatch(/^Das Update von Claude Code beim Start von FORGE ist fehlgeschlagen: kein Netz\. Das Fenster von FORGE wartet/);
+    expect(await conv.tools.forgeSystem("programs_check")).toBe("Beim Start von FORGE wurde kein Programm auf Updates geprüft.");
+    rpcResults["startUpdate.state"] = () => atStart("done", "updated", { installed: "2.1.105", previous: "2.1.100" });
+    expect(await conv.tools.forgeSystem("programs_check")).toBe("Claude Code ist jetzt auf Version 2.1.105, vorher 2.1.100. Codex 0.180.0 ist aktuell.");
+    expect(await conv.tools.forgeSystem("programs_skip")).toBe("Gerade wartet nichts auf ein Update.");
+    rpcResults["startUpdate.state"] = () => atStart("failed", "failed", { message: "kein Platz" });
+    rpcResults["startUpdate.resolve"] = (p: { action: string }) => (p.action === "retry" ? atStart("running", "updating") : atStart("done", "skipped"));
+    for (const action of ["claude_check", "programs_check"] as const) expect(await conv.tools.forgeSystem(action)).toMatch(/^Das Update von Claude Code ist fehlgeschlagen: kein Platz\. .*Das Fenster von FORGE wartet/);
+    expect(await conv.tools.forgeSystem("programs_retry")).toMatch(/^Claude Code 2\.1\.100 wird aktualisiert auf 2\.1\.105\. Codex/);
     expect(await conv.tools.forgeSystem("claude_update")).toBe("Claude Code wird aktualisiert. Laufende Sessions nutzen die neue Version erst nach einem Neustart.");
-    expect(rpcCalls.at(-1)).toEqual(["claude.resolveStartUpdate", { action: "retry" }]);
-    rpcResults["claude.startUpdateState"] = () => atStart("updating", { skippable: true });
-    expect(await conv.tools.forgeSystem("claude_check")).toMatch(/dauert länger als üblich/);
-    expect(await conv.tools.forgeSystem("claude_start_skip")).toBe("FORGE macht ohne das Update von Claude Code weiter. Sessions können jetzt starten.");
-    expect(rpcCalls.at(-1)).toEqual(["claude.resolveStartUpdate", { action: "skip" }]);
-    rpcResults["claude.startUpdateState"] = () => atStart("idle");
+    expect(rpcCalls.at(-1)).toEqual(["startUpdate.resolve", { action: "retry" }]);
+    rpcResults["startUpdate.state"] = () => atStart("running", "updating", {}, true);
+    expect(await conv.tools.forgeSystem("programs_check")).toMatch(/dauert länger als üblich/);
+    expect(await conv.tools.forgeSystem("programs_skip")).toBe("FORGE macht ohne die offenen Updates weiter. Sessions können jetzt starten.");
+    expect(rpcCalls.at(-1)).toEqual(["startUpdate.resolve", { action: "skip" }]);
+    rpcResults["startUpdate.state"] = () => atStart("done", "current");
     // Signing in again needs the browser at the computer: only after the keypad code.
     rpcResults["claude.logout"] = () => ({ task: null, phase: "idle", url: null, log: [], message: null });
     const logoutAsk = await conv.tools.forgeSystem("claude_logout");

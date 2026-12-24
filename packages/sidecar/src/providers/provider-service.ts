@@ -4,9 +4,11 @@ import os from "node:os";
 import { ForgeError, PROVIDER_IDS, PROVIDER_NAMES, type AgentId, type ProviderId, type ProviderSettings, type ProviderSetup, type ProvidersSettings, type ProviderState, type ProviderUsage } from "@forge/protocol";
 import { sessionEnv } from "../claude/environment.js";
 import { stripAnsi } from "../claude/setup.js";
+import { compareVersions, parseVersion } from "../claude/update.js";
 import { forecastWindow, SAMPLE_MAX_AGE_MS, samplesOf, tuningOf, type UsageSample } from "../claude/usage-forecast.js";
 import { GROUP_SPAWN, killTree, onFinished, run, which } from "../util/proc.js";
 import { tr } from "../i18n/index.js";
+import type { UpdateTarget } from "../agents/start-update.js";
 import { ADAPTERS } from "./index.js";
 import { claude } from "./claude.js";
 import type { ProviderAdapter, RunAdapter } from "./types.js";
@@ -80,7 +82,8 @@ export class ProviderService {
   private models: StoredModels | null = null;
   private readonly facts = new Map<ProviderId, { at: number; path: string; facts: Promise<Facts> }>();
 
-  private readonly updating = new Map<ProviderId, Promise<void>>();
+  /** while it returns a promise, the program is being replaced and must not start; set by app.ts */
+  private hold: (id: ProviderId) => Promise<void> | null = () => null;
   private lastUsage: Partial<Record<ProviderId, ProviderUsage>> | null = null;
   private readonly usages = new Map<ProviderId, { at: number; expires: number; usage: Promise<ProviderUsage> }>();
 
@@ -164,19 +167,58 @@ export class ProviderService {
     return effort && known && !known.efforts.includes(effort) ? null : effort;
   }
 
-  /** Brings the installed programs up to date, once at the start of FORGE. A job that starts meanwhile waits for it. */
-  async updateAll(): Promise<void> {
-    await Promise.all(
-      PROVIDER_IDS.map(async (id) => {
-        const path = this.locate(id);
-        if (!path) return;
-        const done = run(path, this.adapter(id).updateArgs, { env: this.env(), timeoutMs: UPDATE_TIMEOUT_MS }).then(() => {});
-        this.updating.set(id, done);
-        await done;
-        this.updating.delete(id);
+  /** Jobs, sessions and questions about usage wait for it before they start the program. */
+  useStartHold(hold: (id: ProviderId) => Promise<void> | null) {
+    this.hold = hold;
+  }
+
+  /** How FORGE brings a program up to date at its start (StartUpdateService). */
+  updateTarget(id: ProviderId): UpdateTarget {
+    const versionOf = async (path: string) => parseVersion((await this.ask(path, ["--version"])).stdout);
+    return {
+      agent: id,
+      present: () => !!this.locate(id),
+      required: () => this.settings(id).enabled,
+      check: async () => {
+        const path = this.locate(id)!;
+        const { latest } = this.adapter(id);
+        const [installed, newest] = await Promise.all([versionOf(path), latest ? this.ask(path, latest.args).then((r) => latest.parse(r.stdout)) : null]);
+        return { installed, latest: newest, available: installed && newest ? compareVersions(newest, installed) > 0 : null };
+      },
+      update: async (onLine) => {
+        const path = this.locate(id)!;
+        await this.runUpdate(path, this.adapter(id).updateArgs, onLine);
+        return { installed: await versionOf(this.locate(id) ?? path) };
+      },
+      updated: () => {
         this.forget(id);
-      }),
-    );
+        // A new version may bring new models.
+        const stored = this.storedModels()[id];
+        if (stored) this.models = { ...this.storedModels(), [id]: { ...stored, at: 0 } };
+        void this.changed(id).catch(() => null);
+      },
+    };
+  }
+
+  private runUpdate(path: string, args: string[], onLine: (line: string) => void): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const child = spawn(path, args, { cwd: this.home, env: this.env(), shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], ...GROUP_SPAWN });
+      let last = "";
+      const onData = (d: Buffer) => {
+        const line = stripAnsi(d.toString()).split(/[\r\n]+/).map((l) => l.trim()).filter(Boolean).at(-1);
+        if (line) onLine((last = line));
+      };
+      const timer = setTimeout(() => killTree(child), UPDATE_TIMEOUT_MS);
+      child.stdout.on("data", onData);
+      child.stderr.on("data", onData);
+      const end = (e: Error | null) => {
+        clearTimeout(timer);
+        if (e) reject(e);
+        else resolve();
+      };
+      child.on("error", end);
+      onFinished(child, (code) => end(code === 0 ? null : new Error(last.slice(0, 300) || tr().core.providers.updateExit(code))));
+    });
   }
 
   private storedModels(): StoredModels {
@@ -250,14 +292,14 @@ export class ProviderService {
   /** Plan and limits of the providers in use. Starts their tools, so only for a page that shows them. */
   async usage(refresh = false): Promise<ProviderUsage[]> {
     // A program must not be started while its update replaces it.
-    await Promise.all(this.updating.values());
+    await Promise.all(PROVIDER_IDS.map((id) => this.hold(id)));
     const ready = await Promise.all(this.offered().map(async (id) => ((await this.state(id)).loggedIn ? id : null)));
     return Promise.all(ready.filter((id): id is ProviderId => !!id).map((id) => this.usageOf(id, refresh)));
   }
 
   /** Plan and limits of one provider, e.g. of the one that leads a session. */
   async usageFor(id: ProviderId, refresh: boolean): Promise<ProviderUsage> {
-    await this.updating.get(id);
+    await this.hold(id);
     if (!this.locate(id)) return { provider: id, plan: null, account: null, windows: [], fetchedAt: new Date(this.now()).toISOString(), error: tr().core.providers.notInstalled(PROVIDER_NAMES[id]) };
     return this.usageOf(id, refresh);
   }
@@ -354,7 +396,7 @@ export class ProviderService {
     if (!this.settings(id).enabled) throw new ForgeError("CONFLICT", m.disabled(name));
     const path = this.locate(id);
     if (!path) throw new ForgeError("NOT_FOUND", m.notInstalled(name));
-    await this.updating.get(id);
+    await this.hold(id);
     if ((await this.lookUp(id, path, false)).loggedIn === false && (await this.lookUp(id, path, true)).loggedIn === false) throw new ForgeError("CONFLICT", m.notSignedIn(name));
     return path;
   }
@@ -461,6 +503,7 @@ export class ProviderService {
   }
 
   shutdown() {
+    // An update still running is left to finish: a program replaced halfway would not start any more.
     for (const child of this.running.values()) killTree(child, { sync: true });
     this.running.clear();
   }

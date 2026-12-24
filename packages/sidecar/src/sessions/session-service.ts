@@ -119,7 +119,7 @@ export class SessionService {
   /** other AI providers for ask_provider, delegate_task and generate_image; set by app.ts */
   private providers: ProviderToolDeps | null = null;
   /** live collaboration with other FORGE installations; set by app.ts, it needs this service itself */
-  private startHold: () => Promise<void> | null = () => null;
+  private startHold: (agent: AgentId) => Promise<void> | null = () => null;
 
   constructor(
     private readonly db: Db,
@@ -288,7 +288,7 @@ export class SessionService {
       approvals: this.approvals,
       stream,
       catalog: this.catalog,
-      startHold: () => this.startHold(),
+      startHold: (agent) => this.startHold(agent),
       sessionTools: (rec) =>
         forgeSessionTools(rec, {
           db,
@@ -310,8 +310,8 @@ export class SessionService {
     });
   }
 
-  /** While `hold` returns a promise, no session starts or resumes its CLI process; they wait for it. */
-  useStartHold(hold: () => Promise<void> | null) {
+  /** While `hold` returns a promise for a program, no session starts or resumes it; they wait for it. */
+  useStartHold(hold: (agent: AgentId) => Promise<void> | null) {
     this.startHold = hold;
   }
 

@@ -23,6 +23,9 @@ const MAX_RULES_CHARS = 128 * 1024;
 const OWN_CARDS = new Set([ASK_USER, PRESENT_PLAN].map((n) => `mcp__${FORGE_MCP}__${n}`));
 const IMAGE_TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
 const MAX_READ_IMAGE = 10 * 1024 * 1024;
+/** Calls that change something, in the words of Claude Code's tools. */
+const EDITS = new Set(["Write", "Edit", "MultiEdit"]);
+const COMMANDS = new Set(["Bash", "PowerShell"]);
 
 export interface AgentSessionDeps {
   agent: ProviderId;
@@ -42,10 +45,20 @@ export interface AgentSessionDeps {
   discard?(conversationIds: string[]): void;
   /** where the program reaches FORGE's tools; without it the session has none */
   mcp?: Pick<ForgeMcpServer, "offer">;
+  /** without it only what the program asks about is checked */
+  hook?(session: AgentSession): SessionHook;
   /** Remote Control: what the phone steers the session with; without it the program has none */
   remote?: RemoteAccess;
   /** keeps the images of a tool result, so the chat can show them; says how many */
   keepImages?(toolUseId: string, images: ToolImage[]): Promise<number>;
+}
+
+/** FORGE's check in front of every call of the program, see program-hooks.ts. */
+export interface SessionHook {
+  /** tells the program's hook whose calls these are */
+  env: Record<string, string>;
+  args(): Promise<string[]>;
+  release(): void;
 }
 
 /** How the phone reaches a session: Codex through a process all sessions share, Antigravity through a mode of its own. */
@@ -76,6 +89,10 @@ export class AgentSession implements RuntimeSession, DriverHost {
   private busy = false;
   private closed = false;
   private stopping = false;
+  /** counts the stops: what was sent before one does not run after it */
+  private stops = 0;
+  /** a message left the queue and its turn is not over */
+  private turning = false;
   private planNoted = false;
   private lastText = "";
   private steps = 0;
@@ -112,6 +129,19 @@ export class AgentSession implements RuntimeSession, DriverHost {
   private parked: AgyRemote | null = null;
   /** a turn the phone started: since when, and the message FORGE filed it under */
   private outside: { startedAt: number; uuid: string } | null = null;
+  private readonly hook: SessionHook | null;
+  /** the program took FORGE's hook when it started */
+  private hooked = false;
+  /** calls FORGE was asked about, by the hook or by the program itself */
+  private readonly checked = new Set<string>();
+  /** changing calls that run, to see at their end whether FORGE was asked */
+  private readonly unchecked = new Map<string, string>();
+  /** calls the hook showed that the user has to allow; the program has to ask about them next */
+  private readonly toAsk = new Set<string>();
+  private toldUnasked = false;
+  /** said once: the program did something without asking; the user may go on after that */
+  private breach: string | null = null;
+  private breached = false;
   /** the files as they were before this turn; nothing changes them until they are noted */
   private noted: Promise<void> = Promise.resolve();
 
@@ -128,7 +158,8 @@ export class AgentSession implements RuntimeSession, DriverHost {
       this.queue.push(o.firstMessage);
       this.busy = true;
     }
-    this.options = { program: o.claudePath, cwd: o.cwd, env: o.env, home: d.home, platform: d.platform, model: o.model, effort: o.effort, subagentEffort: d.subagentEffort ?? null, mode: o.permissionMode, fast: o.fastMode === true, resume: o.resume };
+    this.hook = d.hook?.(this) ?? null;
+    this.options = { program: o.claudePath, cwd: o.cwd, env: { ...o.env, ...this.hook?.env }, ...(this.hook ? { hookArgs: () => this.hang() } : {}), home: d.home, platform: d.platform, model: o.model, effort: o.effort, subagentEffort: d.subagentEffort ?? null, mode: o.permissionMode, fast: o.fastMode === true, resume: o.resume };
     this.driver = this.newDriver();
     this.ready = this.open();
     this.ready.then(
@@ -139,6 +170,24 @@ export class AgentSession implements RuntimeSession, DriverHost {
         this.driver.kill();
       },
     );
+  }
+
+  /** Without the hook the program still asks before it changes something, so the session runs; the user is told. */
+  private async hang(): Promise<string[]> {
+    try {
+      const args = await this.hook!.args();
+      this.hooked = true;
+      return args;
+    } catch {
+      this.hooked = false;
+      // After the start of the conversation: the chat shows nothing before it.
+      void this.ready.then(() => this.notice(tr().core.providers.hookMissing(PROVIDER_NAMES[this.d.agent])), () => {});
+      return [];
+    }
+  }
+
+  private notice(content: string) {
+    this.emit({ type: "system", subtype: "informational", level: "warning", content });
   }
 
   /** A replaced program may still say something, above all that it is gone; only the current one ends the session. */
@@ -217,6 +266,7 @@ export class AgentSession implements RuntimeSession, DriverHost {
     this.aborter.abort();
     this.release();
     this.d.remote?.unregister(this);
+    this.hook?.release();
     this.parked?.kill();
     const left = this.driver?.leftovers?.() ?? [];
     if (left.length) this.d.discard?.([...left]);
@@ -237,8 +287,10 @@ export class AgentSession implements RuntimeSession, DriverHost {
       return;
     }
     // Sent while it works: into the running turn where the program can, else right after it.
+    const { stops } = this;
     void this.ready.then(async () => {
       if (this.parked || !(await this.driver.steer(await this.promptOf(msg)))) {
+        if (stops !== this.stops) return;
         this.queue.push(msg);
         void this.work();
       }
@@ -324,13 +376,18 @@ export class AgentSession implements RuntimeSession, DriverHost {
 
   /** FORGE's blocklist for a call the program did not have to ask about, whoever ordered it. */
   async guard(call: GuardedCall, toolUseId: string): Promise<string | null> {
+    this.checked.add(toolUseId);
     // Checked and asked about when they arrive.
     if (call.name.startsWith(`mcp__${FORGE_MCP}__`)) return null;
     await this.noted;
     const blocked = await this.sink.preToolUse(call.name, call.input, toolUseId).catch(() => ({ message: tr().core.sessions.guardError }));
     if (blocked) return blocked.message;
-    const changes = call.name === "Write" || call.name === "Edit";
-    return this.mode === "plan" && changes ? tr().core.providers.planNoEdits : null;
+    const edit = EDITS.has(call.name);
+    if (this.mode === "plan" && edit) return tr().core.providers.planNoEdits;
+    // From the phone the program asks there.
+    const command = COMMANDS.has(call.name) && this.driver.asksEveryCommand;
+    if (!this.parked && this.mode !== "bypassPermissions" && (edit || command) && !this.settled({ kind: edit ? "edit" : "command", name: call.name, input: call.input })) this.toAsk.add(toolUseId);
+    return null;
   }
 
   outsideMessage(uuid: string, words: string) {
@@ -370,6 +427,9 @@ export class AgentSession implements RuntimeSession, DriverHost {
 
   private async turn(msg: OutgoingMessage) {
     this.busy = true;
+    this.turning = true;
+    const { stops } = this;
+    const stopped = (): TurnEnd | null => (stops === this.stops ? null : { ok: false, interrupted: true });
     try {
       // Coming back from the phone starts the program anew anyway.
       await this.exclusive(async () => (this.parked ? this.wake() : this.stale ? this.restart() : undefined));
@@ -378,12 +438,14 @@ export class AgentSession implements RuntimeSession, DriverHost {
     }
     this.begin();
     const startedAt = Date.now();
+    // Stopped while its program was starting again.
+    if (stopped()) return this.finish(stopped()!, startedAt, msg.uuid);
     // Names the turn for the chat before its first word; needed for one that waited behind another.
     this.emit({ type: "stream_event", event: { type: "message_start", message: { id: `turn-${randomUUID()}` } } });
     const prompt = await this.promptOf(msg);
     this.planAccepted = false;
     this.noted = this.d.snapshots?.begin(msg.uuid) ?? Promise.resolve();
-    let end = /^\/compact(?:\s|$)/.test(msg.text) ? await this.driver.compact() : await this.driver.prompt(prompt);
+    let end = stopped() ?? (/^\/compact(?:\s|$)/.test(msg.text) ? await this.driver.compact() : await this.driver.prompt(prompt));
     // Like Claude Code after an accepted plan: it goes on by itself, with the rights it has now.
     while (end.ok && this.planAccepted && !this.stopping && !this.closed) {
       this.planAccepted = false;
@@ -400,8 +462,14 @@ export class AgentSession implements RuntimeSession, DriverHost {
 
   private async finish(end: TurnEnd, startedAt: number, uuid: string) {
     await Promise.all(this.writing);
-    void this.d.snapshots?.end(uuid);
+    if (uuid) void this.d.snapshots?.end(uuid);
     this.busy = false;
+    this.turning = false;
+    if (this.breach) end = { ...end, ok: false, interrupted: false, error: this.breach };
+    this.breach = null;
+    this.checked.clear();
+    this.toAsk.clear();
+    this.unchecked.clear();
     this.meter.finish(this.writer(), end.usage?.outputTokens ?? null);
     this.meter.forget(this.meterKey);
     this.d.worked?.();
@@ -488,6 +556,7 @@ export class AgentSession implements RuntimeSession, DriverHost {
     this.meter.wrote(this.writer(parent), JSON.stringify(input).length);
     if (name === "Agent") this.meter.resume(this.writer(toolUseId));
     if (OWN_CARDS.has(name)) return void this.hidden.add(toolUseId);
+    if (EDITS.has(name) || COMMANDS.has(name)) this.unchecked.set(toolUseId, COMMANDS.has(name) ? String(input.command) : "");
     if (name === "Read" && IMAGE_TYPES[path.extname(String(input.file_path)).toLowerCase()]) this.imageReads.set(toolUseId, path.resolve(this.o.cwd, String(input.file_path)));
     this.emit({ type: "assistant", ...within(parent), message: { id: `tool-${toolUseId}`, content: [{ type: "tool_use", id: toolUseId, name, input }] } });
   }
@@ -495,6 +564,7 @@ export class AgentSession implements RuntimeSession, DriverHost {
   toolEnd(toolUseId: string, text: string, isError: boolean, images: ToolImage[] = [], parent?: string) {
     this.meter.resume(this.writer(parent));
     if (this.hidden.has(toolUseId)) return;
+    this.verify(toolUseId, isError);
     const own = this.results.get(toolUseId);
     const file = isError ? undefined : this.imageReads.get(toolUseId);
     const shown = own?.images.length ? own.images : images;
@@ -515,6 +585,27 @@ export class AgentSession implements RuntimeSession, DriverHost {
       .then(result)
       .finally(() => this.writing.delete(job));
     this.writing.add(job);
+  }
+
+  /**
+   * Everything FORGE promises about these sessions rests on the program asking before it changes something, and
+   * the programs update themselves. Should one stop asking, its first such call ends the turn, with the reason.
+   */
+  private verify(toolUseId: string, isError: boolean) {
+    const command = this.unchecked.get(toolUseId);
+    this.unchecked.delete(toolUseId);
+    if (command !== undefined && !isError && this.toAsk.has(toolUseId) && !this.toldUnasked) {
+      // The blocklist has seen it. A rule the user saved in the program can be the reason, or an update of it.
+      this.toldUnasked = true;
+      this.notice(tr().core.providers.notAsked(PROVIDER_NAMES[this.d.agent], command));
+    }
+    // One card per file of a patch: they share the id of their call.
+    if (command === undefined || isError || this.breached || this.checked.has(toolUseId) || this.checked.has(toolUseId.replace(/-\d+$/, ""))) return;
+    // Without the hook a program may run what only reads unasked, by a list of its own.
+    if (command && (!this.hooked || readsOnly(command))) return;
+    this.breached = true;
+    this.breach = tr().core.providers.ranUnasked(PROVIDER_NAMES[this.d.agent], command);
+    void this.driver.interrupt().catch(() => {});
   }
 
   background(commands: BackgroundCommand[]) {
@@ -590,24 +681,28 @@ export class AgentSession implements RuntimeSession, DriverHost {
   }
 
   private async decide(req: ToolRequest): Promise<{ ok: boolean; why?: string }> {
+    this.checked.add(req.toolUseId);
+    this.toAsk.delete(req.toolUseId);
     const m = tr().core.providers;
     const yes = { ok: true };
     await this.noted;
     const blocked = await this.sink.preToolUse(req.name, req.input, req.toolUseId).catch(() => ({ rule: "guard-error", message: tr().core.sessions.guardError }));
     if (blocked) return { ok: false, why: blocked.message };
-    if (req.kind === "edit") {
-      if (this.mode === "plan") return { ok: false, why: m.planNoEdits };
-      if (this.mode !== "default" && this.inside(req.input.file_path)) return yes;
-    }
-    if (req.readOnly || (req.kind === "command" && readsOnly(String(req.input.command)))) return yes;
-    const key = req.kind === "command" ? `command:${String(req.input.command)}` : req.kind === "edit" ? "edit" : `tool:${req.name}`;
-    if (this.allowed.has(key) && (req.kind !== "edit" || this.inside(req.input.file_path))) return yes;
+    if (req.kind === "edit" && this.mode === "plan") return { ok: false, why: m.planNoEdits };
+    if (this.settled(req)) return yes;
     if (this.o.denyPrompts && this.mode !== "bypassPermissions") return { ok: false, why: m.nobodyAsked };
     const signal = req.signal ? AbortSignal.any([req.signal, this.aborter.signal]) : this.aborter.signal;
     const d = await this.sink.onApproval({ requestId: randomUUID(), toolUseId: req.toolUseId, toolName: req.name, input: req.input, title: null, description: null, reason: req.reason ?? null, suppressAlwaysAllow: false }, signal);
     if (d.behavior !== "allow") return { ok: false, why: d.message };
-    if (d.scope === "session") this.allowed.add(key);
+    if (d.scope === "session") this.allowed.add(allowKey(req));
     return yes;
+  }
+
+  /** Allowed without a question: by the mode, by what it is, or by what the user said before. */
+  private settled(req: Pick<ToolRequest, "kind" | "name" | "input" | "readOnly">): boolean {
+    if (req.readOnly || (req.kind === "command" && readsOnly(String(req.input.command)))) return true;
+    const inside = req.kind !== "edit" || this.inside(req.input.file_path);
+    return inside && ((req.kind === "edit" && this.mode !== "default") || this.allowed.has(allowKey(req)));
   }
 
   /** One of FORGE's own tools: checked and asked about here, whatever the program thinks of it. */
@@ -666,8 +761,14 @@ export class AgentSession implements RuntimeSession, DriverHost {
 
   async interrupt() {
     this.stopping = true;
-    this.queue.length = 0;
+    this.stops++;
+    const waiting = this.queue.splice(0).length > 0;
     this.aborter.abort();
+    if (!this.turning && !this.outside) {
+      // The program is still starting, or the message had not left yet: nothing runs that could report its end.
+      if (waiting || this.busy) await this.finish({ ok: false, interrupted: true }, Date.now(), "");
+      return;
+    }
     await this.ready.catch(() => {});
     // Antigravity's own mode takes no "stop" from outside: ending it is the way.
     if (this.parked) return this.exclusive(() => this.wake()).then(() => this.settle());
@@ -799,6 +900,9 @@ export class AgentSession implements RuntimeSession, DriverHost {
     return this.unsupported();
   }
 }
+
+/** What "for this session" covers: this very command, all edits inside the folder, or this tool. */
+const allowKey = (req: Pick<ToolRequest, "kind" | "name" | "input">) => (req.kind === "command" ? `command:${String(req.input.command)}` : req.kind === "edit" ? "edit" : `tool:${req.name}`);
 
 async function imageFile(file: string): Promise<ToolImage[]> {
   if ((await stat(file)).size > MAX_READ_IMAGE) return [];

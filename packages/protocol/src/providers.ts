@@ -27,16 +27,50 @@ export const providerOf = (agent: AgentId | null | undefined): ProviderId | null
 export const ProviderModel = z.object({ value: z.string(), label: z.string(), efforts: z.array(z.string()), defaultEffort: z.string().nullable(), /** it has a faster tier for more usage */ fast: z.boolean().optional() });
 export type ProviderModel = z.infer<typeof ProviderModel>;
 
-/** Takes a message into a running turn. Antigravity 1.6.3 has no way for it: FORGE refuses the message until the turn is over. */
-export const takesMessagesWhileWorking = (agent: AgentId | null | undefined): boolean => agent !== "antigravity";
-export const hasFastMode = (agent: AgentId | null | undefined): boolean => agent !== "antigravity";
+/**
+ * What a program can do, in one place: interface, sidecar and phone ask here instead of for a provider's name.
+ * Every field has to be answered for a new provider (nothing is assumed), and `pnpm providers:check` says when
+ * an update of a program may have changed an answer. test/agent-features.test.ts holds the drivers to it.
+ */
+export interface AgentFeatures {
+  /** takes a message into a running turn; without it FORGE refuses the message until the turn is over */
+  messagesWhileWorking: boolean;
+  /** faster answers for more usage */
+  fastMode: boolean;
+  /** the effort of the helpers it starts by itself can be set */
+  subagentEffort: boolean;
+  /** commands that outlive their turn can be listed, read and stopped */
+  backgroundCommands: boolean;
+  /** branches a conversation at a message by itself; else FORGE hands the history over as text */
+  forkAtMessage: boolean;
+  /** renames and archives conversations in its own list */
+  conversationTitles: boolean;
+  /** signs in to MCP servers from outside its own interface */
+  mcpLogin: boolean;
+  /** where plugins come from: marketplaces listed whole, one searched on demand, or only a source given by name */
+  plugins: "marketplaces" | "search" | "source";
+  /** how the phone finds a session with Remote Control: a link of its own, or by pairing the whole computer */
+  remote: { app: string; by: "link" | "pairing" };
+}
+
+export const AGENT_FEATURES: Record<AgentId, AgentFeatures> = {
+  claude: { messagesWhileWorking: true, fastMode: true, subagentEffort: true, backgroundCommands: true, forkAtMessage: true, conversationTitles: true, mcpLogin: true, plugins: "marketplaces", remote: { app: "Claude", by: "link" } },
+  codex: { messagesWhileWorking: true, fastMode: true, subagentEffort: true, backgroundCommands: true, forkAtMessage: true, conversationTitles: true, mcpLogin: true, plugins: "search", remote: { app: "ChatGPT", by: "pairing" } },
+  // Messages into a running turn: measured with 1.6.4.
+  antigravity: { messagesWhileWorking: true, fastMode: false, subagentEffort: false, backgroundCommands: false, forkAtMessage: false, conversationTitles: false, mcpLogin: false, plugins: "source", remote: { app: "Antigravity", by: "link" } },
+};
+/** The features of whoever leads; a session without an entry is led by Claude Code. */
+export const featuresOf = (agent: AgentId | null | undefined): AgentFeatures => AGENT_FEATURES[agent ?? "claude"];
+
+export const takesMessagesWhileWorking = (agent: AgentId | null | undefined): boolean => featuresOf(agent).messagesWhileWorking;
+export const hasFastMode = (agent: AgentId | null | undefined): boolean => featuresOf(agent).fastMode;
 /** The app in which Remote Control shows a session. */
-export const REMOTE_APPS: Record<AgentId, string> = { claude: "Claude", codex: "ChatGPT", antigravity: "Antigravity" };
+export const REMOTE_APPS = Object.fromEntries(AGENT_IDS.map((id) => [id, AGENT_FEATURES[id].remote.app])) as Record<AgentId, string>;
 
 /** A level in the words of the vendor. Letters only: it ends up in the program's configuration. */
 const EffortName = z.string().regex(/^[a-z]{1,30}$/);
-/** Programs that let the effort of their helpers be set; Antigravity 1.6.3 has nothing for it. */
-export const SUBAGENT_EFFORT_PROVIDERS: readonly ProviderId[] = ["codex"];
+/** Programs that let the effort of their helpers be set. */
+export const SUBAGENT_EFFORT_PROVIDERS: readonly ProviderId[] = PROVIDER_IDS.filter((id) => AGENT_FEATURES[id].subagentEffort);
 
 export const ProviderSettings = z.object({
   /** off until the user switches it on: project content goes to the vendor */

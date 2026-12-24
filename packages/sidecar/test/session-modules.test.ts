@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ServerEvent } from "@forge/protocol";
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
+import { AGENT_FEATURES, type ServerEvent } from "@forge/protocol";
 import type { ApprovalRequest, ClaudeRuntime, RuntimeSession } from "../src/claude/runtime.js";
 import { Normalizer } from "../src/claude/normalize.js";
 import { GitEngine } from "../src/git/git.js";
@@ -213,7 +213,9 @@ describe("ApprovalGate", () => {
 });
 
 describe("sessions other providers lead", () => {
-  it("refuses a message while Antigravity works, but lets FORGE's own wait", async () => {
+  it("refuses a message while a program works that takes none, but lets FORGE's own wait", async () => {
+    AGENT_FEATURES.antigravity.messagesWhileWorking = false;
+    onTestFinished(() => void (AGENT_FEATURES.antigravity.messagesWhileWorking = true));
     const live = liveSession({ sendMessage: vi.fn() });
     core.live.set(SID, live);
     const automation = { isBusy: () => false, noteTurnStart: () => {}, takeNote: () => null, captureBaseline: async () => {} } as unknown as TurnAutomation;

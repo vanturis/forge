@@ -1,36 +1,33 @@
 ---
-title: "Updates beim Start: Claude Code, Codex, Antigravity (ClaudeStartUpdateService, updateAll, ClaudeStartUpdateGate)"
-summary: "Wie FORGE beim Start Claude Code, Codex und Antigravity von selbst aktualisiert, Session-Starts so lange zurückhält und das Fenster sperrt; lesen vor Änderungen an Start, Session-Start oder Updates."
+title: "Updates beim Start: ein Ablauf für alle KI-Programme (StartUpdateService, UpdateTarget, StartUpdateGate)"
+summary: "Wie FORGE beim Start Claude Code, Codex, Antigravity und jeden weiteren Anbieter gleich aktualisiert, Session-Starts je Programm zurückhält und das Ergebnis zeigt; lesen vor Änderungen an Start, Session-Start oder Updates."
 tags: ["update","sidecar","einstellungen","telefon","stolperfalle"]
-updated: "2026-12-23T16:38:02.350Z"
+updated: "2026-12-24T14:50:14.764Z"
 ---
 
 # Updates beim Start von FORGE
 
-Wunsch des Besitzers (2026-11-21, verschärft 2026-12-23): Beim Start von FORGE wird immer alles aktualisiert, was es mitbringt: Claude Code, Codex, Antigravity. **Eine Einstellung dafür gibt es bewusst nicht mehr.** Später bleibt für Claude Code der Knopf in der Seitenleiste (`ClaudeUpdateButton` in `UsageCard.tsx`). Zu `claude update` und fremd verwalteten Installationen: Eintrag `claude-code-cli-eigene-vs-homebrew-npm-installation-claude-u`.
+Wunsch des Besitzers (2026-11-21, 2026-12-23, 2026-12-24): Beim Start wird alles aktualisiert, **eine Einstellung dafür gibt es bewusst nicht**. Der Startbildschirm zeigt kurz **alle** Programme mit Ergebnis, auch „Aktuell“. Der Ablauf ist für jeden Anbieter derselbe. Claude Code hat zusätzlich den Knopf in der Seitenleiste (`ClaudeUpdateButton`).
 
-## Ablauf
-- `app.ts` ruft im Block `if (process.env.FORGE_APP_VERSION)` einmal `claudeStartUpdate.run()` und `providers.updateAll()`, nur wenn kein Auto-Install läuft und `settings.setupDone` gilt.
-- Codex und Antigravity (`updateAll` in `provider-service.ts`): `codex update`, `agy update`, im Hintergrund, nur wenn installiert. Das Fenster wartet nicht darauf; `ready()` hält Aufträge und Sessions des Anbieters zurück, bis sein Update durch ist.
-- Claude Code: `claude/start-update.ts`. Phasen (`ClaudeStartUpdate` im Protokoll): `idle`, `checking`, `updating`, `failed`, `done`, `skipped`. RPC `claude.startUpdateState`, `claude.resolveStartUpdate { action: "retry" | "skip" }`, Ereignis `claude.startUpdate`.
-- Prüfung höchstens `CHECK_LIMIT_MS` (4 s); ohne Netz oder bei Fehler keine Sperre, keine Meldung.
-- Fortschritt über `onSetup(payload)` aus dem Emit-Callback der `ClaudeSetupService`. Nach `SKIP_OFFER_MS` (60 s) `skippable`, nach `GIVE_UP_MS` (5 min) gibt der Dienst frei.
+## Ablauf (`packages/sidecar/src/agents/start-update.ts`)
+- Ein Programm bringt nur ein `UpdateTarget` mit (`present`, `required`, `check`, `update`, `updated`). Claude steht in `app.ts` (`claudeSetup.updateToEnd`), alle anderen kommen aus `ProviderService.updateTarget(id)`, also von selbst über `PROVIDER_IDS`.
+- `check()` liefert `available: null`, wenn das Programm es nicht sagen kann: Dann läuft sein Updater direkt (`agy update` braucht 0,7 s, wenn nichts zu tun ist). Codex sagt es über `codex doctor --json` (`updates.status`, Feld `latest` im Adapter). Gemessen: alle drei zusammen unter 1 s.
+- **Fehlschlagen kann nur ein Update, von dem feststeht, dass es da ist.** Ohne Netz heißt es `unknown`, und FORGE öffnet. Sonst stünde man offline bei jedem Start vor einer Frage.
+- `failed` hält das Fenster nur bei benutzten Programmen an (`required`).
+- Zeiten: Prüfung 4 s, „Ohne Update weiter“ nach 60 s, Freigabe von selbst nach 5 min.
+- RPC `startUpdate.state`, `startUpdate.resolve`, Ereignis `startUpdate.changed`. Telefon `forge_system`: `programs_check`, `programs_retry`, `programs_skip`.
 
-## Sperre für Sessions (Sidecar)
-- `SessionService.useStartHold(() => claudeStartUpdate.wait())`; `SessionLifecycle` wartet in `start`, `resume` (nur wenn nicht live) und `restartAt`. Damit warten auch Telefon, Auto-Continue und zurückkehrende Agenten.
-- `wait()` liefert `null`, wenn nichts sperrt. Nur bei einem Promise awaiten, sonst ändert sich das Timing (Tests zu doppeltem Enter hängen daran).
-- Gesperrt nur in `checking` und `updating`. In `failed` dürfen Sessions starten, die Sperre am Bildschirm bleibt bis zur Antwort.
-- Fortsetzen nach einem FORGE-Update: `sessions.resumeAfterUpdate(() => updates.holdsResume() || claudeStartUpdate.blocking())`.
-- „Ohne Update weiter“ beendet ein laufendes Update nicht.
-- Nicht gesperrt: kurze Einmal-Aufrufe der CLI (Probe, Plan-Nutzung, Titel).
+## Sperre für Sessions
+- `startUpdate.wait(agent)`: Eine Session wartet nur auf **ihr** Programm. `null`, wenn nichts sperrt; nur bei einem Promise awaiten (Tests zu doppeltem Enter hängen am Timing).
+- `ProviderService.useStartHold` hält Aufträge und Nutzungsabfragen zurück.
+- „Ohne Update weiter“ beendet ein laufendes Update nicht, auch das Beenden von FORGE nicht: Ein halb ersetztes Programm startet nicht mehr.
 
 ## Oberfläche
-- `ClaudeStartUpdateGate.tsx`, in `App.tsx` um `Shell` gelegt. Die Shell wird währenddessen nicht gemountet statt überdeckt: Tastenkürzel, Dialoge und Abfragen kämen an einer Überdeckung vorbei.
-- Die Sperre darf nie hängen: Fehler der Abfrage oder ein fehlschlagendes `skip` öffnen die App trotzdem (`released`).
-- `server-events.ts` unterdrückt die Toasts zu `claude.setup`, solange das Start-Update läuft. Der Sidecar sendet erst `claude.setup`, dann `claude.startUpdate`; Reihenfolge in `app.ts` nicht drehen.
-- Telefon `forge_system`: `claude_check`, `claude_update` (neuer Versuch), `claude_start_skip`.
+- `StartUpdateGate.tsx` um `Shell` in `App.tsx`. Die Shell wird nicht gemountet statt überdeckt (Tastenkürzel, Dialoge, Abfragen). Ergebnis bleibt 0,9 s stehen, mit Neuigkeiten 2 s.
+- Die Sperre darf nie hängen: Fehler der Abfrage oder ein fehlschlagendes `skip` öffnen die App.
+- `server-events.ts` unterdrückt Toasts zu `claude.setup`, solange das Start-Update von Claude läuft.
 
 ## Stolperfallen
-- Ein gepinnter `claudePath` auf eine Homebrew/npm-CLI schlägt bei jedem Start fehl („extern verwaltet“), bis der Pfad geleert ist (Einstellungen, Anbieter). Die Karte weist darauf hin.
-- Tests: `test/claude-start-update.test.ts` (Fake-Timer), Sperre in `test/session-service.test.ts` („concurrency and lifecycle“), Telefon in `test/phone-call.test.ts` (braucht `claude.startUpdateState` in `rpcResults`), UI `ClaudeStartUpdateGate.test.tsx` (nach `qc.setQueryData` mit `findBy…` warten).
-- Sperrbildschirm ohne Tauri ansehen: Vite-Konfiguration unter `apps/desktop/node_modules/.cache/` mit `/preview.html`, die `__TAURI_INTERNALS__` setzt und die drei RPCs selbst beantwortet.
+- Ein gepinnter Pfad auf eine Homebrew/npm-Fassung schlägt bei jedem Start fehl, bis der Pfad geleert ist.
+- Tests: `test/start-update.test.ts` (Fake-Timer), `StartUpdateGate.test.tsx` (nach `setQueryData` einen Moment warten: React Query meldet verzögert).
+- Bildschirm ohne Tauri ansehen: temporäre HTML-Datei in `apps/desktop` mit `StartUpdateGate` und `qc.setQueryData(keys.startUpdate, …)`.

@@ -20,7 +20,7 @@ import { CommandPalette } from "@/components/layout/CommandPalette";
 import { AppUpdateDialog } from "@/components/layout/AppUpdate";
 import { InstallRepairBanner, RELEASES_URL } from "@/components/layout/InstallRepair";
 import { SetupWizard } from "@/components/setup/SetupWizard";
-import { ClaudeStartUpdateGate } from "@/components/layout/ClaudeStartUpdateGate";
+import { StartUpdateGate } from "@/components/layout/StartUpdateGate";
 import { SyncPrompt } from "@/components/setup/SyncPrompt";
 import { UsageStatsPrompt } from "@/components/setup/UsageStatsPrompt";
 import { SupportDialog } from "@/components/settings/SupportSettings";
@@ -134,9 +134,9 @@ function Screen({ boot, chatWindow }: { boot: Boot; chatWindow: ChatWindowTarget
   if (chatWindow) return <ChatWindowShell target={chatWindow} />;
   // Chat windows are opened from the main window, so they come after this as well.
   return (
-    <ClaudeStartUpdateGate starting={<Starting />}>
+    <StartUpdateGate starting={<Starting />}>
       <Shell />
-    </ClaudeStartUpdateGate>
+    </StartUpdateGate>
   );
 }
 

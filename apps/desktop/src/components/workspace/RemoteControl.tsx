@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Smartphone } from "lucide-react";
-import { REMOTE_APPS, type Project, type RemoteSession, type RemoteState } from "@forge/protocol";
+import { AGENT_FEATURES, REMOTE_APPS, type Project, type RemoteSession, type RemoteState } from "@forge/protocol";
 import { AgentMark, agentOf } from "@/lib/agents";
 import { call, keys } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
@@ -218,6 +218,7 @@ function CodexPairing() {
 
 function SessionLink({ session }: { session: RemoteSession }) {
   const agent = agentOf(session);
+  const { by } = AGENT_FEATURES[agent].remote;
   const [qr, setQr] = useState<string | null>(null);
   const [shownQr, setShownQr] = useState<string | null>(null);
 
@@ -231,14 +232,14 @@ function SessionLink({ session }: { session: RemoteSession }) {
   }, [session.url]);
 
   if (session.state === "error") return <ErrorBanner title={t.workspace.remote.connectionFailed}>{session.message ?? t.workspace.remote.couldNotStart}</ErrorBanner>;
-  if (session.state === "connecting" || (!session.url && agent !== "codex")) {
+  if (session.state === "connecting" || (!session.url && by === "link")) {
     return (
       <div className="flex items-center gap-2 text-small text-muted">
         <Spinner className="h-3.5 w-3.5 shrink-0" /> {agent === "antigravity" ? t.workspace.remote.antigravity.waiting : t.workspace.remote.connecting(REMOTE_APPS[agent])}
       </div>
     );
   }
-  if (agent === "codex") return <CodexPairing />;
+  if (by === "pairing") return <CodexPairing />;
   return (
     <div className="flex items-start gap-4">
       <div className="relative h-35 w-35 shrink-0">

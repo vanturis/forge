@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { ExternalSession, PlanUsage, ProviderId, RewindResult, SessionEventBody, SlashCommand } from "@forge/protocol";
 import type { RuntimeSession, SessionSink, StartOptions } from "../claude/runtime.js";
 import type { ProviderRuns } from "../providers/provider-runs.js";
@@ -5,12 +6,13 @@ import type { ProviderService } from "../providers/provider-service.js";
 import { tr } from "../i18n/index.js";
 import { AcpDriver } from "./acp-driver.js";
 import { AgyRemote } from "./agy-remote.js";
-import { AgentSession, type AgentSessionDeps, type RemoteAccess } from "./agent-session.js";
+import { AgentSession, type AgentSessionDeps, type RemoteAccess, type SessionHook } from "./agent-session.js";
 import { CodexHub } from "./codex-hub.js";
 import { CodexDriver } from "./codex-driver.js";
 import { CONVERSATIONS, type ProgramAccess } from "./conversations.js";
 import { ForgeMcpServer } from "./forge-mcp-server.js";
-import { codexHookCalls, RemoteGuard, type GuardedCall } from "./remote-guard.js";
+import { codexHookArgs, PROGRAM_HOOKS } from "./program-hooks.js";
+import { codexHookCalls, GUARD_KEY, RemoteGuard, type GuardedCall } from "./remote-guard.js";
 import type { TurnSnapshots } from "./snapshots.js";
 import type { ToolImageStore } from "./tool-images.js";
 
@@ -36,7 +38,7 @@ export class AgentRuntime {
     private readonly runs: Pick<ProviderRuns, "adoptImage">,
     readonly images: ToolImageStore | null = null,
     private readonly drivers = DRIVERS,
-    /** where Remote Control keeps its files; null: these providers have none */
+    /** where FORGE's hook and Remote Control keep their files; null: neither of them */
     remoteDir: string | null = null,
   ) {
     this.guard = remoteDir ? new RemoteGuard(remoteDir) : null;
@@ -68,9 +70,9 @@ export class AgentRuntime {
         await guard.start();
         return this.service.ready("codex");
       },
-      env: () => this.service.env(),
+      env: () => ({ ...this.service.env(), [GUARD_KEY]: "-" }),
       home: this.service.home,
-      hook: guard.command("codex"),
+      hookArgs: (program) => codexHookArgs({ guard, program, home: this.service.home, env: this.service.env() }),
       onStatus: (s) => {
         for (const session of this.live.values()) if (session.agent === "codex") session.hubChanged(s);
       },
@@ -101,6 +103,32 @@ export class AgentRuntime {
       },
       unregister: drop,
       ...(agent === "codex" ? { hub: this.codexHub() } : { agy: (o) => new AgyRemote({ ...o, guard, history: () => this.history(agent, o.conversationId, cwd) }) }),
+    };
+  }
+
+  /** FORGE's check in front of every call of one session's program. */
+  private hookOf(agent: ProviderId, program: string, session: AgentSession): SessionHook {
+    const guard = this.guard!;
+    const hook = PROGRAM_HOOKS[agent];
+    const key = randomUUID();
+    const shell = this.service.platform === "win32" ? "PowerShell" : "Bash";
+    const unlisten = guard.listen(agent, key, async (event) => {
+      for (const { id, ...call } of hook.calls(event, shell)) {
+        const refusal = await session.guard(call, id);
+        if (refusal) return refusal;
+      }
+      return null;
+    });
+    return {
+      env: { [GUARD_KEY]: key },
+      args: async () => {
+        await guard.start();
+        return hook.args({ guard, key, program, home: this.service.home, env: this.service.env() });
+      },
+      release: () => {
+        unlisten();
+        void hook.release?.({ guard, key }).catch(() => {});
+      },
     };
   }
 
@@ -200,6 +228,7 @@ export class AgentRuntime {
         subagentEffort: this.service.settings(agent).subagentEffort ?? null,
         mcp: this.mcp,
         ...(remote ? { remote } : {}),
+        ...(this.guard ? { hook: (session: AgentSession) => this.hookOf(agent, o.claudePath, session) } : {}),
         ...(this.images ? { keepImages: (id, images) => this.images!.keep(sessionId, id, images) } : {}),
         history: ids.history,
         worked: () => this.service.noteWork(agent),

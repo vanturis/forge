@@ -1,7 +1,7 @@
 import { useMemo, type MouseEvent, type ReactNode } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { ChevronDown, Cpu, MessageSquareOff, MessageSquareShare, Settings2, X } from "lucide-react";
-import { AGENT_IDS, AGENT_NAMES, type AgentId, findProviderMentions, PROVIDER_IDS, providerChoices, providersHinted, type ProviderCatalogEntry, type ProviderChoice, type ProviderMention, type ProviderMessageRef, type ProviderState, type TextSpan } from "@forge/protocol";
+import { AGENT_IDS, AGENT_NAMES, type AgentId, findProviderMentions, PROVIDER_IDS, providerChoices, providersHinted, type ProviderCatalogEntry, type ProviderChoice, type ProviderId, type ProviderMention, type ProviderMessageRef, type ProviderState, type TextSpan } from "@forge/protocol";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
 import { PROVIDER_TONE } from "@/components/providers/provider-tone";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,12 @@ export interface NamedProviders {
   offMentions: ProviderMention[];
 }
 
+/** Kept outside the hook: with the same function React Query hands out the same result while nothing changed. */
+const listsOf = (all: Array<{ data?: ProviderModel[]; isLoading: boolean }>) => ({
+  models: Object.fromEntries(PROVIDER_IDS.map((id, i) => [id, all[i]?.data ?? NONE])) as Record<ProviderId, ProviderModel[]>,
+  loading: PROVIDER_IDS.filter((_, i) => all[i]?.isLoading),
+});
+
 const NO_SPANS: readonly TextSpan[] = [];
 
 /** Who can be named to take work: everybody ready to use but the one that leads. Nothing of them runs for this. */
@@ -45,7 +51,8 @@ export function useNamedProviders(text: string, lead: AgentId, plain: readonly T
   const hinted = providersHinted(text).filter((id) => id !== lead);
   const asked = AGENT_IDS.filter((id) => on.includes(id) && hinted.includes(id));
   const claudeModels = useRuntimeInfo().data?.models;
-  const queries = useQueries({
+  const { models: provided, loading } = useQueries({
+    combine: listsOf,
     queries: PROVIDER_IDS.map((id) => ({
       queryKey: keys.providerModels(id),
       queryFn: () => call("providers.models", { provider: id }),
@@ -53,14 +60,12 @@ export function useNamedProviders(text: string, lead: AgentId, plain: readonly T
       staleTime: 60 * 60_000,
     })),
   });
-  const [antigravity, codex] = queries;
   const lists = useMemo(
-    () => ({
-      antigravity: antigravity?.data ?? NONE,
-      codex: codex?.data ?? NONE,
+    (): Record<AgentId, ProviderModel[]> => ({
+      ...provided,
       claude: (claudeModels ?? []).filter((m) => m.value !== "default").map((m): ProviderModel => ({ value: m.value, label: m.displayName, efforts: [], defaultEffort: null })),
     }),
-    [antigravity?.data, codex?.data, claudeModels],
+    [provided, claudeModels],
   );
   const askedKey = asked.join();
   const mentions = useMemo(() => {
@@ -74,7 +79,7 @@ export function useNamedProviders(text: string, lead: AgentId, plain: readonly T
     mentions,
     choices: useMemo(() => providerChoices(mentions), [mentions]),
     models: (id) => lists[id],
-    loading: (id) => (id === "claude" ? !claudeModels : (queries[PROVIDER_IDS.indexOf(id)]?.isLoading ?? false)),
+    loading: (id) => (id === "claude" ? !claudeModels : loading.includes(id)),
     off: providerChoices(offMentions).map((c) => c.provider),
     offMentions,
   };

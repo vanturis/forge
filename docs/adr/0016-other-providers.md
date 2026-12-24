@@ -37,7 +37,18 @@ Antigravity (Google) and Codex (OpenAI), over the user's subscriptions.
   Protocol (`agy acp`). Another program that speaks ACP is one line in `agents/index.ts` and an adapter in `providers/`.
 - **Permanent connections instead of one-off calls:** only they ask before edits and commands, stream text and can be
   stopped or continued. `agy --mode plan` and `codex exec` cannot ask anybody.
-- **Who leads is fixed at the start** (`sessions.agent`). A conversation cannot move to another program.
+- **Who leads can change** (since 2026-12-24; before that it was fixed at the start). `sessions.setAgent` hands a session to
+  another program between two turns. A program without a conversation of its own gets the history as text; one that led before goes
+  on in its old conversation and is told what happened since. The programs share no format, so nothing else carries over.
+- **One table says what each program can do:** `AGENT_FEATURES` in `packages/protocol/src/providers.ts`. Interface, sidecar and phone
+  ask it instead of for a provider's name; `test/agent-features.test.ts` holds the drivers to it for every provider there is.
+- **FORGE's check in front of every call** (`agents/program-hooks.ts`), not only what the program asks about, and a watch over
+  programs that stop asking (`verify` in `agents/agent-session.ts`): they update themselves, and measured once is not measured for good.
+- **Updates at the start run the same way for all** (`agents/start-update.ts`): each program only brings how to check and how to
+  update. The window shows every one of them. Sessions wait for their own program only, and only an update known to be there can fail.
+- **New versions are gone through on purpose:** `pnpm providers:check` compares the installed programs with
+  `packages/sidecar/provider-surface/` and prints what is new, what FORGE uses that is gone, and the changelog.
+  `pnpm providers:contract` then checks with the real programs what FORGE relies on.
 - **The same features for all** (changed the same day; first, FORGE's tools, branching and rewinding were for Claude Code only).
   What Claude Code's SDK brings, FORGE adds for the others:
   - FORGE's tools through a local MCP server (`agents/forge-mcp-server.ts`), plus `ask_user` and `present_plan` in place of the
@@ -50,8 +61,8 @@ Antigravity (Google) and Codex (OpenAI), over the user's subscriptions.
   and rules. FORGE edits those files or calls the program and does not translate one configuration into another.
 - **Short texts** (commit messages, titles, summaries) come from Claude Code, else from whoever is signed in
   (`sessions/small-tasks.ts`); the user can choose.
-- **What the programs do not have:** Antigravity takes no message into a running turn and has no fast mode. Subagent files
-  exist for Claude Code only.
+- **What the programs do not have:** Antigravity has no fast mode and shows no background commands. Subagent files
+  exist for Claude Code only. Messages into a running turn work with Antigravity since 1.6.4 (a second `session/prompt`).
 - **Remote Control** shows each session in its provider's own app, over what the programs offer for it:
   - Codex: the `remoteControl/*` methods of `codex app-server`. ChatGPT sees a computer as one place, so the sessions move into one
     shared process (`agents/codex-hub.ts`). FORGE and the phone follow the same turns; whoever answers an approval first decides.

@@ -13,11 +13,16 @@ let nextId = 100;
 const ask = (method, params) =>
   new Promise((resolve) => {
     const id = nextId++;
-    waiting.set(id, resolve);
+    asking++;
+    waiting.set(id, (r) => (asking--, resolve(r)));
     send({ jsonrpc: "2.0", id, method, params });
   });
 const notify = (method, params) => send({ jsonrpc: "2.0", method, params });
 let cancel = null;
+let begun = false;
+/** the prompt Antigravity works on: a further one takes its turn over, but not while an approval is open */
+let running = null;
+let asking = 0;
 /** a command that outlived its turn */
 let background = null;
 /** FORGE's tools, as the program was told to reach them */
@@ -36,7 +41,10 @@ const wanted = (text) => {
 async function codexTurn(id, p) {
   const { text } = p.input.find((i) => i.type === "text");
   const base = { threadId: "t-1", turnId: "u-1" };
+  // As the real one: it names the turn first and takes no stop until it has begun.
   send({ id, result: { turn: { id: "u-1" } } });
+  await new Promise((r) => setTimeout(r, 40));
+  begun = true;
   notify("turn/started", { threadId: "t-1", turn: { id: "u-1" } });
   notify("item/started", { ...base, item: { type: "userMessage", id: "um-1", clientId: p.clientUserMessageId ?? null, content: [{ type: "text", text }] } });
   if (text.includes("HANG")) {
@@ -99,11 +107,26 @@ async function codexTurn(id, p) {
   notify("turn/completed", { threadId: "t-1", turn: { id: "u-1", status: "completed", error: null } });
 }
 
-async function acpTurn(id, p) {
+async function acpTurn(turn, p) {
   const update = (u) => notify("session/update", { sessionId: "s-1", update: u });
   if (p.prompt[0].text.includes("HANG")) {
     await new Promise((r) => (cancel = r));
-    return send({ jsonrpc: "2.0", id, result: { stopReason: "cancelled" } });
+    return send({ jsonrpc: "2.0", id: turn.id, result: { stopReason: "cancelled" } });
+  }
+  if (p.prompt[0].text.includes("LANGE")) {
+    if (p.prompt[0].text.includes("FRAGE")) {
+      const run = { toolCallId: "q-1", name: "run_command", kind: "execute", title: "x", rawInput: { CommandLine: "npm publish" } };
+      await ask("session/request_permission", { sessionId: "s-1", toolCall: { ...run, status: "pending" }, options: [{ optionId: "allow", kind: "allow_once" }, { optionId: "deny", kind: "reject_once" }] });
+    }
+    const more = await new Promise((r) => (turn.take = r));
+    update({ sessionUpdate: "agent_message_chunk", messageId: "step-7", content: { type: "text", text: `auch ${more}` } });
+    return send({ jsonrpc: "2.0", id: turn.id, result: { stopReason: "end_turn", usage: { inputTokens: 1, outputTokens: 2, cachedReadTokens: 0 } } });
+  }
+  if (p.prompt[0].text.includes("UNGEFRAGT")) {
+    const run = { toolCallId: "z-1", name: "run_command", kind: "execute", title: "x", rawInput: { CommandLine: "npm publish" } };
+    update({ sessionUpdate: "tool_call", status: "in_progress", ...run });
+    update({ sessionUpdate: "tool_call_update", ...run, status: "completed", rawOutput: { output: "ok", exit_code: 0 } });
+    return send({ jsonrpc: "2.0", id: turn.id, result: { stopReason: "end_turn" } });
   }
   const tool = wanted(p.prompt[0].text);
   if (tool) {
@@ -117,7 +140,7 @@ async function acpTurn(id, p) {
     const r = may.outcome.optionId === "allow" ? await mcpCall("tools/call", { name: tool.name, arguments: tool.args }) : { isError: true, content: [{ text: "denied" }] };
     update({ sessionUpdate: "tool_call_update", ...call, status: "completed", rawOutput: r.content[0].text });
     update({ sessionUpdate: "agent_message_chunk", messageId: "step-9", content: { type: "text", text: `${r.isError ? "error" : "ok"}: ${r.content[0].text}` } });
-    return send({ jsonrpc: "2.0", id, result: { stopReason: "end_turn" } });
+    return send({ jsonrpc: "2.0", id: turn.id, result: { stopReason: "end_turn" } });
   }
   if (p.prompt[0].text.includes("HELFER")) {
     const start = { toolCallId: "sub-1", name: "invoke_subagent", kind: "other", rawInput: { Prompt: "Lies die Version", Role: "Prüfer", TypeName: "self" } };
@@ -126,13 +149,15 @@ async function acpTurn(id, p) {
     const step = { toolCallId: "2a54c633-9e60-4180-8c7b-6c56002f48af:call_1", name: "run_command", kind: "execute", rawInput: { CommandLine: "git --version" } };
     update({ sessionUpdate: "tool_call", status: "in_progress", ...step });
     update({ sessionUpdate: "tool_call_update", status: "completed", ...step, rawOutput: { output: "git 2", exit_code: 0 } });
-    return send({ jsonrpc: "2.0", id, result: { stopReason: "end_turn" } });
+    return send({ jsonrpc: "2.0", id: turn.id, result: { stopReason: "end_turn" } });
   }
   const file = `${process.cwd()}/a.ts`;
   const write = { toolCallId: "w-1", name: "write_file", kind: "edit", title: "File a.ts", rawInput: { Path: file, Content: "neu" }, locations: [{ path: file }] };
   update({ sessionUpdate: "tool_call", status: "in_progress", ...write });
   const diffs = [{ type: "diff", path: file, oldText: "alt", newText: "neu" }, ...(p.prompt[0].text.includes("MEHR") ? [{ type: "diff", path: file, oldText: "x", newText: "y" }, { type: "diff", path: "/etc/hosts", oldText: "a", newText: "b" }] : [])];
   const answer = await ask("session/request_permission", { sessionId: "s-1", toolCall: { ...write, status: "pending", content: diffs }, options: [{ optionId: "allow", kind: "allow_once" }, { optionId: "deny", kind: "reject_once" }] });
+  // The model needs a while for what comes next; the reason of a refusal reaches it in that time.
+  if (answer.outcome.optionId === "deny") await new Promise((r) => setTimeout(r, 60));
   update({ sessionUpdate: "tool_call_update", ...write, status: answer.outcome.optionId === "allow" ? "completed" : "failed" });
   const run = { toolCallId: "r-1", name: "run_command", kind: "execute", title: "git --version", rawInput: { CommandLine: "git --version" } };
   update({ sessionUpdate: "tool_call", status: "in_progress", ...run });
@@ -141,7 +166,7 @@ async function acpTurn(id, p) {
   update({ sessionUpdate: "agent_message_chunk", messageId: "step-5", content: { type: "text", text: `tig ${answer.outcome.optionId}` } });
   update({ sessionUpdate: "session_info_update", title: "Neuer Titel" });
   update({ sessionUpdate: "usage_update", used: 50, size: 200 });
-  send({ jsonrpc: "2.0", id, result: { stopReason: "end_turn", usage: { inputTokens: 10, outputTokens: 3, cachedReadTokens: 7 } } });
+  send({ jsonrpc: "2.0", id: turn.id, result: { stopReason: "end_turn", usage: { inputTokens: 10, outputTokens: 3, cachedReadTokens: 7 } } });
 }
 
 createInterface({ input: process.stdin }).on("line", (line) => {
@@ -151,7 +176,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   const result = (r) => send({ jsonrpc: "2.0", id: m.id, result: r });
   switch (m.method) {
     case "initialize":
-      return result(kind === "acp" ? { protocolVersion: 1, agentCapabilities: { sessionCapabilities: { resume: {} } } } : {});
+      return result(kind === "acp" ? { protocolVersion: 1, agentInfo: { version: process.env.FAKE_AGY ?? "1.6.4" }, agentCapabilities: { sessionCapabilities: { resume: {} } } } : {});
     case "thread/start":
     case "thread/resume": {
       const s = m.params.config?.mcp_servers?.forge;
@@ -199,6 +224,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     case "session/close":
       return result({});
     case "turn/start":
+      begun = false;
       if (m.params.threadId === "side-1") {
         result({ turn: { id: "u-9" } });
         notify("item/completed", { threadId: "side-1", item: { type: "agentMessage", id: "m-9", text: "nebenbei" } });
@@ -208,6 +234,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     case "turn/steer":
       return result({});
     case "turn/interrupt":
+      if (!begun) return send({ id: m.id, error: { code: -32600, message: "no active turn to interrupt" } });
       result({});
       return cancel?.();
     case "session/new":
@@ -225,7 +252,14 @@ createInterface({ input: process.stdin }).on("line", (line) => {
         return result({ stopReason: "end_turn" });
       }
       if (m.params.prompt[0].text === "/compact") return result({ stopReason: "end_turn" });
-      return void acpTurn(m.id, m.params);
+      if (running) {
+        if (asking) return send({ jsonrpc: "2.0", id: m.id, error: { code: -32603, message: "Can't add this prompt: the running prompt is waiting for a permission" } });
+        send({ jsonrpc: "2.0", id: running.id, result: { stopReason: "end_turn", usage: { inputTokens: 10, outputTokens: 20, cachedReadTokens: 0 } } });
+        running.id = m.id;
+        return running.take?.(m.params.prompt.at(-1).text);
+      }
+      running = { id: m.id };
+      return void acpTurn(running, m.params).finally(() => (running = null));
     case "session/cancel":
       return cancel?.();
   }

@@ -1,5 +1,5 @@
 import { Blocks, PackageSearch, PenLine, Server, Webhook, type LucideIcon } from "lucide-react";
-import type { AgentId } from "@forge/protocol";
+import { AGENT_FEATURES, type AgentId } from "@forge/protocol";
 import type { ExtensionsTab, SkillsTab } from "@/stores/ui";
 import { t } from "@/i18n";
 
@@ -15,8 +15,8 @@ export const SKILLS_TAB_DEFS: ReadonlyArray<{ value: SkillsTab; label: string; I
   { value: "own", label: t.views.extensions.tabOwnSkills, Icon: PenLine },
 ];
 
-/** Antigravity has plugins but no marketplace to look through. */
-export const skillsTabLabel = (id: SkillsTab, agent: AgentId) => (id === "marketplace" && agent === "antigravity" ? t.views.extensions.tabPlugins : SKILLS_TAB_DEFS.find((d) => d.value === id)!.label);
+/** Some programs have plugins but no marketplace to look through. */
+export const skillsTabLabel = (id: SkillsTab, agent: AgentId) => (id === "marketplace" && AGENT_FEATURES[agent].plugins === "source" ? t.views.extensions.tabPlugins : SKILLS_TAB_DEFS.find((d) => d.value === id)!.label);
 
 /** What people call the providers, for the search. */
 export const AGENT_KEYWORDS: Record<AgentId, string> = { claude: "claude code anthropic", codex: "codex chatgpt openai gpt", antigravity: "antigravity gemini google agy" };

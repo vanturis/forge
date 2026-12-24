@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
 import { act, cleanup, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { offeredGroups } from "@/lib/context-menu";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
-import type { Project, ProjectWithStatus, PromptTemplate, ServerEvent, Session } from "@forge/protocol";
+import { AGENT_FEATURES, type Project, type ProjectWithStatus, type PromptTemplate, type ServerEvent, type Session } from "@forge/protocol";
 import type * as RpcModuleNs from "@/lib/rpc";
 import { rememberSent } from "@/stores/composer-history";
 import { draftKey, useDrafts } from "@/stores/drafts";
@@ -222,7 +222,9 @@ describe("Composer", () => {
     await waitFor(() => expect(useDrafts.getState().drafts.s1?.text).toBe(""));
   });
 
-  it("sends nothing while Antigravity works, says why and keeps the text", async () => {
+  it("sends nothing while a program works that takes no messages, says why and keeps the text", async () => {
+    AGENT_FEATURES.antigravity.messagesWhileWorking = false;
+    onTestFinished(() => void (AGENT_FEATURES.antigravity.messagesWhileWorking = true));
     useDrafts.getState().setText("s1", "Und noch das");
     setup(<Composer project={project("p1")} session={{ ...session, status: "running", agent: "antigravity" }} />);
     const button = screen.getByRole("button", { name: "Senden" });

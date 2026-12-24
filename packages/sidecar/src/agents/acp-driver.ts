@@ -1,9 +1,10 @@
 import type { PermissionMode, SlashCommand } from "@forge/protocol";
 import { FORGE_MCP } from "../claude/runtime.js";
+import { compareVersions } from "../claude/update.js";
 import { obj, text } from "../providers/types.js";
 import { acpCommands, CannotGoBack } from "./conversations.js";
 import type { AgentDriver, DriverExtras, DriverHost, DriverOptions, DriverPrompt, ToolRequest, TurnEnd, TurnUsage } from "./driver.js";
-import { JsonRpc, type Json } from "./json-rpc.js";
+import { connect, type Json, type RpcLink } from "./json-rpc.js";
 
 const CONNECT_MS = 60_000;
 
@@ -30,6 +31,16 @@ interface Call {
 
 /** Google answers a used up plan with an error of its API. */
 const LIMIT_TEXT = /RESOURCE_EXHAUSTED|quota[^.]*(?:exhausted|exceeded|reached)|(?:reached|exceeded)[^.]*(?:quota|usage limit)/i;
+/** Since then a prompt sent while another one runs goes into its turn (measured with 1.6.4). */
+const JOINS_SINCE = "1.6.4";
+
+/** One prompt of a turn. A message into the running turn is the next one: it takes the turn over, and the one before ends early. */
+interface Prompted {
+  end: Promise<TurnEnd>;
+  over: boolean;
+  next?: Prompted;
+}
+
 /** a step of a subagent: the id of its conversation, then the call */
 const NESTED = /^([0-9a-f-]{36}):/;
 
@@ -39,7 +50,8 @@ const NESTED = /^([0-9a-f-]{36}):/;
  * the session's mode or the user.
  */
 export class AcpDriver implements AgentDriver {
-  private readonly rpc: JsonRpc;
+  readonly asksEveryCommand = true;
+  private readonly rpc: RpcLink;
   private sessionId = "";
   private readonly calls = new Map<string, Call>();
   /** the answer being written; a new messageId or a tool ends it */
@@ -54,6 +66,14 @@ export class AcpDriver implements AgentDriver {
   private readonly unnamed: string[] = [];
   private readonly sides = new Map<string, string>();
   private readonly left: string[] = [];
+  /** the last prompt of the running turn */
+  private last: Prompted | null = null;
+  private joins = false;
+  /** open approvals; the program takes no message until they are answered */
+  private asking = 0;
+  private answered: Array<() => void> = [];
+  /** messages into the turn go one after the other */
+  private joining: Promise<unknown> = Promise.resolve();
 
   constructor(
     args: string[],
@@ -61,7 +81,7 @@ export class AcpDriver implements AgentDriver {
     private readonly host: DriverHost,
   ) {
     this.shell = o.platform === "win32" ? "PowerShell" : "Bash";
-    this.rpc = new JsonRpc({
+    this.rpc = connect({
       program: o.program,
       args,
       cwd: o.cwd,
@@ -79,12 +99,14 @@ export class AcpDriver implements AgentDriver {
       },
       onRequest: (method, params) => this.requested(method, params),
       onExit: (code, stderr) => host.exit(code === 0 ? null : new Error(stderr || `exit ${code ?? "?"}`)),
-    });
+    }, o.hookArgs);
   }
 
   async open({ mcp, instructions, before }: DriverExtras) {
     if (before) throw new CannotGoBack();
     const hello = await this.rpc.call("initialize", { protocolVersion: 1, clientInfo: { name: "forge", title: "FORGE", version: "1" }, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } }, CONNECT_MS);
+    const version = text(obj(hello.agentInfo).version);
+    this.joins = !!version && compareVersions(version, JOINS_SINCE) >= 0;
     const params = {
       cwd: this.o.cwd,
       mcpServers: mcp ? [{ type: "http", name: FORGE_MCP, url: mcp.url, headers: [{ name: "Authorization", value: `Bearer ${mcp.token}` }] }] : [],
@@ -113,7 +135,13 @@ export class AcpDriver implements AgentDriver {
     await this.rpc.call("session/set_config_option", { sessionId: this.sessionId, configId, value }, CONNECT_MS);
   }
 
-  async prompt(p: DriverPrompt): Promise<TurnEnd> {
+  private ask(p: DriverPrompt): Prompted {
+    const prompted: Prompted = { over: false, end: this.request(p) };
+    void prompted.end.then(() => (prompted.over = true));
+    return prompted;
+  }
+
+  private async request(p: DriverPrompt): Promise<TurnEnd> {
     try {
       const r = await this.rpc.call("session/prompt", {
         sessionId: this.sessionId,
@@ -125,7 +153,20 @@ export class AcpDriver implements AgentDriver {
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);
       return { ok: false, error, limit: LIMIT_TEXT.test(error) };
+    }
+  }
+
+  async prompt(p: DriverPrompt): Promise<TurnEnd> {
+    try {
+      let usage: TurnUsage | null = null;
+      for (let now = (this.last = this.ask(p)); ; now = now.next) {
+        const end = await now.end;
+        usage = plus(usage, end.usage);
+        if (!now.next) return { ...end, usage };
+      }
     } finally {
+      this.last = null;
+      this.release();
       this.endMessage();
       for (const [id, c] of this.calls) if (c.shown && !c.ended) this.host.toolEnd(id, "", c.name !== "Agent", [], c.parent);
       this.calls.clear();
@@ -174,8 +215,32 @@ export class AcpDriver implements AgentDriver {
     return false;
   }
 
-  async steer() {
-    return false;
+  steer(p: DriverPrompt): Promise<boolean> {
+    const joined = this.joining.then(() => this.join(p));
+    this.joining = joined;
+    return joined;
+  }
+
+  private async join(p: DriverPrompt): Promise<boolean> {
+    while (this.asking && this.last) await new Promise<void>((r) => this.answered.push(r));
+    const before = this.last;
+    if (!before || !this.joins) return false;
+    const mine = this.ask(p);
+    // Known to prompt() at once: the one before may end in the very next message.
+    before.next = mine;
+    this.last = mine;
+    // Accepted, it ends the one before; refused, only this one ends and the turn goes on as it was.
+    const taken = await Promise.race([before.end.then(() => true), mine.end.then((e) => e.ok || before.over)]);
+    if (!taken) {
+      before.next = undefined;
+      if (this.last === mine) this.last = before;
+    }
+    return taken;
+  }
+
+  /** An approval was answered, or the turn that asked is over. */
+  private release() {
+    for (const go of this.answered.splice(0)) go();
   }
 
   async interrupt() {
@@ -340,13 +405,27 @@ export class AcpDriver implements AgentDriver {
     };
     // FORGE asks about its own tools when the call arrives there.
     if (call.name.startsWith(`mcp__${FORGE_MCP}__`)) return answer(true);
+    this.asking++;
+    try {
+      return answer(await this.allowed(id, call, u));
+    } finally {
+      this.asking--;
+      // Behind the answer, which goes out right after this.
+      if (!this.asking) setTimeout(() => this.release(), 0);
+    }
+  }
+
+  private async allowed(id: string, call: Call, u: Json): Promise<boolean> {
     let ok = await this.host.approve({ toolUseId: id, kind: call.kind, name: call.name, input: call.input });
     // Should a call ever touch further files, each of them has to pass as well.
     const others = new Set(list(u.content).filter((c) => c.type === "diff").map((d) => plainPath(text(d.path))).filter((f) => f && f !== call.input.file_path));
     for (const file_path of call.kind === "edit" ? others : []) ok &&= await this.host.approve({ toolUseId: id, kind: "edit", name: "Edit", input: { file_path } });
-    return answer(ok);
+    return ok;
   }
 }
+
+const plus = (a: TurnUsage | null, b: TurnUsage | null | undefined): TurnUsage | null =>
+  a && b ? { inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens, cacheReadTokens: a.cacheReadTokens + b.cacheReadTokens, cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens } : (b ?? a);
 
 function argsOf(raw: unknown): Record<string, unknown> {
   if (typeof raw !== "string") return obj(raw);

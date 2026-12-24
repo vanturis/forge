@@ -1102,22 +1102,41 @@ export const ClaudeSetupState = z.object({
 });
 export type ClaudeSetupState = z.infer<typeof ClaudeSetupState>;
 
-/**
- * The Claude Code update FORGE runs by itself when it starts. While it is checking or updating, no
- * session starts and the main window shows a lock; "failed" keeps the lock until the user decides.
- * The progress of the update itself is in ClaudeSetupState (log).
- */
-export const ClaudeStartUpdate = z.object({
-  /** idle: nothing to do (switched off, no CLI, check failed, already current) */
-  phase: z.enum(["idle", "checking", "updating", "failed", "done", "skipped"]),
+/** One program (Claude Code or another provider's) in the update FORGE runs at its start. */
+export const StartUpdateItem = z.object({
+  agent: AgentId,
+  /**
+   * current: nothing newer; updated: a newer version is in place; unknown: could not be checked (no network);
+   * skipped: the user went on without waiting, or it took too long. checking and updating are still running.
+   */
+  phase: z.enum(["checking", "current", "updating", "updated", "failed", "unknown", "skipped"]),
+  /** the version in place now */
   installed: z.string().nullable(),
+  /** before the update; only when it brought a newer one */
+  previous: z.string().nullable(),
+  /** the newest one, where the program or its vendor says */
   latest: z.string().nullable(),
-  /** why the update failed */
+  /** why it failed */
   message: z.string().nullable(),
-  /** the update runs longer than expected: going on without it is offered */
+  /** the last line the updater printed */
+  line: z.string().nullable(),
+  /** in use: a failed update waits for the user's answer; for the others it is only shown */
+  required: z.boolean(),
+});
+export type StartUpdateItem = z.infer<typeof StartUpdateItem>;
+
+/**
+ * The updates FORGE runs by itself when it starts, the same way for every program. Sessions of a program wait
+ * until its own part is over; the main window shows all of them until the last one is.
+ */
+export const StartUpdate = z.object({
+  /** idle: nothing ran (not set up yet, no program found); running; failed: waits for the user; done */
+  phase: z.enum(["idle", "running", "failed", "done"]),
+  items: z.array(StartUpdateItem),
+  /** it takes longer than expected: going on without it is offered */
   skippable: z.boolean(),
 });
-export type ClaudeStartUpdate = z.infer<typeof ClaudeStartUpdate>;
+export type StartUpdate = z.infer<typeof StartUpdate>;
 
 export const MemoryScope = z.enum(["global", "project", "project-dir", "local"]);
 export type MemoryScope = z.infer<typeof MemoryScope>;
