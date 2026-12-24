@@ -50,7 +50,7 @@ const REMOTE_CACHE_MS = 5 * 60_000;
  * sign-in of their tools, and the consent to send them project content). Every
  * other setting is synced, new ones included.
  */
-const LOCAL_SETTINGS = ["claudePath", "defaultProjectDir", "setupDone", "syncEnabled", "syncAsked", "updateChannel", "providers"] as const satisfies ReadonlyArray<keyof Settings>;
+const LOCAL_SETTINGS = ["claudePath", "defaultProjectDir", "setupDone", "syncEnabled", "syncAsked", "updateChannel", "claudeEnabled", "providers"] as const satisfies ReadonlyArray<keyof Settings>;
 const SYNCED_SETTINGS = Settings.keyof().options.filter((k) => !(LOCAL_SETTINGS as readonly string[]).includes(k));
 
 const ProjectItem = z.object({

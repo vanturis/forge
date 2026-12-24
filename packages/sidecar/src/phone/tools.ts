@@ -259,6 +259,8 @@ export interface ForgeSettingsPatch {
   limitWarnings?: boolean;
   /** effort of subagents without their own; "default" leaves it to Claude Code */
   /** who leads new sessions */
+  /** Claude Code can lead sessions and take work */
+  claudeEnabled?: boolean;
   defaultAgent?: AgentId;
   /** who writes FORGE's short texts; "auto" picks whoever is there */
   smallTasksAgent?: AgentId | "auto";
@@ -992,6 +994,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
       auto_continue: { type: "boolean", optional: true },
       limit_warnings: { type: "boolean", optional: true },
       default_agent: { type: "string", optional: true, enum: AGENT_IDS },
+      claude_enabled: { type: "boolean", optional: true },
       small_tasks_agent: { type: "string", optional: true, enum: [...AGENT_IDS, "auto"] },
       subagent_effort: { type: "string", optional: true, enum: [...EffortLevel.options, "default"] },
       idle_compaction: { type: "boolean", optional: true },
@@ -1028,6 +1031,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
         inlineImages: optBool(a.inline_images),
         autoContinueAfterLimit: optBool(a.auto_continue),
         limitWarnings: optBool(a.limit_warnings),
+        claudeEnabled: optBool(a.claude_enabled),
         defaultAgent: AGENT_IDS.find((x) => x === a.default_agent),
         smallTasksAgent: ([...AGENT_IDS, "auto"] as const).find((x) => x === a.small_tasks_agent),
         subagentEffort: [...EffortLevel.options, "default" as const].find((x) => x === a.subagent_effort),

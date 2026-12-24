@@ -305,6 +305,7 @@ export const phoneTools = {
       update_channel: "woher FORGE Updates bekommt: stable sind die Releases von main, dev die Vorabversionen aus dem Branch dev. dev geht nur, wenn das GitHub-Konto in FORGE Schreibrecht auf das FORGE-Repository hat",
       debug_logs: "ausführliche Protokolle",
       ui_compare: "Vorher-Nachher-Bilder der Web-App, wenn Claude UI-Dateien ändert und ein Dev-Server läuft",
+      claude_enabled: "Claude Code ein- oder ausschalten. Aus führt es keine Sessions und bekommt keine Aufträge. Die anderen Anbieter schaltet das Werkzeug providers. Einer bleibt immer an",
       learn_templates: "FORGE macht aus Aufträgen, die der Anrufer immer wieder schickt, von selbst Prompt-Vorlagen",
       ask_push_on_close: "beim Schließen von FORGE fragen, ob alles noch nicht Gepushte committet und gepusht werden soll",
       usage_stats: "anonyme Nutzungsstatistik: alle 5 Minuten Summen wie Tokens, Projekte und Agenten ohne Inhalte an den Statistik-Dienst von FORGE; aus löscht die gesendeten Daten dort",

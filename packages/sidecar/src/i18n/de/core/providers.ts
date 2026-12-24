@@ -63,6 +63,7 @@ export const providers = {
   overwrite: "true ersetzt eine vorhandene Datei",
   noneOffered: "Kein anderer Anbieter ist eingeschaltet. Das geht in den Einstellungen unter „Anbieter“.",
   notOffered: (name: string, offered: string) => `${name} ist nicht eingeschaltet oder nicht installiert. Verfügbar: ${offered}.`,
+  keepOne: "Einer muss eingeschaltet bleiben. Schalte zuerst einen anderen Anbieter ein.",
   blockedByTag: (tag: string) => `Das Tag ${tag} dieses Projekts verbietet andere Anbieter: FORGE kann es in deren Programmen nicht durchsetzen.`,
   answered: (name: string) => `${name} hat geantwortet.`,
   finished: (name: string) => `${name} ist fertig.`,

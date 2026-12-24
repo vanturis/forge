@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { AGENT_NAMES, EffortLevel, ForgeError, isTmpChat, providerDefaults, providerOf, TMP_CHAT_TAG, type AgentId, type Attachment, type Project, type ProviderId, type Session, type TextSpan } from "@forge/protocol";
+import { AGENT_NAMES, EffortLevel, enabledAgents, ForgeError, isTmpChat, leadAgent, providerDefaults, providerOf, TMP_CHAT_TAG, type AgentId, type Attachment, type Project, type ProviderId, type Session, type TextSpan } from "@forge/protocol";
 import { HISTORY_TYPES, replayText, surviving } from "../agents/history.js";
 import type { AgentRuntime } from "../agents/index.js";
 import { PROVIDER_BLOCKING_TAGS } from "./provider-tools.js";
@@ -109,7 +109,9 @@ export class SessionLifecycle {
   /** The program that leads the session. For another provider also the check that it may work in this project. */
   private async programOf(agent: AgentId, tags: readonly string[], missing: string): Promise<string> {
     if (agent === "claude") {
-      const claudePath = locateClaude(this.core.db.getSettings().claudePath);
+      const settings = this.core.db.getSettings();
+      if (!enabledAgents(settings).includes("claude")) throw new ForgeError("CONFLICT", tr().core.providers.disabled(AGENT_NAMES.claude));
+      const claudePath = locateClaude(settings.claudePath);
       if (!claudePath) throw new ForgeError("CLAUDE_NOT_INSTALLED", missing);
       return claudePath;
     }
@@ -121,9 +123,7 @@ export class SessionLifecycle {
 
   /** Who leads sessions FORGE starts by itself (a merge conflict, a task from the phone): the same as new ones of the user. */
   private defaultAgent(): AgentId {
-    const { defaultAgent, providers } = this.core.db.getSettings();
-    const id = providerOf(defaultAgent);
-    return id && providers[id].enabled && this.agents ? id : "claude";
+    return this.agents ? leadAgent(this.core.db.getSettings()) : "claude";
   }
 
   /** Model and effort of a new session: what the start names, else the defaults of whoever leads it. */

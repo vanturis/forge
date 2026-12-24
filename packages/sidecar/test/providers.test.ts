@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { providerDefaults, type ProviderRun, type ProvidersSettings } from "@forge/protocol";
 import { setLanguage } from "../src/i18n/index.js";
@@ -208,6 +208,7 @@ describe("runs", () => {
     const viaNode = (a: ProviderAdapter): ProviderAdapter => ({
       ...a,
       statusArgs: [cli, ...a.statusArgs],
+      loginArgs: [cli, ...a.loginArgs],
       modelArgs: [cli, ...a.modelArgs],
       run: (job, ctx) => {
         const r = a.run(job, ctx);
@@ -447,6 +448,30 @@ describe("runs", () => {
     setLanguage("de");
     settings.antigravity.enabled = false;
     expect(await make().knownUsage()).toEqual([]);
+  });
+
+  it("switches a provider on once the sign-in worked, not when it failed", async () => {
+    settings.codex = { enabled: false, path: process.execPath, model: null };
+    const on: string[] = [];
+    const cli = path.join(FIXTURES, "fake-cli.mjs");
+    const s = new ProviderService({
+      settings: () => settings,
+      saveSettings: (next) => (settings = next),
+      emit: () => {},
+      switchedOn: (id) => on.push(id),
+      home: tmp.dir,
+      adapters: { antigravity, codex: { ...codex, loginArgs: [cli, "login"], statusArgs: [cli, "login"], modelArgs: [cli, "models"] } },
+      env: () => ({ ...(process.env as Record<string, string>), FAKE_CLI: JSON.stringify(fake) }),
+    });
+    fake.signedOut = true;
+    await s.login("codex");
+    await vi.waitFor(async () => expect((await s.state("codex")).setup.phase).toBe("error"), 10_000);
+    expect(settings.codex.enabled).toBe(false);
+    fake.signedOut = false;
+    await s.login("codex");
+    await vi.waitFor(async () => expect((await s.state("codex")).setup.phase).toBe("done"), 10_000);
+    expect(settings.codex.enabled).toBe(true);
+    expect(on).toEqual(["codex"]);
   });
 
   it("refuses a provider that is switched off or signed out", async () => {

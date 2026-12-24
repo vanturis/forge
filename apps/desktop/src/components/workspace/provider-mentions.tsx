@@ -1,7 +1,7 @@
 import { useMemo, type MouseEvent, type ReactNode } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { ChevronDown, Cpu, MessageSquareOff, MessageSquareShare, Settings2, X } from "lucide-react";
-import { AGENT_IDS, AGENT_NAMES, type AgentId, findProviderMentions, PROVIDER_IDS, providerChoices, providersHinted, type ProviderCatalogEntry, type ProviderChoice, type ProviderId, type ProviderMention, type ProviderMessageRef, type ProviderState, type TextSpan } from "@forge/protocol";
+import { AGENT_IDS, AGENT_NAMES, enabledAgents, type AgentId, findProviderMentions, PROVIDER_IDS, providerChoices, providersHinted, type ProviderCatalogEntry, type ProviderChoice, type ProviderId, type ProviderMention, type ProviderMessageRef, type ProviderState, type TextSpan } from "@forge/protocol";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
 import { PROVIDER_TONE } from "@/components/providers/provider-tone";
 import { Button } from "@/components/ui/button";
@@ -38,8 +38,8 @@ const NO_SPANS: readonly TextSpan[] = [];
 
 /** Who can be named to take work: everybody ready to use but the one that leads. Nothing of them runs for this. */
 export function useNameableProviders(lead: AgentId): AgentId[] {
-  const providers = useSettings().data?.providers;
-  return useMemo(() => AGENT_IDS.filter((id) => id !== lead && (id === "claude" || providers?.[id].enabled)), [providers, lead]);
+  const settings = useSettings().data;
+  return useMemo(() => enabledAgents(settings).filter((id) => id !== lead), [settings, lead]);
 }
 
 /**

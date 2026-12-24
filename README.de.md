@@ -253,7 +253,7 @@ unter macOS in `~/Library/Application Support/forge` und unter Linux in `~/.conf
 - **Anonyme Nutzungsstatistik (standardmäßig an):** FORGE weist nach der Einrichtung einmal darauf hin und
   lässt dich sie ausschalten. Die Gesamtzahlen zeigen uns, wie FORGE genutzt wird.
   Eingeschaltet gehen alle 5 Minuten Summen an [forge.vanturis.de](https://forge.vanturis.de): eine
-  zufällige Kennung der Installation, Version von FORGE und vom Betriebssystem, die Sprache der Oberfläche, die Art des Claude-Abos (z. B. Pro oder Ultra)
+  zufällige Kennung der Installation, Version von FORGE und vom Betriebssystem, die Sprache der Oberfläche, die Art der Abos bei Claude und ChatGPT (z. B. Max oder Plus)
   und Zählerstände wie Durchläufe je Anbieter, Tokens je Modell, geschätzte API-Kosten von Claude, Sessions, Werkzeugaufrufe, Commits durch
   FORGE, Projekte, Agenten und die Dauer der Telefonate. Keine Inhalte, keine Projektnamen, keine Pfade, keine
   IP-Adressen. Ein- und ausschalten unter Einstellungen > Über

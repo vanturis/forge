@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { AGENT_IDS, ForgeError, ForgeUsagePurpose, PROVIDER_IDS, providerOf, type AgentId, type ServerEvent } from "@forge/protocol";
+import { AGENT_IDS, enabledAgents, ForgeError, ForgeUsagePurpose, leadAgent, PROVIDER_IDS, providerOf, type AgentId, type ProviderId, type ServerEvent } from "@forge/protocol";
 import { providerRoots } from "./config/config-files.js";
 import { providerConfigs } from "./config/providers/index.js";
 import { codexHome } from "./providers/codex.js";
@@ -152,6 +152,8 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     (payload) => {
       // A new or updated Claude Code may bring new models and commands.
       if (payload.phase === "done") sessions.invalidateRuntimeInfo();
+      // Whoever signs in wants to use it, as with the other providers.
+      if (payload.phase === "done" && payload.task === "login" && !db.getSettings().claudeEnabled) emit({ event: "settings.updated", payload: db.updateSettings({ claudeEnabled: true }) });
       emit({ event: "claude.setup", payload });
     },
     () => db.getSettings(),
@@ -166,6 +168,13 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     () => locateClaude(db.getSettings().claudePath),
     () => sessionEnv(),
   );
+  /** Without a signed-in Claude Code nobody could lead new sessions: the provider just switched on does. */
+  const leadWithoutClaude = async (id: ProviderId) => {
+    if (leadAgent(db.getSettings()) !== "claude") return;
+    const c = claudeFor();
+    if (c.path && (await readAuth(c.path, c.env)).loggedIn) return;
+    emit({ event: "settings.updated", payload: db.updateSettings({ defaultAgent: id }) });
+  };
   const providers = new ProviderService({
     settings: () => db.getSettings().providers,
     saveSettings: (next) => emit({ event: "settings.updated", payload: db.updateSettings({ providers: next }) }),
@@ -173,15 +182,16 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     claude: () => {
       const s = db.getSettings();
       const models = async () => ((await sessions.runtimeInfo().catch(() => null))?.models ?? []).filter((m) => m.value !== "default").map((m) => ({ value: m.value, label: m.displayName, efforts: m.supportedEffortLevels ?? [], defaultEffort: null }));
-      return { path: locateClaude(s.claudePath), model: s.defaultModel, effort: s.defaultEffort, models };
+      return { path: enabledAgents(s).includes("claude") ? locateClaude(s.claudePath) : null, model: s.defaultModel, effort: s.defaultEffort, models };
     },
+    switchedOn: (id) => void leadWithoutClaude(id).catch(() => {}),
     modelsFile: path.join(opts.dataDir, "provider-models.json"),
     usageFile: path.join(opts.dataDir, "provider-usage.json"),
     samples: { add: (samples, now) => db.addUsageSamples(samples, now - SAMPLE_MAX_AGE_MS, now), list: (since) => db.listUsageSamples(since) },
   });
   const startUpdate = new StartUpdateService({
     targets: [
-      { agent: "claude", present: () => !!locateClaude(db.getSettings().claudePath), required: () => true, check: () => claudeSetup.checkUpdate(), update: (onLine) => claudeSetup.updateToEnd(onLine) },
+      { agent: "claude", present: () => !!locateClaude(db.getSettings().claudePath), required: () => enabledAgents(db.getSettings()).includes("claude"), check: () => claudeSetup.checkUpdate(), update: (onLine) => claudeSetup.updateToEnd(onLine) },
       ...PROVIDER_IDS.map((id) => providers.updateTarget(id)),
     ],
     emit: (payload) => emit({ event: "startUpdate.changed", payload }),
@@ -396,6 +406,8 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     },
     totals: () => db.usageTotals(),
     plan: () => readPlanOrAuth(locateClaude(db.getSettings().claudePath), sessionEnv()),
+    // The last reading of the usage: nothing starts for the statistics.
+    plans: async () => Object.fromEntries((await providers.knownUsage()).flatMap((u) => (u.plan ? [[u.provider, u.plan]] : []))),
     language: () => db.getSettings().language,
     log: (m) => opts.log?.(m),
     file: usageStatsFile(opts.dataDir),

@@ -74,6 +74,7 @@ beforeEach(() => {
     promptSuggestions: true,
     autoBackgroundTasks: false,
     bashBackgroundMinutes: 30,
+    claudeEnabled: true,
     defaultAgent: "claude",
     smallTasksAgent: null,
     disabledPolicyRules: [],
@@ -130,7 +131,7 @@ describe("setup assistant", () => {
     setup();
     expect(await screen.findByText("FORGE einrichten")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Los" }));
-    expect(await screen.findByText("Alles bereit.")).toBeTruthy();
+    expect(await screen.findByText(/^Alles bereit\./)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Weiter/ }));
 
     // Data of another computer: syncing is preselected.
@@ -164,6 +165,31 @@ describe("setup assistant", () => {
     await waitFor(() => expect(screen.queryByText("FORGE einrichten")).toBeNull());
     // Answered in the assistant: no second question.
     expect(screen.queryByText("FORGE-Daten über GitHub synchronisieren?")).toBeNull();
+  });
+
+  it("offers every provider alike and leaves Claude Code off for whoever set up another one", async () => {
+    const codex = { id: "codex", enabled: false, path: "codex", version: "1.0.0", loggedIn: true, model: null, effort: null, subagentEffort: null, models: [], setup: { task: null, phase: "idle", url: null, log: [], message: null } };
+    const antigravity = { ...codex, id: "antigravity", path: null, version: null, loggedIn: null };
+    const before = callMock.getMockImplementation()!;
+    callMock.mockImplementation(async (method: string, params: Record<string, unknown>) => {
+      if (method === "system.diagnostics") return { claude: { found: false, version: null, error: null }, auth: { checked: true, loggedIn: false }, gh: { found: true, authenticated: true } };
+      if (method === "providers.list") return [antigravity, codex];
+      if (method === "providers.configure") {
+        settings = { ...settings, providers: { ...settings.providers, codex: { enabled: true, path: null, model: null } } };
+        return { ...codex, enabled: true };
+      }
+      return before(method, params);
+    });
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Los" }));
+    // Signed in on this computer already: switched on without a click. The others show their next step.
+    expect((await screen.findByRole("switch", { name: "Codex einschalten" })).getAttribute("aria-checked")).toBeTruthy();
+    await waitFor(() => expect(calls("providers.configure")).toEqual([{ provider: "codex", enabled: true }]));
+    expect(screen.queryByRole("switch", { name: "Claude Code einschalten" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Installieren" })).toHaveLength(2);
+    await screen.findByText(/^Alles bereit\./);
+    fireEvent.click(screen.getByRole("button", { name: /Weiter/ }));
+    await waitFor(() => expect(calls("settings.update")).toContainEqual({ claudeEnabled: false }));
   });
 
   it("can be skipped and leaves sync off without GitHub", async () => {

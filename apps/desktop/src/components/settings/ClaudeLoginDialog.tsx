@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, CheckCircle2, LogIn, LogOut, Settings2 } from "lucide-react";
-import type { Diagnostics } from "@forge/protocol";
+import { enabledAgents, type Diagnostics } from "@forge/protocol";
 import { useOtherAgentReady } from "@/lib/agents";
 import { call, keys, useClaudeSetup, useDiagnostics, useProviders, useSettings } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
@@ -46,13 +46,14 @@ export async function logoutClaude(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: keys.runtimeInfo });
 }
 
-/** Claude Code is installed but signed out, and nobody else could lead a session: FORGE cannot be used until the user signs in. */
+/** Claude Code is switched on and installed but signed out, and nobody else could lead a session: FORGE cannot be used until the user signs in. */
 export function useLoginRequired(): boolean {
   const d = useDiagnostics().data;
   const others = useProviders();
   const other = useOtherAgentReady();
+  const on = enabledAgents(useSettings().data).includes("claude");
   // Not before it is known whether somebody else is there: the dialog would flash up.
-  return !!d?.claude.found && d.auth.checked && !d.auth.loggedIn && !others.isPending && !other;
+  return on && !!d?.claude.found && d.auth.checked && !d.auth.loggedIn && !others.isPending && !other;
 }
 
 /**

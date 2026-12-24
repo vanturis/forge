@@ -11,12 +11,12 @@ const OTHER_SCOPES: readonly MemoryScope[] = ["project", "global"];
 
 /**
  * The rules files of whoever can lead a session: CLAUDE.md for Claude Code, AGENTS.md for the others. With
- * Claude Code alone there is nothing to choose.
+ * only one switched on there is nothing to choose.
  */
 export function RulesEditor({ projectId, scopes }: { projectId?: string; scopes: MemoryScope[] }) {
   const agents = leadingAgents(useSettings().data);
   const [picked, setPicked] = useState<AgentId>("claude");
-  const agent = agents.includes(picked) ? picked : "claude";
+  const agent = agents.includes(picked) ? picked : agents[0]!;
   const m = t.settings.memory;
   return (
     <div className="flex flex-col gap-4">

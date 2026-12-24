@@ -7,7 +7,7 @@ export const setup = {
 
   steps: {
     welcome: { label: "Willkommen", hint: "Was FORGE kann", title: "Willkommen bei FORGE", lead: "FORGE arbeitet mit Claude Code, Codex und Antigravity über deine eigenen Abos." },
-    claude: { label: "Anbieter", hint: "Installieren und anmelden", title: "Womit willst du arbeiten?" },
+    providers: { label: "Anbieter", hint: "Installieren und anmelden", title: "Womit willst du arbeiten?" },
     github: {
       label: "GitHub",
       hint: "Konto und Synchronisierung",
@@ -24,9 +24,8 @@ export const setup = {
   firstSyncFailed: (error: string) => `Der erste Abgleich ist fehlgeschlagen: ${error} FORGE versucht es gleich wieder.`,
   syncFailed: "Synchronisieren fehlgeschlagen",
   notSaved: "Nicht gespeichert",
-  claudeReady: "Alles bereit.",
-  claudeMissing: "Einer reicht. Claude Code installiert FORGE selbst, danach meldest du dich mit deinem Konto an.",
-  otherProviders: "Statt oder neben Claude Code kannst du Codex mit einem ChatGPT-Abo und Antigravity mit einem Google-Konto nutzen.",
+  providersReady: "Alles bereit. Du kannst mehrere nutzen und je Session wechseln.",
+  providersMissing: "Wähle einen oder mehrere, einer reicht. FORGE installiert das Programm, danach meldest du dich mit deinem Konto an.",
   title: "FORGE einrichten",
   changeLater: "Alles lässt sich später unter Einstellungen ändern.",
   stepsLabel: "Schritte",
@@ -58,6 +57,7 @@ export const setup = {
     profile: "Profil",
     profileAria: "Profil für neue Projekte",
     model: "Modell",
+    lead: "Führt neue Sessions",
     claudeDefault: "Claude-Code-Standard",
     modelAria: "Modell für neue Sessions",
     effort: "Denkaufwand",
@@ -74,7 +74,7 @@ export const setup = {
   doneStep: {
     starts: {
       import: { label: "Ordner importieren", text: "Ein vorhandenes Projekt auf diesem PC" },
-      create: { label: "Neu anlegen", text: "Leerer Ordner, Claude baut den Rest" },
+      create: { label: "Neu anlegen", text: "Leerer Ordner, die KI baut den Rest" },
       clone: { label: "Repository klonen", text: "Von GitHub oder einer Git-URL" },
     },
     firstProject: "Erstes Projekt",
@@ -129,9 +129,9 @@ export const setup = {
     turnOff: "Ausschalten",
     keepOn: "Eingeschaltet lassen",
     sentTitle: "Gesendet wird",
-    sent: `Eine zufällige Kennung dieser Installation, die FORGE-Version, die ${osName}-Version, die Sprache der Oberfläche, die Art des Claude-Abos (z. B. Pro oder Ultra) und Zählerstände: verbrauchte Tokens je Modell, geschätzte API-Kosten von Claude, Arbeitszeit der KI, Durchläufe je Anbieter, Sessions, Werkzeugaufrufe, Commits durch FORGE, angelegte Projekte, gestartete und zusammengeführte Agenten, Telefonate und ihre Dauer.`,
+    sent: `Eine zufällige Kennung dieser Installation, die FORGE-Version, die ${osName}-Version, die Sprache der Oberfläche, die Art deiner Abos bei Claude und ChatGPT (z. B. Max oder Plus) und Zählerstände: verbrauchte Tokens je Modell, geschätzte API-Kosten von Claude, Arbeitszeit der KI, Durchläufe je Anbieter, Sessions, Werkzeugaufrufe, Commits durch FORGE, angelegte Projekte, gestartete und zusammengeführte Agenten, Telefonate und ihre Dauer.`,
     notSentTitle: "Nicht gesendet wird",
-    notSent: "Keine Inhalte aus Chats oder Dateien, keine Projektnamen, keine Pfade, nichts über deine Konten bei Anthropic, OpenAI, Google oder GitHub. Der Dienst speichert keine IP-Adressen.",
+    notSent: "Keine Inhalte aus Chats oder Dateien, keine Projektnamen, keine Pfade, keine Namen oder E-Mail-Adressen deiner Konten bei Anthropic, OpenAI, Google oder GitHub. Der Dienst speichert keine IP-Adressen.",
     why: "Die öffentlichen Gesamtzahlen zeigen, wie FORGE genutzt wird, und helfen bei der Entscheidung, woran weiter gearbeitet wird.",
     fineprint:
       "Die Statistik ist standardmäßig an. Ein- und ausschalten geht jederzeit unter Einstellungen, Über FORGE, Datenschutz. Beim Ausschalten löscht FORGE die gesendeten Daten beim Dienst.",

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, CheckCircle2, ChevronDown, CircleDashed, Download, ExternalLink, LogIn, LogOut, RefreshCw, TriangleAlert } from "lucide-react";
-import { AGENT_NAMES, PROVIDER_IDS, PROVIDER_NAMES, PROVIDER_VENDORS, SUBAGENT_EFFORT_PROVIDERS, type AgentId, type Diagnostics, type EffortLevel, type MethodName, type ParamsOf, type ProviderId, type ProviderState, type Settings } from "@forge/protocol";
+import { AGENT_NAMES, PROVIDER_IDS, PROVIDER_NAMES, PROVIDER_VENDORS, SUBAGENT_EFFORT_PROVIDERS, type AgentId, type EffortLevel, type MethodName, type ParamsOf, type ProviderId, type ProviderState, type Settings } from "@forge/protocol";
 import { ProviderTile } from "@/components/providers/ProviderLogo";
 import { Button } from "@/components/ui/button";
 import { Collapse } from "@/components/ui/collapse";
@@ -14,12 +14,12 @@ import { Switch } from "@/components/ui/switch";
 import { providerPlan, UsageLines, useProviderUsage } from "@/components/usage/ProviderUsage";
 import { AgentMark, defaultAgent, leadingAgents } from "@/lib/agents";
 import { openExternal } from "@/lib/native";
-import { call, keys, useDiagnostics, useProviders, useRuntimeInfo, useUsage } from "@/lib/queries";
+import { call, keys, useClaudeSetup, useDiagnostics, useProviders, useRuntimeInfo, useUsage } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { cn, planLabel } from "@/lib/utils";
 import { toast } from "@/stores/toast";
 import { useUi } from "@/stores/ui";
-import { ClaudeSetupCard } from "./ClaudeSetupCard";
+import { ClaudeLoginForm } from "./ClaudeSetupCard";
 import { Group, Row } from "./layout";
 import { effortOptions, fromChoice, modelOptions, toChoice } from "./model-options";
 import type { PageProps } from "./sections";
@@ -51,24 +51,33 @@ export function ProviderSettings({ s, save }: PageProps) {
           />
         </Row>
       </Group>
-      <ClaudeCard s={s} save={save} lead={defaultAgent(s) === "claude"} />
-      <ProviderCards s={s} />
+      <ProviderCards s={s} save={save} />
     </>
   );
 }
 
-/** The other providers; in the settings and in the setup assistant. */
-export function ProviderCards({ s }: { s: Settings }) {
+/**
+ * All of them alike, in the settings and in the setup assistant. There the switch comes only with the sign-in,
+ * which switches on by itself: before, a card has just the one next step.
+ */
+export function ProviderCards({ s, save, setup = false }: PageProps & { setup?: boolean }) {
   const providers = useProviders();
   return (
     <>
+      <ClaudeCard s={s} save={save} lead={defaultAgent(s) === "claude"} setup={setup} />
       {PROVIDER_IDS.map((id) => {
         const state = providers.data?.find((p) => p.id === id);
-        return state ? <ProviderCardRow key={id} p={state} lead={defaultAgent(s) === id} /> : providers.isError ? <LoadError key={id} query={providers} instead /> : <CardSkeleton key={id} />;
+        return state ? <ProviderCardRow key={id} p={state} lead={defaultAgent(s) === id} last={isLast(s, id)} setup={setup} /> : providers.isError ? <LoadError key={id} query={providers} instead /> : <CardSkeleton key={id} />;
       })}
     </>
   );
 }
+
+/** The only one switched on: it stays, somebody has to lead. */
+const isLast = (s: Settings, id: AgentId) => {
+  const on = leadingAgents(s);
+  return on.length === 1 && on[0] === id;
+};
 
 /** The frame all of them share: mark, name, state and the main action in one line, everything else unfolds. */
 function AgentCard({ mark, name, vendor, badge, health, status, action, control, open: startOpen = false, body, children }: {
@@ -134,14 +143,41 @@ function CardSkeleton() {
   );
 }
 
-/** Claude Code comes with FORGE, so it has no switch. */
-function ClaudeCard({ s, save, lead }: PageProps & { lead: boolean }) {
+function ClaudeCard({ s, save, lead, setup }: PageProps & { lead: boolean; setup: boolean }) {
+  const qc = useQueryClient();
+  const task = useClaudeSetup().data;
   const models = useRuntimeInfo().data?.models ?? [];
   const d = useDiagnostics().data;
   const usage = useUsage().data;
   if (!d) return <CardSkeleton />;
   const ready = d.claude.found && d.auth.loggedIn;
   const version = d.claude.version?.split(" ")[0] ?? null;
+  const enabled = leadingAgents(s).includes("claude");
+  const last = isLast(s, "claude");
+  const act = async (method: "claude.install" | "claude.login" | "claude.cancelSetup") => {
+    try {
+      qc.setQueryData(keys.claudeSetup, await call(method, {}));
+    } catch (e) {
+      toast.error("Claude Code", errorMessage(e));
+    }
+  };
+  const busy = task?.phase === "running" || task?.phase === "waiting_code";
+  const installing = busy && task.task === "install";
+  const signingIn = busy && task.task === "login";
+  const failed = !ready && task?.phase === "error" && (task.task === "install" || task.task === "login");
+  const action = installing ? (
+    <Button size="sm" variant="ghost" onClick={() => void act("claude.cancelSetup")}>
+      {tp.cancel}
+    </Button>
+  ) : signingIn ? null : !d.claude.found ? (
+    <Button size="sm" variant="primary" onClick={() => void act("claude.install")} title={tp.installHint("Anthropic")}>
+      <Download className="h-3.5 w-3.5" /> {tp.install}
+    </Button>
+  ) : !d.auth.loggedIn ? (
+    <Button size="sm" variant="primary" onClick={() => void act("claude.login")} title={tp.signInHint}>
+      <LogIn className="h-3.5 w-3.5" /> {tp.signIn}
+    </Button>
+  ) : null;
   return (
     <AgentCard
       mark={
@@ -152,20 +188,20 @@ function ClaudeCard({ s, save, lead }: PageProps & { lead: boolean }) {
       name="Claude Code"
       vendor="Anthropic"
       badge={lead && <Badge>{tp.leads}</Badge>}
-      health={ready ? "ok" : "todo"}
-      status={ready ? tp.ready(version, planLabel(d.auth)) : d.claude.found ? tp.notSignedIn : tp.notInstalled}
+      health={installing || signingIn ? "busy" : ready ? "ok" : "todo"}
+      status={installing ? tp.installing : signingIn ? tp.waiting : ready ? tp.ready(version, planLabel(d.auth)) : d.claude.found ? tp.notSignedIn : tp.notInstalled}
+      action={action}
+      control={(!setup || ready) && <Switch checked={enabled} disabled={enabled ? last : !ready} onChange={(on) => void save({ claudeEnabled: on })} label={tp.enabled("Claude Code")} title={last ? tp.lastOne : undefined} />}
       body={
-        ready ? (
-          usage?.available === false ? null : (
-            <div className="px-4 pb-3.5">
-              <UsageLines windows={usage?.windows} />
-            </div>
-          )
-        ) : (
-          <div className="line-t px-4 py-3.5">
-            <ClaudeSetupCard />
-          </div>
-        )
+        <div className="flex flex-col gap-2.5 px-4 pb-3.5 text-small text-muted">
+          {ready && enabled && usage?.available !== false && <UsageLines windows={usage?.windows} />}
+          <p>
+            {tp.dataNote("Anthropic")} {tp.planNote.claude}
+          </p>
+          {signingIn && task.phase === "waiting_code" && <ClaudeLoginForm showError={false} />}
+          {failed && <ErrorBanner title={task.task === "login" ? tp.signInFailed : tp.installFailed}>{task.message}</ErrorBanner>}
+          {(installing || (failed && task.task === "install")) && task.log.length > 0 && <pre className="max-h-40 w-full overflow-auto rounded-md bg-bg p-2 font-mono text-caption">{task.log.slice(-12).join("\n")}</pre>}
+        </div>
       }
     >
       {ready && (
@@ -194,7 +230,7 @@ function ClaudeCard({ s, save, lead }: PageProps & { lead: boolean }) {
   );
 }
 
-function ProviderCardRow({ p, lead }: { p: ProviderState; lead: boolean }) {
+function ProviderCardRow({ p, lead, last, setup }: { p: ProviderState; lead: boolean; last: boolean; setup: boolean }) {
   const qc = useQueryClient();
   const [checking, setChecking] = useState(false);
   const counts = p.enabled && p.loggedIn === true;
@@ -217,9 +253,6 @@ function ProviderCardRow({ p, lead }: { p: ProviderState; lead: boolean }) {
   const configure = async (patch: Omit<ParamsOf<"providers.configure">, "provider">) => {
     try {
       put(await call("providers.configure", { provider: p.id, ...patch }));
-      const d = qc.getQueryData<Diagnostics>(keys.diagnostics);
-      // Without Claude Code new sessions would have nobody to lead them.
-      if (patch.enabled && d && !(d.claude.found && d.auth.loggedIn) && qc.getQueryData<Settings>(keys.settings)?.defaultAgent === "claude") qc.setQueryData(keys.settings, await call("settings.update", { defaultAgent: p.id }));
       toast.saved();
     } catch (e) {
       toast.error(tp.failed, errorMessage(e));
@@ -275,7 +308,7 @@ function ProviderCardRow({ p, lead }: { p: ProviderState; lead: boolean }) {
       health={health}
       status={status}
       action={action}
-      control={<Switch checked={p.enabled} disabled={!p.enabled && !p.loggedIn} onChange={(enabled) => void configure({ enabled })} label={tp.enabled(name)} />}
+      control={(!setup || p.loggedIn) && <Switch checked={p.enabled} disabled={p.enabled ? last : !p.loggedIn} onChange={(enabled) => void configure({ enabled })} label={tp.enabled(name)} title={last ? tp.lastOne : undefined} />}
       body={
         // What switching on means has to be visible before the click, not behind an "i".
         <div className="flex flex-col gap-2.5 px-4 pb-3.5 text-small text-muted">

@@ -6,7 +6,7 @@ export const setup: typeof De = {
 
   steps: {
     welcome: { label: "Welcome", hint: "What FORGE does", title: "Welcome to FORGE", lead: "FORGE works with Claude Code, Codex and Antigravity through your own subscriptions." },
-    claude: { label: "Providers", hint: "Install and sign in", title: "What do you want to work with?" },
+    providers: { label: "Providers", hint: "Install and sign in", title: "What do you want to work with?" },
     github: {
       label: "GitHub",
       hint: "Account and sync",
@@ -23,9 +23,8 @@ export const setup: typeof De = {
   firstSyncFailed: (error: string) => `The first sync failed: ${error} FORGE will try again shortly.`,
   syncFailed: "Sync failed",
   notSaved: "Not saved",
-  claudeReady: "All set.",
-  claudeMissing: "One is enough. FORGE installs Claude Code itself, then you sign in with your account.",
-  otherProviders: "Instead of or next to Claude Code you can use Codex with a ChatGPT plan and Antigravity with a Google account.",
+  providersReady: "All set. You can use several and switch per session.",
+  providersMissing: "Choose one or more, one is enough. FORGE installs the program, then you sign in with your account.",
   title: "Set up FORGE",
   changeLater: "You can change everything later in settings.",
   stepsLabel: "Steps",
@@ -57,6 +56,7 @@ export const setup: typeof De = {
     profile: "Profile",
     profileAria: "Profile for new projects",
     model: "Model",
+    lead: "Leads new sessions",
     claudeDefault: "Claude Code default",
     modelAria: "Model for new sessions",
     effort: "Effort",
@@ -73,7 +73,7 @@ export const setup: typeof De = {
   doneStep: {
     starts: {
       import: { label: "Import folder", text: "An existing project on this PC" },
-      create: { label: "Create new", text: "Empty folder, Claude builds the rest" },
+      create: { label: "Create new", text: "Empty folder, the AI builds the rest" },
       clone: { label: "Clone repository", text: "From GitHub or a Git URL" },
     },
     firstProject: "First project",
@@ -128,9 +128,9 @@ export const setup: typeof De = {
     turnOff: "Turn off",
     keepOn: "Keep on",
     sentTitle: "What is sent",
-    sent: `A random ID for this installation, the FORGE version, the ${osName} version, the interface language, the type of Claude subscription (e.g. Pro or Ultra) and counters: tokens used per model, estimated API cost of Claude, working time of the AI, runs per provider, sessions, tool calls, commits made by FORGE, projects created, agents started and merged, phone calls and their duration.`,
+    sent: `A random ID for this installation, the FORGE version, the ${osName} version, the interface language, the type of your plans at Claude and ChatGPT (e.g. Max or Plus) and counters: tokens used per model, estimated API cost of Claude, working time of the AI, runs per provider, sessions, tool calls, commits made by FORGE, projects created, agents started and merged, phone calls and their duration.`,
     notSentTitle: "What is not sent",
-    notSent: "No content from chats or files, no project names, no paths, nothing about your accounts with Anthropic, OpenAI, Google or GitHub. The service stores no IP addresses.",
+    notSent: "No content from chats or files, no project names, no paths, no names or email addresses of your accounts with Anthropic, OpenAI, Google or GitHub. The service stores no IP addresses.",
     why: "The public totals show how FORGE is used and help decide what to work on next.",
     fineprint: "The statistics are on by default. You can turn them on and off at any time under Settings, About FORGE, Privacy. Turning it off makes FORGE delete the sent data at the service.",
     viewTotals: "View totals",

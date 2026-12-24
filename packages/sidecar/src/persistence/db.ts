@@ -574,6 +574,7 @@ export const DEFAULT_SETTINGS: Settings = {
   promptSuggestions: true,
   autoBackgroundTasks: false,
   bashBackgroundMinutes: 30,
+  claudeEnabled: true,
   defaultAgent: "claude",
   smallTasksAgent: null,
   longSessionTokens: 600_000,

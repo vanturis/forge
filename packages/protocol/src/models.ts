@@ -763,6 +763,8 @@ export const Settings = z.object({
   autoBackgroundTasks: z.boolean(),
   /** minutes a shell command in the background may run before Claude Code stops it (BASH_DEFAULT_BACKGROUND_TIMEOUT_MS); 30 is Claude Code's own */
   bashBackgroundMinutes: z.number().int().min(30).max(120),
+  /** Claude Code can lead sessions and take work; the switches of the others are in `providers` */
+  claudeEnabled: z.boolean(),
   /** who leads a new session when the chat names nobody else */
   defaultAgent: AgentId,
   /** who writes commit messages, titles and summaries; null: Claude Code where it is set up, else whoever is */

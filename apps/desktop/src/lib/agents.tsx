@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AGENT_NAMES, PROVIDER_IDS, type AgentId, type ModelInfo, type ProviderId, type ProviderModel, type Session, type Settings } from "@forge/protocol";
+import { AGENT_NAMES, enabledAgents, leadAgent, PROVIDER_IDS, type AgentId, type ModelInfo, type ProviderId, type ProviderModel, type Session, type Settings } from "@forge/protocol";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
 import { call, keys, useProviders } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -36,15 +36,10 @@ export function SessionMark({ agent, size = 14, className }: { agent: AgentId | 
   );
 }
 
-/** Who can lead a session: Claude Code, and the providers switched on. */
-export function leadingAgents(settings: Settings | undefined): AgentId[] {
-  return ["claude", ...PROVIDER_IDS.filter((id) => settings?.providers?.[id]?.enabled)];
-}
+/** Who can lead a session: everyone switched on. */
+export const leadingAgents = (settings: Settings | undefined): AgentId[] => enabledAgents(settings);
 
-export function defaultAgent(settings: Settings | undefined): AgentId {
-  const wanted = settings?.defaultAgent ?? "claude";
-  return leadingAgents(settings).includes(wanted) ? wanted : "claude";
-}
+export const defaultAgent = (settings: Settings | undefined): AgentId => leadAgent(settings);
 
 /** Another provider is switched on and signed in: FORGE works without Claude Code then. */
 export function useOtherAgentReady(): boolean {

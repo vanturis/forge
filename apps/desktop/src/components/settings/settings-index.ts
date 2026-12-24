@@ -18,6 +18,7 @@ export const UNLISTED_SETTINGS = {
 export type ToggleKey = Exclude<BooleanSetting, keyof typeof UNLISTED_SETTINGS>;
 
 export const SETTING_TOGGLES: Record<ToggleKey, { label: string; section: SettingsSection; keywords?: string }> = {
+  claudeEnabled: { label: t.layout.actions.toggles.claudeEnabled, section: "providers", keywords: "claude code anthropic anbieter einschalten ausschalten aktivieren deaktivieren provider enable disable" },
   enterToSend: { label: t.layout.actions.toggles.enterToSend, section: "general", keywords: "enter sendet senden zeilenumbruch tastatur send newline keyboard" },
   inlineImages: { label: t.layout.actions.toggles.inlineImages, section: "general", keywords: "bilder bild inline chat anzeigen png screenshot vorschau subagent images image inline show preview" },
   desktopNotifications: { label: t.layout.actions.toggles.desktopNotifications, section: "notifications", keywords: "windows desktop benachrichtigung meldung notification" },

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { AgentMark, agentOf, leadingAgents, type asModelInfo } from "@/lib/agents";
 import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, ImagePlus, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquareOff, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, RotateCw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
-import { AGENT_IDS, AGENT_NAMES, findProviderMentions, isTmpChat, mentionable, type AgentId } from "@forge/protocol";
+import { AGENT_IDS, AGENT_NAMES, PROVIDER_IDS, findProviderMentions, isTmpChat, mentionable, type AgentId } from "@forge/protocol";
 import { openTempChat } from "@/lib/temp-chat";
 import { insertMentionSoon } from "@/lib/project-mention";
 import type {
@@ -785,6 +785,22 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
     setting(`option-${o.id}`, o.label, icon(byId(SETTINGS_SECTION_DEFS, o.section).Icon), () => ui.openSettings(o.section), {
       hint: byId(SETTINGS_SECTION_DEFS, o.section).label,
       keywords: o.keywords,
+    });
+  }
+  // Claude Code's switch is one of SETTING_TOGGLES.
+  for (const id of PROVIDER_IDS) {
+    const p = settings?.providers?.[id];
+    if (!p) continue;
+    const run = () =>
+      void call("providers.configure", { provider: id, enabled: !p.enabled })
+        .then(() => {
+          for (const key of [keys.providers, keys.settings]) void qc.invalidateQueries({ queryKey: key });
+          toast.success(t.layout.actions.toggled(AGENT_NAMES[id], p.enabled));
+        })
+        .catch((e: unknown) => toast.error(t.layout.actions.settingNotSaved, errorMessage(e)));
+    setting(`provider-${id}`, t.layout.actions.toggleLabel(AGENT_NAMES[id], p.enabled), icon(p.enabled ? ToggleRight : ToggleLeft), run, {
+      hint: byId(SETTINGS_SECTION_DEFS, "providers").label,
+      keywords: `schalter anbieter einschalten ausschalten aktivieren deaktivieren provider switch turn on off enable disable ${AGENT_KEYWORDS[id]}`,
     });
   }
   for (const [key, def] of Object.entries(SETTING_TOGGLES) as Array<[keyof typeof SETTING_TOGGLES, (typeof SETTING_TOGGLES)[keyof typeof SETTING_TOGGLES]]>) {

@@ -62,6 +62,7 @@ export const providers: typeof de = {
   overwrite: "true replaces an existing file",
   noneOffered: "No other provider is switched on. You can do that in the settings under “Providers”.",
   notOffered: (name, offered) => `${name} is not switched on or not installed. Available: ${offered}.`,
+  keepOne: "One has to stay switched on. Switch on another provider first.",
   blockedByTag: (tag) => `This project's tag ${tag} rules out other providers: FORGE can't enforce it inside their programs.`,
   answered: (name) => `${name} answered.`,
   finished: (name) => `${name} is done.`,

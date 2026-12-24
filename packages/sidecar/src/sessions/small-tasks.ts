@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import os from "node:os";
-import { AGENT_NAMES, ForgeError, ForgeUsagePurpose, type AgentId } from "@forge/protocol";
+import { AGENT_NAMES, enabledAgents, ForgeError, ForgeUsagePurpose, type AgentId } from "@forge/protocol";
 import { locateClaude, sessionEnv } from "../claude/environment.js";
 import type { ClaudeRuntime, CompleteOptions } from "../claude/runtime.js";
 import type { Db } from "../persistence/db.js";
@@ -18,7 +18,7 @@ const SMALL = /\b(?:mini|nano|luna|flash|lite)\b/i;
 
 /**
  * Short texts FORGE has written for the user: commit messages, titles, summaries, merged knowledge. They
- * go to Claude Code where it is set up, else to the provider the user works with, or to the one they chose.
+ * go to Claude Code where it is set up and switched on, else to the provider the user works with, or to the one they chose.
  */
 export class SmallTasks {
   private providers: Pick<ProviderService, "offered" | "helper" | "modelsOf" | "platform" | "home"> | null = null;
@@ -36,7 +36,7 @@ export class SmallTasks {
   /** Who would do it, best first; the next one steps in when nobody is signed in there. */
   private candidates(): AgentId[] {
     const s = this.db.getSettings();
-    const claude = locateClaude(s.claudePath) ? (["claude"] as const) : [];
+    const claude = enabledAgents(s).includes("claude") && locateClaude(s.claudePath) ? (["claude"] as const) : [];
     const offered = this.providers?.offered() ?? [];
     // The one that leads new sessions is known to work.
     const others = [...offered].sort((a, b) => Number(b === s.defaultAgent) - Number(a === s.defaultAgent));

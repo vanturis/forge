@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
-import { AGENT_FEATURES, AGENT_IDS, AGENT_NAMES, EffortLevel, PROVIDER_IDS, providerOf, REMOTE_APPS, SUBAGENT_EFFORT_PROVIDERS, type AgentId,
+import { AGENT_FEATURES, AGENT_IDS, AGENT_NAMES, EffortLevel, leadAgent, PROVIDER_IDS, providerOf, REMOTE_APPS, SUBAGENT_EFFORT_PROVIDERS, type AgentId,
   ForgeError,
   GIT_TAGS,
   matchingFiles,
@@ -529,6 +529,8 @@ function settingText(s: Settings, key: keyof ForgeSettingsPatch | "alwaysOnTop")
       return m.settings.updateChecks(s.updateChecks);
     case "updateChannel":
       return m.settings.updateChannel(s.updateChannel);
+    case "claudeEnabled":
+      return m.settings.claudeEnabled(s.claudeEnabled);
     case "learnTemplates":
       return m.settings.learnTemplates(s.learnTemplates);
     case "askPushOnClose":
@@ -2028,7 +2030,7 @@ export class PhoneService {
           const found = findProject(projectName);
           if (!prompt.trim()) return m.emptyPrompt;
           const settings = this.d.db.getSettings();
-          const agent = o?.ledBy ?? (settings.defaultAgent !== "claude" && settings.providers[settings.defaultAgent].enabled ? settings.defaultAgent : "claude");
+          const agent = o?.ledBy ?? leadAgent(settings);
           const model = await modelOf(agent, o?.model);
           const effort = o?.effort;
           if (o?.agent && !found.gitEnabled) return m.agentNeedsGit(gitOff(found));
@@ -3370,7 +3372,7 @@ export class PhoneService {
           const cur = await call("settings.get", {});
           const update: Partial<Settings> = {};
           const changed: Array<keyof ForgeSettingsPatch> = [];
-          const flags = ["sounds", "uiSounds", "desktopNotifications", "enterToSend", "inlineImages", "autoContinueAfterLimit", "limitWarnings", "idleCompaction", "fullContextWindow", "promptSuggestions", "autoBackgroundTasks", "updateChecks", "debugLogs", "uiCompare", "learnTemplates", "askPushOnClose", "usageStats"] as const;
+          const flags = ["claudeEnabled", "sounds", "uiSounds", "desktopNotifications", "enterToSend", "inlineImages", "autoContinueAfterLimit", "limitWarnings", "idleCompaction", "fullContextWindow", "promptSuggestions", "autoBackgroundTasks", "updateChecks", "debugLogs", "uiCompare", "learnTemplates", "askPushOnClose", "usageStats"] as const;
           for (const k of flags) {
             const v = patch[k];
             if (v === undefined) continue;

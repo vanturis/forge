@@ -1,8 +1,8 @@
 ---
-title: "Anonyme Nutzungsstatistik und Token-Erfassung (usageStats, modelUsage, claude_usage.agent, services/stats)"
-summary: "Wie FORGE Tokens aller Anbieter erfasst (claude_usage mit Spalte agent), welche Summen ab Stichtag 17.10.2026 anonym an den Statistik-Dienst gehen und welche Stellen ein neuer Zähler braucht; nötig vor Änderungen an Token-Zählung, Zählern oder dem Dienst."
+title: "Anonyme Nutzungsstatistik und Token-Erfassung (usageStats, modelUsage, claude_usage.agent, plans, services/stats, live)"
+summary: "Wie FORGE Tokens aller Anbieter erfasst (claude_usage mit Spalte agent), welche Summen ab Stichtag 17.10.2026 anonym an den Statistik-Dienst gehen, wie die Seite live bleibt und welche Stellen ein neuer Zähler braucht; nötig vor Änderungen an Token-Zählung, Zählern oder dem Dienst."
 tags: ["sidecar","tokens","sdk","stolperfalle","einstellungen","telefon","stats"]
-updated: "2026-12-23T19:42:55.874Z"
+updated: "2026-12-24T18:57:53.602Z"
 ---
 
 ## Tabelle claude_usage zählt alle Anbieter (seit 2026-12-23)
@@ -22,13 +22,18 @@ updated: "2026-12-23T19:42:55.874Z"
 - Eigener Dienst in `services/stats` (`USAGE_STATS_URL` in `packages/protocol/src/support.ts`). Nicht automatisch deployt.
 - **Stichtag** `USAGE_STATS_SINCE` = 2026-10-17T00:00Z in `persistence/db.ts`; `usageTotals(since)` filtert alles danach.
 - Zustimmung: einmal fragen (`UsageStatsPrompt`), ohne Antwort an. Er will alles Sinnvolle sehen, aber nichts, was Nutzer ausspäht.
-- Codex und Antigravity zählen mit (2026-12-23). Abos anderer Anbieter werden nicht gesendet, `plan` ist nur das Claude-Abo.
+- Codex und Antigravity zählen mit (2026-12-23). **Seit 2026-12-24 auch die Abos der anderen Anbieter** (`plans`, z. B. `{ codex: "plus" }`), vorher bewusst nicht. Das Programm von Antigravity nennt sein Abo nicht (`account()` liefert `plan: null`), die Seite zeigt dafür erst einen Reiter, wenn jemand eines meldet.
 - Senden alle 5 Minuten, der Dienst nimmt höchstens eine Meldung je Installation alle 4 Minuten an. Beide Werte zusammen ändern.
+- Die Seite heißt „Stats“, nicht „Live Stats“, und soll sich sichtbar von selbst bewegen.
+
+## Seite bleibt live (seit 2026-12-24)
+- `/api/v1/live` alle 10 Sekunden: online, Summen aller Zähler, Tokens pro Minute (`getLive`, 8 Sekunden im Prozess, eine Abfrage für alle Besucher). `/api/v1/totals` jede Minute für die Diagramme.
+- Hauptzahlen gleiten in 9,5 Sekunden zum neuen Stand (`glide` in `AnimatedNumber`), Tokens mit drei Nachkommastellen (`f.running`), sonst sieht man bei „86,9 Mrd.“ keine Bewegung. Nichts wird hochgerechnet.
 
 ## Client (`packages/sidecar/src/stats/usage-stats.ts`)
-- Nur in der installierten App (`FORGE_RUNTIME_DIR`). `POST /api/v1/report` mit kumulativen `counters` (alles aus `UsageTotals` außer `models`, neue Felder gehen automatisch mit), `models`, `plan`, `language`. Aus und schon gesendet: einmal `DELETE`. 429 gilt als gesendet.
-- `models`: nur IDs, die `MODEL_ID` erfüllen, die 20 mit den meisten Tokens. Eine ungültige ID ließe den Dienst die ganze Meldung mit 400 ablehnen.
-- `plan` kommt aus `readPlan()` in `claude/diagnostics.ts` (aus `.claude.json`, kein Prozess, keine E-Mail).
+- Nur in der installierten App (`FORGE_RUNTIME_DIR`). `POST /api/v1/report` mit kumulativen `counters` (alles aus `UsageTotals` außer `models`, neue Felder gehen automatisch mit), `models`, `plan`, `plans`, `language`. Aus und schon gesendet: einmal `DELETE`. 429 gilt als gesendet.
+- `models`: nur IDs, die `MODEL_ID` erfüllen, die 20 mit den meisten Tokens. Eine ungültige ID ließe den Dienst die ganze Meldung mit 400 ablehnen. Dasselbe gilt für Abos, deshalb `planKey`.
+- `plan` kommt aus `readPlan()` in `claude/diagnostics.ts` (aus `.claude.json`, kein Prozess, keine E-Mail), `plans` aus `providers.knownUsage()` (letzte Messung, startet kein Programm).
 - Installations-ID in `<dataDir>/usage-stats.json`, bewusst nicht in den Einstellungen (Backup und Sync würden sie kopieren).
 - Prüfen mit echten Daten: Kopie von `%APPDATA%\forge\forge.db` plus `-wal` in einen Temp-Ordner, `new Db(kopie).usageTotals()` in einer temporären Vitest-Datei.
 
@@ -39,7 +44,7 @@ updated: "2026-12-23T19:42:55.874Z"
 - `phoneMs`: Summe angenommener Anrufe aus `phone_calls`.
 
 ## Neuer Zähler oder neues Feld (Checkliste)
-`UsageTotals` und `usageTotals()`; im Dienst `COUNTER_KEYS` und `COUNTER_LIMITS` in `report.ts`, Seite `charts.tsx`, Texte in `messages.ts`; Datenschutztexte: `setup.usageStats.sent` und `views…usageStatsText` unter `apps/desktop/src/i18n/{de,en}/`, `README.md`, `README.de.md`, `docs/SECURITY.md`, `docs/SECURITY.de.md`, `services/stats/README*.md` und „Was erfasst wird“ auf der Seite. Ein alter Dienst ignoriert unbekannte Schlüssel.
+`UsageTotals` und `usageTotals()`; im Dienst `COUNTER_KEYS` und `COUNTER_LIMITS` in `report.ts`, Seite `charts.tsx`, Texte in `messages.ts`; Datenschutztexte: `setup.usageStats.sent` und `views…usageStatsText` unter `apps/desktop/src/i18n/{de,en}/`, `README.md`, `README.de.md`, `docs/SECURITY.md`, `docs/SECURITY.de.md`, `services/stats/README*.md`, Docs-Seite `content/docs/pages/privacy.ts` und „Was erfasst wird“ auf der Seite. Ein alter Dienst ignoriert unbekannte Schlüssel. Der Dienst muss vor der App online sein.
 
 ## Tests
-`packages/sidecar/test/usage-stats.test.ts` (auch Migration und andere Anbieter), `services/stats/src/lib/*.test.ts`.
+`packages/sidecar/test/usage-stats.test.ts` (auch Migration und andere Anbieter), `services/stats/src/lib/*.test.ts`. Mit `STATS_TEST_DATABASE_URL` teilen sich `history` und `downloads` eine Datenbank: einzeln starten, sonst stören sie sich.

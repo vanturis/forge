@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download, RefreshCw, TrendingUp, Waypoints } from "lucide-react";
-import { loginDaysLeft, PROVIDER_IDS, PROVIDER_NAMES, type ProviderId, type UsageWindow } from "@forge/protocol";
+import { enabledAgents, loginDaysLeft, PROVIDER_NAMES, type ProviderId, type UsageWindow } from "@forge/protocol";
 import { AuthorAvatar } from "@/components/git/AuthorAvatar";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
 import { claudeAccountItems } from "@/components/settings/ClaudeLoginDialog";
@@ -30,10 +30,9 @@ let loginWarned = false;
 
 const ownerName = (o: UsageCardOwner) => (o === "claude" ? "Claude Code" : PROVIDER_NAMES[o]);
 
-/** Whose usage the card can show: Claude, and the providers switched on. From the settings, so no tool starts for it. */
+/** Whose usage the card can show: everyone switched on. From the settings, so no tool starts for it. */
 export function useUsageOwners(): UsageCardOwner[] {
-  const providers = useSettings().data?.providers;
-  return ["claude", ...PROVIDER_IDS.filter((id) => providers?.[id].enabled)];
+  return enabledAgents(useSettings().data);
 }
 
 /** What the card shows of one of them. */
@@ -51,9 +50,9 @@ interface CardData {
 export function UsageCard({ rail = false }: { rail?: boolean }) {
   const owners = useUsageOwners();
   const wanted = useUi((s) => s.usageCard);
-  const owner = owners.includes(wanted) ? wanted : "claude";
+  const owner = owners.includes(wanted) ? wanted : owners[0]!;
   // Read ahead once after the start, so the click on the mark shows numbers at once; only a shown card keeps asking.
-  useProviderUsage(owners.length > 1, owner !== "claude");
+  useProviderUsage(owners.some((o) => o !== "claude"), owner !== "claude");
   return owner === "claude" ? <ClaudeUsageCard rail={rail} owners={owners} /> : <ProviderUsageCard key={owner} id={owner} rail={rail} owners={owners} />;
 }
 

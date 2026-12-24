@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Copy, FileText, Folders, Pencil, ShieldAlert, ShieldCheck, SlidersHorizontal, Trash2, Workflow, X } from "lucide-react";
-import { PROVIDER_IDS, PROVIDER_NAMES, redactRemoteUrl, remoteKind, TMP_CHAT_TAG, type ProfileId, type Project, type EffortLevel, type ProjectProviderChoice, type ProjectProviders, type ProviderId, type ProviderSettings } from "@forge/protocol";
+import { enabledAgents, PROVIDER_IDS, PROVIDER_NAMES, redactRemoteUrl, remoteKind, TMP_CHAT_TAG, type ProfileId, type Project, type EffortLevel, type ProjectProviderChoice, type ProjectProviders, type ProviderId, type ProviderSettings } from "@forge/protocol";
 import { call, keys, useGitStatus, useRuntimeInfo, useSettings } from "@/lib/queries";
 import { contextItems, copyText } from "@/lib/context-menu";
 import { useAgentModels } from "@/lib/agents";
@@ -120,6 +120,7 @@ type SectionProps = { project: Project; update: (patch: Patch) => Promise<void> 
 function GeneralSection({ project, update }: SectionProps) {
   const qc = useQueryClient();
   const settings = useSettings();
+  const claudeOn = enabledAgents(settings.data).includes("claude");
   const runtime = useRuntimeInfo();
   return (
     <>
@@ -140,6 +141,7 @@ function GeneralSection({ project, update }: SectionProps) {
             </Button>
           </Row>
         )}
+        {claudeOn && <>
         <Row label={m.model} description={m.modelDescription}>
           <Select
             value={toChoice(project.defaultModel)}
@@ -160,6 +162,7 @@ function GeneralSection({ project, update }: SectionProps) {
             options={effortOptions(m.global(settings.data?.defaultEffort ?? m.claudeDefault))}
           />
         </Row>
+        </>}
       </Group>
 
       {PROVIDER_IDS.map((id) => {

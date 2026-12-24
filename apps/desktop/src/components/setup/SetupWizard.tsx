@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -19,7 +19,7 @@ import {
   Sparkles,
   SquareTerminal,
 } from "lucide-react";
-import { AGENT_NAMES, type EffortLevel, type ProfileId, type Settings } from "@forge/protocol";
+import { AGENT_NAMES, providerOf, type AgentId, type EffortLevel, type ProfileId, type ProviderId, type ProviderState, type Settings } from "@forge/protocol";
 import { call, keys, useDiagnostics, useGitHubAccount, useGitIdentity, useProviders, useRuntimeInfo, useSettings, useSyncProbe, useSyncStatus } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { pickFolder } from "@/lib/native";
@@ -33,9 +33,8 @@ import { Field, Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { IconTile, SectionTitle } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
-import { ClaudeSetupCard } from "@/components/settings/ClaudeSetupCard";
 import { ProviderCards } from "@/components/settings/ProviderSettings";
-import { useOtherAgentReady } from "@/lib/agents";
+import { AgentMark, defaultAgent, leadingAgents, useOtherAgentReady } from "@/lib/agents";
 import { GitHubAccountCard, useAutoOpenGitHub } from "@/components/github/GitHubPanel";
 import { SyncAvailableList } from "@/components/settings/SyncSettings";
 import { effortOptions, fromChoice, modelOptions, toChoice } from "@/components/settings/model-options";
@@ -51,7 +50,7 @@ const ts = t.setup;
 const STEPS = [
   { ...ts.steps.welcome, Icon: Sparkles },
   // the lead of this step says whether somebody can lead a session
-  { ...ts.steps.claude, Icon: SquareTerminal, lead: "" },
+  { ...ts.steps.providers, Icon: SquareTerminal, lead: "" },
   { ...ts.steps.github, Icon: Cloud },
   { ...ts.steps.basics, Icon: SlidersHorizontal },
   { ...ts.steps.design, Icon: Palette },
@@ -59,7 +58,7 @@ const STEPS = [
 ];
 
 /**
- * Setup on the first start: Claude Code, GitHub with the sync, folder for projects, defaults, the
+ * Setup on the first start: the AI providers one wants to use, GitHub with the sync, folder for projects, defaults, the
  * git identity and the design. Opens on its own only while nothing was ever done with FORGE (setupDone, which
  * installations from before it already have); the palette opens it again.
  */
@@ -102,6 +101,17 @@ function Wizard({ s }: { s: Settings }) {
   // The probe decides whether syncing is preselected; going on before it answered would decide it as "no".
   const probing = step === 2 && !!account.data && probe.isLoading && chosenSync === null;
 
+  const otherReady = useOtherAgentReady();
+  const claudeReady = !!diagnostics.data?.claude.found && !!diagnostics.data.auth.loggedIn;
+  const providers = useProviders().data;
+  /** Whoever is signed in on this computer already starts switched on, the user sees it and can change it; once. */
+  const offered = useRef(false);
+  useEffect(() => {
+    if (s.setupDone || step !== 1 || !providers || offered.current) return;
+    offered.current = true;
+    for (const p of providers) if (p.loggedIn && !p.enabled) void call("providers.configure", { provider: p.id, enabled: true }).then((next) => qc.setQueryData(keys.providers, (cur: ProviderState[] | undefined) => cur?.map((x) => (x.id === next.id ? next : x)))).catch(() => {});
+  }, [s.setupDone, step, providers, qc]);
+
   const save = async (patch: Partial<Settings>) => {
     qc.setQueryData(keys.settings, await call("settings.update", patch));
   };
@@ -121,6 +131,8 @@ function Wizard({ s }: { s: Settings }) {
   const next = async () => {
     setBusy(true);
     try {
+      // Set up with somebody else and never signed in to Claude Code: that was the choice. Signing in later switches it on.
+      if (step === 1 && !s.setupDone && s.claudeEnabled && diagnostics.data && !claudeReady && otherReady) await save({ claudeEnabled: false });
       if (step === 2 && account.data) {
         if (sync) {
           if (needsPassphrase && !passphrase) throw new Error(ts.passphraseFirst);
@@ -144,9 +156,7 @@ function Wizard({ s }: { s: Settings }) {
 
   const last = step === STEPS.length - 1;
   const meta = STEPS[step]!;
-  const otherReady = useOtherAgentReady();
-  const claudeReady = !!diagnostics.data?.claude.found && !!diagnostics.data.auth.loggedIn;
-  const lead = step === 1 ? (claudeReady || otherReady ? ts.claudeReady : ts.claudeMissing) : meta.lead;
+  const lead = step === 1 ? (claudeReady || otherReady ? ts.providersReady : ts.providersMissing) : meta.lead;
   return (
     <Dialog
       open
@@ -185,12 +195,20 @@ function Wizard({ s }: { s: Settings }) {
             {step === 0 && <WelcomeStep />}
 
             {step === 1 && (
-              <div className="flex flex-col gap-4">
-                <div className="rounded-lg border border-border bg-surface-2/40 p-4">
-                  <ClaudeSetupCard />
-                </div>
-                <p className="text-small text-muted">{ts.otherProviders}</p>
-                <ProviderCards s={s} />
+              <div className="flex flex-col gap-3">
+                <ProviderCards
+                  s={s}
+                  save={async (patch) => {
+                    try {
+                      await save(patch);
+                      return true;
+                    } catch (e) {
+                      toast.error(ts.notSaved, errorMessage(e));
+                      return false;
+                    }
+                  }}
+                  setup
+                />
               </div>
             )}
 
@@ -323,6 +341,9 @@ function BasicsStep({
   gitMissing: boolean;
 }) {
   const models = useRuntimeInfo().data?.models ?? [];
+  const agents = leadingAgents(s);
+  const lead = defaultAgent(s);
+  const provider = providerOf(lead);
   const saveNow = (patch: Partial<Settings>) => void save(patch).catch((e: unknown) => toast.error(ts.basics.settingNotSaved, errorMessage(e)));
   return (
     <div className="flex flex-col gap-5">
@@ -346,6 +367,13 @@ function BasicsStep({
             </div>
           </Field>
         </div>
+        {agents.length > 1 && (
+          <div className="col-span-3">
+            <Field label={ts.basics.lead}>
+              <Select<AgentId> value={lead} onChange={(v) => saveNow({ defaultAgent: v })} options={agents.map((a) => ({ value: a, label: AGENT_NAMES[a], icon: <AgentMark agent={a} size={16} /> }))} aria-label={ts.basics.lead} />
+            </Field>
+          </div>
+        )}
         <Field label={ts.basics.profile} hint={PROFILE_INFO[s.defaultProfile].description}>
           <Select<ProfileId>
             value={s.defaultProfile}
@@ -357,12 +385,18 @@ function BasicsStep({
             aria-label={ts.basics.profileAria}
           />
         </Field>
-        <Field label={ts.basics.model}>
-          <Select value={toChoice(s.defaultModel)} onChange={(v) => saveNow({ defaultModel: fromChoice(v) })} options={modelOptions(models, ts.basics.claudeDefault)} aria-label={ts.basics.modelAria} />
-        </Field>
-        <Field label={ts.basics.effort}>
-          <Select value={toChoice(s.defaultEffort)} onChange={(v) => saveNow({ defaultEffort: fromChoice<EffortLevel>(v) })} options={effortOptions(ts.basics.claudeDefault)} aria-label={ts.basics.effort} />
-        </Field>
+        {provider ? (
+          <ProviderModelFields id={provider} />
+        ) : (
+          <>
+            <Field label={ts.basics.model}>
+              <Select value={toChoice(s.defaultModel)} onChange={(v) => saveNow({ defaultModel: fromChoice(v) })} options={modelOptions(models, ts.basics.claudeDefault)} aria-label={ts.basics.modelAria} />
+            </Field>
+            <Field label={ts.basics.effort}>
+              <Select value={toChoice(s.defaultEffort)} onChange={(v) => saveNow({ defaultEffort: fromChoice<EffortLevel>(v) })} options={effortOptions(ts.basics.claudeDefault)} aria-label={ts.basics.effort} />
+            </Field>
+          </>
+        )}
       </BasicsGroup>
 
       <BasicsGroup title={ts.basics.gitTitle}>
@@ -389,6 +423,42 @@ function BasicsStep({
         )}
       </BasicsGroup>
     </div>
+  );
+}
+
+/** Model and effort of the provider that leads new sessions, saved with the provider. */
+function ProviderModelFields({ id }: { id: ProviderId }) {
+  const qc = useQueryClient();
+  const p = useProviders().data?.find((x) => x.id === id);
+  const tp = t.providers.settings;
+  const configure = async (patch: { model?: string | null; effort?: string | null }) => {
+    try {
+      const next = await call("providers.configure", { provider: id, ...patch });
+      qc.setQueryData<ProviderState[]>(keys.providers, (cur) => cur?.map((x) => (x.id === id ? next : x)));
+    } catch (e) {
+      toast.error(ts.basics.settingNotSaved, errorMessage(e));
+    }
+  };
+  const models = p?.models ?? [];
+  const chosen = models.find((m) => m.value === p?.model);
+  const efforts = chosen ? chosen.efforts : [...new Set(models.flatMap((m) => m.efforts))];
+  return (
+    <>
+      <Field label={ts.basics.model}>
+        <Select
+          value={p?.model ?? "auto"}
+          // A level the new model does not know falls back to its own.
+          onChange={(v) => void configure({ model: v === "auto" ? null : v, ...(p?.effort && v !== "auto" && !models.find((m) => m.value === v)?.efforts.includes(p.effort) ? { effort: null } : {}) })}
+          options={[{ value: "auto", label: tp.modelDefault }, ...models]}
+          aria-label={ts.basics.modelAria}
+        />
+      </Field>
+      {efforts.length > 0 && (
+        <Field label={ts.basics.effort}>
+          <Select value={p?.effort ?? "auto"} onChange={(v) => void configure({ effort: v === "auto" ? null : v })} options={[{ value: "auto", label: tp.effortDefault(chosen?.defaultEffort ?? null) }, ...efforts.map((l) => ({ value: l, label: l }))]} aria-label={ts.basics.effort} />
+        </Field>
+      )}
+    </>
   );
 }
 
@@ -463,7 +533,7 @@ function DoneStep({ s, claudeReady, onProject }: { s: Settings; claudeReady: boo
       <section>
         <SectionTitle>{ts.doneStep.summary}</SectionTitle>
         <ul className="divide-y divide-border rounded-lg border border-border bg-surface-2/40">
-          <SummaryRow label="Claude Code" ok={claudeReady} value={claudeReady === null ? null : claudeReady ? ts.doneStep.signedIn : ts.doneStep.notSignedIn} />
+          {leadingAgents(s).includes("claude") && <SummaryRow label="Claude Code" ok={claudeReady} value={claudeReady === null ? null : claudeReady ? ts.doneStep.signedIn : ts.doneStep.notSignedIn} />}
           {others.map((p) => (
             <SummaryRow key={p.id} label={AGENT_NAMES[p.id]} ok={p.loggedIn === true} value={p.loggedIn ? ts.doneStep.signedIn : ts.doneStep.notSignedIn} />
           ))}

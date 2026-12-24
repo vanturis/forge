@@ -420,6 +420,7 @@ export const layout = {
       sounds: "Töne",
       uiSounds: "Töne der Oberfläche",
       autoContinueAfterLimit: "Nach Nutzungslimit weitermachen",
+      claudeEnabled: "Claude Code",
       learnTemplates: "Vorlagen automatisch lernen",
       limitWarnings: "Vor dem Nutzungslimit warnen",
       idleCompaction: "Lange Sessions im Leerlauf komprimieren",

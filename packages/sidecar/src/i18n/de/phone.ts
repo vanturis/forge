@@ -1004,6 +1004,7 @@ Sicherheit:
     longSessionOff: "kein Hinweis auf lange Sessions",
     updateChecks: (v: boolean) => `Update-Prüfung ${on(v)}`,
     updateChannel: (c: "stable" | "dev"): string => (c === "dev" ? "Entwicklungsversion an, also die Vorabversionen aus dem Branch dev" : "Entwicklungsversion aus, also die Releases von main"),
+    claudeEnabled: (v: boolean) => `Claude Code ${on(v)}`,
     learnTemplates: (v: boolean) => `Vorlagen aus wiederkehrenden Nachrichten lernen ${on(v)}`,
     askPushOnClose: (v: boolean) => `beim Schließen nach ungepushter Arbeit fragen ${on(v)}`,
     usageStats: (v: boolean) => `anonyme Nutzungsstatistik ${on(v)}`,

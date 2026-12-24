@@ -330,6 +330,7 @@ export const phoneTools: typeof De = {
       update_channel: "Where FORGE gets its updates: stable are the releases of main, dev the pre-releases from the branch dev. dev only works when the GitHub account in FORGE can push to the FORGE repository",
       debug_logs: "Detailed logs",
       ui_compare: "Before and after images of the web app when Claude changes UI files and a dev server is running",
+      claude_enabled: "switches Claude Code on or off. Off, it leads no sessions and gets no work. The other providers are switched with the tool providers. One always stays on",
       learn_templates: "FORGE turns tasks the caller sends again and again into prompt templates on its own",
       ask_push_on_close: "when FORGE closes, ask whether everything not pushed yet should be committed and pushed",
       usage_stats:

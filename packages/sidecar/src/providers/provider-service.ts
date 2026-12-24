@@ -42,8 +42,10 @@ export interface ProviderServiceDeps {
   /** saves the settings and tells every window */
   saveSettings(next: ProvidersSettings): void;
   emit(state: ProviderState): void;
+  /** a provider was switched on, by hand or by signing in */
+  switchedOn?(id: ProviderId): void;
   adapters?: Record<ProviderId, ProviderAdapter>;
-  /** Claude Code, for jobs from sessions another provider leads; path null: not installed */
+  /** Claude Code, for jobs from sessions another provider leads; path null: not installed or switched off */
   claude?: () => { path: string | null; model: string | null; effort: string | null; models(): Promise<ProviderState["models"]> };
   home?: string;
   platform?: NodeJS.Platform;
@@ -423,6 +425,7 @@ export class ProviderService {
     if (patch.effort !== undefined) next.effort = patch.effort || null;
     if (patch.subagentEffort !== undefined) next.subagentEffort = patch.subagentEffort || null;
     this.d.saveSettings({ ...all, [id]: next });
+    if (patch.enabled && !all[id].enabled) this.d.switchedOn?.(id);
     return this.changed(id);
   }
 
@@ -475,7 +478,10 @@ export class ProviderService {
       if (!current()) return;
       this.running.delete(id);
       this.forget(id);
-      patch({ ...end(code), url: null });
+      const result = end(code);
+      // Whoever signs in wants to use it.
+      if (task === "login" && result.phase === "done" && !this.settings(id).enabled) void this.configure(id, { enabled: true }).catch(() => null);
+      patch({ ...result, url: null });
     });
     return this.changed(id);
   }

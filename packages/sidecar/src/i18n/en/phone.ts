@@ -1002,6 +1002,7 @@ Security:
     longSessionOff: "no hint for long sessions",
     updateChecks: (v: boolean) => `update check ${on(v)}`,
     updateChannel: (c) => (c === "dev" ? "development build on, the pre-releases from the branch dev" : "development build off, the releases of main"),
+    claudeEnabled: (v: boolean) => `Claude Code ${on(v)}`,
     learnTemplates: (v: boolean) => `learning templates from recurring messages ${on(v)}`,
     askPushOnClose: (v: boolean) => `asking about unpushed work on closing ${on(v)}`,
     usageStats: (v: boolean) => `anonymous usage statistics ${on(v)}`,

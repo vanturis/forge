@@ -1,3 +1,4 @@
+import { enabledAgents } from "@forge/protocol";
 import { ProviderUsageGroups } from "@/components/usage/ProviderUsage";
 import { Group, SwitchRow } from "../layout";
 import type { PageProps } from "../sections";
@@ -9,7 +10,7 @@ const sv = t.views.settings;
 export function UsagePage({ s, save }: PageProps) {
   return (
     <>
-      <UsageSettings />
+      {enabledAgents(s).includes("claude") && <UsageSettings />}
       <ProviderUsageGroups />
       <Group title={sv.atLimitTitle}>
         <SwitchRow

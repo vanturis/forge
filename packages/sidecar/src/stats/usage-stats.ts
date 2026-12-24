@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { USAGE_STATS_URL } from "@forge/protocol";
+import { USAGE_STATS_URL, type ProviderId } from "@forge/protocol";
 import type { UsageTotals } from "../persistence/db.js";
 
 const FIRST_TICK_MS = 60_000;
@@ -13,6 +13,9 @@ const RETRY_MS = 5 * 60_000;
 /** What the service accepts as a model ID and how many; one invalid ID would reject the whole report. */
 const MODEL_ID = /^[A-Za-z0-9._:[\]-]{1,64}$/;
 const MAX_MODELS = 20;
+
+/** A plan as the service takes it: "Pro Lite" is "pro_lite". */
+const planKey = (plan: string) => plan.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24);
 
 /** Kept in the data folder, not in the settings: backups and the sync copy settings to other PCs. */
 interface StatsFile {
@@ -27,6 +30,8 @@ export interface UsageStatsDeps {
   totals(): UsageTotals;
   /** Claude plan of the account, e.g. "ultra"; null when unknown */
   plan?(): Promise<string | null>;
+  /** plans at the other providers as their programs call them, e.g. { codex: "Plus" }; only what is known without asking */
+  plans?(): Promise<Partial<Record<ProviderId, string>>>;
   /** language of the interface (settings.language) */
   language?(): string;
   log(message: string): void;
@@ -41,7 +46,7 @@ export interface UsageStatsDeps {
 
 /**
  * Sends anonymous totals of this installation to the statistics service every 5 minutes: a random ID, the
- * version, Windows, the interface language, the Claude plan and counters (tokens, projects, agents, tool calls, commits, phone time ...), never contents, names or paths.
+ * version, Windows, the interface language, the plans and counters (tokens, projects, agents, tool calls, commits, phone time ...), never contents, names or paths.
  * Switched off, it asks the service once to delete the installation's row.
  */
 export class UsageStatsService {
@@ -98,6 +103,7 @@ export class UsageStatsService {
             .slice(0, MAX_MODELS),
         ),
         plan: (await this.d.plan?.()) ?? null,
+        plans: Object.fromEntries(Object.entries((await this.d.plans?.()) ?? {}).flatMap(([id, plan]) => (planKey(plan) ? [[id, planKey(plan)]] : []))),
         language: this.d.language?.() ?? null,
       });
       this.write({ ...state, lastSentAt: new Date(now).toISOString() });

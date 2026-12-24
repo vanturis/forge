@@ -247,7 +247,7 @@ Projects, chat histories and settings stay on your computer: `%APPDATA%\forge` o
 - **Anonymous usage statistics (on by default):** FORGE tells you about them once after setup and lets you turn
   them off. The totals show us how FORGE is used. When on, FORGE sends totals to
   [forge.vanturis.de](https://forge.vanturis.de) every 5 minutes: a random ID for the installation,
-  the versions of FORGE and of the operating system, the interface language, the type of Claude subscription (for example Pro or Ultra) and counters such
+  the versions of FORGE and of the operating system, the interface language, the type of the plans at Claude and ChatGPT (for example Max or Plus) and counters such
   as runs per provider, tokens per model, estimated API cost of Claude, sessions, tool calls, commits made by FORGE, projects, agents and
   the duration of phone calls. No content, no project names, no paths, no IP addresses. Turn them on or off under Settings > About FORGE > Privacy; when you turn them off,
   FORGE deletes the data already sent from the service.

@@ -1,4 +1,4 @@
-import { ForgeError, methods, providerOf, type AgentId, type MethodName, type ParamsOf, type ParsedParamsOf, type ProviderId, type ResultOf, type ServerEvent, type Settings } from "@forge/protocol";
+import { ForgeError, methods, PROVIDER_IDS, providerOf, type AgentId, type MethodName, type ParamsOf, type ParsedParamsOf, type ProviderId, type ResultOf, type ServerEvent, type Settings } from "@forge/protocol";
 import { agentCapabilities } from "../agents/capabilities.js";
 import type { ProviderConfig } from "../config/providers/types.js";
 import { startIntegrationSession } from "../git/integration-prompt.js";
@@ -134,6 +134,10 @@ export function createHandlers(s: Services): Handlers {
     const list = await c.plugins.catalog(false);
     if (url) s.emit({ event: "plugin.signIn", payload: { name: list.find((p) => p.id === target)?.name ?? target, url } });
     return extensionsChanged(list, agent);
+  };
+  /** Somebody has to lead sessions, so the last provider stays on. */
+  const keepOne = (next: Settings) => {
+    if (!next.claudeEnabled && !PROVIDER_IDS.some((id) => next.providers[id].enabled)) throw new ForgeError("VALIDATION", tr().core.providers.keepOne);
   };
   let diagCache: Awaited<ReturnType<typeof collectDiagnostics>> | null = null;
 
@@ -342,6 +346,7 @@ export function createHandlers(s: Services): Handlers {
       const channelBefore = s.db.getSettings().updateChannel;
       // Only members of the repository may switch to the dev channel; GitHub is asked every time.
       if (patch.updateChannel === "dev" && channelBefore !== "dev") await s.devChannel.requireAccess();
+      if (patch.claudeEnabled === false) keepOne({ ...s.db.getSettings(), claudeEnabled: false });
       const next = s.db.updateSettings(patch);
       if (patch.autoContinueAfterLimit !== undefined) s.sessions.settingsChanged();
       s.notifySettings(next);
@@ -442,7 +447,13 @@ export function createHandlers(s: Services): Handlers {
     "providers.login": ({ provider }) => s.providers.login(provider),
     "providers.cancelSetup": ({ provider }) => s.providers.cancelSetup(provider),
     "providers.logout": ({ provider }) => s.providers.logout(provider),
-    "providers.configure": ({ provider, ...patch }) => s.providers.configure(provider, patch),
+    "providers.configure": ({ provider, ...patch }) => {
+      if (patch.enabled === false) {
+        const cur = s.db.getSettings();
+        keepOne({ ...cur, providers: { ...cur.providers, [provider]: { ...cur.providers[provider], enabled: false } } });
+      }
+      return s.providers.configure(provider, patch);
+    },
     "providers.run": ({ sessionId, toolUseId }) => s.providerRuns.byToolUse(sessionId, toolUseId),
     "providers.runs": (filter) => s.providerRuns.list(filter),
     "providers.diff": ({ runId, path }) => s.providerRuns.diff(runId, path),

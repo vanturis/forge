@@ -89,6 +89,27 @@ export type ProviderSettings = z.infer<typeof ProviderSettings>;
 export const ProvidersSettings = z.object({ antigravity: ProviderSettings, codex: ProviderSettings });
 export type ProvidersSettings = z.infer<typeof ProvidersSettings>;
 
+/** The settings that say who works in FORGE. */
+export interface AgentSwitches {
+  /** missing counts as on: settings of a FORGE from before the switch */
+  claudeEnabled?: boolean;
+  defaultAgent?: AgentId;
+  providers?: Partial<Record<ProviderId, Pick<ProviderSettings, "enabled">>>;
+}
+
+/** Whoever is switched on, Claude Code like the others. Never empty: FORGE keeps the last one on (settings.update, providers.configure). */
+export function enabledAgents(s: AgentSwitches | undefined): AgentId[] {
+  const on = AGENT_IDS.filter((id) => (id === "claude" ? s?.claudeEnabled !== false : s?.providers?.[id]?.enabled === true));
+  return on.length ? on : ["claude"];
+}
+
+/** Who leads a new session: the one chosen, as long as it is switched on. */
+export function leadAgent(s: AgentSwitches | undefined): AgentId {
+  const on = enabledAgents(s);
+  const wanted = s?.defaultAgent ?? "claude";
+  return on.includes(wanted) ? wanted : on[0]!;
+}
+
 /** What a project sets for the sessions of a provider; null: as set for all projects. */
 export const ProjectProviderChoice = z.object({ model: z.string().max(100).nullable(), effort: EffortName.nullable() });
 export type ProjectProviderChoice = z.infer<typeof ProjectProviderChoice>;

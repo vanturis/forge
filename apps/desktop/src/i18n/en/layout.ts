@@ -419,6 +419,7 @@ export const layout: typeof De = {
       sounds: "Sounds",
       uiSounds: "Interface sounds",
       autoContinueAfterLimit: "Continue after usage limit",
+      claudeEnabled: "Claude Code",
       learnTemplates: "Learn templates automatically",
       limitWarnings: "Warn before the usage limit",
       idleCompaction: "Compact long idle sessions",
