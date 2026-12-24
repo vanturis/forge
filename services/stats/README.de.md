@@ -14,7 +14,7 @@ Die Seite übernimmt das Design der Desktop-App: Die Farb-, Schrift- und Radius-
 
 ## Was gespeichert wird
 
-Eine Zeile pro Installation in der Tabelle `installs`: zufällige Installations-ID, erste und letzte Meldung, FORGE-Version, Betriebssystem, die kumulativen Zähler als JSON, die Tokens und Kosten je Modell (`models`, JSON; Kosten nur für Claude) und die Art des Claude-Abos (`plan`). Die App schickt immer den Gesamtstand seit dem 17.10.2026 (Start der Statistik, `USAGE_STATS_SINCE` in `packages/sidecar/src/persistence/db.ts`), der Dienst überschreibt den letzten Stand. App-Versionen vor diesem Stichtag schicken den Stand seit Installation; mit dem Update sinken ihre Zähler einmal.
+Eine Zeile pro Installation in der Tabelle `installs`: zufällige Installations-ID, erste und letzte Meldung, FORGE-Version, Betriebssystem, die kumulativen Zähler als JSON, die Tokens und Kosten je Modell (`models`, JSON; Kosten nur für Claude) und die Art des Claude-Abos (`plan`), dazu die Abos bei den anderen Anbietern (`plans`, JSON). Die App schickt immer den Gesamtstand seit dem 17.10.2026 (Start der Statistik, `USAGE_STATS_SINCE` in `packages/sidecar/src/persistence/db.ts`), der Dienst überschreibt den letzten Stand. App-Versionen vor diesem Stichtag schicken den Stand seit Installation; mit dem Update sinken ihre Zähler einmal.
 
 Dazu in `install_days` der Stand jeder Installation am Ende jedes UTC-Tages (eine Zeile pro Installation und Tag, jede Meldung überschreibt die des laufenden Tages). Daraus entsteht der Verlauf: Der Zuwachs eines Tages ist der Stand minus dem letzten früheren Stand derselben Installation. Am ersten Tag einer Installation ist der frühere Stand ihre allererste Meldung (`installs.first_counters`): Eine neue Installation meldet eine Minute nach dem Start, ihr erster Tag zählt also ab dort. Installationen von vor dieser Spalte haben keine; ihr erster Stand zählt nicht als Zuwachs. Ebenso wenig ein Zähler, der im früheren Stand fehlt (neue App-Version, die ihren Gesamtstand seit Installation schickt). Negative Differenzen (Neuinstallation mit leerer Datenbank, Update auf den Stichtag) zählen als 0. Aktive Installationen eines Tages sind die mit einem Stand an diesem Tag. Wer die Statistik abschaltet, löscht mit der Installation auch ihre Tagesstände (`ON DELETE CASCADE`).
 
@@ -31,14 +31,15 @@ Die Tabellen legt der Dienst beim ersten Zugriff selbst an (`CREATE TABLE IF NOT
 | `POST /api/v1/report` | Stand einer Installation melden | 204; 400 ungültig; 413 Body über 4 KB; 429 zu häufig; 503 DB weg |
 | `DELETE /api/v1/report/<installId>` | Datensatz löschen (Statistik in FORGE abgeschaltet) | 204, auch wenn es ihn nicht gab; 400 keine UUID v4 |
 | `GET /api/v1/totals` | Summen, Modelle, Versionen und Verlauf als JSON (siehe unten), `Cache-Control: public, max-age=300` | 200; 503 |
-| `GET /api/v1/live` | Installationen gerade online, gesamt und je Abo (`{ onlineInstalls, plans: [{ plan, online }], updatedAt }`); die Seite fragt alle 30 Sekunden, höchstens 15 Sekunden zwischengespeichert | 200; 503 |
+| `GET /api/v1/live` | Was sich ständig ändert: Installationen online, die Summen aller Zähler und die Tokens pro Minute der letzten Stunde (`{ onlineInstalls, plans: [{ plan, online }], counters, tokensPerMinute, updatedAt }`); die Seite fragt alle 10 Sekunden, höchstens 8 Sekunden zwischengespeichert | 200; 503 |
 | `GET /api/v1/downloads` | Installer-Downloads von Menschen, ohne Updates (`{ downloads, windows, macos, linux, script }`, siehe Downloads); `downloads` zeigt das README-Badge | 200; 503 |
 | `GET /dl/<datei>` | Gezählter Download-Link der Download-Seite (`macos-arm64`, `macos-x64`, `linux-appimage`, `linux-deb`): leitet zur Datei des neuesten Release auf GitHub weiter | 302; 404 unbekannte Datei |
 | `GET /install.sh` | Leitet zu `scripts/install.sh` im Repository weiter; ein Abruf mit curl oder wget zählt als Download des Installationsbefehls | 302 |
 | `GET /api/v1/donations` | Bisher gespendet (`{ donations: { cents, count } }`, Euro-Cent; `donations: null` ohne `STRIPE_SECRET_KEY`); für das Herz in der App, höchstens alle 10 Minuten von Stripe | 200; 503 |
 | `GET /api/health` | Healthcheck mit DB-Abfrage | 200 `ok`; 503 |
 | `GET /` | Öffentliche Seite | 200, bei DB-Ausfall mit Hinweis statt Zahlen |
-| `GET /changelog` | „Was ist neu“: jede veröffentlichte Version mit den Zeilen ihrer Release-Notizen, aus den Releases auf GitHub (`src/lib/releases.ts`, eine Liste für diese Seite, die Download-Seite und die Projektfakten, höchstens 15 Minuten alt) | 200, mit Hinweis, solange GitHub nicht erreichbar ist |
+| `GET /docs`, `/docs/<Seite>` | Die Dokumentation, jede Seite auf Deutsch und Englisch (`src/content/docs/pages`, eine Datei je Seite; das Menü steht in `src/content/docs/index.ts`). Die Suche läuft im Browser (`src/lib/docs/search.ts`, Wörter mit gleicher Bedeutung in `words.ts`); ihr Index kommt von `GET /api/docs/<Sprache>`. Neue Funktion: ihren Abschnitt ergänzen und in `search.test.ts`, was man dafür tippen würde | 200 |
+| `GET /changelog` | „Neuigkeiten“: jede veröffentlichte Version mit den Zeilen ihrer Release-Notizen, aus den Releases auf GitHub (`src/lib/releases.ts`, eine Liste für diese Seite, die Download-Seite und die Projektfakten, höchstens 15 Minuten alt) | 200, mit Hinweis, solange GitHub nicht erreichbar ist |
 
 Body der Meldung:
 
@@ -59,7 +60,8 @@ Body der Meldung:
   "models": {
     "claude-opus-4-7": { "tokens": 123, "costUsdCents": 45 }
   },
-  "plan": "ultra"
+  "plan": "ultra",
+  "plans": { "codex": "plus" }
 }
 ```
 
@@ -71,6 +73,7 @@ Regeln (siehe `src/lib/report.ts`):
 - Obergrenzen pro Installation: Token-Felder 10^12, `claudeWorkMs` und `phoneMs` 10^11, `costUsdCents` 10^10, `toolCalls` 10^9, alle anderen 10^7. Darüber: 400.
 - `models`: höchstens 20 Einträge, Schlüssel 1 bis 64 Zeichen aus `[A-Za-z0-9._:[]-]`, Werte `tokens` (ganzzahlig, 0 bis 4·10^12) und `costUsdCents` (ganzzahlig, 0 bis 10^10), beide Pflicht.
 - `plan`: `null` oder 1 bis 24 Zeichen aus `[a-z0-9_]`.
+- `plans`: Abos bei den anderen Anbietern in derselben Form, `{ "codex": "plus" }`; Schlüssel `codex` und `antigravity`. Das Programm von Antigravity nennt das Abo nicht, es fehlt deshalb.
 - `appVersion` höchstens 32 Zeichen aus `[0-9A-Za-z.+-]`, `os` höchstens 64 Zeichen ohne Steuerzeichen.
 - Die App meldet alle 5 Minuten. Höchstens eine Meldung pro Installation alle 4 Minuten (429). Die App wertet 429 als gesendet.
 - Höchstens 20 neue Installations-IDs pro IP-Adresse und Tag (429). Der Zähler liegt nur im Speicher und beginnt nach einem Neustart von vorn.
@@ -100,6 +103,7 @@ Antwort von `GET /api/v1/totals`:
 
 - `onlineInstalls`: Installationen mit einer Meldung in den letzten 10 Minuten (`ONLINE_MINUTES`, die App meldet alle 5).
 - `models`: Summe je Modell-ID über alle Installationen, die 50 mit den meisten Tokens. Die Seite fasst `claude-opus-5-5` und `claude-opus-5-5[1m]` (dasselbe Modell mit 1M-Kontext) zu einer Zeile zusammen.
+- `otherPlans`: dasselbe für die anderen Anbieter. `usedProviders`: aktive Installationen, die mit einem Anbieter gearbeitet haben, und mit mehreren.
 - `plans`: aktive Installationen der letzten 30 Tage je Abo, davon `online` gerade online; `null` heißt unbekannt (ältere App oder ohne claude.ai-Anmeldung).
 - `platforms`: aktive Installationen der letzten 30 Tage je Betriebssystem (`windows`, `macos`, `linux`, `other`, aus dem `os` der Meldungen), die häufigste zuerst.
 - `versions`: aktive Installationen der letzten 30 Tage je FORGE-Version, die häufigste zuerst.

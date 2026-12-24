@@ -4,7 +4,7 @@
  * Built on the tokens and primitives of globals.css: panels, 8px controls, a floating top bar, soft shadows.
  */
 
-/* ---- top bar: floats over the page and gets its surface once the page scrolls */
+/* ---- top bar: stands in the picture at the top of every page and gets its surface once the page scrolls */
 
 .topbar {
   position: sticky;
@@ -91,13 +91,34 @@
   color: var(--color-fg);
 }
 
-/* in the bar "Unterstützen" is a word like the others; the heart stands for it where only icons fit */
-.support-link svg {
-  display: none;
-  width: 18px;
-  height: 18px;
-  color: var(--color-danger);
-  fill: currentColor;
+/* the heart, a button as high as the download beside it */
+.support-link {
+  width: 42px;
+  justify-content: center;
+  margin-left: 2px;
+  padding: 0;
+  background: color-mix(in srgb, var(--color-fg) 10%, transparent);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.support-link:hover {
+  background: color-mix(in srgb, var(--color-danger) 24%, transparent);
+}
+
+.support-link:hover svg {
+  animation: heartbeat 900ms steps(6) infinite;
+}
+
+@keyframes heartbeat {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  20%,
+  45% {
+    transform: scale(1.22);
+  }
 }
 
 .nav-toggle {
@@ -127,7 +148,7 @@
 
 /* only the download button of the bar: the support dialog sits inside the nav with its own buttons */
 .topbar-nav > .btn {
-  margin-left: 10px;
+  margin-left: 6px;
 }
 
 /* ---- back to the top: corners stepped like the pixels of the smithy */
@@ -209,8 +230,13 @@
 }
 
 .footer-brand p {
+  max-width: 19rem;
   color: var(--color-muted);
   font-size: 15px;
+}
+
+.footer-brand p + p {
+  margin-top: -8px;
 }
 
 .footer-nav {
@@ -317,35 +343,115 @@
     conic-gradient(var(--ground) 25%, transparent 0 50%, var(--ground) 0 75%, transparent 0) 0 100% / 8px 8px repeat-x;
 }
 
+/* ---- the head of every page but the start page: the title in the dark part of a room of the smithy
+   (components/landing/rooms-scene.ts). What follows begins with a band, whose pixels are the edge of its floor. */
+
+.page-head {
+  position: relative;
+  /* the room reaches up behind the floating top bar */
+  margin-top: -68px;
+  overflow: clip;
+}
+
+.page-head .smithy {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.page-head-text {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  min-height: clamp(400px, 30vw, 640px);
+  align-content: center;
+  padding-top: 118px;
+  padding-bottom: 56px;
+  pointer-events: none;
+}
+
+.page-head-text :is(a, button) {
+  pointer-events: auto;
+}
+
+.page-head h1 {
+  max-width: 13ch;
+  font-size: clamp(34px, 4.6vw, 68px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.page-head h1 + p {
+  max-width: 30rem;
+  margin-top: 18px;
+  color: var(--color-fg-soft);
+  font-size: clamp(17px, 1.35vw, 20px);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.page-head-text .btn {
+  justify-self: start;
+  margin-top: 28px;
+}
+
+.page-head-crumb {
+  margin-bottom: 14px;
+  color: var(--color-accent);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* a page that is only its head */
+.page-alone {
+  display: grid;
+  flex: 1;
+  background: var(--color-bg);
+}
+
+.page-alone .page-head-text {
+  min-height: max(560px, 72svh);
+  align-content: start;
+  padding-top: clamp(130px, 20vh, 240px);
+}
+
+@media (min-width: 2200px) {
+  .page-head h1 {
+    font-size: 80px;
+  }
+
+  .page-head h1 + p {
+    max-width: 38rem;
+    font-size: 24px;
+  }
+}
+
+/* the room below the words instead of behind them: 84 pixels of 3 are 252px */
+@media (max-width: 900px) {
+  .page-head-text {
+    min-height: 0;
+    padding-bottom: 256px;
+  }
+
+  .page-alone .page-head-text {
+    padding-bottom: 276px;
+  }
+}
+
 /* ---- statistics: the six main figures with their history in one panel, then groups of equal panels */
 
-.stats-body {
-  position: relative;
-  padding-top: 64px;
+.overview-band {
+  padding: 56px 0 80px;
 }
 
-.stats-head h1 {
-  font-size: clamp(32px, 4vw, 52px);
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-}
-
-.stats-head p {
-  margin-top: 12px;
-  color: var(--color-muted);
-  font-size: 17px;
-}
-
-/* at the right of the title; below it on narrow screens */
 .stats-live {
-  position: absolute;
-  top: 82px;
-  right: var(--page-gutter);
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
 }
 
@@ -354,7 +460,7 @@
 }
 
 .overview {
-  margin-top: 36px;
+  margin-top: 20px;
   border-radius: 24px;
   background: var(--color-surface);
 }
@@ -415,6 +521,17 @@
 .mains button[aria-pressed="true"],
 .mains button[aria-pressed="true"] strong {
   color: var(--color-fg);
+}
+
+.stats-speed {
+  padding-left: 14px;
+  border-left: 1px solid var(--color-border-strong);
+  color: var(--color-muted);
+}
+
+.stats-speed strong {
+  color: var(--color-fg);
+  font-weight: 600;
 }
 
 /* the chosen figure stands on a bar of its colour */
@@ -508,6 +625,14 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   margin-top: 22px;
+}
+
+.panels-four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.plan-tabs {
+  margin: -6px 0 18px -12px;
 }
 
 .panel {
@@ -1066,9 +1191,109 @@
 /* ---- what's new: a card per published version, its changes as rows of area and text */
 
 .changelog {
-  max-width: calc(860px + 2 * var(--page-gutter));
-  padding-top: 72px;
-  padding-bottom: 96px;
+  padding-top: 64px;
+  padding-bottom: 104px;
+}
+
+/* a chain down the page: every version a link of it, the newest glows */
+.releases {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.release {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+  gap: 16px 48px;
+  padding: 0 0 72px 44px;
+  /* a link to #v0.1.183 stops below the floating top bar */
+  scroll-margin-top: 104px;
+}
+
+.release::before {
+  position: absolute;
+  top: 34px;
+  bottom: 2px;
+  left: 6px;
+  width: 4px;
+  background: linear-gradient(var(--color-border-strong) 66%, transparent 0) 0 0 / 4px 12px;
+  content: "";
+}
+
+.release:last-child::before {
+  display: none;
+}
+
+.release::after {
+  position: absolute;
+  top: 8px;
+  left: -2px;
+  width: 20px;
+  height: 20px;
+  background: var(--color-border-strong);
+  clip-path: polygon(0 4px, 4px 4px, 4px 0, 16px 0, 16px 4px, 20px 4px, 20px 16px, 16px 16px, 16px 20px, 4px 20px, 4px 16px, 0 16px);
+  content: "";
+}
+
+.release:first-child::after {
+  background: var(--color-accent);
+  animation: glow 2.4s steps(6) infinite alternate;
+}
+
+@keyframes glow {
+  to {
+    filter: brightness(1.7);
+  }
+}
+
+.release-head {
+  position: sticky;
+  top: 100px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: start;
+  gap: 4px 12px;
+}
+
+.release-head h2 {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.release-head .release-badge {
+  margin-left: 0;
+}
+
+.release-date {
+  flex-basis: 100%;
+  order: 3;
+  color: var(--color-muted);
+  font-size: 15px;
+}
+
+.release-items {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 7px 0 0;
+  list-style: none;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.release-items li {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+  column-gap: 24px;
+}
+
+.changelog-more {
+  padding-left: 44px;
 }
 
 .changelog-note {
@@ -1080,50 +1305,6 @@
 .changelog > .error-banner,
 .changelog-empty {
   margin-top: 40px;
-}
-
-.releases {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin: 40px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.release {
-  padding: 24px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-raised);
-  /* a link to #v0.1.183 stops below the floating top bar */
-  scroll-margin-top: 96px;
-}
-
-.release-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-}
-
-.release-head h2 {
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 28px;
-  letter-spacing: -0.02em;
-}
-
-.release-head .release-badge {
-  margin-left: 0;
-}
-
-.release-date {
-  flex: 1;
-  min-width: 8rem;
-  color: var(--color-muted);
-  font-size: var(--text-body);
 }
 
 .release-link {
@@ -1149,24 +1330,6 @@
   height: 15px;
 }
 
-.release-items {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 18px 0 0;
-  padding: 18px 0 0;
-  border-top: 1px solid var(--color-border);
-  list-style: none;
-  font-size: var(--text-ui);
-  line-height: 22px;
-}
-
-.release-items li {
-  display: grid;
-  grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr);
-  column-gap: 16px;
-}
-
 .release-area {
   overflow: hidden;
   color: var(--color-muted);
@@ -1180,71 +1343,68 @@
   overflow-wrap: anywhere;
 }
 
-.changelog-more {
-  display: flex;
-  justify-content: center;
-  margin-top: 40px;
-}
-
 /* ---- download page: a tab per system, the setup or the install command */
 
 .download-page {
-  max-width: calc(760px + 2 * var(--page-gutter));
-  padding-top: 72px;
-  padding-bottom: 96px;
-}
-
-.download-page h1 {
-  font-size: clamp(30px, 3.4vw, 40px);
-  font-weight: 600;
-  line-height: 1.12;
-  letter-spacing: -0.03em;
-}
-
-.download-lead {
-  max-width: 36rem;
-  margin-top: 16px;
-  color: var(--color-fg-soft);
-  font-size: var(--text-lead);
-  line-height: 1.6;
+  padding-top: 64px;
+  padding-bottom: 104px;
 }
 
 .download-card {
-  margin-top: 40px;
-  padding: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: 24px;
   background: var(--color-surface);
-  box-shadow: var(--shadow-raised);
 }
 
-/* tabs in a tray, the chosen one on a neutral surface with an orange icon */
 .download-tabs {
-  display: flex;
+  display: grid;
+  align-content: start;
   gap: 4px;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--color-surface-2);
+  padding: 16px;
+  border-right: 1px solid var(--color-border);
 }
 
 .download-tabs button {
-  display: inline-flex;
-  flex: 1;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 38px;
+  gap: 12px;
+  height: 52px;
+  padding: 0 16px;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: 12px;
   background: transparent;
   color: var(--color-muted);
   font: inherit;
-  font-size: var(--text-ui);
-  font-weight: 500;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
   cursor: pointer;
   transition:
     color var(--duration-fast) var(--ease-out),
     background-color var(--duration-fast) var(--ease-out);
+}
+
+.download-panel {
+  display: flex;
+  min-height: 330px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 36px 40px 40px;
+  color: var(--color-fg-soft);
+  font-size: 16px;
+  line-height: 1.6;
+  animation: rise-in 500ms var(--ease-out);
+}
+
+.download-panel > p {
+  max-width: 44rem;
+}
+
+.download-page > .download-soon {
+  margin-bottom: 20px;
 }
 
 .download-tabs button:hover {
@@ -1264,17 +1424,6 @@
 .download-tabs svg {
   width: 16px;
   height: 16px;
-}
-
-.download-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 28px 20px 20px;
-  color: var(--color-fg-soft);
-  font-size: 15px;
-  line-height: 1.6;
 }
 
 .download-note {
@@ -1302,10 +1451,6 @@
   border-radius: var(--radius-input);
   background: var(--color-surface-2);
   color: var(--color-fg-soft);
-}
-
-.download-page > .download-soon {
-  margin-top: 24px;
 }
 
 .install-command {
@@ -1388,7 +1533,8 @@
     border-top: 1px solid var(--color-border);
   }
 
-  .panels {
+  .panels,
+  .panels-four {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -1451,20 +1597,6 @@
     border-top: 1px solid var(--color-border-strong);
   }
 
-  .support-link .nav-label {
-    display: none;
-  }
-
-  .support-link {
-    width: 36px;
-    justify-content: center;
-    padding: 0;
-  }
-
-  .support-link svg {
-    display: block;
-  }
-
   .topbar-nav > .btn {
     margin-left: 4px;
   }
@@ -1476,6 +1608,44 @@
 
   .footer-nav {
     gap: 36px 28px;
+  }
+}
+
+@media (max-width: 900px) {
+  .release {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 0 52px 32px;
+  }
+
+  .release-head {
+    position: static;
+  }
+
+  .changelog-more {
+    padding-left: 32px;
+  }
+
+  .download-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .download-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .download-tabs button {
+    height: 44px;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 6px;
+    font-size: 15px;
+  }
+
+  .download-panel {
+    padding: 28px 24px;
   }
 }
 
@@ -1500,17 +1670,8 @@
     justify-content: space-between;
   }
 
-  .stats-body {
-    padding-top: 40px;
-  }
-
-  .stats-head p {
-    font-size: 16px;
-  }
-
-  .stats-live {
-    position: static;
-    margin-top: 14px;
+  .overview-band {
+    padding: 40px 0 48px;
   }
 
   .mains {
@@ -1546,11 +1707,8 @@
     padding: 48px 0;
   }
 
-  .overview {
-    margin-bottom: 48px;
-  }
-
-  .panels {
+  .panels,
+  .panels-four {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
@@ -1581,48 +1739,8 @@
     width: 100%;
   }
 
-  .download-page,
-  .changelog {
-    padding-top: 40px;
-    padding-bottom: 56px;
-  }
-
-  .releases {
-    gap: 10px;
-    margin-top: 28px;
-  }
-
-  .release {
-    padding: 18px;
-    border-radius: var(--radius-panel);
-  }
-
-  /* the area above its text: beside it the text would get a third of the width */
-  .release-items li {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .release-area:empty {
     display: none;
-  }
-
-  .download-lead {
-    font-size: 16px;
-  }
-
-  .download-card {
-    margin-top: 28px;
-    padding: 8px;
-    border-radius: var(--radius-panel);
-  }
-
-  .download-tabs button {
-    gap: 6px;
-    font-size: var(--text-body);
-  }
-
-  .download-panel {
-    padding: 20px 10px 10px;
   }
 
   .download-panel .btn-lg {
@@ -1653,5 +1771,20 @@
 
   .download-manual {
     padding: 14px;
+  }
+
+  .changelog,
+  .download-page {
+    padding-top: 44px;
+    padding-bottom: 72px;
+  }
+
+  .release-head h2 {
+    font-size: 26px;
+  }
+
+  /* the area above its text: beside it the text would get a third of the width */
+  .release-items li {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

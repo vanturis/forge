@@ -794,10 +794,6 @@
 /* ---- very wide windows: the page grows with them instead of standing small in the middle */
 
 @media (min-width: 2200px) {
-  :root:has(.landing) {
-    --page-width: 1640px;
-  }
-
   .hero-title {
     font-size: min(10vh, 150px);
   }

@@ -1,5 +1,5 @@
 import logo from "@/assets/forge-wordmark.png";
-import { DOCS_URL, DOWNLOAD_PAGE, FEEDBACK_URL, REPO_URL } from "@/lib/constants";
+import { DOWNLOAD_PAGE, FEEDBACK_URL, REPO_URL } from "@/lib/constants";
 import { localePath, type Locale, type LocaleBase } from "@/lib/i18n";
 import { i18n } from "@/lib/messages";
 
@@ -15,6 +15,7 @@ export function Footer({ locale, base }: { locale: Locale; base: LocaleBase }) {
       title: "FORGE",
       links: [
         [t.header.download, DOWNLOAD_PAGE],
+        [f.docs, localePath("/docs", base)],
         [t.header.liveStats, localePath("/stats", base)],
         [t.header.changelog, localePath("/changelog", base)],
       ],
@@ -23,7 +24,6 @@ export function Footer({ locale, base }: { locale: Locale; base: LocaleBase }) {
       title: f.project,
       links: [
         [t.header.github, REPO_URL],
-        [f.docs, DOCS_URL[locale]],
         [f.feedback, FEEDBACK_URL],
       ],
     },
@@ -45,6 +45,7 @@ export function Footer({ locale, base }: { locale: Locale; base: LocaleBase }) {
               <img src={logo.src} width={144} height={28} alt="" />
             </a>
             <p>{f.builtWith}</p>
+            <p>{f.nameNote}</p>
           </div>
           <nav className="footer-nav" aria-label={t.header.nav}>
             {columns.map((c) => (

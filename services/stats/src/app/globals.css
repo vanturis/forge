@@ -56,7 +56,8 @@
   --duration-slow: 300ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --page-width: 1200px;
+  /* the same on every page */
+  --page-width: 1280px;
   --page-gutter: 32px;
 
   color-scheme: dark;
@@ -72,9 +73,13 @@ html,
 body {
   margin: 0;
   padding: 0;
+  /* the bands are as wide as the window with its scroll bar */
+  overflow-x: clip;
 }
 
 html {
+  /* the room of the scroll bar is always there: nothing moves when a window over the page takes it away */
+  scrollbar-gutter: stable;
   /* jump targets stay below the floating top bar */
   scroll-padding-top: 96px;
 }
@@ -254,112 +259,49 @@ a {
   stroke-width: 1.75;
 }
 
-/* ---- language switch: two codes, the current one bright, a thin line between them */
+/* ---- language switch: two flags, the current one in colour on a light ground */
 
 .lang-switch {
   display: inline-flex;
   flex-shrink: 0;
-  align-items: center;
+  gap: 2px;
   margin: 0;
 }
 
 .lang-btn {
+  display: grid;
+  width: 42px;
   height: 36px;
-  padding: 0 9px;
+  place-items: center;
+  padding: 0;
   border: 0;
-  background: none;
-  color: var(--color-subtle);
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 600;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-fg) 10%, transparent);
   cursor: pointer;
-  transition: color var(--duration-fast) var(--ease-out);
 }
 
-.lang-btn:hover,
+.lang-btn svg {
+  opacity: 0.45;
+  filter: saturate(0.4);
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    filter var(--duration-base) var(--ease-out),
+    transform var(--duration-base) steps(3);
+}
+
+.lang-btn:hover svg,
+.lang-btn-on svg {
+  opacity: 1;
+  filter: none;
+}
+
+.lang-btn:not(.lang-btn-on):hover svg {
+  transform: translateY(-2px);
+}
+
+/* light enough for the black of the German flag */
 .lang-btn-on {
-  color: var(--color-fg);
-}
-
-.lang-btn + .lang-btn {
-  position: relative;
-}
-
-.lang-btn + .lang-btn::before {
-  position: absolute;
-  top: 11px;
-  bottom: 11px;
-  left: 0;
-  width: 1px;
-  background: var(--color-border-strong);
-  content: "";
-}
-
-/* ---- simple pages (error, not found): one round panel in the middle */
-
-.content {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  padding-top: 64px;
-  padding-bottom: 96px;
-}
-
-.notice {
-  display: flex;
-  width: min(520px, 100%);
-  flex-direction: column;
-  align-items: center;
-  gap: 24px;
-  padding: 48px 40px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-raised);
-  text-align: center;
-}
-
-.intro h1 {
-  font-size: 30px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.03em;
-}
-
-.intro p {
-  max-width: 44ch;
-  margin: 10px auto 0;
-  color: var(--color-muted);
-  font-size: 16px;
-  line-height: 1.6;
-}
-
-.error-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: var(--radius-input);
-  background: var(--color-danger-soft);
-}
-
-.error-banner svg {
-  width: 16px;
-  height: 16px;
-  margin-top: 3px;
-  flex-shrink: 0;
-  color: var(--color-danger);
-}
-
-.error-title {
-  font-weight: 600;
-  color: var(--color-danger);
-}
-
-.footnote {
-  font-size: var(--text-small);
-  color: var(--color-subtle);
+  background: color-mix(in srgb, var(--color-fg) 24%, transparent);
 }
 
 /* ---- skeleton: it sits in the line of the text it stands for */
@@ -568,6 +510,57 @@ a {
   text-align: center;
 }
 
+/* ---- developing: a picture comes out of the dither, a quarter of its pixels at a time (.develop, the way from page to page) */
+
+@property --dots {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+
+@keyframes develop {
+  0% {
+    --dots: 0%;
+  }
+  25% {
+    --dots: 25%;
+  }
+  50% {
+    --dots: 50%;
+  }
+  75% {
+    --dots: 75%;
+  }
+  100% {
+    --dots: 100%;
+  }
+}
+
+.reveal .develop {
+  mask: conic-gradient(#000 var(--dots), transparent 0) 0 0 / 12px 12px;
+  animation: develop 700ms step-end 150ms both paused;
+}
+
+.reveal.in-view .develop {
+  animation-play-state: running;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-old(root) {
+    animation: none;
+  }
+
+  ::view-transition-new(root) {
+    mask: conic-gradient(#000 var(--dots), transparent 0) 0 0 / 16px 16px;
+    animation: develop 420ms step-end both;
+    mix-blend-mode: normal;
+  }
+}
+
 /* ---- motion: entrances and scroll reveal, only opacity and transform; prefers-reduced-motion below cuts them to their end state */
 
 .sr-only {
@@ -602,6 +595,12 @@ a {
   transform: none;
 }
 
+@media (min-width: 2200px) {
+  :root {
+    --page-width: 1640px;
+  }
+}
+
 @media (max-width: 1080px) {
   :root {
     --page-gutter: 24px;
@@ -612,10 +611,6 @@ a {
 @media (max-width: 560px) {
   :root {
     --page-gutter: 16px;
-  }
-
-  .notice {
-    padding: 36px 24px;
   }
 
 }

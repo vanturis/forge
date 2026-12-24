@@ -4,6 +4,8 @@ import type { Locale } from "@/lib/i18n";
 import { i18n } from "@/lib/messages";
 import type { ChangelogEntry } from "@/lib/releases";
 import { Skeleton } from "./blocks";
+import { PageHead } from "./landing/room";
+import { RisingWords } from "./landing/scroll";
 
 export type ChangelogState = { kind: "loading" } | { kind: "error" } | { kind: "ok"; entries: ChangelogEntry[] };
 
@@ -15,13 +17,17 @@ export function ChangelogPage({ state, locale }: { state: ChangelogState; locale
   const { t, f } = i18n(locale);
   const c = t.changelog;
   return (
-    <main className="container changelog" aria-busy={state.kind === "loading" || undefined}>
-      <header className="stats-head">
+    <main aria-busy={state.kind === "loading" || undefined}>
+      <PageHead room="hall">
         <h1>
-          {c.title} {c.titleAccent}
+          <RisingWords text={c.title} />
         </h1>
-        <p>{c.lead}</p>
-      </header>
+        <p className="rise" style={{ animationDelay: "260ms" }}>
+          {c.lead}
+        </p>
+      </PageHead>
+      <div className="band">
+      <div className="container changelog">
       {c.notesLanguage && <p className="changelog-note">{c.notesLanguage}</p>}
 
       {state.kind === "error" ? (
@@ -98,6 +104,8 @@ export function ChangelogPage({ state, locale }: { state: ChangelogState; locale
           {c.allReleases}
         </a>
       </p>
+      </div>
+      </div>
     </main>
   );
 }

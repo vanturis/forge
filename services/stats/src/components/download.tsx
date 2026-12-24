@@ -7,6 +7,8 @@ import { DOWNLOAD_URL, INSTALL_COMMAND, INSTALL_SCRIPT_URL } from "@/lib/constan
 import type { Builds, Os } from "@/lib/builds";
 import type { Locale } from "@/lib/i18n";
 import { i18n } from "@/lib/messages";
+import { PageHead } from "./landing/room";
+import { RisingWords } from "./landing/scroll";
 
 const TABS: { os: Os; icon: LucideIcon }[] = [
   { os: "windows", icon: Monitor },
@@ -88,9 +90,17 @@ export function DownloadPage({ locale, os, phone, builds }: { locale: Locale; os
   const d = i18n(locale).t.download;
   const [tab, setTab] = useState<Os>(os);
   return (
-    <main className="container download-page">
-      <h1>{d.title}</h1>
-      <p className="download-lead">{d.lead}</p>
+    <main>
+      <PageHead room="dock">
+        <h1>
+          <RisingWords text={d.title} />
+        </h1>
+        <p className="rise" style={{ animationDelay: "260ms" }}>
+          {d.lead}
+        </p>
+      </PageHead>
+      <div className="band">
+      <div className="container download-page">
       {phone && <p className="download-soon">{d.phone}</p>}
       <div className="download-card">
         <div className="download-tabs" role="tablist" aria-label={d.tabs}>
@@ -101,9 +111,11 @@ export function DownloadPage({ locale, os, phone, builds }: { locale: Locale; os
             </button>
           ))}
         </div>
-        <div className="download-panel" id="download-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        <div className="download-panel" key={tab} id="download-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
           <Panel locale={locale} os={tab} builds={builds} />
         </div>
+      </div>
+      </div>
       </div>
     </main>
   );

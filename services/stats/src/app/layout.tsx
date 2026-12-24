@@ -65,8 +65,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <Logo label={t.header.home} height={28} base={base} />
                 <nav className="topbar-nav" aria-label={t.header.nav}>
                   <TopLinks />
-                  <SupportButton donations={given} />
                   <LanguageSwitch />
+                  <SupportButton donations={given} />
                   <a className="btn btn-primary" href={DOWNLOAD_PAGE}>
                     {t.header.download}
                   </a>

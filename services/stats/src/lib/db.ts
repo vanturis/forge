@@ -3,7 +3,7 @@ import { ONLINE_MINUTES } from "./constants";
 import { DOWNLOAD_KINDS, fetchSetupAssets, type DownloadKind, type Downloads, type SetupAsset } from "./downloads";
 import { HISTORY_DAYS, historyDays, historySql, toHistory, tokenSum, type HistoryDay, type HistoryRow } from "./history";
 import { getProject, type Project } from "./project";
-import { COUNTER_KEYS, type Counters, type ModelUsage, type Report } from "./report";
+import { COUNTER_KEYS, PLAN_PROVIDERS, type Counters, type ModelUsage, type PlanProvider, type Report } from "./report";
 import type { VersionCount } from "./versions";
 
 export interface PlanCount {
@@ -11,6 +11,13 @@ export interface PlanCount {
   installs: number;
   /** of them online now */
   online: number;
+}
+
+export interface UsedProviders {
+  claude: number;
+  codex: number;
+  antigravity: number;
+  several: number;
 }
 
 export interface LanguageCount {
@@ -34,9 +41,9 @@ export interface HourActivity {
 
 /** Minimum time between two accepted reports of one installation; the app reports every 5 minutes. */
 export const REPORT_INTERVAL_MINUTES = 4;
-const TOTALS_MAX_AGE_MS = 5 * 60 * 1000;
-/** The online count is one cheap query; the page asks for it every 30 seconds. */
-const ONLINE_MAX_AGE_MS = 15 * 1000;
+const TOTALS_MAX_AGE_MS = 60 * 1000;
+/** The live figures are two cheap queries; the page asks for them every 10 seconds. */
+const LIVE_MAX_AGE_MS = 8 * 1000;
 /** Models in /api/v1/totals; every installation can send 20 IDs of its own, so the list is capped. */
 const MAX_TOTAL_MODELS = 50;
 
@@ -58,6 +65,10 @@ export interface Totals {
   versions: VersionCount[];
   /** installations active in the last 30 days per Claude plan, most first; plan null: unknown */
   plans: PlanCount[];
+  /** the same per plan at the other providers; only installations that report one */
+  otherPlans: Record<PlanProvider, PlanCount[]>;
+  /** installations active in the last 30 days that ran something with a provider, and with more than one */
+  usedProviders: UsedProviders;
   /** installations active in the last 30 days per operating system, most first */
   platforms: PlatformCount[];
   /** installations active in the last 30 days per interface language, most first */
@@ -102,6 +113,7 @@ async function db(): Promise<Pool> {
       ALTER TABLE installs ADD COLUMN IF NOT EXISTS plan text;
       ALTER TABLE installs ADD COLUMN IF NOT EXISTS language text;
       ALTER TABLE installs ADD COLUMN IF NOT EXISTS first_counters jsonb;
+      ALTER TABLE installs ADD COLUMN IF NOT EXISTS plans jsonb NOT NULL DEFAULT '{}'::jsonb;
       CREATE TABLE IF NOT EXISTS install_days (
         install_id uuid NOT NULL REFERENCES installs(install_id) ON DELETE CASCADE,
         day date NOT NULL,
@@ -172,12 +184,12 @@ export async function upsertReport(r: Report): Promise<boolean> {
     `WITH prev AS (
        SELECT counters FROM installs WHERE install_id = $1
      ), up AS (
-       INSERT INTO installs (install_id, first_seen, last_seen, app_version, os, counters, models, plan, language, first_counters)
-       VALUES ($1, now(), now(), $2, $3, $4::jsonb, $5, $7, $8, $4::jsonb)
+       INSERT INTO installs (install_id, first_seen, last_seen, app_version, os, counters, models, plan, language, first_counters, plans)
+       VALUES ($1, now(), now(), $2, $3, $4::jsonb, $5, $7, $8, $4::jsonb, $9)
        ON CONFLICT (install_id) DO UPDATE
          SET last_seen = now(), app_version = EXCLUDED.app_version, os = EXCLUDED.os,
              counters = EXCLUDED.counters, models = EXCLUDED.models, plan = EXCLUDED.plan,
-             language = EXCLUDED.language
+             language = EXCLUDED.language, plans = EXCLUDED.plans
          WHERE installs.last_seen <= now() - make_interval(mins => $6)
        RETURNING install_id
      ), days AS (
@@ -187,7 +199,7 @@ export async function upsertReport(r: Report): Promise<boolean> {
        RETURNING 1
      )
      SELECT (SELECT counters FROM prev) AS prev FROM days`,
-    [r.installId, r.appVersion, r.os, JSON.stringify(r.counters), JSON.stringify(r.models), REPORT_INTERVAL_MINUTES, r.plan, r.language],
+    [r.installId, r.appVersion, r.os, JSON.stringify(r.counters), JSON.stringify(r.models), REPORT_INTERVAL_MINUTES, r.plan, r.language, JSON.stringify(r.plans)],
   );
   const row = res.rows[0];
   if (!row) return false;
@@ -256,6 +268,36 @@ async function queryPlans(p: Pool): Promise<PlanCount[]> {
     [ONLINE_MINUTES],
   );
   return res.rows.map((r) => ({ plan: r.plan, installs: Number(r.installs), online: Number(r.online) }));
+}
+
+async function queryOtherPlans(p: Pool): Promise<Record<PlanProvider, PlanCount[]>> {
+  const res = await p.query<{ provider: string; plan: string; installs: string; online: string }>(
+    `SELECT e.key AS provider, e.value AS plan, COUNT(*)::text AS installs,
+       COUNT(*) FILTER (WHERE last_seen > now() - make_interval(mins => $1))::text AS online
+     FROM installs, jsonb_each_text(installs.plans) AS e
+     WHERE last_seen > now() - interval '30 days'
+     GROUP BY 1, 2
+     ORDER BY COUNT(*) DESC, 2`,
+    [ONLINE_MINUTES],
+  );
+  return Object.fromEntries(PLAN_PROVIDERS.map((id) => [id, res.rows.filter((r) => r.provider === id).map((r) => ({ plan: r.plan, installs: Number(r.installs), online: Number(r.online) }))])) as Record<PlanProvider, PlanCount[]>;
+}
+
+async function queryUsedProviders(p: Pool): Promise<UsedProviders> {
+  const res = await p.query<Record<keyof UsedProviders, string>>(
+    `SELECT COUNT(*) FILTER (WHERE claude)::text AS claude, COUNT(*) FILTER (WHERE codex)::text AS codex, COUNT(*) FILTER (WHERE antigravity)::text AS antigravity,
+       COUNT(*) FILTER (WHERE claude::int + codex::int + antigravity::int > 1)::text AS several
+     FROM (
+       SELECT codex > 0 AS codex, antigravity > 0 AS antigravity, turns > codex + antigravity AS claude
+       FROM (
+         SELECT COALESCE((counters->>'claudeTurns')::numeric, 0) AS turns, COALESCE((counters->>'codexTurns')::numeric, 0) AS codex,
+           COALESCE((counters->>'antigravityTurns')::numeric, 0) AS antigravity
+         FROM installs WHERE last_seen > now() - interval '30 days'
+       ) AS c
+     ) AS u`,
+  );
+  const r = res.rows[0];
+  return { claude: Number(r?.claude ?? 0), codex: Number(r?.codex ?? 0), antigravity: Number(r?.antigravity ?? 0), several: Number(r?.several ?? 0) };
 }
 
 async function queryLanguages(p: Pool): Promise<LanguageCount[]> {
@@ -413,18 +455,18 @@ async function queryTotals(): Promise<Totals> {
   const project = getProject();
   // Before the history, which shows today's downloads.
   await syncSetupDownloads();
-  const [models, versions, plans, platforms, languages, history, hours, downloads] = await Promise.all([
+  const [models, versions, plans, otherPlans, usedProviders, platforms, languages, history, hours, downloads] = await Promise.all([
     queryModels(p),
     queryVersions(p),
     queryPlans(p),
+    queryOtherPlans(p),
+    queryUsedProviders(p),
     queryPlatforms(p),
     queryLanguages(p),
     queryHistory(),
     queryHours(p),
     queryDownloads(p),
   ]);
-  // The keys come from COUNTER_KEYS, not from input, so interpolating them is safe.
-  const sums = COUNTER_KEYS.map((k) => `COALESCE(SUM((counters->>'${k}')::numeric), 0)::text AS "${k}"`).join(",\n");
   const res = await p.query<Record<string, string>>(
     `SELECT COUNT(*)::text AS installs,
        COUNT(*) FILTER (WHERE last_seen > now() - interval '30 days')::text AS active,
@@ -432,12 +474,11 @@ async function queryTotals(): Promise<Totals> {
        COUNT(*) FILTER (WHERE last_seen > now() - interval '24 hours')::text AS active1,
        COUNT(*) FILTER (WHERE first_seen > now() - interval '30 days')::text AS new,
        COUNT(*) FILTER (WHERE last_seen > now() - make_interval(mins => $1))::text AS online,
-       ${sums}
+       ${COUNTER_SUMS}
      FROM installs`,
     [ONLINE_MINUTES],
   );
   const row = res.rows[0] ?? {};
-  const counters = Object.fromEntries(COUNTER_KEYS.map((k) => [k, Number(row[k] ?? 0)])) as Counters;
   return {
     installs: Number(row.installs ?? 0),
     activeInstalls30d: Number(row.active ?? 0),
@@ -445,11 +486,13 @@ async function queryTotals(): Promise<Totals> {
     activeInstalls24h: Number(row.active1 ?? 0),
     newInstalls30d: Number(row.new ?? 0),
     onlineInstalls: Number(row.online ?? 0),
-    counters,
+    counters: toCounters(row),
     updatedAt: new Date().toISOString(),
     models,
     versions,
     plans,
+    otherPlans,
+    usedProviders,
     platforms,
     languages,
     history,
@@ -462,7 +505,7 @@ async function queryTotals(): Promise<Totals> {
 let cached: { at: number; totals: Totals } | null = null;
 let inflight: Promise<Totals> | null = null;
 
-/** Totals at most five minutes old; a failed query is not cached. */
+/** Totals at most a minute old; a failed query is not cached. */
 export async function getTotals(): Promise<Totals> {
   if (cached && Date.now() - cached.at < TOTALS_MAX_AGE_MS) return cached.totals;
   inflight ??= queryTotals()
@@ -476,26 +519,60 @@ export async function getTotals(): Promise<Totals> {
   return inflight;
 }
 
-export interface Online {
+export interface Live {
   onlineInstalls: number;
-  /** online installations per plan; plans without any are left out */
+  /** online installations per Claude plan; plans without any are left out */
   plans: Array<{ plan: string | null; online: number }>;
+  /** the running sums of all installations, for the main figures between two totals */
+  counters: Counters;
+  /** tokens per minute over the last hour */
+  tokensPerMinute: number;
 }
 
-let onlineCached: { at: number; online: Online } | null = null;
+/** Tokens per minute over the last hour: what this hour has so far and the rest of the hour before. */
+export function perMinute(before: number, now: number, minute: number): number {
+  return Math.round((before * (60 - minute)) / 60 / 60 + now / 60);
+}
 
-/** Installations online now, at most 15 seconds old; between two totals the page updates only this. */
-export async function getOnline(): Promise<Online> {
-  if (onlineCached && Date.now() - onlineCached.at < ONLINE_MAX_AGE_MS) return onlineCached.online;
+// The keys come from COUNTER_KEYS, not from input, so interpolating them is safe.
+const COUNTER_SUMS = COUNTER_KEYS.map((k) => `COALESCE(SUM((counters->>'${k}')::numeric), 0)::text AS "${k}"`).join(",\n");
+const toCounters = (row: Record<string, string>) => Object.fromEntries(COUNTER_KEYS.map((k) => [k, Number(row[k] ?? 0)])) as Counters;
+
+let liveCached: { at: number; live: Promise<Live> } | null = null;
+
+/** What moves all the time, at most a few seconds old and asked for once, however many pages are open. */
+export function getLive(): Promise<Live> {
+  if (liveCached && Date.now() - liveCached.at < LIVE_MAX_AGE_MS) return liveCached.live;
+  const live = queryLive();
+  liveCached = { at: Date.now(), live };
+  live.catch(() => (liveCached = null));
+  return live;
+}
+
+async function queryLive(): Promise<Live> {
   const p = await db();
-  const res = await p.query<{ plan: string | null; online: string }>(
-    `SELECT ${CURRENT_PLAN} AS plan, COUNT(*)::text AS online FROM installs
-     WHERE last_seen > now() - make_interval(mins => $1)
-     GROUP BY 1`,
-    [ONLINE_MINUTES],
-  );
-  const plans = res.rows.map((r) => ({ plan: r.plan, online: Number(r.online) }));
-  const online = { onlineInstalls: plans.reduce((n, r) => n + r.online, 0), plans };
-  onlineCached = { at: Date.now(), online };
-  return online;
+  const [online, sums, hours] = await Promise.all([
+    p.query<{ plan: string | null; online: string }>(
+      `SELECT ${CURRENT_PLAN} AS plan, COUNT(*)::text AS online FROM installs
+       WHERE last_seen > now() - make_interval(mins => $1)
+       GROUP BY 1`,
+      [ONLINE_MINUTES],
+    ),
+    p.query<Record<string, string>>(`SELECT ${COUNTER_SUMS} FROM installs`),
+    p.query<{ now: string; before: string; minute: string }>(
+      `SELECT COALESCE(SUM(tokens) FILTER (WHERE at = date_trunc('hour', t.utc)), 0)::text AS now,
+         COALESCE(SUM(tokens) FILTER (WHERE at = date_trunc('hour', t.utc) - interval '1 hour'), 0)::text AS before,
+         EXTRACT(MINUTE FROM MAX(t.utc))::text AS minute
+       FROM (SELECT now() AT TIME ZONE 'UTC' AS utc) AS t
+       LEFT JOIN (SELECT day + make_interval(hours => hour) AS at, tokens FROM activity_hours WHERE day >= (now() AT TIME ZONE 'UTC')::date - 1) AS a ON true`,
+    ),
+  ]);
+  const plans = online.rows.map((r) => ({ plan: r.plan, online: Number(r.online) }));
+  const h = hours.rows[0];
+  return {
+    onlineInstalls: plans.reduce((n, r) => n + r.online, 0),
+    plans,
+    counters: toCounters(sums.rows[0] ?? {}),
+    tokensPerMinute: perMinute(Number(h?.before ?? 0), Number(h?.now ?? 0), Number(h?.minute ?? 0)),
+  };
 }

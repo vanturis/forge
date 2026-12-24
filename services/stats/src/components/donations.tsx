@@ -6,6 +6,7 @@ import { DONATE_URL, FEEDBACK_URL } from "@/lib/constants";
 import type { Donations } from "@/lib/donations";
 import { useI18n } from "./locale";
 import { AnimatedNumber } from "./motion";
+import { PixelHeart } from "./pixel-art";
 
 /**
  * "Unterstützen" with the heart in the top bar: opens a short dialog with what was given so far above
@@ -22,14 +23,15 @@ export function SupportButton({ donations }: { donations: Donations | null }) {
       <a
         className="support-link"
         href={DONATE_URL}
+        aria-label={m.button}
+        title={m.button}
         aria-haspopup="dialog"
         onClick={(e) => {
           e.preventDefault();
           dialog.current?.showModal();
         }}
       >
-        <Heart aria-hidden />
-        <span className="nav-label">{m.button}</span>
+        <PixelHeart />
       </a>
       <dialog
         ref={dialog}

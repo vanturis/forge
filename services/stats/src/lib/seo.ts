@@ -6,12 +6,14 @@ import shotEn from "@/assets/shots/start-en-1600.webp";
 import { DOWNLOAD_PAGE, REPO_URL } from "./constants";
 import { LOCALES, localePath, type Locale, type LocaleBase, type SitePage } from "./i18n";
 import { i18n } from "./messages";
+import { DOCS, type DocSlug } from "@/content/docs";
 
 export const SITE_URL = "https://forge.vanturis.de";
 export const SITE_NAME = "FORGE";
 const PUBLISHER = { name: "Vanturis UG (haftungsbeschränkt)", url: "https://vanturis.de" } as const;
 
 export type PagePath = SitePage;
+type PageMeta = { title: string; description: string };
 
 /** Link previews, 1200 x 630. */
 const OG_IMAGES = { de: ogDe, en: ogEn } as const;
@@ -25,9 +27,9 @@ const absolute = (path: string) => new URL(path, SITE_URL).toString();
  * /de and /en pages are canonical for their language; the unprefixed page follows the visitor's
  * language and is the x-default.
  */
-export function pageMetadata(path: PagePath, locale: Locale, base: LocaleBase): Metadata {
+export function pageMetadata(path: PagePath, locale: Locale, base: LocaleBase, meta?: PageMeta): Metadata {
   const { t } = i18n(locale);
-  const m = path === "/stats" ? t.statsMeta : path === "/changelog" ? t.changelogMeta : t.meta;
+  const m = meta ?? (path === "/stats" ? t.statsMeta : path === "/changelog" ? t.changelogMeta : path === "/docs" ? t.docsMeta : t.meta);
   const url = localePath(path, base);
   const og = OG_IMAGES[locale];
   return {
@@ -147,7 +149,40 @@ export function changelogJsonLd(locale: Locale, base: LocaleBase): JsonLd {
   return subPageJsonLd("/changelog", t.changelogMeta, t.header.changelog, locale, base);
 }
 
-function subPageJsonLd(path: Exclude<PagePath, "/">, meta: { title: string; description: string }, crumb: string, locale: Locale, base: LocaleBase): JsonLd {
+/** Structured data of the docs: their start page, or one article below it. */
+export function docsJsonLd(slug: DocSlug | null, locale: Locale, base: LocaleBase): JsonLd {
+  const { t } = i18n(locale);
+  if (!slug) return subPageJsonLd("/docs", t.docsMeta, t.docs.title, locale, base);
+  const url = absolute(localePath(`/docs/${slug}`, base));
+  const page = DOCS[slug][locale];
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "@id": url,
+        url,
+        headline: page.title,
+        description: page.lead,
+        inLanguage: locale,
+        about: { "@id": `${SITE_URL}/#app` },
+        isPartOf: { "@id": `${SITE_URL}/#website` },
+        breadcrumb: { "@id": `${url}#breadcrumb` },
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${url}#breadcrumb`,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: SITE_NAME, item: absolute(localePath("/", base)) },
+          { "@type": "ListItem", position: 2, name: t.docs.title, item: absolute(localePath("/docs", base)) },
+          { "@type": "ListItem", position: 3, name: page.title, item: url },
+        ],
+      },
+    ],
+  };
+}
+
+function subPageJsonLd(path: Exclude<PagePath, "/">, meta: PageMeta, crumb: string, locale: Locale, base: LocaleBase): JsonLd {
   const url = absolute(localePath(path, base));
   return {
     "@context": "https://schema.org",

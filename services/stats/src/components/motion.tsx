@@ -33,7 +33,7 @@ const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("
  * A number that counts up from 0 once it is on screen and glides to a new value after a refresh. Screen
  * readers (and the server HTML) get the final value; the moving one is hidden from them.
  */
-export function AnimatedNumber({ value, format, duration = 1400 }: { value: number; format: (n: number) => string; duration?: number }) {
+export function AnimatedNumber({ value, format, duration = 1400, glide }: { value: number; format: (n: number) => string; duration?: number; /** ms a refresh takes; as long as the next one, and the number never stands still */ glide?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   const seen = useSeen(ref);
   const [shown, setShown] = useState(0);
@@ -48,19 +48,19 @@ export function AnimatedNumber({ value, format, duration = 1400 }: { value: numb
       return;
     }
     // A refresh moves in half the time: it is a change, not an entrance.
-    const ms = from === 0 ? duration : duration / 2;
+    const ms = from === 0 ? duration : (glide ?? duration / 2);
     const start = performance.now();
     let frame = 0;
     const step = (now: number) => {
       const p = Math.min(1, (now - start) / ms);
-      const eased = 1 - Math.pow(1 - p, 4);
+      const eased = from !== 0 && glide ? p : 1 - Math.pow(1 - p, 4);
       current.current = from + (value - from) * eased;
       setShown(p === 1 ? value : current.current);
       if (p < 1) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [seen, value, duration]);
+  }, [seen, value, duration, glide]);
 
   return (
     <>

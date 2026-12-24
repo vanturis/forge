@@ -3,6 +3,8 @@ import { intlLocale, type Locale } from "./i18n";
 export interface Formats {
   /** "12.345" / "12,345" below a million, from there "1,2 Mio." / "1.2M". */
   count: (n: number) => string;
+  /** The same with three decimals from a million on, so a running figure visibly moves: "86,912 Mrd." */
+  running: (n: number) => string;
   /** Milliseconds as hours, one decimal below ten. */
   hours: (ms: number) => string;
   /** US cents as dollars: "3,45 $" / "$3.45" below ten dollars, whole dollars above, compact from a million. */
@@ -39,6 +41,7 @@ function build(locale: Locale): Formats {
   const compact = new Intl.NumberFormat(l, { notation: "compact", compactDisplay: "short", maximumFractionDigits: 1 });
   const oneDecimal = new Intl.NumberFormat(l, { maximumFractionDigits: 1 });
   const count = (n: number) => (Math.abs(n) < 1e6 ? full.format(n) : compact.format(n));
+  const fine = new Intl.NumberFormat(l, { notation: "compact", compactDisplay: "short", minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
   const money = (currency: string) => ({
     cents: new Intl.NumberFormat(l, { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }),
@@ -69,6 +72,7 @@ function build(locale: Locale): Formats {
 
   return {
     count,
+    running: (n) => (Math.abs(n) < 1e6 ? full.format(Math.round(n)) : fine.format(n)),
     hours: (ms) => {
       const hours = ms / 3_600_000;
       return hours < 10 ? oneDecimal.format(hours) : count(Math.round(hours));

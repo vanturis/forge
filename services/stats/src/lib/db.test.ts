@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REPORT_INTERVAL_MINUTES, reportDelta } from "./db";
+import { perMinute, REPORT_INTERVAL_MINUTES, reportDelta } from "./db";
 import { COUNTER_KEYS, type Counters } from "./report";
 
 describe("REPORT_INTERVAL_MINUTES", () => {
@@ -27,5 +27,13 @@ describe("reportDelta", () => {
 
   it("takes a counter missing in the previous report as 0", () => {
     expect(reportDelta({ tokensInput: 10 }, counters({ tokensInput: 12, claudeTurns: 3 }))).toEqual({ tokens: 2, turns: 3 });
+  });
+});
+
+describe("perMinute", () => {
+  it("takes the rest of the hour before for what this hour does not have yet", () => {
+    expect(perMinute(6000, 0, 0)).toBe(100);
+    expect(perMinute(6000, 3000, 30)).toBe(100);
+    expect(perMinute(0, 6000, 59)).toBe(100);
   });
 });

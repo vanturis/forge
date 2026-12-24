@@ -4,6 +4,8 @@ import type { Locale } from "@/lib/i18n";
 import { i18n } from "@/lib/messages";
 import { Skeleton } from "./blocks";
 import { StatsSkeleton } from "./charts";
+import { PageHead } from "./landing/room";
+import { RisingWords } from "./landing/scroll";
 import { LiveStats } from "./live-stats";
 
 export type PageState = { kind: "loading" } | { kind: "error" } | { kind: "ok"; totals: Totals };
@@ -16,14 +18,15 @@ export function StatsPage({ state, locale }: { state: PageState; locale: Locale 
   const s = t.stats;
   return (
     <main className="stats">
+      <PageHead room="gauges">
+        <h1>
+          <RisingWords text={`${s.title} ${s.titleAccent}`} />
+        </h1>
+        <p className="rise" style={{ animationDelay: "260ms" }}>
+          {s.lead}
+        </p>
+      </PageHead>
       <section className="container stats-body" aria-busy={state.kind === "loading" || undefined}>
-        <header className="stats-head">
-          <h1>
-            {s.title} {s.titleAccent}
-          </h1>
-          <p>{s.lead}</p>
-        </header>
-
         {state.kind === "error" ? (
           <div className="error-banner" role="alert">
             <TriangleAlert aria-hidden />
@@ -36,10 +39,13 @@ export function StatsPage({ state, locale }: { state: PageState; locale: Locale 
           <LiveStats initial={state.totals} />
         ) : (
           <>
-            <p className="stats-live">
-              <Skeleton width="7rem" />
-            </p>
-            <StatsSkeleton />
+            <StatsSkeleton
+              live={
+                <p className="stats-live">
+                  <Skeleton width="7rem" />
+                </p>
+              }
+            />
           </>
         )}
       </section>

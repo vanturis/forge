@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { localHours, weekdayMeans } from "@/lib/activity";
-import type { Platform, Totals } from "@/lib/db";
+import type { PlanCount, Platform, Totals } from "@/lib/db";
 import { DOWNLOAD_KINDS } from "@/lib/downloads";
 import { tokenSum, type HistoryDay } from "@/lib/history";
 import { groupModels } from "@/lib/models";
@@ -17,6 +17,8 @@ import { AnimatedNumber, Reveal } from "./motion";
 /** Height of the plot area; the x-axis band comes below. The history across the page is taller. */
 const PLOT_H = 150;
 const HISTORY_H = 260;
+/** A main figure glides to its next value until the one after it arrives (LIVE_EVERY_MS in live-stats.tsx). */
+const GLIDE_MS = 9_500;
 /** Periods of the history; the totals carry 30 days. */
 const RANGES = [7, 14, 30] as const;
 type Range = (typeof RANGES)[number];
@@ -55,11 +57,11 @@ function Panel({ title, sub, wide, children }: { title: string; sub?: ReactNode;
   );
 }
 
-function Group({ title, band, children }: { title: string; band?: boolean; children: ReactNode }) {
+function Group({ title, band, four, children }: { title: string; band?: boolean; four?: boolean; children: ReactNode }) {
   return (
     <section className={band ? "group band" : "group"} aria-label={title}>
       <h2>{title}</h2>
-      <div className="panels">{children}</div>
+      <div className={four ? "panels panels-four" : "panels"}>{children}</div>
     </section>
   );
 }
@@ -229,6 +231,43 @@ function Providers({ totals }: { totals: Totals }) {
   return <ShareList fine rows={rows.sort((a, b) => b.value - a.value).map((r) => ({ ...r, title: t.stats.charts.turns(r.value, f.count(r.value)) }))} />;
 }
 
+/** How many installations use a provider at all; the bars overlap, many use more than one. */
+function UsedProviders({ totals }: { totals: Totals }) {
+  const { t, f } = useI18n();
+  const m = t.stats.charts;
+  const u = totals.usedProviders;
+  const rows = [
+    { key: "claude", label: "Claude Code", n: u.claude },
+    { key: "codex", label: "Codex", n: u.codex },
+    { key: "antigravity", label: "Antigravity", n: u.antigravity },
+  ].sort((a, b) => b.n - a.n);
+  return (
+    <FigureList items={[...rows, { key: "several", label: m.severalProviders, n: u.several }].map((x) => ({ key: x.key, label: x.label, value: f.percent(x.n, totals.activeInstalls30d), sub: m.installs(x.n, f.count(x.n)) }))} />
+  );
+}
+
+/** Today so far beside yesterday, and the best day of the last 30. */
+function Records({ totals }: { totals: Totals }) {
+  const { t, f } = useI18n();
+  const m = t.stats.charts.records;
+  const today = totals.history.at(-1);
+  const best = totals.history.reduce<HistoryDay | null>((a, d) => (!a || d.tokens > a.tokens ? d : a), null);
+  const c = totals.counters;
+  if (!today || !best) return null;
+  return (
+    <FigureList
+      items={[
+        { key: "tokens", value: f.count(today.tokens), label: m.tokensToday, sub: m.utc },
+        { key: "sessions", value: f.count(today.sessions), label: m.sessionsToday, sub: m.utc },
+        { key: "agents", value: f.count(today.agentsStarted), label: m.agentsToday, sub: m.utc },
+        { key: "new", value: f.count(today.newInstalls), label: m.newToday, sub: m.utc },
+        { key: "best", value: f.count(best.tokens), label: m.bestDay(f.dayShort(best.day)), sub: m.bestDaySub },
+        { key: "cache", value: f.percent(c.tokensCacheRead, c.tokensInput + c.tokensCacheRead + c.tokensCacheWrite), label: m.cache, sub: m.cacheSub },
+      ]}
+    />
+  );
+}
+
 /** The four token kinds, most first: reading the cache is nearly all of it, which the plain sum hides. */
 function TokenKinds({ totals }: { totals: Totals }) {
   const { t, f } = useI18n();
@@ -282,12 +321,34 @@ function Versions({ totals }: { totals: Totals }) {
 /** "ultra" is "Ultra", "max_40x" "Max 40x". */
 export const planName = (plan: string) => plan.split("_").map((p, i) => (i === 0 ? p.charAt(0).toUpperCase() + p.slice(1) : p)).join(" ");
 
+const PLAN_TABS = ["claude", "codex", "antigravity"] as const;
+
+/** Plans per provider. Whose program does not name the plan has no tab until somebody reports one. */
 function Plans({ totals }: { totals: Totals }) {
+  const { t } = useI18n();
+  const m = t.stats.charts;
+  const [chosen, setChosen] = useState<(typeof PLAN_TABS)[number]>("claude");
+  const tabs = PLAN_TABS.filter((id) => id !== "antigravity" || totals.otherPlans.antigravity.length > 0);
+  return (
+    <>
+      <div className="ranges plan-tabs" role="group" aria-label={m.plans}>
+        {tabs.map((id) => (
+          <button key={id} type="button" aria-pressed={chosen === id} onClick={() => setChosen(id)}>
+            {m.planOwners[id]}
+          </button>
+        ))}
+      </div>
+      <PlanShares key={chosen} plans={chosen === "claude" ? totals.plans : totals.otherPlans[chosen]} />
+    </>
+  );
+}
+
+function PlanShares({ plans }: { plans: PlanCount[] }) {
   const { t, f } = useI18n();
   const m = t.stats.charts;
   const title = (n: number) => m.installs(n, f.count(n));
-  const known = totals.plans.flatMap((p) => (p.plan ? [{ key: p.plan, label: planName(p.plan), value: p.installs, title: title(p.installs) }] : []));
-  const unknown = totals.plans.find((p) => !p.plan)?.installs ?? 0;
+  const known = plans.flatMap((p) => (p.plan ? [{ key: p.plan, label: planName(p.plan), value: p.installs, title: title(p.installs) }] : []));
+  const unknown = plans.find((p) => !p.plan)?.installs ?? 0;
   return (
     <ShareList
       rows={withUnknown(
@@ -477,7 +538,7 @@ function usePoints(history: HistoryDay[]) {
 }
 
 /** The six main figures as tabs, and the history of the chosen one below them. */
-export function Overview({ totals }: { totals: Totals }) {
+export function Overview({ totals, children }: { totals: Totals; children?: ReactNode }) {
   const { t, f } = useI18n();
   const m = t.stats.charts;
   const c = totals.counters;
@@ -487,7 +548,7 @@ export function Overview({ totals }: { totals: Totals }) {
   // The sum with its format, what a column is worth (dollars and hours for the axis) and what its tooltip says.
   const mains: Record<Main, { sum: number; format: (n: number) => string; unit?: string; value: (d: HistoryDay) => number; tip: (d: HistoryDay) => string }> = {
     // every token processed through FORGE, whatever started it, cache included
-    tokens: { sum: tokenSum(c), format: f.count, value: (d) => d.tokens, tip: (d) => m.tokens(f.count(d.tokens)) },
+    tokens: { sum: tokenSum(c), format: f.running, value: (d) => d.tokens, tip: (d) => m.tokens(f.count(d.tokens)) },
     sessions: { sum: c.sessions, format: f.count, value: (d) => d.sessions, tip: (d) => m.units.sessions(d.sessions, f.count(d.sessions)) },
     turns: { sum: c.claudeTurns, format: f.count, value: (d) => d.claudeTurns, tip: (d) => m.turns(d.claudeTurns, f.count(d.claudeTurns)) },
     agents: { sum: c.agentsStarted, format: f.count, value: (d) => d.agentsStarted, tip: (d) => m.units.agents(d.agentsStarted, f.count(d.agentsStarted)) },
@@ -496,13 +557,15 @@ export function Overview({ totals }: { totals: Totals }) {
     cost: { sum: c.costUsdCents, format: f.usd, value: (d) => d.costUsdCents / 100, tip: (d) => f.usd(d.costUsdCents) },
   };
   return (
+    <div className="band overview-band">
+    {children}
     <section className="overview" aria-label={m.perDay}>
       <div className="mains">
         {MAIN.map((key) => (
           <button key={key} type="button" aria-pressed={main === key} onClick={() => setMain(key)}>
             <span>{m.metrics[key]}</span>
             <strong>
-              <AnimatedNumber value={mains[key].sum} format={mains[key].format} />
+              <AnimatedNumber value={mains[key].sum} format={mains[key].format} glide={GLIDE_MS} />
               {mains[key].unit && <small>{mains[key].unit}</small>}
             </strong>
           </button>
@@ -525,6 +588,7 @@ export function Overview({ totals }: { totals: Totals }) {
         <DayPlot height={HISTORY_H} kind="columns" label={`${m.perDay}: ${m.metrics[main]}`} points={points(range, mains[main].value, mains[main].tip)} />
       </Reveal>
     </section>
+    </div>
   );
 }
 
@@ -542,7 +606,7 @@ export function StatsCharts({ totals }: { totals: Totals }) {
 
   return (
     <Reveal>
-      <Group title={g.users} band>
+      <Group title={g.users}>
         <Panel title={m.installMetrics.active} wide>
           <DayPlot kind="area" label={m.installMetrics.active} points={points(30, (d) => d.activeInstalls, (d) => m.installs(d.activeInstalls, f.count(d.activeInstalls)))} />
           <dl className="chart-facts">
@@ -574,21 +638,24 @@ export function StatsCharts({ totals }: { totals: Totals }) {
           <DownloadShares totals={totals} />
         </Panel>
       </Group>
-      <Group title={g.claude}>
+      <Group title={g.claude} band>
         <Panel title={m.providers}>
           <Providers totals={totals} />
         </Panel>
         <Panel title={m.topModels} wide>
           <TopModels totals={totals} />
         </Panel>
-        <Panel title={m.tokenKinds} wide>
+        <Panel title={m.usedProviders}>
+          <UsedProviders totals={totals} />
+        </Panel>
+        <Panel title={m.tokenKinds}>
           <TokenKinds totals={totals} />
         </Panel>
         <Panel title={m.plans}>
           <Plans totals={totals} />
         </Panel>
       </Group>
-      <Group title={g.time} band>
+      <Group title={g.time}>
         <Panel title={m.hours} sub={m.hoursSub} wide>
           <DayPlot
             kind="columns"
@@ -609,7 +676,10 @@ export function StatsCharts({ totals }: { totals: Totals }) {
           />
         </Panel>
       </Group>
-      <Group title={g.more}>
+      <Group title={g.more} band four>
+        <Panel title={m.records.title}>
+          <Records totals={totals} />
+        </Panel>
         <Panel title={m.figures.title}>
           <Features totals={totals} />
         </Panel>
@@ -643,7 +713,7 @@ const SkeletonPlot = ({ seed, columns = 30, height = PLOT_H }: { seed: number; c
 );
 
 /** Placeholders in the shape of the page: same titles, figures, columns, bars and lists in gray. */
-export function StatsSkeleton() {
+export function StatsSkeleton({ live }: { live: ReactNode }) {
   const { t } = useI18n();
   const m = t.stats.charts;
   const g = t.stats.groups;
@@ -681,6 +751,8 @@ export function StatsSkeleton() {
   const lists = (titles: string[], body: () => ReactNode) => titles.map((title) => <Panel key={title} title={title}>{body()}</Panel>);
   return (
     <div aria-busy>
+      <div className="band overview-band">
+      {live}
       <section className="overview">
         <div className="mains">
           {MAIN.map((key) => (
@@ -697,7 +769,8 @@ export function StatsSkeleton() {
         </div>
         <SkeletonPlot seed={0} height={HISTORY_H} />
       </section>
-      <Group title={g.users} band>
+      </div>
+      <Group title={g.users}>
         <Panel title={m.installMetrics.active} wide>
           <SkeletonPlot seed={1} />
           <dl className="chart-facts">
@@ -706,17 +779,16 @@ export function StatsSkeleton() {
         </Panel>
         {lists([m.platforms, m.versions, m.languages, m.downloads], () => rows(4))}
       </Group>
-      <Group title={g.claude}>
+      <Group title={g.claude} band>
         <Panel title={m.providers}>{rows(3)}</Panel>
         <Panel title={m.topModels} wide>
           {rows(4)}
         </Panel>
-        <Panel title={m.tokenKinds} wide>
-          {rows(4)}
-        </Panel>
+        <Panel title={m.usedProviders}>{figures(4)}</Panel>
+        <Panel title={m.tokenKinds}>{rows(4)}</Panel>
         <Panel title={m.plans}>{rows(4)}</Panel>
       </Group>
-      <Group title={g.time} band>
+      <Group title={g.time}>
         <Panel title={m.hours} sub={m.hoursSub} wide>
           <SkeletonPlot seed={2} columns={24} />
         </Panel>
@@ -724,7 +796,7 @@ export function StatsSkeleton() {
           <SkeletonPlot seed={3} columns={7} />
         </Panel>
       </Group>
-      <Group title={g.more}>{lists([m.figures.title, m.averages.title, m.project.title], () => figures(5))}</Group>
+      <Group title={g.more} band four>{lists([m.records.title, m.figures.title, m.averages.title, m.project.title], () => figures(5))}</Group>
     </div>
   );
 }

@@ -13,4 +13,3 @@ export const DOWNLOAD_PAGE = "/download";
 /** The installer of macOS and Linux (scripts/install.sh); /install.sh here forwards to it. */
 export const INSTALL_SCRIPT_URL = "https://raw.githubusercontent.com/vanturis/forge/main/scripts/install.sh";
 export const INSTALL_COMMAND = "curl -fsSL https://forge.vanturis.de/install.sh | sh";
-export const DOCS_URL ={ en: `${REPO_URL}#readme`, de: `${REPO_URL}/blob/main/README.de.md` } as const;

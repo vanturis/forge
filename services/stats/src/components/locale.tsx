@@ -6,6 +6,7 @@ import { useFormStatus } from "react-dom";
 import { setLocale } from "@/app/actions";
 import { DEFAULT_LOCALE, LOCALES, sitePage, type Locale, type LocaleBase } from "@/lib/i18n";
 import { i18n, LANGUAGE_NAMES } from "@/lib/messages";
+import { Flag } from "./pixel-art";
 
 const LocaleContext = createContext<{ locale: Locale; base: LocaleBase }>({ locale: DEFAULT_LOCALE, base: "" });
 
@@ -24,7 +25,7 @@ export function useLocaleBase(): LocaleBase {
 }
 
 /**
- * The languages as two short codes, the current one bright. A form with one submit button per language: it posts to
+ * The languages as flags, the current one bright. A form with one submit button per language: it posts to
  * the server action even without JavaScript, and the server renders the page again in the chosen language.
  */
 export function LanguageSwitch() {
@@ -57,7 +58,7 @@ function LanguageButton({ locale, current }: { locale: Locale; current: Locale }
       title={LANGUAGE_NAMES[locale]}
       lang={locale}
     >
-      {locale.toUpperCase()}
+      <Flag locale={locale} />
     </button>
   );
 }

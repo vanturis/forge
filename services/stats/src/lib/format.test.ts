@@ -91,3 +91,11 @@ describe("day labels", () => {
     expect(norm(en.dateTime("2026-10-18T12:30:00Z"))).toBe("Oct 18, 2026, 2:30 PM GMT+2");
   });
 });
+
+describe("running", () => {
+  it("keeps three decimals of large figures", () => {
+    expect(formats("de").running(86_912_345_678)).toMatch(/^86,912\sMrd\.$/);
+    expect(formats("en").running(86_912_345_678)).toBe("86.912B");
+    expect(formats("en").running(12_345)).toBe("12,345");
+  });
+});

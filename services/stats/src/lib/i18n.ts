@@ -14,12 +14,14 @@ export const LOCALE_HEADER = "x-forge-locale";
 /** "" for pages without a language in the path, else "/de" or "/en". */
 export type LocaleBase = "" | `/${Locale}`;
 
-/** The pages that exist once per language (/de/stats, /en/changelog); proxy.ts and the sitemap list the same ones. */
-export const SITE_PAGES = ["/", "/stats", "/changelog"] as const;
-export type SitePage = (typeof SITE_PAGES)[number];
+/** The pages that exist once per language (/de/stats, /en/docs/git); proxy.ts and the sitemap list the same ones. */
+export const SITE_PAGES = ["/", "/stats", "/changelog", "/docs"] as const;
+export type SitePage = (typeof SITE_PAGES)[number] | `/docs/${string}`;
 
 /** The page a path belongs to, with or without a language in front; "/" for anything else. */
 export function sitePage(pathname: string): SitePage {
+  const doc = /\/docs\/[a-z0-9-]+$/.exec(pathname)?.[0];
+  if (doc) return doc as SitePage;
   return SITE_PAGES.find((p) => p !== "/" && pathname.endsWith(p)) ?? "/";
 }
 

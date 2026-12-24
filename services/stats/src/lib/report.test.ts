@@ -134,6 +134,15 @@ describe("parseReport", () => {
     expectError(body({ models: models(21) }));
   });
 
+  it("takes plans at the other providers, only those it knows", () => {
+    const ok = parseReport(body({ plans: { codex: "pro_lite" } }));
+    expect(ok.ok && ok.report.plans).toEqual({ codex: "pro_lite" });
+    const missing = parseReport(body());
+    expect(missing.ok && missing.report.plans).toEqual({});
+    expectError(body({ plans: { codex: "Pro Lite" } }));
+    expectError(body({ plans: { someone: "plus" } }));
+  });
+
   it("takes the plan as a short lowercase name, null when missing", () => {
     const plan = (v: unknown) => parseReport(body({ plan: v }));
     const ok = plan("max_20x");

@@ -36,6 +36,11 @@ export function TopLinks() {
       </button>
       <ul className="nav-links" id="nav-links" data-open={open}>
         <li>
+          <a href={localePath("/docs", base)} aria-current={/\/docs(\/|$)/.test(path) ? "page" : undefined}>
+            {h.docs}
+          </a>
+        </li>
+        <li>
           <a href={localePath("/stats", base)} aria-current={path.endsWith("/stats") ? "page" : undefined}>
             {h.liveStats}
           </a>

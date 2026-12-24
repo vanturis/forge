@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 export async function GET(): Promise<Response> {
   try {
     return Response.json(await getTotals(), {
-      headers: { "Cache-Control": "public, max-age=300" },
+      headers: { "Cache-Control": "public, max-age=60" },
     });
   } catch (err) {
     console.error("totals failed:", err instanceof Error ? err.message : err);

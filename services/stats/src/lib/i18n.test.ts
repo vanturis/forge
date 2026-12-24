@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromAcceptLanguage, pickLocale } from "./i18n";
+import { fromAcceptLanguage, localePath, pickLocale, sitePage } from "./i18n";
 
 describe("fromAcceptLanguage", () => {
   it("takes the first supported language by weight", () => {
@@ -24,5 +24,17 @@ describe("pickLocale", () => {
     expect(pickLocale(undefined, "de-DE,de")).toBe("de");
     expect(pickLocale("xx", "fr")).toBe("en");
     expect(pickLocale(undefined, undefined)).toBe("en");
+  });
+});
+
+describe("sitePage", () => {
+  it("knows the page with and without a language in front", () => {
+    expect(sitePage("/")).toBe("/");
+    expect(sitePage("/de")).toBe("/");
+    expect(sitePage("/en/stats")).toBe("/stats");
+    expect(sitePage("/de/docs")).toBe("/docs");
+    expect(sitePage("/de/docs/dev-tools")).toBe("/docs/dev-tools");
+    expect(sitePage("/docs/../evil")).toBe("/");
+    expect(localePath(sitePage("/de/docs/git"), "/en")).toBe("/en/docs/git");
   });
 });

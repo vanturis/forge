@@ -1,46 +1,49 @@
 ---
-title: "Website-Design seit 2026-12-23: lebende Pixel-Schmiede (smithy-scene.ts), Mona Sans, Live Stats, FAQ, Footer"
-summary: "Gestaltung von forge.vanturis.de nach dem Umbau vom 2026-12-23: Regeln, Aufbau, was der Besitzer verlangt und abgelehnt hat, Stolperfallen, Prüfen mit Bildfolgen. Vor jeder Änderung an Startseite, Live Stats, Footer oder CSS der Website lesen."
+title: "Website-Design: Pixel-Schmiede, Räume je Unterseite (rooms-scene, PageHead), Header, Breite, Bänder, Stats"
+summary: "Gestaltung von forge.vanturis.de: Regeln, was der Besitzer verlangt und abgelehnt hat, Pixel-Räume im Kopf jeder Unterseite, Header, Übergänge, Stolperfallen, Prüfen mit Bildfolgen. Vor jeder Änderung an Seiten oder CSS der Website lesen."
 tags: ["stats","ui","konvention","stolperfalle","preview"]
-updated: "2026-12-23T12:35:38.954Z"
+updated: "2026-12-24T18:58:30.026Z"
 ---
 
 # Design der Website (services/stats)
 
-Geht bei Widerspruch dem Eintrag `statistik-dienst-services-stats-forge-stats-vanturis-de-cool` vor (dort: Technik, Deploy, Daten).
+Geht bei Widerspruch dem Eintrag `statistik-dienst-services-stats-forge-stats-vanturis-de-cool` vor (dort: Technik, Deploy, Daten). Docs: eigener Eintrag „Docs der Website“.
 
-## Auftrag des Besitzers (2026-12-23)
-„Du bist Grafikdesigner“, clean, starke Animationen, wenig Text, **eigene Idee, die zu FORGE passt**. Am Einstieg nacheinander abgelehnt: statische Screenshots in Karten; großes App-Fenster; 3D-Logo mit Hammerschlag; Glutverlauf in Rippen und riesige Einzelwörter mit Balken („brutal AI-made“). Die Pixel-Schmiede: „sieht schon cool aus“.
+## Auftrag des Besitzers
+2026-12-23: „Du bist Grafikdesigner“, clean, starke Animationen, wenig Text, **eigene Idee, die zu FORGE passt**. Abgelehnt: statische Screenshots in Karten; großes App-Fenster; 3D-Logo mit Hammerschlag; Glutverlauf in Rippen, riesige Einzelwörter. Die Pixel-Schmiede: „sieht schon cool aus“.
+2026-12-24: Alle Unterseiten sollen sein wie die Startseite, „das Design muss sich konstant durchziehen“, überall gleiche Inhaltsbreite. Zu den Räumen: „Die Grafiken oben sind richtig geil.“
 
-**Lehre:** Er lehnt ab, was austauschbar wirkt. Erst fragen, was es nur bei FORGE gibt (Schmiede, Agenten, Commits, Pixel-Art aus seinem Banner), dann zeichnen.
+**Lehre:** Er lehnt ab, was austauschbar wirkt. Erst fragen, was es nur bei FORGE gibt, dann zeichnen.
 
 ## Regeln
-- **Die Schmiede ist reines Bewegtbild**: keine Sprechblasen, Schilder oder Knöpfe darüber. Auch die vier Boxen laufen von selbst, ohne Knöpfe. Ausnahme mit seinem Einverständnis: die Farbschemata.
-- **Abschnitte klar trennen**: jeder zweite Abschnitt trägt `.band` (hellerer Grund über die ganze Fensterbreite, gerasterte Pixelkante oben und unten). Ohne Band ging ihm „alles ineinander über“.
-- **Sprachwahl im Header** als „EN | DE“, ohne Flaggen; unter 900 px im Menü.
-- **Nichts darf beim Umschalten springen oder umbrechen**: Farbnamen stehen in festen Spalten, die Auswahl ändert nur die Farbe.
-- Boxen niedrig halten, kein leerer Raum um kleine Schaubilder.
-- **Wenig Text**: ein Satz je Abschnitt, FAQ mit sechs Fragen.
-- **Schrift:** Mona Sans mit Breitenachse, Titel breit. **Kein `tabular-nums`**: Mona Sans zeigt damit Schreibmaschinen-Ziffern.
-- Linksbündig, große Titel, keine Eyebrows. Orange als Fläche nur bei Telefon-Karte und Schlussblock.
-- Die Seite sagt offen, dass FORGE mit Claude Code gebaut ist (FAQ, Footer).
+- **Bilder sind reines Bewegtbild**: keine Sprechblasen, Schilder oder Knöpfe darüber. Ausnahme: die Farbschemata.
+- **Jede Unterseite beginnt mit einem Raum der Schmiede** (`PageHead`): Docs Bibliothek, Stats Messraum, Neuigkeiten Halle, Download Laderampe, 404 und Fehler Keller. Neue Seite: neuer Raum.
+- **Abschnitte klar trennen**: abwechselnd `.band` (hellerer Grund, gerasterte Pixelkante). Nach dem Kopf folgt immer ein Band.
+- **Eine Breite für alles:** `--page-width` in `globals.css` (1280, ab 2200 px 1640). Keine eigenen Maximalbreiten je Seite.
+- **Header:** auf allen Seiten ohne Kasten, erst beim Scrollen mit. Punkte heißen „Stats“ und „Neuigkeiten“ (englisch „News“).
+- **Sprachwahl nur mit Flaggen, Herz und Download gleich hoch** (36 px). Flaggen und Herz sind selbst gezeichnet (`components/pixel-art.tsx`). Abgelehnt: „EN | DE“ als Text, verkleinerte SVG-Flaggen neben dem Kürzel, kleines Herz ohne Fläche.
+- Nichts darf beim Umschalten springen. Wenig Text. Boxen niedrig.
+- **Schrift:** Mona Sans mit Breitenachse, Titel breit. Kein `tabular-nums` (Schreibmaschinen-Ziffern).
+- Linksbündig, große Titel. Orange als Fläche nur bei Telefon-Karte und Schlussblock.
+- Die Seite sagt offen, dass FORGE mit Claude Code gebaut ist und der Name ein Arbeitstitel ist (Footer, Docs).
 
-## Pixel-Schmiede (`landing/smithy-scene.ts`, `smithy.tsx`)
-- Im Code gezeichnet, 116 Pixel hoch, in ganzen Schritten vergrößert (3 bis 8), 24 Bilder pro Sekunde. Ebenen `body` (beleuchtet) und `glow` (leuchtet selbst), dann Licht je Pixel in sechs Stufen mit Bayer-Raster. Helligkeit gemeinsam stufen, nicht je Farbkanal (sonst Grün- und Rotstich).
-- Ablauf je Roboter: `idle`, `called` (Zettel fällt), `fetch`, `carry`, `work`, `ask` (hebt kurz die Hand), `deliver`, `back`.
-- Der Zeiger ist nur eine Lichtquelle. Feuerfarben folgen dem Farbschema. „Weniger Bewegung“: ein Standbild.
+## Pixelbilder (`components/landing`)
+- `pixel-stage.ts`: gemeinsame Engine (Ebenen `body` beleuchtet und `glow` leuchtet selbst, Licht je Pixel mit Bayer-Raster, Roboter, Katze, Ablauf). `smithy-scene.ts`: Startseite, 116 Pixel hoch. `rooms-scene.ts`: Räume, 84 Pixel hoch, Möbel in der rechten Hälfte, links bleibt es dunkel für den Titel.
+- `glow` liegt immer über `body`. Was vor etwas Leuchtendem stehen soll, muss die Glut darunter löschen (`robotBody` macht das), sonst läuft der Roboter hinter den Röhren.
+- Helligkeit gemeinsam stufen, nicht je Farbkanal. Feuerfarben folgen dem Farbschema. „Weniger Bewegung“: ein Standbild.
+- `@keyframes develop`: Bilder und Seitenwechsel lösen sich aus dem Raster.
 
-## Live Stats
-Zwei Fassungen abgelehnt (Kacheln mit Icons; eine Riesenzahl mit 14 gleich lauten Diagrammen: „unübersichtlich“). Jetzt vom Ganzen zum Detail: eine Fläche mit sechs Hauptzahlen als Reiter, darunter der Verlauf der gewählten (`Overview`), dann vier Gruppen gleicher Felder (`Group`, `Panel`): Wer, Womit, Wann, Im Detail. Erklärungen zu Zahlen nur als Titel beim Überfahren. `StatsSkeleton` nutzt dieselben Bausteine.
-
-## Übriges
-- Farbschemata sind aus `packages/protocol/src/design.ts` kopiert und färben die ganze Seite. Ab 2200 px wächst die Startseite mit (der Besitzer nutzt 3440 px).
-- Linkvorschau `og-{de,en}.png`: Aufnahme des Einstiegs bei 1200x630 ohne Kopfzeile und Knöpfe (mit `site.mjs`), kein Skript. Nach Änderungen am Einstieg neu aufnehmen.
+## Stats
+Abgelehnt: Kacheln mit Icons; eine Riesenzahl mit 14 gleich lauten Diagrammen. Jetzt: sechs Hauptzahlen als Reiter mit Verlauf (`Overview`), dann vier Gruppen (`Group`, `Panel`). `StatsSkeleton` nutzt dieselben Bausteine. Wie sie live bleiben: Eintrag zur Nutzungsstatistik.
 
 ## Stolperfallen
+- `.band` ist `100vw` breit und damit breiter als das Fenster ohne Scrollleiste: `overflow-x: clip` an html und body verhindert seitliches Scrollen.
+- `view-transition-name` auf der Kopfzeile schaltet deren Weichzeichner ab.
 - `useReducedMotion` aus motion führt zu React-Fehler 418, `useStill` nehmen. `layoutId` verrutscht in bewegten Flächen.
-- `AnimatedNumber` rendert selbst `span`: Regeln wie `span:first-child` treffen es mit, direkte Kinder ansprechen.
+- `AnimatedNumber` rendert selbst `span`: direkte Kinder ansprechen.
 - `next dev` startet beendete Kindprozesse neu und schreibt Blöcke in `AGENTS.md`.
+- Demodaten: `first_counters` leer lassen, sonst sind alle Summen 0.
+- Linkvorschau `og-{de,en}.png`: Aufnahme des Einstiegs bei 1200x630, nach Änderungen am Einstieg neu aufnehmen.
 
 ## Prüfen
-Alles in `apps/desktop/node_modules/.cache/forge-preview/` (nur lokal): `serve.ps1` startet den fertigen Build auf Port 4100 mit der Testdatenbank; `site.mjs <url> <b> <h> <ordner> <port> '<schritte>'` scrollt, klickt und nimmt Bildfolgen auf; `sheet.mjs` legt sie nebeneinander. Größen parallel mit eigenen Ports: 390, 1366x700, 1440, 3440 px, beide Sprachen, Chrome mit `--force-prefers-reduced-motion`. Zahlen brauchen Demodaten in der Testdatenbank (IDs `00000000-0000-4000-8000-0000000000…`).
+In `apps/desktop/node_modules/.cache/forge-preview/` (nur lokal): `site.mjs <url> <b> <h> <ordner> <port> '<schritte>'` nimmt Bildfolgen auf, `sheet.mjs` legt sie nebeneinander. Parallel mit eigenen Ports: 390, 1366x700, 1440, 3440 px, beide Sprachen.

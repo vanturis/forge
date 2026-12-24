@@ -119,7 +119,7 @@ describe.skipIf(!url)("queryHistory against Postgres", () => {
       os: "Windows_NT 10.0.26200",
       counters: { ...(Object.fromEntries(COUNTER_KEYS.map((k) => [k, 0])) as Record<(typeof COUNTER_KEYS)[number], number>), tokensInput },
       models: {},
-      plan: null,
+      plan: null, plans: {},
       language: "de",
     });
     const before = await hours();
