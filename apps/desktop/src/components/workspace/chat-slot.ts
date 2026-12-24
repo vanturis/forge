@@ -1,4 +1,5 @@
-import { createContext, useContext, type PointerEvent as ReactPointerEvent } from "react";
+import { createContext, useContext, useLayoutEffect, type PointerEvent as ReactPointerEvent } from "react";
+import type { AgentId } from "@forge/protocol";
 import { useUi } from "@/stores/ui";
 
 /**
@@ -16,6 +17,23 @@ export const MAIN_SLOT: ChatSlot = { pane: null, select: (projectId, active) => 
 export const ChatSlotContext = createContext<ChatSlot>(MAIN_SLOT);
 
 export const useChatSlot = () => useContext(ChatSlotContext);
+
+/** Follow the chat on entry. A manual choice survives updates to the same conversation. */
+export function useChatUsage(pane: string | null, key: string, agent: AgentId | null) {
+  const active = useUi((s) => s.usagePane === pane);
+  useLayoutEffect(() => {
+    const ui = useUi.getState();
+    if (active && agent && ui.usageCard !== agent) ui.showUsageOf(agent);
+  }, [active, key, agent]);
+
+  useLayoutEffect(() => () => {
+    if (pane && useUi.getState().usagePane === pane) useUi.setState({ usagePane: null });
+  }, [pane]);
+
+  return () => {
+    if (!active) useUi.setState({ usagePane: pane });
+  };
+}
 
 /** The split view of the workspace; null in a chat window. */
 export interface SplitLayout {

@@ -38,6 +38,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Collapse } from "@/components/ui/collapse";
 import { t } from "@/i18n";
 import { revealInProject } from "./file-links";
+import { FileBrowser } from "./FileBrowser";
 
 type Icon = ComponentType<{ className?: string }>;
 
@@ -97,9 +98,9 @@ export function FileTree({ project }: { project: Project }) {
           <FolderOpen className="h-3.5 w-3.5" />
         </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        <Level project={project} dir="" depth={0} status={status} />
-      </div>
+      <FileBrowser key={project.id} projectId={project.id}>
+        <div className="px-2"><Level project={project} dir="" depth={0} status={status} /></div>
+      </FileBrowser>
     </div>
   );
 }

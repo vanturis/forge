@@ -1,8 +1,8 @@
 ---
 title: "Einstellungen und Erweiterungen als Fenster, sofort offen (MenuDialog, WindowHost, Flackern, mcp.list known, UsageCard)"
 summary: "Einstellungen und Erweiterungen sind große Fenster: Aufbau, Öffnen ohne Flackern, Untermenüs je Anbieter, Töne, wo neue Einstellungen hingehören, warum MCP-Liste und Nutzung zweistufig laden, dazu Nutzungskarte, Tooltips und Windows-Icon."
-tags: ["ui","einstellungen","konvention","performance","stolperfalle","branding"]
-updated: "2026-12-23T22:29:13.224Z"
+tags: ["ui","einstellungen","performance","stolperfalle","usage"]
+updated: "2026-12-24T12:47:54.510Z"
 ---
 
 # Einstellungen und Erweiterungen als Fenster (Wunsch des Besitzers, 2026-12-23)
@@ -34,6 +34,10 @@ Gemessen am 2026-12-23: `claude mcp list` 8 bis 10 s bei zehn Servern (fragt jed
 - `ProviderService.shownFacts` gibt alte Angaben sofort zurück und meldet Änderungen als `provider.updated`.
 
 # Nutzungskarte unten links (`layout/UsageCard.tsx`)
+Beim Öffnen eines Chats folgt die Karte dem Anbieter der Session, bei einem Entwurf der Wahl im Composer. `useChatUsage` in `components/workspace/chat-slot.ts` hängt am Chat und an der Anbieter-ID, nicht am ganzen Session-Objekt oder an der Karte. So überschreiben weder Streaming noch das Ein-/Ausklappen der Seitenleiste eine manuelle Wahl. In geteilter Ansicht bestimmt der fokussierte Bereich (`usagePane`, nur im Speicher) die Karte.
+
+Bei veralteten Limits beide Caches prüfen. `server-events.ts` muss bei abgeschlossener Arbeit die richtige Abfrage ungültig machen (`keys.usage` für Claude, `keys.providerUsage` für die anderen). Sonst liest FORGE nach einer Codex-Antwort nur Claude neu. `ProviderService.noteWork` lässt zusätzlich den Ein-Minuten-Cache dieses Anbieters verfallen. Die Fünf-Minuten-Grenze dort bezieht sich nur auf das selbständige Messen für die Prognose. Auch ein Reset muss den Cache beenden, sonst bringt die Abfrage kurz danach die alten Zahlen wieder.
+
 Klick auf das Logo wechselt zwischen Claude und den eingeschalteten Anbietern (`usageCard`, in den lokalen Prefs). Wer zur Wahl steht, kommt aus den Einstellungen und nicht aus `useProviders()`. Jede Karte zeigt die Tokens pro Sekunde ihres Anbieters (Messung: Eintrag „Neuen KI-Anbieter anbinden“).
 
 # Tooltips über `title` (`ui/title-tooltips.tsx`)

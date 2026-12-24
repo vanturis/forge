@@ -82,7 +82,7 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
   return (
     <div
       data-message-box
-      className={cn("group -mx-3 rounded-md px-3 py-2.5 transition-shadow duration-500", item.remote ? "border border-accent/30 bg-accent-soft" : "bg-surface-2")}
+      className={cn("group -mx-3 rounded-md px-3 py-2.5 transition-shadow duration-500", item.remote ? "border border-accent/30 bg-accent-soft" : "bg-fg/10 inset-ring inset-ring-fg/10")}
       onContextMenu={contextItems(() =>
         editing
           ? []

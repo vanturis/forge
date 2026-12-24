@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { contextItems } from "@/lib/context-menu";
 import { call, keys, useProviders } from "@/lib/queries";
+import { usageOutdated, usageRefetchIn, USAGE_INTERVAL_MS } from "@/lib/rate-limit";
 import { errorMessage } from "@/lib/rpc";
 import { cn, formatPercent, relativeTime } from "@/lib/utils";
 import { toast } from "@/stores/toast";
@@ -22,9 +23,18 @@ const tu = t.providers.usage;
  * Plans and limits of the other providers. Asking their tools takes seconds, so until the answer is there
  * the last reading shows, also one from before a restart.
  */
-export function useProviderUsage(enabled = true, refetchInterval: number | false = false) {
+export function useProviderUsage(enabled = true, watch = false) {
   const known = useQuery({ queryKey: keys.providerUsageKnown, queryFn: () => call("providers.usage", { known: true }), staleTime: Infinity, enabled });
-  const fresh = useQuery({ queryKey: keys.providerUsage, queryFn: () => call("providers.usage", {}), staleTime: 60_000, gcTime: Infinity, enabled, retry: false, refetchInterval });
+  const fresh = useQuery({
+    queryKey: keys.providerUsage,
+    queryFn: () => call("providers.usage", {}),
+    staleTime: 60_000,
+    gcTime: Infinity,
+    enabled,
+    retry: false,
+    refetchInterval: (q) => watch && Math.min(USAGE_INTERVAL_MS, ...(q.state.data ?? []).map((u) => usageRefetchIn(u))),
+    refetchOnWindowFocus: (q) => watch && !!q.state.data?.some((u) => usageOutdated(u)) && "always",
+  });
   const data = fresh.data ?? (known.data?.length ? known.data : undefined);
   return { data, error: fresh.error, isError: fresh.isError && !data, isPending: !data && fresh.isPending };
 }

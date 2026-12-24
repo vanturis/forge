@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useState, type RefObject } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
-import type { Extension } from "@codemirror/state";
+import { EditorState, type Extension } from "@codemirror/state";
+import { openSearchPanel, search } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { createTheme } from "@uiw/codemirror-themes";
 import { tags as t } from "@lezer/highlight";
@@ -63,6 +64,14 @@ const base = EditorView.theme({
   ".cm-content": { padding: "8px 0" },
   ".cm-gutters": { paddingLeft: "8px" },
   ".cm-lineNumbers .cm-gutterElement": { paddingRight: "12px" },
+  ".cm-panels": { backgroundColor: "var(--color-surface)", color: "var(--color-fg)", fontFamily: "var(--font-sans)" },
+  ".cm-panels-top": { borderColor: "var(--color-border)" },
+  ".cm-panel.cm-search": { padding: "6px 26px 6px 8px" },
+  ".cm-search .cm-textfield, .cm-search .cm-button": { background: "var(--color-surface-2)", border: "1px solid var(--color-border-strong)", borderRadius: "5px", color: "var(--color-fg)", padding: "3px 6px", textTransform: "none" },
+  ".cm-search .cm-button:hover": { background: "var(--color-surface-3)" },
+  ".cm-search input": { accentColor: "var(--color-accent)" },
+  ".cm-searchMatch": { backgroundColor: "color-mix(in srgb, var(--color-accent) 25%, transparent)" },
+  ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "color-mix(in srgb, var(--color-accent) 50%, transparent)", outline: "1px solid var(--color-accent)" },
 });
 
 export interface CodeViewProps {
@@ -73,11 +82,13 @@ export interface CodeViewProps {
   /** 1-based line to show in the middle and mark; `jumpKey` changes to jump there again */
   line?: number;
   jumpKey?: number;
+  findRef?: RefObject<(() => void) | null>;
 }
 
 /** Read-only file preview with syntax highlighting picked from the file name. */
-export function CodeView({ path, content, truncated, line, jumpKey }: CodeViewProps) {
+export function CodeView({ path, content, truncated, line, jumpKey, findRef }: CodeViewProps) {
   const [view, setView] = useState<EditorView | null>(null);
+  useImperativeHandle(findRef, () => () => { if (view) openSearchPanel(view); }, [view]);
   useEffect(() => {
     if (!view || !line) return;
     const doc = view.state.doc;
@@ -103,7 +114,10 @@ export function CodeView({ path, content, truncated, line, jumpKey }: CodeViewPr
   const markdownExt = useMemo(() => (isMarkdown ? markdown({ base: markdownLanguage, codeLanguages: languages }) : null), [isMarkdown]);
   const lang = markdownExt ?? desc?.support ?? (loaded?.desc === desc ? loaded.ext : null);
 
-  const extensions = useMemo((): Extension[] => [base, EditorView.contentAttributes.of({ "aria-label": path }), ...(lang ? [lang] : [])], [lang, path]);
+  const extensions = useMemo((): Extension[] => [
+    base, search({ top: true }), EditorState.phrases.of({ ...m.ui.codeView.search, close: m.ui.close }),
+    EditorView.contentAttributes.of({ "aria-label": path }), ...(lang ? [lang] : []),
+  ], [lang, path]);
 
   const lines = useMemo(() => content.split("\n").length, [content]);
 

@@ -249,6 +249,10 @@ export const workspace = {
     openInFiles: "Im Reiter Dateien öffnen",
   },
   files: {
+    findFiles: "Dateiname oder Pfad suchen",
+    findText: "In Datei suchen",
+    clear: "Suche leeren",
+    noFiles: "Keine passenden Dateien.",
     folderMissing: "Projektordner fehlt",
     selectFile: "Datei auswählen",
     selectFileHint: "Links eine Datei anklicken.",

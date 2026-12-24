@@ -22,6 +22,7 @@ export const ui = {
   /** Around the text the user has to type: "Zur Bestätigung <text> eingeben". */
   confirmType: { before: "Zur Bestätigung", after: "eingeben" },
   codeView: {
+    search: { Find: "Suchen", next: "Weiter", previous: "Zurück", all: "Alle", "match case": "Groß-/Kleinschreibung", regexp: "Regulärer Ausdruck", "by word": "Ganze Wörter", "current match": "Aktueller Treffer", "on line": "in Zeile", "Go to line": "Gehe zu Zeile", go: "Los" },
     truncated: "Vorschau auf 512 KB gekürzt",
     lines: (n: number) => (n === 1 ? "1 Zeile" : `${n} Zeilen`),
     plainText: "Nur Text",

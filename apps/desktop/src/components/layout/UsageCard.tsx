@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Download, RefreshCw, TrendingUp, Waypoints } from "lucide-react";
+import { Download, RefreshCw, TrendingUp, Waypoints } from "lucide-react";
 import { loginDaysLeft, PROVIDER_IDS, PROVIDER_NAMES, type ProviderId, type UsageWindow } from "@forge/protocol";
 import { AuthorAvatar } from "@/components/git/AuthorAvatar";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
@@ -53,7 +53,7 @@ export function UsageCard({ rail = false }: { rail?: boolean }) {
   const wanted = useUi((s) => s.usageCard);
   const owner = owners.includes(wanted) ? wanted : "claude";
   // Read ahead once after the start, so the click on the mark shows numbers at once; only a shown card keeps asking.
-  useProviderUsage(owners.length > 1, owner === "claude" ? false : 5 * 60_000);
+  useProviderUsage(owners.length > 1, owner !== "claude");
   return owner === "claude" ? <ClaudeUsageCard rail={rail} owners={owners} /> : <ProviderUsageCard key={owner} id={owner} rail={rail} owners={owners} />;
 }
 
@@ -144,7 +144,7 @@ function Card({ owner, owners, rail, line, windows, loadingLine, loadingUsage, n
   };
   const next = owners[(owners.indexOf(owner) + 1) % owners.length]!;
   const all = (): MenuItem[] => [
-    ...(owners.length > 1 ? owners.map((o): MenuItem => ({ label: ownerName(o), icon: o === owner ? <Check className="h-3.5 w-3.5" /> : <span className="w-3.5" />, onSelect: () => show(o) })) : []),
+    ...(owners.length > 1 ? owners.map((o): MenuItem => ({ label: ownerName(o), icon: <ProviderLogo id={o} className="h-4 w-4" />, checked: o === owner, onSelect: () => show(o) })) : []),
     ...items().map((x, i) => (i === 0 && owners.length > 1 ? { ...x, separatorBefore: true } : x)),
   ];
   const top = primaryWindow(windows);

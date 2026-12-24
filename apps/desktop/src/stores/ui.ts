@@ -245,6 +245,8 @@ interface UiState {
   /** opens the settings at one section */
   openSettings: (section: SettingsSection) => void;
   usageCard: UsageCardOwner;
+  /** The split pane driving the sidebar, null for the main chat. */
+  usagePane: string | null;
   showUsageOf: (owner: UsageCardOwner) => void;
   extensionsOpen: boolean;
   closeExtensions: () => void;
@@ -454,6 +456,7 @@ export const useUi = create<UiState>((set, get) => ({
   openSettings: (settingsSection) => set({ settingsOpen: true, extensionsOpen: false, settingsSection }),
   closeSettings: () => set({ settingsOpen: false }),
   usageCard: "claude",
+  usagePane: null,
   showUsageOf: (usageCard) => {
     set({ usageCard });
     savePrefs(get());
@@ -470,7 +473,7 @@ export const useUi = create<UiState>((set, get) => ({
     set(WINDOWS_CLOSED);
     set((s) => {
       const activeSession = sessionId !== undefined ? { ...s.activeSession, [projectId]: sessionId } : s.activeSession;
-      const open = { view: "workspace" as const, activeProjectId: projectId, workspaceTab: "chat" as const, activeSession };
+      const open = { view: "workspace" as const, activeProjectId: projectId, workspaceTab: "chat" as const, activeSession, usagePane: null };
       if (!s.splitPanes.length) return open;
       // Already in one of the areas: the split view stays as it is.
       if (onScreen(s, projectId, sessionId)) return { view: "workspace" };
@@ -495,21 +498,23 @@ export const useUi = create<UiState>((set, get) => ({
     const s = get();
     if (projectId && isShown(s, projectId, active ?? null)) return;
     // A new split view replaces one closed earlier.
-    set({ splitPanes: [...s.splitPanes, paneFor(crypto.randomUUID(), projectId, active)], splitStash: null });
+    const pane = paneFor(crypto.randomUUID(), projectId, active);
+    set({ splitPanes: [...s.splitPanes, pane], splitStash: null, usagePane: projectId ? pane.id : s.usagePane });
     savePrefs(get());
   },
   setSplitPane: (id, projectId, active) => {
     const s = get();
     if (projectId && isShown(s, projectId, active ?? null, id)) return;
-    set({ splitPanes: s.splitPanes.map((p) => (p.id === id ? paneFor(id, projectId, active) : p)) });
+    const fromPicker = projectId && s.splitPanes.some((p) => p.id === id && !p.projectId);
+    set({ splitPanes: s.splitPanes.map((p) => (p.id === id ? paneFor(id, projectId, active) : p)), usagePane: fromPicker ? id : s.usagePane });
     savePrefs(get());
   },
   closeSplitPane: (id) => {
-    set((s) => ({ splitPanes: s.splitPanes.filter((p) => p.id !== id) }));
+    set((s) => ({ splitPanes: s.splitPanes.filter((p) => p.id !== id), usagePane: s.usagePane === id ? null : s.usagePane }));
     savePrefs(get());
   },
   closeSplitPanes: () => {
-    set({ splitPanes: [], splitStash: null });
+    set({ splitPanes: [], splitStash: null, usagePane: null });
     savePrefs(get());
   },
   restoreSplit: () => {
@@ -546,6 +551,7 @@ export const useUi = create<UiState>((set, get) => ({
       return {
         view: "workspace",
         activeProjectId: pane.projectId,
+        usagePane: null,
         workspaceTab: "chat",
         activeSession: { ...s.activeSession, [pane.projectId]: pane.active },
         splitPanes: before ? s.splitPanes.map((p) => (p.id === id ? { id, ...before } : p)) : s.splitPanes.filter((p) => p.id !== id),

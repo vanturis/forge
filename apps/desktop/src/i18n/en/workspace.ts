@@ -249,6 +249,10 @@ export const workspace: typeof De = {
     openInFiles: "Open in the Files tab",
   },
   files: {
+    findFiles: "Find by name or path",
+    findText: "Find in file",
+    clear: "Clear search",
+    noFiles: "No matching files.",
     folderMissing: "Project folder missing",
     selectFile: "Select a file",
     selectFileHint: "Click a file on the left.",

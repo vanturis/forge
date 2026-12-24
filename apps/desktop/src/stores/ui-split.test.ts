@@ -9,6 +9,22 @@ beforeEach(() => {
 const panes = () => useUi.getState().splitPanes.map(({ projectId, active }) => ({ projectId, active }));
 
 describe("split view", () => {
+  it("uses the newly opened chat for usage and returns to the main one on close", () => {
+    const ui = useUi.getState();
+    ui.addSplitPane("p2", "s2");
+    const id = useUi.getState().splitPanes[0]!.id;
+    expect(useUi.getState().usagePane).toBe(id);
+    ui.closeSplitPane(id);
+    expect(useUi.getState().usagePane).toBeNull();
+    ui.addSplitPane();
+    const picker = useUi.getState().splitPanes[0]!.id;
+    expect(useUi.getState().usagePane).toBeNull();
+    ui.setSplitPane(picker, "p2", "s2");
+    expect(useUi.getState().usagePane).toBe(picker);
+    ui.promoteSplitPane(picker);
+    expect(useUi.getState().usagePane).toBeNull();
+  });
+
   it("adds a pane with a session picker, and does not show a session twice", () => {
     const ui = useUi.getState();
     ui.addSplitPane();

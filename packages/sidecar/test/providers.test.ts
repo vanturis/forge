@@ -377,6 +377,26 @@ describe("runs", () => {
     expect(calls()).toBe(asked);
   });
 
+  it("shares plan readings until a turn finishes or a window resets", async () => {
+    let now = Date.parse("2026-12-23T10:00:00Z");
+    const resetsAt = new Date(now + 30_000).toISOString();
+    let reads = 0;
+    const account = async () => ({ plan: "plus", account: null, windows: [{ minutes: 300, scope: null, utilization: ++reads, resetsAt }] });
+    const service = new ProviderService({
+      settings: () => ({ ...settings, codex: { ...settings.antigravity } }),
+      saveSettings: () => {}, emit: () => {}, home: tmp.dir, now: () => now,
+      adapters: { codex: { ...codex, account }, antigravity },
+    });
+    const read = async () => (await service.usageFor("codex", false)).windows[0]!.utilization;
+    expect(await Promise.all([read(), read()])).toEqual([1, 1]);
+    now += 5_000;
+    service.noteWork("codex");
+    expect(await read()).toBe(2);
+    now += 26_000;
+    expect(await read()).toBe(3);
+    expect(await read()).toBe(3);
+  });
+
   it("says where a window is heading once there are readings, next to Claude's", async () => {
     let now = Date.parse("2026-12-23T10:00:00Z");
     let utilization = 20;

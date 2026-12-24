@@ -36,6 +36,7 @@ import { openChatWindow, pinChatWindow, recallChatWindow, type ChatWindowList } 
 import { setAlwaysOnTop } from "@/lib/window-options";
 import { useDesign } from "@/lib/design";
 import { openChatFindSoon } from "@/lib/chat-find";
+import { dialogOpen } from "@/lib/shortcuts";
 import { COMPOSER_HISTORY_EVENT } from "@/stores/composer-history";
 import { toggleDictationSoon } from "@/stores/dictation";
 import { activeDraftKey, draftKey, useDrafts } from "@/stores/drafts";
@@ -66,6 +67,7 @@ import { SECTIONS as PROJECT_SECTION_DEFS, TAG_INFO } from "@/components/workspa
 import { compactSession, PROFILE_MODE, stopSession } from "@/components/workspace/useSendMessage";
 import { focusComposer } from "@/components/workspace/chat-slot";
 import { useSessionUsageDialog } from "@/stores/session-usage";
+import { refreshProviderUsage } from "@/components/usage/ProviderUsage";
 import { useSessionArchiveDialog } from "@/stores/session-archive";
 import { archiveSession, canArchive, unarchiveSession } from "@/components/workspace/session-archive";
 import { revealInProject } from "@/components/workspace/file-links";
@@ -149,6 +151,19 @@ const MODE_LABEL: Record<PermissionMode, string> = {
 };
 
 const icon = (Icon: LucideIcon) => <Icon className="h-4 w-4" />;
+
+/** Wait for the palette to give focus back and for the lazy file preview to mount. */
+function openFileFind(text: boolean, deadline = performance.now() + 1500) {
+  const field = document.querySelector<HTMLInputElement>('[data-file-search="tab"]');
+  const editor = document.querySelector<HTMLButtonElement>("[data-find-in-file]");
+  if (!dialogOpen() && field && (!text || editor)) {
+    if (text) editor?.click();
+    else {
+      field.focus();
+      field.select();
+    }
+  } else if (performance.now() < deadline) requestAnimationFrame(() => openFileFind(text, deadline));
+}
 
 /** Both languages, so "Gehe zu" finds a view whichever language is on screen. */
 const NAV_KEYWORDS: Record<(typeof NAV)[number]["view"], string> = {
@@ -525,6 +540,17 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
     });
 
     if (project.exists) {
+      if (!temp) {
+        act("find-files", t.workspace.files.findFiles, icon(Search), () => {
+          ui.setWorkspaceTab("files");
+          requestAnimationFrame(() => openFileFind(false));
+        }, { keywords: "dateien suchen dateiname pfad explorer find files name path search" });
+        if (ui.workspaceTab === "files" && document.querySelector("[data-find-in-file]")) {
+          act("find-in-file", t.workspace.files.findText, icon(Search), () => requestAnimationFrame(() => openFileFind(true)), {
+            hint: t.layout.actions.ctrl("F"), keywords: "datei inhalt text durchsuchen find search file contents",
+          });
+        }
+      }
       act("explorer-project", t.layout.actions.explorerProject, icon(FolderOpen), () => void revealInProject(project.path, ""), { keywords: "projektordner explorer ordner dateien windows project folder files" });
       const file = ui.selectedFile[project.id];
       if (file) act("explorer-file", t.layout.actions.explorerFile, icon(FolderOpen), () => void revealInProject(project.path, file), { keywords: "datei explorer ordner windows file folder show", hint: file });
@@ -660,7 +686,11 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
   act("usage-forecast", t.layout.actions.usageForecast, icon(Gauge), () => ui.openSettings("usage"), {
     keywords: "nutzung limit-prognose usage limit abo verbrauch prognose reicht reset 5 stunden woche tempo forecast subscription consumption hours week pace ultra",
   });
-  act("usage-refresh", t.layout.actions.usageRefresh, icon(RefreshCw), () => void refreshUsage(qc), { keywords: "nutzung aktualisieren usage limit abo verbrauch prognose neu laden refresh reload subscription forecast" });
+  act("usage-refresh", t.layout.actions.usageRefresh, icon(RefreshCw), () => {
+    const owner = useUi.getState().usageCard;
+    if (owner !== "claude" && settings?.providers?.[owner]?.enabled) void refreshProviderUsage(qc);
+    else void refreshUsage(qc);
+  }, { keywords: "nutzung aktualisieren usage limit abo verbrauch prognose neu laden refresh reload subscription forecast" });
   act("claude-login", t.layout.actions.claudeLogin, icon(LogIn), () => ui.openClaudeLogin("manual"), { keywords: "claude anmelden login anmeldung abgelaufen konto abo neu anmelden oauth log in sign in expired account subscription" });
   act("claude-switch", t.layout.actions.claudeSwitch, icon(ArrowLeftRight), () => ui.openClaudeLogin("switch"), { keywords: "claude-konto account konto wechseln anderes login switch other" });
   act("claude-logout", t.layout.actions.claudeLogout, icon(LogOut), () => ui.setClaudeLogout(true), { keywords: "claude logout abmelden konto account log out sign out" });

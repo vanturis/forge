@@ -58,6 +58,16 @@ afterEach(() => {
 });
 
 describe("server event routing", () => {
+  it.each(["claude", "codex", "antigravity"] as const)("refreshes the plan of %s when its turn ends", (agent) => {
+    const f = fakeSource();
+    stop = startServerEvents(qc, f.source);
+    qc.setQueryData(keys.usage, {});
+    qc.setQueryData(keys.providerUsage, []);
+    f.emit({ event: "session.updated", payload: { id: "s1", projectId: "p1", status: "idle", agent } as Session });
+    expect(qc.getQueryState(keys.usage)?.isInvalidated).toBe(agent === "claude");
+    expect(qc.getQueryState(keys.providerUsage)?.isInvalidated).toBe(agent !== "claude");
+  });
+
   it("puts session events into the buffer and session updates into the cache", () => {
     const f = fakeSource();
     stop = startServerEvents(qc, f.source);

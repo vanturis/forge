@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { ClaudeStartUpdate, ResultOf, ServerEvent, Session } from "@forge/protocol";
+import { providerOf, type ClaudeStartUpdate, type ResultOf, type ServerEvent, type Session } from "@forge/protocol";
 import { useMcpLogin } from "@/stores/mcp-login";
 import { useSessionEvents } from "@/stores/session-events";
 import { useImageDialog } from "@/stores/image-dialog";
@@ -151,7 +151,7 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
       if (e.payload.status === "idle" || e.payload.status === "stopped") {
         git.schedule(e.payload.projectId);
         void refreshProjectInList(qc, e.payload.projectId);
-        void qc.invalidateQueries({ queryKey: keys.usage });
+        void qc.invalidateQueries({ queryKey: providerOf(e.payload.agent) ? keys.providerUsage : keys.usage });
         void qc.invalidateQueries({ queryKey: keys.sessionUsage(e.payload.id) });
       }
       break;
@@ -303,6 +303,7 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
     case "provider.run": {
       const run = e.payload;
       qc.setQueryData(keys.providerRun(run.id), run);
+      if (run.status !== "running" && providerOf(run.provider)) void qc.invalidateQueries({ queryKey: keys.providerUsage });
       if (run.sessionId && run.toolUseId) qc.setQueryData(keys.providerCall(run.sessionId, run.toolUseId), run);
       if (run.kind !== "image" || run.status === "running") break;
       void qc.invalidateQueries({ queryKey: keys.providerImages });

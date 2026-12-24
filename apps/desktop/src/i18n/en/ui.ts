@@ -22,6 +22,7 @@ export const ui: typeof De = {
   closeTab: (label: string) => `Close ${label}`,
   confirmType: { before: "Type", after: "to confirm" },
   codeView: {
+    search: { Find: "Find", next: "Next", previous: "Previous", all: "All", "match case": "Match case", regexp: "Regular expression", "by word": "Whole words", "current match": "Current match", "on line": "on line", "Go to line": "Go to line", go: "Go" },
     truncated: "Preview truncated to 512 KB",
     lines: (n: number) => (n === 1 ? "1 line" : `${n} lines`),
     plainText: "Plain text",

@@ -8,10 +8,11 @@ import { USAGE_INTERVAL_MS, usageOutdated, usageRefetchIn } from "./rate-limit";
 
 type RpcModule = typeof RpcModuleNs;
 
-const callMock = vi.fn<(method: string) => Promise<unknown>>();
-vi.mock("@/lib/rpc", async (orig) => ({ ...(await orig<RpcModule>()), rpc: { call: (...a: [string]) => callMock(...a), subscribe: () => () => {} } }));
+const callMock = vi.fn<(method: string, params: { known?: boolean }) => Promise<unknown>>();
+vi.mock("@/lib/rpc", async (orig) => ({ ...(await orig<RpcModule>()), rpc: { call: callMock, subscribe: () => () => {} } }));
 
 const { useUsage } = await import("./queries");
+const { useProviderUsage } = await import("@/components/usage/ProviderUsage");
 
 const T0 = Date.parse("2026-10-14T10:00:00Z");
 const at = (ms: number) => new Date(T0 + ms).toISOString();
@@ -55,6 +56,26 @@ describe("useUsage", () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+  });
+
+  it("updates the visible provider card just after the first reset across providers", async () => {
+    let reads = 0;
+    callMock.mockImplementation(async (method, params) => {
+      if (method !== "providers.usage" || params.known) return [];
+      reads++;
+      return [
+        { provider: "antigravity", ...usage(20, at(600_000)) },
+        { provider: "codex", ...usage(reads === 1 ? 80 : 0, at(60_000)) },
+      ];
+    });
+    const qc = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => useProviderUsage(true, true), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(65_000));
+    expect(result.current.data?.[1]?.windows[0]?.utilization).toBe(80);
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+    expect(result.current.data?.[1]?.windows[0]?.utilization).toBe(0);
+    expect(reads).toBe(2);
   });
 
   it("shows the reset window by itself once its reset time has passed", async () => {

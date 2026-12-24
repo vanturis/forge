@@ -82,7 +82,7 @@ export class ProviderService {
 
   private readonly updating = new Map<ProviderId, Promise<void>>();
   private lastUsage: Partial<Record<ProviderId, ProviderUsage>> | null = null;
-  private readonly usages = new Map<ProviderId, { at: number; usage: Promise<ProviderUsage> }>();
+  private readonly usages = new Map<ProviderId, { at: number; expires: number; usage: Promise<ProviderUsage> }>();
 
   constructor(private readonly d: ProviderServiceDeps) {}
 
@@ -285,7 +285,12 @@ export class ProviderService {
   /** Work of the provider ended: a reading for the forecast, also while nobody looks at the usage. */
   noteWork(id: ProviderId) {
     const last = this.usages.get(id);
-    if (!this.d.samples || (last && this.now() - last.at < SAMPLE_EVERY_MS) || !this.locate(id)) return;
+    // Let the next visible read pick up the turn without starting extra tools for background sampling.
+    if (last && this.now() - last.at < SAMPLE_EVERY_MS) {
+      last.expires = 0;
+      return;
+    }
+    if (!this.d.samples || !this.locate(id)) return;
     void this.usageOf(id, true).catch(() => null);
   }
 
@@ -312,7 +317,8 @@ export class ProviderService {
 
   private usageOf(id: ProviderId, refresh: boolean): Promise<ProviderUsage> {
     const hit = this.usages.get(id);
-    if (!refresh && hit && this.now() - hit.at < USAGE_MAX_AGE_MS) return hit.usage.then((u) => this.shown(u));
+    const now = this.now();
+    if (!refresh && hit && now < hit.expires) return hit.usage.then((u) => this.shown(u));
     const path = this.locate(id)!;
     const t = tr().core.providers;
     const usage = this.adapter(id)
@@ -330,8 +336,15 @@ export class ProviderService {
         }
         return usage;
       });
-    this.usages.set(id, { at: this.now(), usage });
-    return usage.then((u) => this.shown(u));
+    const entry = { at: now, expires: now + USAGE_MAX_AGE_MS, usage };
+    this.usages.set(id, entry);
+    return usage.then((u) => {
+      for (const w of u.windows) {
+        const reset = w.resetsAt ? Date.parse(w.resetsAt) : 0;
+        if (reset > now) entry.expires = Math.min(entry.expires, reset);
+      }
+      return this.shown(u);
+    });
   }
 
   /** The tool, checked right before a job: tells what is missing in words Claude can pass on. */

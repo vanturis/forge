@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
 import { Bot, History, ListTree, MessageSquareDashed, MessageSquarePlus, Search, Terminal, User } from "lucide-react";
-import { AGENT_IDS, AGENT_NAMES, isTmpChat, type ExternalSession, type Project, type Session, type SessionEvent } from "@forge/protocol";
+import { AGENT_IDS, AGENT_NAMES, isTmpChat, type AgentId, type ExternalSession, type Project, type Session, type SessionEvent } from "@forge/protocol";
 import { useOlderHistory, useSession, useSessionHistory, useSessions, useSettings } from "@/lib/queries";
 import { isBusy, isWorking } from "@/lib/working";
 import { cn, relativeTime } from "@/lib/utils";
@@ -28,7 +28,7 @@ import { appendStreaming, IncrementalItems, itemIndexForSeq, lastUserPrompt, reu
 import { Composer } from "./Composer";
 import { SessionBar } from "./SessionBar";
 import { ChatSurface } from "./chat-surface";
-import { ChatSlotContext, focusComposer, MAIN_SLOT, useChatSlot, type ChatSlot } from "./chat-slot";
+import { ChatSlotContext, focusComposer, MAIN_SLOT, useChatUsage, type ChatSlot } from "./chat-slot";
 import { FileLinkContext, type FileLinkTarget } from "./file-links";
 import { ItemView } from "./ChatItemView";
 import { BackgroundIndicator, WorkingIndicator } from "./WorkingIndicator";
@@ -92,6 +92,14 @@ export function ChatPanel({ project, detached = false, pane }: { project: Projec
   const mainSettled = useUi((s) => project.id in s.activeSession);
   const settled = (pane ? !pane.pick : mainSettled) || sessions.isError;
   const shownElsewhere = useShownElsewhere(project.id, active);
+  const key = draftKey(project.id, sessionId, external?.claudeSessionId, paneId);
+  const settings = useSettings().data;
+  const picked = useDrafts((s) => s.drafts[key]?.options.agent);
+  const chat = sessionId ? session.data : external;
+  const agent = active ? agentOf(chat) : (picked ?? defaultAgent(settings));
+  // While the session loads, its fallback icon must not switch the usage card to Claude.
+  const ready = settled && !detached && !!(active ? chat : picked || settings);
+  const activateUsage = useChatUsage(paneId, key, ready ? agent : null);
 
   // Search in the chat (Ctrl+F, palette, context menu) instead of the WebView's find.
   const [find, setFind] = useState<FindRequest | null>(null);
@@ -124,6 +132,8 @@ export function ChatPanel({ project, detached = false, pane }: { project: Projec
     <div
       ref={setSurface}
       data-split-pane={paneId ?? undefined}
+      onPointerDownCapture={activateUsage}
+      onFocusCapture={activateUsage}
       className="chat-surface relative flex h-full min-h-0 flex-col"
       onContextMenu={(e) => {
         if (e.target instanceof Element && e.target.closest("textarea, input")) return;
@@ -158,11 +168,11 @@ export function ChatPanel({ project, detached = false, pane }: { project: Projec
       {sessionId && elsewhere ? (
         <InChatWindowPane project={project} sessionId={sessionId} title={session.data?.title ?? null} />
       ) : sessionId ? (
-        <AgentContext.Provider value={agentOf(session.data)}>
+        <AgentContext.Provider value={agent}>
           <SessionThread key={sessionId} sessionId={sessionId} session={session.data ?? null} project={project} />
         </AgentContext.Provider>
       ) : (
-        <NewSessionPane project={project} external={external} />
+        <NewSessionPane project={project} external={external} agent={agent} draft={key} />
       )}
       </ChatSurface.Provider>
       </FileLinkContext.Provider>
@@ -198,12 +208,7 @@ function useShownElsewhere(projectId: string, active: string | null): ReadonlySe
   return useMemo(() => new Set(key ? key.split("\n") : []), [key]);
 }
 
-function NewSessionPane({ project, external }: { project: Project; external: ExternalSession | null }) {
-  const slot = useChatSlot();
-  const key = draftKey(project.id, null, external?.claudeSessionId, slot.pane);
-  const settings = useSettings().data;
-  const picked = useDrafts((s) => s.drafts[key]?.options.agent);
-  const agent = external ? (external.agent ?? "claude") : (picked ?? defaultAgent(settings));
+function NewSessionPane({ project, external, agent, draft: key }: { project: Project; external: ExternalSession | null; agent: AgentId; draft: string }) {
   // The first message of a session that is being started shows right away.
   const pending = usePending(key);
   return (
