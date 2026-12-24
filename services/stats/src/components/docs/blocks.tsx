@@ -123,7 +123,7 @@ function BlockView({ block, locale, base }: { block: Block } & Ctx) {
   return (
     <figure className="doc-shot">
       <a href={img.src}>
-        <img className="develop" src={img.src} width={img.width} height={img.height} alt={block.caption} loading="lazy" decoding="async" />
+        <img src={img.src} width={img.width} height={img.height} alt={block.caption} loading="lazy" decoding="async" />
       </a>
       <figcaption>{block.caption}</figcaption>
     </figure>

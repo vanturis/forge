@@ -1,8 +1,8 @@
 ---
 title: "Website-Design: Pixel-Schmiede, Räume je Unterseite (rooms-scene, PageHead), Header, Breite, Bänder, Stats"
-summary: "Gestaltung von forge.vanturis.de: Regeln, was der Besitzer verlangt und abgelehnt hat, Pixel-Räume im Kopf jeder Unterseite, Header, Übergänge, Stolperfallen, Prüfen mit Bildfolgen. Vor jeder Änderung an Seiten oder CSS der Website lesen."
+summary: "Gestaltung von forge.vanturis.de: Regeln, was der Besitzer verlangt und abgelehnt hat, Pixel-Räume im Kopf jeder Unterseite, Header, welche Animationen bleiben, Stolperfallen, Prüfen mit Bildfolgen. Vor jeder Änderung an Seiten oder CSS der Website lesen."
 tags: ["stats","ui","konvention","stolperfalle","preview"]
-updated: "2026-12-24T18:58:30.026Z"
+updated: "2026-12-24T23:33:20.193Z"
 ---
 
 # Design der Website (services/stats)
@@ -18,6 +18,8 @@ Geht bei Widerspruch dem Eintrag `statistik-dienst-services-stats-forge-stats-va
 ## Regeln
 - **Bilder sind reines Bewegtbild**: keine Sprechblasen, Schilder oder Knöpfe darüber. Ausnahme: die Farbschemata.
 - **Jede Unterseite beginnt mit einem Raum der Schmiede** (`PageHead`): Docs Bibliothek, Stats Messraum, Neuigkeiten Halle, Download Laderampe, 404 und Fehler Keller. Neue Seite: neuer Raum.
+- **Kein „Einpixeln“** (2026-12-25): Seiten, Screenshots und Hintergründe nicht aus einem Pixelraster einblenden, also keine `@view-transition` mit Rastermaske. Hinter der Suche wirkte es wie ein Bildfehler.
+- **Die übrigen Einblendungen will er behalten**, auch auf Unterseiten: der langgezogene Titel (`RisingWords`, `draw-out`), `rise`, `Appear`, `Reveal`, die Nummern der Schritte. Sie einmal mit zu entfernen war falsch.
 - **Abschnitte klar trennen**: abwechselnd `.band` (hellerer Grund, gerasterte Pixelkante). Nach dem Kopf folgt immer ein Band.
 - **Eine Breite für alles:** `--page-width` in `globals.css` (1280, ab 2200 px 1640). Keine eigenen Maximalbreiten je Seite.
 - **Header:** auf allen Seiten ohne Kasten, erst beim Scrollen mit. Punkte heißen „Stats“ und „Neuigkeiten“ (englisch „News“).
@@ -31,14 +33,12 @@ Geht bei Widerspruch dem Eintrag `statistik-dienst-services-stats-forge-stats-va
 - `pixel-stage.ts`: gemeinsame Engine (Ebenen `body` beleuchtet und `glow` leuchtet selbst, Licht je Pixel mit Bayer-Raster, Roboter, Katze, Ablauf). `smithy-scene.ts`: Startseite, 116 Pixel hoch. `rooms-scene.ts`: Räume, 84 Pixel hoch, Möbel in der rechten Hälfte, links bleibt es dunkel für den Titel.
 - `glow` liegt immer über `body`. Was vor etwas Leuchtendem stehen soll, muss die Glut darunter löschen (`robotBody` macht das), sonst läuft der Roboter hinter den Röhren.
 - Helligkeit gemeinsam stufen, nicht je Farbkanal. Feuerfarben folgen dem Farbschema. „Weniger Bewegung“: ein Standbild.
-- `@keyframes develop`: Bilder und Seitenwechsel lösen sich aus dem Raster.
 
 ## Stats
 Abgelehnt: Kacheln mit Icons; eine Riesenzahl mit 14 gleich lauten Diagrammen. Jetzt: sechs Hauptzahlen als Reiter mit Verlauf (`Overview`), dann vier Gruppen (`Group`, `Panel`). `StatsSkeleton` nutzt dieselben Bausteine. Wie sie live bleiben: Eintrag zur Nutzungsstatistik.
 
 ## Stolperfallen
-- `.band` ist `100vw` breit und damit breiter als das Fenster ohne Scrollleiste: `overflow-x: clip` an html und body verhindert seitliches Scrollen.
-- `view-transition-name` auf der Kopfzeile schaltet deren Weichzeichner ab.
+- `.band` ist `100vw` breit: `overflow-x: clip` an html und body verhindert seitliches Scrollen, `scrollbar-gutter: stable` an html, dass sich beim Öffnen der Suche etwas verschiebt.
 - `useReducedMotion` aus motion führt zu React-Fehler 418, `useStill` nehmen. `layoutId` verrutscht in bewegten Flächen.
 - `AnimatedNumber` rendert selbst `span`: direkte Kinder ansprechen.
 - `next dev` startet beendete Kindprozesse neu und schreibt Blöcke in `AGENTS.md`.
@@ -46,4 +46,4 @@ Abgelehnt: Kacheln mit Icons; eine Riesenzahl mit 14 gleich lauten Diagrammen. J
 - Linkvorschau `og-{de,en}.png`: Aufnahme des Einstiegs bei 1200x630, nach Änderungen am Einstieg neu aufnehmen.
 
 ## Prüfen
-In `apps/desktop/node_modules/.cache/forge-preview/` (nur lokal): `site.mjs <url> <b> <h> <ordner> <port> '<schritte>'` nimmt Bildfolgen auf, `sheet.mjs` legt sie nebeneinander. Parallel mit eigenen Ports: 390, 1366x700, 1440, 3440 px, beide Sprachen.
+In `apps/desktop/node_modules/.cache/forge-preview/` (nur lokal): `site.mjs <url> <b> <h> <ordner> <port> '<schritte>'` nimmt Bildfolgen auf, `sheet.mjs` legt sie nebeneinander. Parallel mit eigenen Ports: 390, 1366x700, 1440, 3440 px, beide Sprachen. Während eines vollen Seitenwechsels hängen Aufnahmen: erst nach einer kurzen Wartezeit aufnehmen.

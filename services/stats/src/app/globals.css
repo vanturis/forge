@@ -510,57 +510,6 @@ a {
   text-align: center;
 }
 
-/* ---- developing: a picture comes out of the dither, a quarter of its pixels at a time (.develop, the way from page to page) */
-
-@property --dots {
-  syntax: "<percentage>";
-  inherits: false;
-  initial-value: 100%;
-}
-
-@keyframes develop {
-  0% {
-    --dots: 0%;
-  }
-  25% {
-    --dots: 25%;
-  }
-  50% {
-    --dots: 50%;
-  }
-  75% {
-    --dots: 75%;
-  }
-  100% {
-    --dots: 100%;
-  }
-}
-
-.reveal .develop {
-  mask: conic-gradient(#000 var(--dots), transparent 0) 0 0 / 12px 12px;
-  animation: develop 700ms step-end 150ms both paused;
-}
-
-.reveal.in-view .develop {
-  animation-play-state: running;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  @view-transition {
-    navigation: auto;
-  }
-
-  ::view-transition-old(root) {
-    animation: none;
-  }
-
-  ::view-transition-new(root) {
-    mask: conic-gradient(#000 var(--dots), transparent 0) 0 0 / 16px 16px;
-    animation: develop 420ms step-end both;
-    mix-blend-mode: normal;
-  }
-}
-
 /* ---- motion: entrances and scroll reveal, only opacity and transform; prefers-reduced-motion below cuts them to their end state */
 
 .sr-only {
