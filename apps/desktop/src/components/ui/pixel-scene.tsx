@@ -1,7 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
 // The pictures of the website, from there: one engine and one set of drawings for both.
 import { room, type Room } from "@scenes/rooms-scene";
-import { smithy } from "@scenes/smithy-scene";
 import { cn } from "@/lib/utils";
 import { usageScene, type UsageState } from "./usage-scene";
 
@@ -23,16 +22,16 @@ function useScene(canvas: RefObject<HTMLCanvasElement | null>, start: (el: HTMLC
 }
 
 /**
- * A living pixel picture of the forge: its smithy or one of its rooms, in the colors of the chosen scheme.
+ * A living pixel picture of one of the forge's rooms, in the colors of the chosen scheme.
  * Decoration only, so nothing for screen readers. It runs only while it is on screen and stands still
  * for people who asked their system for less motion.
  */
-export function PixelScene({ name, className }: { name: "smithy" | Room; className?: string }) {
+export function PixelScene({ name, className }: { name: Room; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  useScene(canvas, (el, still) => (name === "smithy" ? smithy(el, still, ZOOM) : room(el, name, still, ZOOM)), name);
+  useScene(canvas, (el, still) => room(el, name, still, ZOOM), name);
   return (
     <div aria-hidden className={cn("pixel-scene pointer-events-none select-none overflow-hidden", className)}>
-      <canvas ref={canvas} className="block w-full bg-bg text-accent" />
+      <canvas ref={canvas} className="block w-full shrink-0 bg-bg text-accent" />
     </div>
   );
 }

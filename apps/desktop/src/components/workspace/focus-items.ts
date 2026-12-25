@@ -94,6 +94,18 @@ export function workLabel(tool: ToolItem, running: boolean, projectDir?: string)
   }
 }
 
+/** The FORGE tool behind a call that gets the FORGE box; the browser of the preview counts as Claude's own work. */
+export function forgeCall(x: ToolItem): string | null {
+  const forge = forgeToolName(x.use.name);
+  return forge && workAction(x.use.name) === "other" ? forge : null;
+}
+
+/** Calls of one FORGE tool in a row: what it did once, then everything it did it to. */
+export function forgeLabel(tools: readonly ToolItem[]): { title: string; refs: string } {
+  const views = tools.map((x) => forgeToolView(forgeCall(x)!, x.use.input, x.result ? { text: x.result.content.text, isError: x.result.isError } : null));
+  return { title: views.at(-1)!.title, refs: [...new Set(views.flatMap((v) => v.ref ?? []))].join(", ") };
+}
+
 export function workFailed(tool: ToolItem): boolean {
   return !!tool.blocked || !!tool.result?.isError || tool.approval?.resolved?.decision === "deny";
 }
@@ -198,7 +210,7 @@ function turnsOf(items: readonly ChatItem[]): ChatItem[][] {
   return turns;
 }
 
-/** Tool calls in a row become one line; everything else keeps its place. */
+/** Tool calls in a row become one line, those of a FORGE tool one of their own; everything else keeps its place. */
 function groupWork(items: readonly ChatItem[], live: boolean, imagesInline: boolean): ChatItem[] {
   const out: ChatItem[] = [];
   let group: ToolItem[] = [];
@@ -214,7 +226,9 @@ function groupWork(items: readonly ChatItem[], live: boolean, imagesInline: bool
     if (it.kind === "result" && !it.body.isError) continue;
     if (it.kind === "assistant" && !it.text.trim()) continue;
     if (it.kind === "tool" && !hasOwnCard(it)) {
-      if (!isHidden(it)) group.push(it);
+      if (isHidden(it)) continue;
+      if (group.length && forgeCall(group[0]!) !== forgeCall(it)) flush(false);
+      group.push(it);
       continue;
     }
     flush(false);

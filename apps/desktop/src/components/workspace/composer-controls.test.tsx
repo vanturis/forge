@@ -1,17 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { Session } from "@forge/protocol";
+import type { AgentId, Session } from "@forge/protocol";
 import { t } from "@/i18n";
-import { useCardStore } from "@/stores/card-state";
 import { EffortSlider } from "./EffortSlider";
 import { heatAt, sparkCount } from "./effort-embers";
 import { ModelPicker } from "./ModelPicker";
-import { lowerEffort, SpeedMenu } from "./SpeedMenu";
+import { FastModeDialog, FastModeRow, useFastMode } from "./FastMode";
 
 const LEVELS: string[] = ["low", "medium", "high", "xhigh", "max"];
 const c = t.chat.composer;
 
-beforeEach(() => useCardStore.setState({ values: new Map() }));
 afterEach(cleanup);
 
 describe("EffortSlider", () => {
@@ -85,52 +83,46 @@ describe("ModelPicker", () => {
   });
 });
 
-describe("SpeedMenu", () => {
-  const menu = (props: Partial<Parameters<typeof SpeedMenu>[0]> = {}) => {
-    const onEffort = vi.fn(async () => {});
+describe("Fast Mode", () => {
+  const show = (session: Partial<Session> | null, supported = true, agent: AgentId = "claude") => {
     const onFast = vi.fn(async () => {});
-    const all = { id: "d1", agent: "claude" as const, working: false, session: null, effort: "high" as string | null, levels: LEVELS, fastSupported: true, onEffort, onFast, ...props };
-    const view = render(<SpeedMenu {...all} />);
-    return { onEffort, onFast, rerender: (next: Partial<typeof all>) => view.rerender(<SpeedMenu {...all} {...next} />) };
-  };
-  const choose = (speed: string) => {
-    fireEvent.keyDown(screen.getByRole("button"), { key: "Enter" });
-    fireEvent.click(screen.getByRole("menuitemradio", { name: new RegExp(`^${speed}×`) }));
+    const Host = () => {
+      const fast = useFastMode(agent, session as Session | null, supported, onFast);
+      return fast && (
+        <>
+          <FastModeRow fast={fast} />
+          <FastModeDialog fast={fast} />
+        </>
+      );
+    };
+    render(<Host />);
+    return onFast;
   };
 
-  it("lowers the effort by one step and brings it back", () => {
-    const m = menu();
-    choose("1.5");
-    expect(m.onEffort).toHaveBeenLastCalledWith("medium");
-    m.rerender({ effort: "medium" });
-    expect(screen.getByRole("button").textContent).toBe("1.5×");
-    choose("1");
-    expect(m.onEffort).toHaveBeenLastCalledWith("high");
-  });
-
-  it("asks before Fast Mode, which costs credits", () => {
-    const m = menu({ session: { id: "s1" } as Session });
-    choose("2");
-    expect(m.onFast).not.toHaveBeenCalled();
+  it("asks before it goes on, because it costs credits", () => {
+    const onFast = show({ id: "s1" });
+    fireEvent.click(screen.getByRole("switch", { name: c.fast }));
+    expect(onFast).not.toHaveBeenCalled();
     expect(screen.getByText(c.fastConfirmTitle)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: c.fastConfirm }));
+    expect(onFast).toHaveBeenCalledWith(true);
   });
 
-  it("counts from Claude's own default without a choice", () => {
-    const m = menu({ effort: null });
-    choose("1.5");
-    expect(m.onEffort).toHaveBeenLastCalledWith("medium");
+  it("goes off without a question", () => {
+    const onFast = show({ id: "s1", fastMode: true, fast: { state: "on", reason: null } });
+    fireEvent.click(screen.getByRole("switch", { name: c.fast }));
+    expect(onFast).toHaveBeenCalledWith(false);
   });
 
-  it("switches Fast Mode off while the session works, without touching the effort", () => {
-    const m = menu({ session: { id: "s1", fastMode: true, fast: { state: "on", reason: null } } as Session, working: true });
-    choose("1");
-    expect(m.onFast).toHaveBeenCalledWith(false);
-    expect(m.onEffort).not.toHaveBeenCalled();
-  });
-
-  it("knows the step below", () => {
-    expect(lowerEffort(null, LEVELS)).toBeNull();
-    expect(lowerEffort("low", LEVELS)).toBeNull();
-    expect(lowerEffort("high", [])).toBeNull();
+  it("says why it cannot be chosen, and is missing where the program has none", () => {
+    show(null);
+    expect(screen.getByText(c.fastNoSession)).toBeTruthy();
+    cleanup();
+    show({ id: "s1" }, false);
+    expect(screen.getByText(c.fastNoModel)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("switch").disabled).toBe(true);
+    cleanup();
+    show({ id: "s1" }, true, "antigravity");
+    expect(screen.queryByRole("switch")).toBeNull();
   });
 });

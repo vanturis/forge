@@ -61,7 +61,7 @@ export function Sidebar() {
   const frame = (width: number, className: string, children: ReactNode) => (
     <aside
       style={{ width }}
-      className="clear-ground shrink-0 select-none overflow-hidden transition-[width] duration-200 ease-snappy"
+      className="clear-ground clear-panel shrink-0 select-none overflow-hidden transition-[width] duration-200 ease-snappy"
       onContextMenu={menu}
     >
       <div key={width} style={{ width }} className={cn("flex h-full animate-fade-in flex-col", className)}>
@@ -85,7 +85,7 @@ export function Sidebar() {
           </>
         )}
         <nav className="relative flex flex-col gap-0.5" aria-label={t.layout.sidebar.mainNav}>
-          <NavIndicator index={activeIndex} className="inset-x-0 top-0" />
+          <NavIndicator rail index={activeIndex} className="inset-x-0 top-0" />
           {NAV.map((n) => {
             const active = isActive(n.view);
             const count = counts[n.view];
@@ -195,9 +195,9 @@ export function Sidebar() {
 }
 
 /** The mark behind the chosen entry of the navigation; it slides to the next one. Rows are 36px with 2px between them. */
-function NavIndicator({ index, className }: { index: number; className?: string }) {
+function NavIndicator({ index, rail = false, className }: { index: number; rail?: boolean; className?: string }) {
   if (index < 0) return null;
-  return <PixelPick pick={index} className={cn("h-9 rounded-md transition-transform duration-300 ease-morph", className)} style={{ transform: `translateY(${index * 38}px)` }} />;
+  return <PixelPick pick={index} from={rail ? "bottom" : "left"} className={cn("h-9 rounded-md transition-transform duration-300 ease-morph", className)} style={{ transform: `translateY(${index * 38}px)` }} />;
 }
 
 /** Folds the sidebar to its rail and back (Ctrl+B). In the title bar where FORGE draws one, else at the top of the sidebar. */

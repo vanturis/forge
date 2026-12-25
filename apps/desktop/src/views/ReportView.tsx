@@ -32,7 +32,7 @@ import { call, keys, useProjects } from "@/lib/queries";
 import { openExternal } from "@/lib/native";
 import { errorMessage } from "@/lib/rpc";
 import { contextItems, copyText } from "@/lib/context-menu";
-import { clockTime } from "@/lib/utils";
+import { clockTime, cn } from "@/lib/utils";
 import { modelLabel } from "@/lib/models";
 import { splitProjects } from "@/lib/project-tree";
 import { useUi } from "@/stores/ui";
@@ -244,6 +244,10 @@ function SummaryCard({ m, onClose }: { m: UseMutationResult<ResultOf<"reports.da
   );
 }
 
+/** The figures of the day in one panel; the lines between them are the ground showing through. */
+const FIGURES = "grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border @2xl/page:auto-cols-fr @2xl/page:grid-flow-col @2xl/page:grid-cols-none";
+const FIGURE = "bg-surface px-5 py-4 last:odd:col-span-2 @2xl/page:last:odd:col-span-1";
+
 function Stats({ r }: { r: DailyReport }) {
   const turns = r.sessions.reduce((n, s) => n + s.turns, 0);
   const merged = r.agents.filter((a) => a.state === "merged").length;
@@ -256,9 +260,9 @@ function Stats({ r }: { r: DailyReport }) {
     ...(r.calls ? [{ label: rp.stats.calls, value: r.calls.length, sub: rp.stats.answeredCount(r.calls.filter((c) => c.result === "answered").length) }] : []),
   ];
   return (
-    <div className="stagger grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
+    <div className={FIGURES}>
       {tiles.map((tile) => (
-        <div key={tile.label} className="rounded-xl border border-border bg-surface p-4 shadow-sm">
+        <div key={tile.label} className={FIGURE}>
           <div className="text-small text-muted">{tile.label}</div>
           <div className="mt-0.5 text-title font-semibold leading-tight tracking-tight tabular-nums">{tile.value}</div>
           <div className="truncate text-caption text-subtle">{tile.sub}</div>
@@ -490,9 +494,9 @@ function ReportSkeleton() {
   return (
     <SkeletonRegion label={rp.skeletonLabel} className="flex flex-col gap-6">
       <UsageSkeleton />
-      <div className="stagger grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
+      <div className={FIGURES}>
         {[0, 1, 2, 3, 4].map((i) => (
-          <div key={i} className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4 shadow-sm">
+          <div key={i} className={cn("flex flex-col gap-2", FIGURE)}>
             <Skeleton className="h-2.5 w-14" />
             <Skeleton className="h-6 w-8" />
             <Skeleton className="h-2.5 w-20" />

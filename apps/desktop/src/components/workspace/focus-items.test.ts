@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatItem } from "./chat-items";
-import { commandProgram, currentTool, focusItems, workLabel, workSummary, type ToolItem } from "./focus-items";
+import { commandProgram, currentTool, focusItems, forgeLabel, workLabel, workSummary, type ToolItem } from "./focus-items";
 import { t } from "@/i18n";
 
 const user = (key: string): ChatItem => ({ kind: "user", key, seq: 1, text: key, ts: "2026-01-01T10:00:00Z", uuid: null, attachments: [], remote: false, auto: false, edited: false, task: null, agents: null, providers: null });
@@ -33,6 +33,14 @@ describe("focusItems", () => {
 
   it("lists the steps in order once the fold is open", () => {
     expect(keys(focusItems(turn, false, new Set(["f-u1"])))).toEqual(["user:u1", "fold:f-u1", "assistant:a1", "work:w-t1", "images:i-t1", "assistant:a2"]);
+  });
+
+  it("keeps what FORGE did apart from Claude's own steps", () => {
+    const read = (key: string, id: string) => tool(key, "mcp__forge__knowledge_read", { id });
+    const rows = focusItems([user("u1"), tool("t1"), read("k1", "a"), read("k2", "b"), tool("t2"), tool("p", "mcp__forge__preview_console")], true, NONE);
+    expect(keys(rows).slice(2)).toEqual(["work:w-t1", "work:w-k1", "work:w-t2"]);
+    expect(rows[3]).toMatchObject({ tools: [{ key: "k1" }, { key: "k2" }] });
+    expect(forgeLabel((rows[3] as unknown as { tools: ToolItem[] }).tools).refs).toBe("a, b");
   });
 
   it("leaves a plain answer without a head", () => {

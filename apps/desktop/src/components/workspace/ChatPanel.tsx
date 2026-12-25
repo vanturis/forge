@@ -25,7 +25,6 @@ import { CHAT_VIEWS, chatView, chooseChatView, filterChatItems, setChatView, use
 import { focusItems, morphKeys } from "./focus-items";
 import { captureRows, onBeforeViewChange, playMorph, type Shot } from "./view-morph";
 import { FocusLayoutContext, type FocusLayout } from "./focus-layout";
-import { PixelScene } from "@/components/ui/pixel-scene";
 import { questionMenuItems, QuestionRail } from "./QuestionRail";
 import { InChatWindowPane } from "./InChatWindowPane";
 import { LatestFileView } from "./LatestFileView";
@@ -220,11 +219,7 @@ function NewSessionPane({ project, external, agent, draft: key }: { project: Pro
   const pending = usePending(key);
   return (
     <>
-      <div className="relative isolate min-h-0 flex-1 animate-view-in overflow-y-auto">
-        {!pending.length && (
-          // The smithy waits above the message field. In a low window it makes room for the text.
-          <PixelScene name="smithy" className="absolute inset-x-0 bottom-0 -z-10 animate-fade-in [@media(max-height:680px)]:hidden" />
-        )}
+      <div className="min-h-0 flex-1 animate-view-in overflow-y-auto">
         {pending.length ? (
           <PendingMessages items={pending} />
         ) : external ? (

@@ -211,6 +211,8 @@ function gauges(): RoomScene {
         return { x: Math.round(from + step * i + step / 2) - 4, v, to: v };
       });
       dials = [0.2, 0.52, 0.84].map((k) => ({ x: Math.round(from + (to - from) * k), y: 10, v: rand(0.2, 0.8), to: rand(0.2, 0.9) }));
+      // a narrower room has fewer of them
+      at = Math.min(at, count - 1);
       w.x = tubes[0]!.x;
       // the pipe that feeds them all, from the dark
       rect(g, "#6a5a4c", 0, FLOOR - 7, to + 8, 4);

@@ -7,8 +7,11 @@ import { useUi } from "@/stores/ui";
 import { PixelFire } from "@/components/ui/pixels";
 import { t } from "@/i18n";
 import type { FocusRow } from "./chat-items";
-import { currentTool, sharedAction, workAction, workFailed, workLabel, workSummary, type ToolItem, type WorkAction } from "./focus-items";
+import { currentTool, forgeCall, forgeLabel, sharedAction, workAction, workFailed, workLabel, workSummary, type ToolItem, type WorkAction } from "./focus-items";
 import { useFocusLayout } from "./focus-layout";
+import { FORGE_ICON_TONE, ForgeHighlight } from "./forge-highlight";
+import { forgeToolView } from "./forge-tool";
+import { forgeIcon } from "./ForgeToolCard";
 import { ToolImages } from "./PreviewShot";
 import { ToolCard } from "./ToolCard";
 import { formatElapsed } from "./working";
@@ -74,6 +77,25 @@ function Line({ Icon, children, live = false, failed = false, trailing }: { Icon
   );
 }
 
+/** What FORGE did, in the box of its cards: it must not read like one more step of Claude. */
+function ForgeLine({ tools, live, failed, trailing }: { tools: ToolItem[]; live: boolean; failed: boolean; trailing: ReactNode }) {
+  const tone = failed ? "danger" : "accent";
+  const { title, refs } = forgeLabel(tools);
+  const view = forgeToolView(forgeCall(tools[0]!)!, tools[0]!.use.input, null);
+  return (
+    <ForgeHighlight tone={tone}>
+      <span className="flex min-w-0 items-center gap-2 text-body">
+        <span aria-hidden className={cn("flex shrink-0", FORGE_ICON_TONE[tone], live && "animate-soft-pulse")}>
+          {forgeIcon(view.icon, "h-4 w-4", view.provider)}
+        </span>
+        <span className="shrink-0 font-medium text-fg">{title}</span>
+        {refs && <span className="min-w-0 truncate text-small text-muted">{refs}</span>}
+        {trailing}
+      </span>
+    </ForgeHighlight>
+  );
+}
+
 const LINE_BUTTON = "group/line flex max-w-full min-w-0 rounded-sm text-left";
 
 /** Tool calls in a row as one line; a click lists them. While Claude works it names the current step. */
@@ -85,18 +107,21 @@ export function WorkRow({ item, sessionId, live, projectDir }: { item: Row<"work
   const single = tools.length === 1;
   const current = item.live ? currentTool(tools) : tools[0]!;
   const action = item.live || single ? workAction(current.use.name) : sharedAction(tools);
-  const label = item.live ? workLabel(current, !current.result, projectDir) : single ? workLabel(current, false, projectDir) : workSummary(tools);
+  const forge = forgeCall(tools[0]!) !== null;
+  const { title, refs } = forge ? forgeLabel(tools) : { title: "", refs: "" };
+  const label = forge ? [title, refs].filter(Boolean).join(": ") : item.live ? workLabel(current, !current.result, projectDir) : single ? workLabel(current, false, projectDir) : workSummary(tools);
   const failed = item.live ? workFailed(current) : tools.some(workFailed);
   const toggle = () => {
     layout?.hold();
     setOpen(!open);
   };
   const Chevron = open ? ChevronDown : ChevronRight;
+  const chevron = <Chevron aria-hidden className={cn("h-3.5 w-3.5 shrink-0 text-subtle transition-opacity", !open && "opacity-0 group-hover/line:opacity-100 group-focus-visible/line:opacity-100")} />;
   return (
     <div>
       <button
         type="button"
-        className={LINE_BUTTON}
+        className={cn(LINE_BUTTON, forge && "my-0.5 rounded-lg")}
         aria-expanded={open}
         aria-label={failed ? f.withFailure(label) : label}
         title={label}
@@ -106,14 +131,13 @@ export function WorkRow({ item, sessionId, live, projectDir }: { item: Row<"work
           { label: f.copySteps, icon: <Copy className="h-3.5 w-3.5" />, onSelect: () => copyText(tools.map((x) => workLabel(x, false, projectDir)).join("\n")) },
         ])}
       >
-        <Line
-          Icon={action ? ACTION_ICON[action] : Hammer}
-          live={item.live}
-          failed={failed}
-          trailing={<Chevron aria-hidden className={cn("h-3.5 w-3.5 shrink-0 text-subtle transition-opacity", !open && "opacity-0 group-hover/line:opacity-100 group-focus-visible/line:opacity-100")} />}
-        >
-          {label}
-        </Line>
+        {forge ? (
+          <ForgeLine tools={tools} live={item.live} failed={failed} trailing={chevron} />
+        ) : (
+          <Line Icon={action ? ACTION_ICON[action] : Hammer} live={item.live} failed={failed} trailing={chevron}>
+            {label}
+          </Line>
+        )}
       </button>
       {open && (
         <div className="mt-0.5 flex animate-fade-in flex-col pl-6">

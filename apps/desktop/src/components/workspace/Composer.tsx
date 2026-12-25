@@ -34,7 +34,7 @@ import { EffortSlider } from "./EffortSlider";
 import { AddMenu, PlanSwitch, SendButton, StopButton } from "./ComposerControls";
 import { ModelPicker } from "./ModelPicker";
 import { ProfileMenu } from "./ProfileMenu";
-import { SpeedMenu } from "./SpeedMenu";
+import { FastModeDialog, fastModeItem, FastModeRow, useFastMode } from "./FastMode";
 import { useModelChoice } from "./useModelChoice";
 import { agentText } from "@/lib/agents";
 import { SideAnswerCard, sideQuestionText, useSideQuestion } from "./SideQuestion";
@@ -552,6 +552,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   const choice = useModelChoice(session, options, !!resumeClaudeSessionId);
 
   const effortProps = choice.efforts && { value: options.effort, levels: choice.efforts, onChange: (v: string | null) => void options.changeEffort(v), disabled: working };
+  const fast = useFastMode(choice.agent, session, choice.supportsFast, options.changeFastMode);
 
   // Claude Code's guess at the next message: shown in place of the placeholder while the field is empty.
   const suggestion = !text && !dictating && session?.status === "idle" ? (session.suggestion ?? null) : null;
@@ -905,21 +906,19 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
             model={choice.model}
             onModel={(v) => void options.changeModel(v)}
             disabled={working}
-            footer={effortProps && <EffortSlider {...effortProps} className="w-full" />}
+            fast={fast}
+            footer={
+              (effortProps || fast) && (
+                <div className="flex flex-col gap-2.5">
+                  {effortProps && <EffortSlider {...effortProps} className="w-full" />}
+                  {fast && <FastModeRow fast={fast} />}
+                </div>
+              )
+            }
           />
           {/* Narrow: the effort is only in the model's popover instead of squeezing the row. */}
-          {effortProps && <EffortSlider {...effortProps} className="hidden w-52 @3xl/composer:block @5xl/composer:w-60" />}
-          <SpeedMenu
-            id={key}
-            agent={choice.agent}
-            session={session}
-            effort={options.effort}
-            levels={choice.efforts ?? []}
-            fastSupported={choice.supportsFast}
-            working={working}
-            onEffort={options.changeEffort}
-            onFast={options.changeFastMode}
-          />
+          {effortProps && <EffortSlider {...effortProps} more={fast ? [fastModeItem(fast)] : []} className="hidden w-52 @3xl/composer:block @5xl/composer:w-60" />}
+          {fast && <FastModeDialog fast={fast} />}
           {working && <StopButton stopping={session?.status === "stopping"} onClick={stop} />}
           {(!working || text.trim() || files.length > 0) && (
             <SendButton

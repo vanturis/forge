@@ -8,7 +8,7 @@ import type { View } from "@/stores/ui";
  * sidebar. The store switches at once; only what the main area shows follows with the picture. Without
  * view transitions or with reduced motion the view simply changes.
  *
- * Marks in the markup: `data-shell` (main area), `data-tile="<project id>"` with `data-tile-icon` and
+ * Marks in the markup: `data-shell` (main area), `data-view` (the view inside it), `data-tile="<project id>"` with `data-tile-icon` and
  * `data-tile-name` inside, `data-open-icon` / `data-open-name` (header of the open project).
  */
 
@@ -31,15 +31,31 @@ function clearNames() {
   named.clear();
 }
 
+/** What views do when they appear on their own. In a transition the picture already moves, a second entrance would pop. */
+const ENTRANCES = new Set(["forge-view-in", "forge-stagger-in", "forge-fade-in", "forge-rise-in"]);
+function skipEntrances() {
+  for (const a of shell()?.getAnimations?.({ subtree: true }) ?? []) {
+    if ("animationName" in a && ENTRANCES.has(a.animationName as string)) a.finish();
+  }
+}
+
 let latest = 0;
 /** One transition; `kind` picks its look in styles.css (`html[data-morph-page]`). */
 async function run(kind: string, change: () => void | Promise<void>) {
   const me = ++latest;
   const root = document.documentElement;
   root.dataset.morphPage = kind;
-  const transition = document.startViewTransition(change);
+  // Also for what arrives during the movement. Finished for good: switched off in CSS they would start again afterwards.
+  const arriving = new MutationObserver(skipEntrances);
+  const area = shell();
+  if (area) arriving.observe(area, { childList: true, subtree: true });
+  const transition = document.startViewTransition(async () => {
+    await change();
+    skipEntrances();
+  });
   transition.ready.catch(() => {});
   await transition.finished.catch(() => {});
+  arriving.disconnect();
   // A newer one has taken over the names and the look.
   if (me !== latest) return;
   clearNames();
@@ -102,10 +118,14 @@ function morphPage(from: View, to: View, projectId: string | null, change: () =>
       else name(shell(), "morph-shell");
     });
   }
-  name(shell(), "morph-page");
-  return run(ORDER[to] > ORDER[from] ? "down" : "up", () => {
+  // Only the content moves, the panel around it stands still.
+  const nameView = () => name(document.querySelector<HTMLElement>("[data-view], [data-page-loading]"), "morph-page");
+  nameView();
+  return run(ORDER[to] > ORDER[from] ? "down" : "up", async () => {
+    clearNames();
     change();
-    return until(() => !shell()?.querySelector("[data-page-loading]"));
+    await until(() => !shell()?.querySelector("[data-page-loading]"));
+    nameView();
   });
 }
 

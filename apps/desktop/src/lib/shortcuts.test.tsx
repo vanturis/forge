@@ -3,7 +3,7 @@ import { cleanup, fireEvent, renderHook } from "@testing-library/react";
 import type { ResultOf } from "@forge/protocol";
 import { useUi } from "@/stores/ui";
 import { keys, queryClient } from "@/lib/queries";
-import { useGlobalShortcuts } from "./shortcuts";
+import { useGlobalShortcuts, usePageSearch } from "./shortcuts";
 
 function openDialog() {
   const el = document.createElement("div");
@@ -73,5 +73,20 @@ describe("global shortcuts", () => {
     openDialog();
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     expect(useUi.getState().paletteOpen).toBe(false);
+  });
+});
+
+describe("Ctrl+F on a page with a search", () => {
+  it("goes to its field, but not behind a dialog", () => {
+    const { result } = renderHook(() => usePageSearch());
+    const field = document.body.appendChild(document.createElement("input"));
+    result.current.current = field;
+    const dialog = openDialog();
+    expect(fireEvent.keyDown(document.body, { key: "f", ctrlKey: true })).toBe(true);
+    expect(document.activeElement).not.toBe(field);
+    dialog.remove();
+    expect(fireEvent.keyDown(document.body, { key: "f", ctrlKey: true })).toBe(false);
+    expect(document.activeElement).toBe(field);
+    field.remove();
   });
 });

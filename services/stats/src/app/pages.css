@@ -534,20 +534,30 @@
   font-weight: 600;
 }
 
-/* the chosen figure stands on a bar of its colour */
+/* the chosen figure stands on embers */
 .mains button::after {
   position: absolute;
   right: 0;
   bottom: -1px;
   left: 0;
-  height: 3px;
-  background: var(--color-accent);
+  height: 8px;
+  background:
+    linear-gradient(var(--iron-hot) 0 0) 0 100% / 100% 4px no-repeat,
+    repeating-conic-gradient(var(--iron-dim) 0 25%, transparent 0 50%) 0 0 / 8px 8px;
   content: "";
-  transform: scaleX(0);
-  transition: transform var(--duration-slow) var(--ease-out);
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    transform var(--duration-slow) var(--ease-out);
+}
+
+.mains button {
+  overflow: hidden;
 }
 
 .mains button[aria-pressed="true"]::after {
+  opacity: 1;
   transform: none;
 }
 
@@ -602,10 +612,6 @@
 
 .group {
   padding: 72px 0;
-}
-
-.overview {
-  margin-bottom: 72px;
 }
 
 /* on the lighter ground the panels are the dark ones */
@@ -678,7 +684,37 @@
   min-height: 140px;
 }
 
-/* day charts: y-axis, plot with gridlines both ways, x-axis below */
+/*
+ * The charts are iron in the forge, in squares of 4px like the columns in the picture above: white-hot where a bar
+ * ends, cooler towards its base, with a checkered row between two heats. No gaps between the squares: they would
+ * blur wherever a bar does not start on a whole pixel. Sizes come in whole squares (CELL in charts.tsx).
+ */
+.stats {
+  --iron-white: color-mix(in srgb, var(--color-accent) 30%, #ffe9b8);
+  --iron-hot: var(--color-accent);
+  --iron-warm: color-mix(in srgb, var(--color-accent) 80%, #2a120a);
+  --iron-dim: color-mix(in srgb, var(--color-accent) 60%, #1d1210);
+  --hot-warm: repeating-conic-gradient(var(--iron-hot) 0 25%, var(--iron-warm) 0 50%);
+  --warm-dim: repeating-conic-gradient(var(--iron-warm) 0 25%, var(--iron-dim) 0 50%);
+}
+
+.iron-up {
+  background:
+    linear-gradient(var(--iron-white) 0 0) 0 0 / 100% 4px no-repeat,
+    var(--hot-warm) 0 28px / 8px 8px repeat-x,
+    var(--warm-dim) 0 84px / 8px 8px repeat-x,
+    linear-gradient(to bottom, var(--iron-hot) 32px, var(--iron-warm) 32px 88px, var(--iron-dim) 88px);
+}
+
+.iron-right {
+  background:
+    linear-gradient(var(--iron-white) 0 0) 100% 0 / 4px 100% no-repeat,
+    var(--hot-warm) right 60px top 0 / 8px 8px repeat-y,
+    var(--warm-dim) right 156px top 0 / 8px 8px repeat-y,
+    linear-gradient(to left, var(--iron-hot) 64px, var(--iron-warm) 64px 160px, var(--iron-dim) 160px);
+}
+
+/* day charts: y-axis, plot with dotted gridlines, x-axis below */
 .day-plot {
   display: flex;
   gap: 14px;
@@ -716,15 +752,7 @@
   right: 0;
   left: 0;
   height: 1px;
-  background: color-mix(in srgb, var(--color-border) 80%, transparent);
-}
-
-.gridline-v {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: color-mix(in srgb, var(--color-border) 50%, transparent);
+  background: repeating-linear-gradient(to right, var(--color-border) 0 3px, transparent 3px 8px);
 }
 
 .plot-empty {
@@ -739,15 +767,19 @@
 .bars {
   position: absolute;
   inset: 0;
-  display: flex;
-  align-items: flex-end;
 }
 
+/* on whole pixels, so every column has sharp edges and the same width */
 .col {
+  --step: 2px;
+  --from: calc(100% * var(--i) / var(--n));
+  --to: calc(100% * (var(--i) + 1) / var(--n));
+  position: absolute;
+  bottom: 0;
+  left: round(var(--from), var(--step));
   display: flex;
+  width: calc(round(var(--to), var(--step)) - round(var(--from), var(--step)));
   height: 100%;
-  min-width: 0;
-  flex: 1;
   align-items: flex-end;
   justify-content: center;
   outline: none;
@@ -755,16 +787,29 @@
 
 .col-bar {
   display: block;
-  width: 64%;
-  max-width: 20px;
-  border-radius: 3px 3px 0 0;
-  background: var(--color-accent);
+  width: round(down, 72%, 4px);
+  min-width: 4px;
+  max-width: 24px;
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 /* a week or a day has few columns: wider ones fill their slots */
 .bars-few .col-bar {
-  max-width: 36px;
+  max-width: 40px;
+}
+
+/* a level: side by side, only the edge glows */
+.bars-area .col {
+  --step: 4px;
+}
+
+.bars-area .col-bar {
+  width: 100%;
+  max-width: none;
+  background:
+    linear-gradient(var(--iron-white) 0 0) 0 0 / 100% 4px no-repeat,
+    repeating-conic-gradient(color-mix(in srgb, var(--iron-hot) 40%, transparent) 0 25%, transparent 0 50%) 0 4px / 8px 8px repeat-x,
+    linear-gradient(color-mix(in srgb, var(--iron-hot) 22%, transparent) 0 0);
 }
 
 /* the day under the pointer stays, the others step back */
@@ -779,41 +824,6 @@
 .col:focus-visible .col-bar {
   outline: 2px solid var(--color-fg);
   outline-offset: 2px;
-}
-
-.area {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.area-stop {
-  stop-color: var(--color-accent);
-}
-
-.area-line {
-  fill: none;
-  stroke: var(--color-accent);
-  stroke-width: 2;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
-.area-dot {
-  position: absolute;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-surface);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-
-.area-dot-hover {
-  background: var(--color-fg);
 }
 
 .x-axis {
@@ -918,17 +928,14 @@
 .share-track {
   grid-row: 2;
   grid-column: 1 / -1;
-  height: 6px;
-  overflow: hidden;
-  border-radius: var(--radius-full);
+  height: 8px;
   background: var(--color-surface-2);
 }
 
 .share-fill {
   display: block;
+  width: max(4px, round(var(--w), 4px));
   height: 100%;
-  border-radius: var(--radius-full);
-  background: var(--color-accent);
 }
 
 .share-value {
@@ -984,66 +991,33 @@
   white-space: nowrap;
 }
 
-/* platforms: ring with the total inside, legend to the right */
+/* platforms: a field of 100 squares, one per percent, legend to the right */
 .platforms {
   display: grid;
   width: 100%;
-  grid-template-columns: 116px minmax(0, 1fr);
+  grid-template-columns: 119px minmax(0, 1fr);
   align-items: center;
   gap: 24px;
 }
 
-.ring {
-  position: relative;
-  width: 116px;
-  height: 116px;
+.percent-field {
+  display: grid;
+  width: 119px;
+  height: 119px;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(10, 11px);
+  grid-auto-columns: 11px;
+  gap: 1px;
 }
 
-.ring svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.ring-track,
-.ring-seg {
-  fill: none;
-  stroke-width: 5;
-}
-
-.ring-track {
-  stroke: var(--color-surface-2);
-}
-
-.ring-seg {
-  stroke: var(--seg);
+.percent-field i {
+  background: var(--seg, var(--color-surface-3));
 }
 
 /* placeholders of bars and shares stay gray */
 .col-bar.skeleton-bar,
 .share-fill.skeleton-bar {
   background: var(--color-surface-3);
-}
-
-.skeleton-ring {
-  stroke: var(--color-surface-3);
-  animation: forge-shimmer 1.4s ease-in-out infinite;
-}
-
-.ring-center {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.ring-value {
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 26px;
-  letter-spacing: -0.02em;
 }
 
 .legend {
@@ -1067,7 +1041,6 @@
   width: 8px;
   height: 8px;
   flex-shrink: 0;
-  border-radius: 50%;
   background: var(--seg, var(--color-surface-3));
 }
 
@@ -1084,33 +1057,26 @@
 }
 
 .seg-macos {
-  --seg: var(--color-muted);
+  --seg: #f3d9a8;
 }
 
 .seg-linux {
-  --seg: var(--color-subtle);
+  --seg: #a85428;
 }
 
 .seg-other {
   --seg: var(--color-border-strong);
 }
 
-/* the charts draw themselves once they scroll into view: bars grow, the line fades in */
+/* the charts draw themselves once they scroll into view: bars grow square by square */
 .reveal .col-bar {
-  transform-origin: bottom;
-  animation: forge-grow-y var(--duration-slow) var(--ease-out) both paused;
+  animation: forge-grow-y 420ms steps(12) both paused;
   animation-delay: calc(80ms + var(--i, 0) * 8ms);
 }
 
 .reveal .share-fill {
-  transform-origin: left;
-  animation: forge-grow-x var(--duration-slow) var(--ease-out) both paused;
+  animation: forge-grow-x 520ms steps(20) both paused;
   animation-delay: calc(80ms + var(--i, 0) * 40ms);
-}
-
-.reveal .area {
-  opacity: 0;
-  transition: opacity var(--duration-slow) var(--ease-out) 80ms;
 }
 
 .reveal.in-view .col-bar,
@@ -1118,19 +1084,21 @@
   animation-play-state: running;
 }
 
-.reveal.in-view .area {
-  opacity: 1;
-}
-
 @keyframes forge-grow-y {
   from {
-    transform: scaleY(0);
+    clip-path: inset(100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
   }
 }
 
 @keyframes forge-grow-x {
   from {
-    transform: scaleX(0);
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
   }
 }
 

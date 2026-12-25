@@ -152,7 +152,7 @@ export default definePage({
         title: "Fast Mode",
         keywords: "schneller antworten tempo geschwindigkeit extra usage nutzungsguthaben kosten blitz langsam",
         body: [
-          "Fast Mode liefert schnellere Antworten und verbraucht dafür mehr. Du schaltest ihn im Modellmenü unter **Tempo** ein, sobald die Session begonnen hat und das Modell ihn unterstützt. FORGE fragt vorher nach.",
+          "Fast Mode liefert schnellere Antworten und verbraucht dafür mehr. Du schaltest ihn im Modellmenü unten neben dem Effort ein, sobald die Session begonnen hat und das Modell ihn unterstützt. FORGE fragt vorher nach.",
           {
             head: ["Anbieter", "Was er kostet"],
             rows: [
@@ -161,14 +161,14 @@ export default definePage({
               ["Antigravity", "Bietet keinen Fast Mode."],
             ],
           },
-          "Ist er angefordert, läuft aber nicht, steht der Grund im Tooltip des Knopfs.",
+          "Ist er angefordert, läuft aber nicht, steht der Grund im Modellmenü neben dem Schalter.",
         ],
       },
       en: {
         title: "Fast Mode",
         keywords: "faster answers speed extra usage credits cost lightning slow",
         body: [
-          "Fast Mode gives faster answers and uses more for it. You switch it on in the model menu under **Speed**, once the session has begun and if the model supports it. FORGE asks first.",
+          "Fast Mode gives faster answers and uses more for it. You switch it on at the bottom of the model menu, next to the effort, once the session has begun and if the model supports it. FORGE asks first.",
           {
             head: ["Provider", "What it costs"],
             rows: [
@@ -177,7 +177,7 @@ export default definePage({
               ["Antigravity", "Has no Fast Mode."],
             ],
           },
-          "If it is requested but not running, the tooltip of the button gives the reason.",
+          "If it is requested but not running, the model menu gives the reason next to the switch.",
         ],
       },
     },

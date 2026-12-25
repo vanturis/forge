@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { BarChart3, Copy, Table2 } from "lucide-react";
 import { forgeUsageLabel, formatDuration, formatTokens, type DailyReportUsage } from "@forge/protocol";
 import { contextItems, copyText } from "@/lib/context-menu";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Tooltip } from "@/components/ui/misc";
+import { InfoTip, Tooltip } from "@/components/ui/misc";
+import { HEAT, PixelBar } from "@/components/ui/pixel-bar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
 import { dayLabel, shortDay } from "./report-days";
@@ -12,7 +13,10 @@ import { dayLabel, shortDay } from "./report-days";
 const ICON = "h-3.5 w-3.5";
 const MIN = 60_000;
 /** Height of the plot area; the x-axis band comes on top. */
-const PLOT_H = 132;
+const PLOT_H = 152;
+/** Edge of one square, as in .iron-up (styles.css): columns grow in whole squares, the smallest value still gets one. */
+const CELL = 4;
+const squares = (px: number) => (px > 0 ? Math.max(1, Math.round(px / CELL)) * CELL : 0);
 
 /** Clean steps for an axis up to `max`: 1-2-5 for counts, whole minutes and hours for durations. */
 export function niceTicks(max: number, kind: "duration" | "count"): number[] {
@@ -37,7 +41,7 @@ function ChartCard({ title, sub, actions, rows, children, className }: { title: 
   return (
     <section
       aria-label={title}
-      className={cn("flex min-w-0 flex-col rounded-xl border border-border bg-surface shadow-sm p-4", className)}
+      className={cn("flex min-w-0 flex-col rounded-xl border border-border bg-surface p-5", className)}
       onContextMenu={contextItems(() => [
         { label: table ? t.report.charts.showAsChart : t.report.charts.showAsTable, icon: table ? <BarChart3 className={ICON} /> : <Table2 className={ICON} />, onSelect: () => setTable(!table) },
         { label: t.report.charts.copyValues, icon: <Copy className={ICON} />, onSelect: copy },
@@ -87,8 +91,8 @@ interface Column {
 }
 
 /**
- * Vertical columns from one baseline, at most 24px wide with a 2px gap, hairline grid, tooltip on hover
- * and focus. One series: no legend, the card title names it.
+ * Columns of glowing iron like the ones in the picture of the page, dotted grid, tooltip on hover and focus.
+ * One series: no legend, the card title names it.
  */
 function Columns({ columns, kind, emphasize, onSelect }: { columns: Column[]; kind: "duration" | "count"; emphasize?: boolean; onSelect?: (key: string) => void }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -108,11 +112,10 @@ function Columns({ columns, kind, emphasize, onSelect }: { columns: Column[]; ki
       <div className="relative min-w-0 flex-1">
         <div className="relative" style={{ height: PLOT_H }}>
           {ticks.map((v) => (
-            <div key={v} className="absolute inset-x-0 h-px bg-border" style={{ top: PLOT_H - (v / top) * PLOT_H }} aria-hidden />
+            <div key={v} className="iron-grid absolute inset-x-0 h-px" style={{ top: PLOT_H - (v / top) * PLOT_H }} aria-hidden />
           ))}
-          <div className="absolute inset-0 flex items-end gap-[2px]" onPointerLeave={() => setHover(null)}>
+          <div className="absolute inset-0" style={{ "--n": columns.length } as CSSProperties} onPointerLeave={() => setHover(null)}>
             {columns.map((c, i) => {
-              const h = c.value > 0 ? Math.max(2, (c.value / top) * PLOT_H) : 0;
               const Tag = onSelect ? "button" : "div";
               return (
                 <Tag
@@ -124,15 +127,16 @@ function Columns({ columns, kind, emphasize, onSelect }: { columns: Column[]; ki
                   onFocus={() => setHover(i)}
                   onBlur={() => setHover(null)}
                   onClick={onSelect ? () => onSelect(c.key) : undefined}
-                  className={cn("group flex h-full min-w-0 flex-1 items-end justify-center focus:outline-none", onSelect && "cursor-pointer")}
+                  style={{ "--i": i } as CSSProperties}
+                  className={cn("iron-col group flex items-end justify-center focus:outline-none", onSelect && "cursor-pointer")}
                 >
                   <span
                     className={cn(
-                      "block w-full max-w-6 rounded-t-[4px] transition-colors group-focus-visible:ring-2 group-focus-visible:ring-fg/40",
-                      emphasize && !c.emphasis ? "bg-border-strong group-hover:bg-subtle" : "bg-accent-strong group-hover:bg-accent",
-                      hover === i && (emphasize && !c.emphasis ? "bg-subtle" : "bg-accent"),
+                      "block w-[round(down,72%,4px)] min-w-1 max-w-6 transition-opacity duration-120 group-focus-visible:ring-2 group-focus-visible:ring-fg/40",
+                      emphasize && !c.emphasis ? "iron-cold" : "iron-up",
+                      hover !== null && hover !== i && "opacity-55",
                     )}
-                    style={{ height: h }}
+                    style={{ height: squares((c.value / top) * PLOT_H) }}
                   />
                 </Tag>
               );
@@ -149,7 +153,7 @@ function Columns({ columns, kind, emphasize, onSelect }: { columns: Column[]; ki
             </div>
           )}
         </div>
-        <div className="mt-1.5 flex gap-[2px] text-2xs tabular-nums text-subtle" aria-hidden>
+        <div className="mt-2 flex text-2xs tabular-nums text-subtle" aria-hidden>
           {columns.map((c) => (
             <span key={c.key} className={cn("min-w-0 flex-1 overflow-visible whitespace-nowrap text-center", c.emphasis && emphasize && "font-medium text-fg")}>
               {c.axis ?? ""}
@@ -157,6 +161,15 @@ function Columns({ columns, kind, emphasize, onSelect }: { columns: Column[]; ki
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** A share as a rod of iron; the numbers stand beside its name. */
+function Rod({ share }: { share: number }) {
+  return (
+    <div className="h-2 w-full bg-surface-2" aria-hidden>
+      {share > 0 && <div className="iron-right h-full" style={{ width: `max(4px, round(${share * 100}%, 4px))` }} />}
     </div>
   );
 }
@@ -172,8 +185,8 @@ function Kpi({ label, value, sub }: { label: string; value: string; sub: ReactNo
 }
 
 const SPLIT = [
-  { key: "out", label: t.report.charts.splitOut, className: "bg-accent-strong" },
-  { key: "in", label: t.report.charts.splitIn, className: "bg-tile-blue" },
+  { key: "out", label: t.report.charts.splitOut, heat: "hot" },
+  { key: "in", label: t.report.charts.splitIn, heat: "dim" },
 ] as const;
 
 /**
@@ -185,28 +198,30 @@ export function UsageHeadline({ u }: { u: DailyReportUsage }) {
   const fresh = parts.out + parts.in;
   const h = t.report.charts.headline;
   return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <section aria-label={h.workAria} className="rounded-xl border border-border bg-surface shadow-sm p-4">
-        <div className="text-caption text-muted">{h.worked}</div>
-        <div className="mt-0.5 text-[48px] font-semibold leading-none tracking-tight text-fg">{formatDuration(u.workMs)}</div>
-        <div className="mt-3 grid grid-cols-3 gap-3">
+    <div className="grid gap-3 @4xl/page:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <section aria-label={h.workAria} className="rounded-xl border border-border bg-surface p-5">
+        <div className="text-body font-medium text-muted">{h.worked}</div>
+        <div className="mt-1.5 text-[40px] font-semibold leading-none tracking-tight text-fg">{formatDuration(u.workMs)}</div>
+        <div className="mt-5 grid grid-cols-3 gap-3">
           <Kpi label={h.clockActive} value={formatDuration(u.activeMs)} sub={u.peakParallel > 1 ? h.peakParallel(u.peakParallel) : h.sequential} />
           <Kpi label={h.agents} value={formatDuration(u.agentWorkMs)} sub={u.workMs ? h.shareOfTime(Math.round((u.agentWorkMs / u.workMs) * 100)) : h.none} />
           <Kpi label={h.turns} value={String(u.turns)} sub={u.apiCalls ? h.requests(u.apiCalls) : u.turns ? h.perTurn(formatDuration(u.workMs / u.turns)) : h.none} />
         </div>
       </section>
-      <section aria-label={h.tokensAria} className="flex flex-col rounded-xl border border-border bg-surface shadow-sm p-4">
-        <div className="text-caption text-muted">{h.newTokens}</div>
-        <div className="mt-0.5 text-[48px] font-semibold leading-none tracking-tight text-fg">{formatTokens(fresh)}</div>
-        <div className="mt-3 flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full bg-surface-2" role="img" aria-label={SPLIT.map((x) => `${x.label} ${formatTokens(parts[x.key])}`).join(", ")}>
-          {fresh > 0 &&
-            SPLIT.map((x) => (parts[x.key] > 0 ? <span key={x.key} className={cn("h-full first:rounded-l-full last:rounded-r-full", x.className)} style={{ width: `${(parts[x.key] / fresh) * 100}%`, minWidth: 3 }} /> : null))}
-        </div>
+      <section aria-label={h.tokensAria} className="flex flex-col rounded-xl border border-border bg-surface p-5">
+        <div className="text-body font-medium text-muted">{h.newTokens}</div>
+        <div className="mt-1.5 text-[40px] font-semibold leading-none tracking-tight text-fg">{formatTokens(fresh)}</div>
+        <PixelBar
+          rows={2}
+          className="mt-4"
+          label={SPLIT.map((x) => `${x.label} ${formatTokens(parts[x.key])}`).join(", ")}
+          parts={fresh > 0 ? SPLIT.map((x) => ({ value: parts[x.key], heat: x.heat })) : [{ value: 1, heat: "cold" }]}
+        />
         <div className="mt-2.5 grid grid-cols-3 gap-3">
           {SPLIT.map((x) => (
             <div key={x.key} className="min-w-0">
               <div className="flex items-center gap-1.5 truncate text-caption text-muted">
-                <span className={cn("h-2 w-2 shrink-0 rounded-[2px]", x.className)} aria-hidden />
+                <span className={cn("h-2 w-2 shrink-0 bg-current", HEAT[x.heat])} aria-hidden />
                 {x.label}
               </div>
               <div className="text-ui font-semibold text-fg">{formatTokens(parts[x.key])}</div>
@@ -214,13 +229,15 @@ export function UsageHeadline({ u }: { u: DailyReportUsage }) {
             </div>
           ))}
           <div className="min-w-0 border-l border-border pl-3">
-            <div className="truncate text-caption text-muted">{h.cacheContext}</div>
+            <div className="flex items-center gap-1 text-caption text-muted">
+              <span className="truncate">{h.cacheContext}</span>
+              <InfoTip>{h.cacheNote}</InfoTip>
+            </div>
             <div className="text-ui font-semibold text-fg">{formatTokens(u.cacheReadTokens)}</div>
             <div className="truncate text-caption text-subtle">{u.apiCalls ? h.cachePerRequest(formatTokens(u.cacheReadTokens / u.apiCalls)) : h.notInTotal}</div>
           </div>
         </div>
-        {u.cacheReadTokens > 0 && <p className="mt-3 text-caption text-subtle">{h.cacheNote}</p>}
-        {u.forge.calls > 0 && <p className="mt-auto pt-2 text-caption text-subtle">{h.byForge(formatTokens(u.forge.tokens), fresh ? Math.round((u.forge.tokens / fresh) * 100) : null)}</p>}
+        {u.forge.calls > 0 && <p className="mt-auto pt-4 text-caption text-subtle">{h.byForge(formatTokens(u.forge.tokens), fresh ? Math.round((u.forge.tokens / fresh) * 100) : null)}</p>}
       </section>
     </div>
   );
@@ -252,9 +269,7 @@ function ForgeCard({ u }: { u: DailyReportUsage }) {
                 {c.calls(p.calls)}
               </span>
             </div>
-            <div className="h-2 w-full rounded-r-[4px] bg-surface-2">
-              <div className="h-full rounded-r-[4px] bg-accent-strong" style={{ width: `${Math.max(1, (p.tokens / max) * 100)}%` }} />
-            </div>
+            <Rod share={p.tokens / max} />
           </li>
         ))}
       </ul>
@@ -281,6 +296,7 @@ export function UsageCharts({ u, date, today, showProjects, onPickDay }: { u: Da
   const avg = u.days.slice(0, -1).filter((d) => d.workMs > 0);
   const avgMs = avg.length ? avg.reduce((n, d) => n + d.workMs, 0) / avg.length : 0;
   const avgTokens = avg.length ? avg.reduce((n, d) => n + d.tokens, 0) / avg.length : 0;
+  const picked = u.days.findIndex((d) => d.date === date);
   const c = t.report.charts;
   const hourRange = (hour: number) => c.day.range(hourLabel(hour), hourLabel((hour + 1) % 24));
 
@@ -291,18 +307,26 @@ export function UsageCharts({ u, date, today, showProjects, onPickDay }: { u: Da
         sub={peak ? c.day.subPeak(hourLabel(peak.hour), hourLabel((peak.hour + 1) % 24), formatDuration(peak.workMs)) : c.day.sub}
         rows={u.hours.map((h) => [hourRange(h.hour), c.day.row(formatDuration(h.workMs), h.turns, formatTokens(h.tokens))])}
       >
-        <Columns
-          kind="duration"
-          columns={u.hours.map((h) => ({
-            key: String(h.hour),
-            value: h.workMs,
-            tip: [formatDuration(h.workMs), `${hourRange(h.hour)} · ${t.report.turns(h.turns)} · ${c.newTokens(formatTokens(h.tokens))}`],
-            axis: h.hour % 3 === 0 ? String(h.hour).padStart(2, "0") : null,
-          }))}
-        />
+        {peak ? (
+          <Columns
+            kind="duration"
+            columns={u.hours.map((h) => ({
+              key: String(h.hour),
+              value: h.workMs,
+              tip: [formatDuration(h.workMs), `${hourRange(h.hour)} · ${t.report.turns(h.turns)} · ${c.newTokens(formatTokens(h.tokens))}`],
+              axis: h.hour % 3 === 0 ? String(h.hour).padStart(2, "0") : null,
+            }))}
+          />
+        ) : (
+          <p className="grid place-items-center text-body text-subtle" style={{ height: PLOT_H }}>
+            {c.day.empty}
+          </p>
+        )}
       </ChartCard>
-      <div className={cn("stagger grid gap-3", cards > 1 && "lg:grid-cols-2")}>
+      <div className={cn("stagger grid gap-3", cards > 1 && "@4xl/page:grid-cols-2")}>
         <ChartCard
+          // Three cards: the wide one first, no hole beside the last.
+          className={cards === 3 ? "@4xl/page:col-span-2" : undefined}
           title={c.trend.title}
           sub={avgMs ? c.trend.subAverage(trendKind === "time" ? formatDuration(avgMs) : c.newTokens(formatTokens(avgTokens))) : c.trend.sub}
           rows={u.days.map((d) => [dayLabel(d.date, today), `${formatDuration(d.workMs)}, ${c.newTokens(formatTokens(d.tokens))}`])}
@@ -332,7 +356,8 @@ export function UsageCharts({ u, date, today, showProjects, onPickDay }: { u: Da
                 value,
                 emphasis: d.date === date,
                 tip: [trendKind === "time" ? formatDuration(value) : c.newTokens(formatTokens(value)), dayLabel(d.date, today)],
-                axis: d.date === date || i === 0 || i % 3 === 0 ? shortDay(d.date) : null,
+                // The chosen day is named; a label right beside it would run into it.
+                axis: d.date === date || (i % 3 === 0 && Math.abs(i - picked) > 1) ? shortDay(d.date) : null,
               };
             })}
           />
@@ -347,9 +372,7 @@ export function UsageCharts({ u, date, today, showProjects, onPickDay }: { u: Da
                     <span className="shrink-0 tabular-nums text-fg">{formatDuration(p.workMs)}</span>
                     <span className="w-24 shrink-0 text-right tabular-nums text-subtle">{c.byProject.newShort(formatTokens(p.tokens))}</span>
                   </div>
-                  <div className="h-2 w-full rounded-r-[4px] bg-surface-2">
-                    <div className="h-full rounded-r-[4px] bg-accent-strong" style={{ width: `${Math.max(1, (p.workMs / maxProject) * 100)}%` }} />
-                  </div>
+                  <Rod share={p.workMs / maxProject} />
                 </li>
               ))}
               {projects.length > 6 && <li className="text-caption text-subtle">{c.byProject.more(projects.length - 6)}</li>}
@@ -366,11 +389,11 @@ export function UsageCharts({ u, date, today, showProjects, onPickDay }: { u: Da
 export function UsageSkeleton() {
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="grid gap-3 @4xl/page:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {[0, 1].map((i) => (
-          <div key={i} className="flex flex-col gap-2 rounded-xl border border-border bg-surface shadow-sm p-4">
+          <div key={i} className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-5">
             <Skeleton className="h-2.5 w-24" />
-            <Skeleton className="h-12 w-40" />
+            <Skeleton className="h-10 w-40" />
             <div className="mt-2 grid grid-cols-3 gap-3">
               {[0, 1, 2].map((k) => (
                 <div key={k} className="flex flex-col gap-1.5">
@@ -382,12 +405,12 @@ export function UsageSkeleton() {
           </div>
         ))}
       </div>
-      <div className="rounded-xl border border-border bg-surface shadow-sm p-4">
+      <div className="rounded-xl border border-border bg-surface p-5">
         <Skeleton className="mb-3 h-3 w-28" />
         <div className="flex items-end gap-[2px] pl-14" style={{ height: PLOT_H }}>
           {Array.from({ length: 24 }, (_, i) => (
             <div key={i} className="flex flex-1 justify-center">
-              <Skeleton className="w-full max-w-6 rounded-b-none rounded-t-[4px]" style={{ height: `${10 + ((i * 37) % 70)}%` }} />
+              <Skeleton className="w-[72%] max-w-6 rounded-none" style={{ height: `${10 + ((i * 37) % 70)}%` }} />
             </div>
           ))}
         </div>

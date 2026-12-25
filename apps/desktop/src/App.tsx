@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, ExternalLink, RotateCw } from "lucide-react";
 import { isTauri, rpc } from "@/lib/rpc";
@@ -38,6 +38,7 @@ import { ProjectsView } from "@/views/ProjectsView";
 import { WorkspaceView } from "@/views/WorkspaceView";
 import { useGlobalShortcuts } from "@/lib/shortcuts";
 import { useAlwaysOnTop } from "@/lib/window-options";
+import { useNarrowFold } from "@/lib/narrow-window";
 import { useUiSounds } from "@/lib/ui-sounds";
 import { reopenChatWindows } from "@/lib/app-install";
 import type { ChatWindowTarget } from "@/lib/chat-windows";
@@ -52,14 +53,25 @@ import { MenuDialogSkeleton } from "@/components/settings/MenuDialog";
 import { DesignPrompt } from "@/components/setup/DesignPrompt";
 import { t } from "@/i18n";
 
+/** A view loaded later. Once its code is there it renders at once: `lazy` alone still suspends on its first render, and the skeleton would flash into the transition. */
+function preloadable(load: () => Promise<ComponentType>) {
+  let ready: ComponentType | null = null;
+  const get = () => load().then((view) => (ready = view));
+  const Lazy = lazy(() => get().then((view) => ({ default: view })));
+  function View() {
+    // Fixed per mount: another component type would mount the view a second time.
+    const [Ready] = useState(() => ready);
+    return Ready ? <Ready /> : <Lazy />;
+  }
+  return { load: get, View };
+}
+
 // Views that are not needed at start (they bring CodeMirror and more) load on first use, or
 // in idle time right after the start, so the first switch does not wait either.
-const loadSessions = () => import("@/views/SessionsView");
+const sessions = preloadable(() => import("@/views/SessionsView").then((m) => m.SessionsView));
 const loadSettings = () => import("@/components/settings/SettingsDialog");
 const loadExtensions = () => import("@/components/extensions/ExtensionsDialog");
-const loadReport = () => import("@/views/ReportView");
-const SessionsView = lazy(() => loadSessions().then((m) => ({ default: m.SessionsView })));
-const ReportView = lazy(() => loadReport().then((m) => ({ default: m.ReportView })));
+const report = preloadable(() => import("@/views/ReportView").then((m) => m.ReportView));
 const SettingsDialog = lazy(loadSettings);
 const ExtensionsDialog = lazy(loadExtensions);
 
@@ -69,7 +81,7 @@ function whenIdle(run: () => void) {
 }
 
 function preloadViews() {
-  whenIdle(() => void Promise.all([loadSessions(), loadReport(), loadSettings(), loadExtensions()]).catch(() => {}));
+  whenIdle(() => void Promise.all([sessions.load(), report.load(), loadSettings(), loadExtensions()]).catch(() => {}));
 }
 
 type Boot = { state: "starting" } | { state: "up" } | { state: "down"; detail?: string } | { state: "no-tauri" };
@@ -174,6 +186,7 @@ function Shell() {
   useGlobalShortcuts();
   useAlwaysOnTop();
   useUiSounds();
+  useNarrowFold();
   useEffect(() => void reopenChatWindows(), []);
   const activeProjectId = useUi((s) => s.activeProjectId);
   const view = usePageMorph(useUi((s) => s.view), activeProjectId);
@@ -191,13 +204,19 @@ function Shell() {
             <InstallRepairBanner />
           </ErrorBoundary>
           <ErrorBoundary resetKey={`${view}:${activeProjectId}`}>
-            <Suspense fallback={<PageSkeleton />}>
+            <Suspense
+              fallback={
+                <div data-page-loading className="flex min-h-0 flex-1 flex-col">
+                  <PageSkeleton />
+                </div>
+              }
+            >
               {/* Keyed per view: each switch moves the new view in (page-morph.ts), without view transitions it fades in. */}
-              <div key={view} className="flex min-h-0 min-w-0 flex-1 animate-view-in flex-col">
+              <div key={view} data-view className="flex min-h-0 min-w-0 flex-1 animate-view-in flex-col">
                 {view === "home" && <HomeView />}
                 {view === "projects" && <ProjectsView />}
-                {view === "sessions" && <SessionsView />}
-                {view === "report" && <ReportView />}
+                {view === "sessions" && <sessions.View />}
+                {view === "report" && <report.View />}
                 {view === "workspace" && <WorkspaceView />}
               </div>
             </Suspense>
@@ -240,7 +259,7 @@ function Shell() {
 /** Stand-in for a lazy view in the frame of `Page`: header with title and subtitle, then content. */
 function PageSkeleton() {
   return (
-    <SkeletonRegion label={t.app.loadingView} data-page-loading className="flex min-h-0 flex-1 flex-col">
+    <SkeletonRegion label={t.app.loadingView} className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-18 items-center px-7 pb-3 pt-5">
         <div className="flex flex-col gap-2">
           <Skeleton className="h-6 w-44" />

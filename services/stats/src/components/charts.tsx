@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { localHours, weekdayMeans } from "@/lib/activity";
 import type { PlanCount, Platform, Totals } from "@/lib/db";
 import { DOWNLOAD_KINDS } from "@/lib/downloads";
@@ -15,8 +15,12 @@ import { AnimatedNumber, Reveal } from "./motion";
 // per day; below it four groups of panels: who uses FORGE, what the AI works with, when, and the rest as lists.
 
 /** Height of the plot area; the x-axis band comes below. The history across the page is taller. */
-const PLOT_H = 150;
+const PLOT_H = 152;
 const HISTORY_H = 260;
+/** Edge of one square of the charts with its gap, as in .iron-up and .iron-right (pages.css). */
+const CELL = 4;
+/** Height of a column in whole squares; the smallest value still gets one. */
+const squares = (px: number) => (px > 0 ? Math.max(1, Math.round(px / CELL)) * CELL : 0);
 /** A main figure glides to its next value until the one after it arrives (LIVE_EVERY_MS in live-stats.tsx). */
 const GLIDE_MS = 9_500;
 /** Periods of the history; the totals carry 30 days. */
@@ -75,7 +79,7 @@ interface Point {
   axis: string | null;
 }
 
-/** Axis frame with gridlines both ways and a tooltip; inside either columns or a line with the area below it. */
+/** Axis frame with a tooltip and one column of glowing squares per point. "area" sets them side by side with a bright edge, for a level instead of an amount. */
 function DayPlot({ points, kind, label, height = PLOT_H }: { points: Point[]; kind: "columns" | "area"; label: string; height?: number }) {
   const [hover, setHover] = useState<number | null>(null);
   const { t, f } = useI18n();
@@ -87,11 +91,6 @@ function DayPlot({ points, kind, label, height = PLOT_H }: { points: Point[]; ki
   const x = (i: number) => ((i + 0.5) / n) * 100;
   const tip = hover !== null ? points[hover] : null;
   const align = hover === null ? "" : hover < n * 0.15 ? " tip-start" : hover >= n * 0.85 ? " tip-end" : "";
-  // The area follows the pointer over the whole plot; the columns are their own targets.
-  const onAreaMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    setHover(Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - box.left) / box.width) * n))));
-  };
   return (
     <div className="day-plot">
       <div className="y-axis" style={{ height: height }} aria-hidden>
@@ -102,24 +101,19 @@ function DayPlot({ points, kind, label, height = PLOT_H }: { points: Point[]; ki
         ))}
       </div>
       <div className="plot-wrap">
-        <div
-          className="plot"
-          style={{ height: height }}
-          onPointerMove={kind === "area" && max > 0 ? onAreaMove : undefined}
-          onPointerLeave={() => setHover(null)}
-        >
+        <div className="plot" style={{ height: height }} onPointerLeave={() => setHover(null)}>
           {ticks.map((v) => (
             <div key={v} className="gridline" style={{ top: y(v) }} aria-hidden />
           ))}
-          {points.map((p, i) => p.axis && <div key={p.key} className="gridline-v" style={{ left: `${x(i)}%` }} aria-hidden />)}
           {max === 0 ? (
             <p className="chart-empty plot-empty">{t.stats.charts.empty}</p>
-          ) : kind === "columns" ? (
-            <div className={n <= 12 ? "bars bars-few" : "bars"}>
+          ) : (
+            <div className={kind === "area" ? "bars bars-area" : n <= 12 ? "bars bars-few" : "bars"} role="group" aria-label={label} style={{ "--n": n } as CSSProperties}>
               {points.map((p, i) => (
                 <div
                   key={p.key}
                   className={`col${hover === i ? " col-hover" : ""}`}
+                  style={{ "--i": i } as CSSProperties}
                   tabIndex={0}
                   role="img"
                   aria-label={`${p.tip[1]}: ${p.tip[0]}`}
@@ -127,29 +121,10 @@ function DayPlot({ points, kind, label, height = PLOT_H }: { points: Point[]; ki
                   onFocus={() => setHover(i)}
                   onBlur={() => setHover(null)}
                 >
-                  <span className="col-bar" style={{ height: p.value > 0 ? Math.max(2, (p.value / top) * height) : 0, "--i": i } as CSSProperties} />
+                  <span className="col-bar iron-up" style={{ height: squares((p.value / top) * height) }} />
                 </div>
               ))}
             </div>
-          ) : (
-            <>
-              <svg className="area" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" role="img" aria-label={label}>
-                <defs>
-                  <linearGradient id="area-fill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" className="area-stop" stopOpacity="0.22" />
-                    <stop offset="1" className="area-stop" stopOpacity="0.02" />
-                  </linearGradient>
-                </defs>
-                <path
-                  className="area-fill"
-                  d={`M${x(0)},${height} ${points.map((p, i) => `L${x(i)},${y(p.value)}`).join(" ")} L${x(n - 1)},${height} Z`}
-                  fill="url(#area-fill)"
-                />
-                <path className="area-line" d={points.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.value)}`).join(" ")} vectorEffect="non-scaling-stroke" />
-              </svg>
-              <span className="area-dot" style={{ left: `${x(n - 1)}%`, top: y(points[n - 1]!.value) }} aria-hidden />
-              {hover !== null && hover !== n - 1 && <span className="area-dot area-dot-hover" style={{ left: `${x(hover)}%`, top: y(points[hover]!.value) }} aria-hidden />}
-            </>
           )}
           {tip && hover !== null && (
             <div role="tooltip" className={`tooltip${align}`} style={{ left: `${x(hover)}%`, top: Math.max(0, y(tip.value) - 8) }}>
@@ -203,7 +178,7 @@ function ShareList({ rows, fine }: { rows: ShareRow[]; fine?: boolean }) {
         <li key={r.key} className="share" title={r.title}>
           <span className="share-label">{r.label}</span>
           <span className="share-track" aria-hidden>
-            {r.value > 0 && <span className="share-fill" style={{ width: `${Math.max(1, (r.value / total) * 100)}%`, "--i": i } as CSSProperties} />}
+            {r.value > 0 && <span className="share-fill iron-right" style={{ "--w": `${(r.value / total) * 100}%`, "--i": i } as CSSProperties} />}
           </span>
           <span className="share-value">{r.text ?? (fine ? f.percentFine(r.value, total) : f.percent(r.value, total))}</span>
         </li>
@@ -466,42 +441,27 @@ function ProjectFacts({ totals }: { totals: Totals }) {
   );
 }
 
-/** Radius of the ring in a 42 x 42 box, chosen so its circumference is 100 and dash lengths are percentages. */
-const RING_R = 15.9155;
+/** One square per percent, filled column by column in the order of the legend. Rounding goes to the largest part; whoever is there at all has a square. */
+export function percentSquares(counts: number[]): number[] {
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (!total) return [];
+  const out = counts.map((n) => (n > 0 ? Math.max(1, Math.round((n / total) * 100)) : 0));
+  out[out.indexOf(Math.max(...out))]! += 100 - out.reduce((a, b) => a + b, 0);
+  return out;
+}
 
 function Platforms({ totals }: { totals: Totals }) {
   const { t, f } = useI18n();
   const m = t.stats.charts;
   const count = (p: Platform) => totals.platforms.find((r) => r.platform === p)?.installs ?? 0;
   const total = PLATFORMS.reduce((n, p) => n + count(p), 0);
-  const parts = PLATFORMS.map((p) => ({ platform: p, share: total ? (count(p) / total) * 100 : 0 })).filter((s) => s.share > 0);
-  // A small gap between segments, none when one platform has it all.
-  const gap = parts.length > 1 ? 0.8 : 0;
-  let start = 0;
+  const filled = percentSquares(PLATFORMS.map(count)).flatMap((n, i) => Array.from({ length: n }, () => PLATFORMS[i]!));
   return (
     <div className="platforms">
-      <div className="ring">
-        <svg viewBox="0 0 42 42" aria-hidden>
-          <circle className="ring-track" cx="21" cy="21" r={RING_R} />
-          {parts.map((s) => {
-            const offset = 25 - start - gap / 2;
-            start += s.share;
-            return (
-              <circle
-                key={s.platform}
-                className={`ring-seg seg-${s.platform}`}
-                cx="21"
-                cy="21"
-                r={RING_R}
-                strokeDasharray={`${Math.max(0, s.share - gap)} ${100 - Math.max(0, s.share - gap)}`}
-                strokeDashoffset={offset}
-              />
-            );
-          })}
-        </svg>
-        <div className="ring-center" title={`${f.count(total)} ${m.platformTotal(total)}`}>
-          <span className="ring-value">{f.count(total)}</span>
-        </div>
+      <div className="percent-field" title={`${f.count(total)} ${m.platformTotal(total)}`} aria-hidden>
+        {Array.from({ length: 100 }, (_, i) => (
+          <i key={i} className={filled[i] && `seg-${filled[i]}`} />
+        ))}
       </div>
       <ul className="legend">
         {PLATFORMS.map((p) => (
@@ -699,10 +659,10 @@ const SkeletonPlot = ({ seed, columns = 30, height = PLOT_H }: { seed: number; c
     <div className="y-axis" style={{ height }} />
     <div className="plot-wrap">
       <div className="plot" style={{ height }}>
-        <div className={columns <= 12 ? "bars bars-few" : "bars"}>
+        <div className={columns <= 12 ? "bars bars-few" : "bars"} style={{ "--n": columns } as CSSProperties}>
           {Array.from({ length: columns }, (_, i) => (
-            <div key={i} className="col">
-              <span className="col-bar skeleton-bar" style={{ height: `${12 + ((i * 37 + seed * 11) % 70)}%` }} />
+            <div key={i} className="col" style={{ "--i": i } as CSSProperties}>
+              <span className="col-bar iron-up skeleton-bar" style={{ height: squares(((12 + ((i * 37 + seed * 11) % 70)) / 100) * height) }} />
             </div>
           ))}
         </div>
@@ -725,7 +685,7 @@ export function StatsSkeleton({ live }: { live: ReactNode }) {
             <Skeleton width={`${55 + ((i * 13) % 30)}%`} />
           </span>
           <span className="share-track">
-            <span className="share-fill skeleton-bar" style={{ width: `${Math.max(12, 70 - i * 18)}%` }} />
+            <span className="share-fill iron-right skeleton-bar" style={{ "--w": `${Math.max(12, 70 - i * 18)}%` } as CSSProperties} />
           </span>
           <span className="share-value">
             <Skeleton width="2rem" />

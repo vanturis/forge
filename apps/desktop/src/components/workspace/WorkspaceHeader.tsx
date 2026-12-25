@@ -261,6 +261,8 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
     ] satisfies AreaTab<WorkspaceTab>[]
   ).filter((def) => visibleTabs.includes(def.value) && (def.value !== "settings" || workspaceTab === "settings"));
 
+  const openTool = tools.find((tool) => tool.value === workspaceTab);
+
   // Only with a session behind it: another tool than the chat leaves the slot empty.
   const session = (
     <>
@@ -322,15 +324,15 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
             <div className="hidden shrink-0 @4xl:flex">
               <AreaTabs<WorkspaceTab> label={m.toolbar} value={workspaceTab} onChange={setWorkspaceTab} tabs={tools} />
             </div>
-            {/* A narrow bar has no room for the words: the open area with the others in its menu. */}
+            {/* A narrow bar has no room for the words: the icon of the open area, the others in its menu. */}
             <div className="shrink-0 @4xl:hidden">
               <DropdownMenu
                 align="end"
                 header={m.toolbar}
                 items={tools.map((tool) => ({ label: tool.label, icon: tool.icon, checked: tool.value === workspaceTab, onSelect: () => setWorkspaceTab(tool.value) }))}
                 trigger={
-                  <button className={cn(BAR_CHIP, "gap-1.5 px-2.5")} aria-label={m.toolbar}>
-                    {tools.find((tool) => tool.value === workspaceTab)?.label}
+                  <button className={cn(BAR_CHIP, "gap-1.5 px-2.5 [&>svg:first-child]:h-4 [&>svg:first-child]:w-4")} aria-label={`${m.toolbar}: ${openTool?.label}`} title={openTool?.label}>
+                    {openTool?.icon}
                     <ChevronDown className="h-3.5 w-3.5 text-subtle" />
                   </button>
                 }

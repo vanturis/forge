@@ -16,6 +16,11 @@ describe("background of the choice", () => {
     expect(sum(half.slice(0, 20))).toBeGreaterThan(0);
     expect(sum(half.slice(40))).toBe(0);
   });
+  it("gathers around the icon of a wide row", () => {
+    const at = (x: number) => pickGlow(x, ROWS - 1, COLS, ROWS, 1, "left");
+    expect(at(1)).toBeGreaterThan(at(12));
+    expect(at(30)).toBe(0);
+  });
   it("ends exactly where it rests", () => {
     expect(row(6, 1)).toEqual(row(6));
   });

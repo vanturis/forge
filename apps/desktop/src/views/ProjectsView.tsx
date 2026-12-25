@@ -5,6 +5,7 @@ import type { ProjectWithStatus } from "@forge/protocol";
 import { call, keys, useProjects } from "@/lib/queries";
 import { contextItems } from "@/lib/context-menu";
 import { glide } from "@/lib/page-morph";
+import { usePageSearch } from "@/lib/shortcuts";
 import { cn, relativeTime } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { useProjectGroupDialogs } from "@/stores/project-groups";
@@ -36,6 +37,7 @@ const GRID = "stagger grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3
 export function ProjectsView() {
   const projects = useProjects();
   const [q, setQ] = useState("");
+  const search = usePageSearch();
   const [filter, setFilter] = useState<Filter>("all");
   const [removing, setRemoving] = useState<ProjectWithStatus | null>(null);
   const groupFilter = useUi((s) => s.projectGroupFilter);
@@ -116,7 +118,7 @@ export function ProjectsView() {
       <div className="mb-4 flex gap-2">
         <div className="relative max-w-xl flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-subtle" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.views.projects.searchPlaceholder} className="pl-8" aria-label={t.views.projects.searchLabel} />
+          <Input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.views.projects.searchPlaceholder} className="pl-8" aria-label={t.views.projects.searchLabel} />
         </div>
         {grouped && (
           <Select<string>

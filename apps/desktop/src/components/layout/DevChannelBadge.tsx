@@ -42,7 +42,7 @@ export function DevChannelBadge() {
         { label: b.openSettings, icon: <Settings2 className="h-3.5 w-3.5" />, onSelect: () => openSettings("updates") },
         { label: b.toStable, icon: <Undo2 className="h-3.5 w-3.5" />, onSelect: () => void toStable() },
       ])}
-      className="mx-3 -mt-1 mb-3 flex h-11 items-center gap-2 rounded-xl border border-dev-border/50 bg-dev/40 pl-2 pr-2 text-dev-fg transition-colors duration-120 hover:border-dev-border/80"
+      className="mx-2.5 mb-2.5 flex h-11 items-center gap-2 rounded-xl border border-dev-border/50 bg-dev/40 pl-2 pr-2 text-dev-fg transition-colors duration-120 hover:border-dev-border/80"
     >
       <button type="button" title={b.title} onClick={() => openSettings("updates")} className="flex min-w-0 flex-1 items-center gap-2.5 text-left text-body focus-visible:outline-none">
         <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-dev-border/35">

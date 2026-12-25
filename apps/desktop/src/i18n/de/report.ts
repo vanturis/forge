@@ -158,6 +158,7 @@ export const report = {
       subPeak: (from: string, to: string, work: string) => `Arbeitszeit je Stunde, am meisten ${from} bis ${to} mit ${work}`,
       sub: "Arbeitszeit je Stunde",
       range: (from: string, to: string) => `${from} bis ${to}`,
+      empty: "An diesem Tag lief noch keine Arbeit.",
       row: (work: string, turns: number, tokens: string) => `${work}, ${turns} Durchl., ${tokens} neue Tokens`,
     },
     trend: {

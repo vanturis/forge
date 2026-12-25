@@ -1,6 +1,6 @@
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import * as P from "@radix-ui/react-popover";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown, Search, Zap } from "lucide-react";
 import { AGENT_NAMES, type AgentId } from "@forge/protocol";
 import { AgentMark } from "@/lib/agents";
 import type { ModelOption } from "@/lib/models";
@@ -8,6 +8,7 @@ import { POPPER_MOTION } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
+import type { FastModeState } from "./FastMode";
 import { DEFAULT_MODEL, type OtherAgent } from "./useModelChoice";
 
 interface Entry {
@@ -18,7 +19,7 @@ interface Entry {
 /**
  * Who answers: a button with the provider's mark and the model, behind it a searchable list. With more
  * than one provider a rail on the left leads through them; a search looks through all of them at once.
- * `footer` stands below the list (the effort, where the composer has no room for its slider).
+ * `footer` stands below the list (effort and Fast Mode).
  */
 export function ModelPicker({
   agent,
@@ -30,6 +31,7 @@ export function ModelPicker({
   model,
   onModel,
   disabled,
+  fast = null,
   footer,
 }: {
   agent: AgentId;
@@ -45,6 +47,8 @@ export function ModelPicker({
   onModel: (value: string | null) => void;
   /** program and model stay as they are while the session works */
   disabled: boolean;
+  /** shown on the button while it is on; its switch is part of `footer` */
+  fast?: FastModeState | null;
   footer?: ReactNode;
 }) {
   const c = t.chat.composer;
@@ -107,12 +111,13 @@ export function ModelPicker({
       <P.Trigger asChild>
         <button
           type="button"
-          aria-label={`${c.model}: ${agent === "claude" ? "" : `${AGENT_NAMES[agent]}, `}${label}`}
-          title={c.model}
+          aria-label={`${c.model}: ${agent === "claude" ? "" : `${AGENT_NAMES[agent]}, `}${label}${fast?.on ? `, ${c.fast}` : ""}`}
+          title={fast?.on ? `${c.model}\n${fast.note}` : c.model}
           className="flex h-8 min-w-0 shrink-0 items-center gap-1.5 rounded-md px-2 text-small font-medium text-fg transition-colors hover:bg-surface-3 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent data-[state=open]:bg-surface-3"
         >
           <AgentMark agent={agent} size={15} />
           <span className="hidden max-w-40 truncate @2xl/composer:inline">{label}</span>
+          {fast?.on && <Zap aria-hidden className={cn("h-3.5 w-3.5 shrink-0", fast.held ? "text-warning" : "text-accent")} />}
           <ChevronDown aria-hidden className={cn("h-3.5 w-3.5 shrink-0 text-muted transition-transform duration-200", open && "rotate-180")} />
         </button>
       </P.Trigger>

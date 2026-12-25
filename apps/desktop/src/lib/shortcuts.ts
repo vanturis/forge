@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { ResultOf } from "@forge/protocol";
 import { useUi, workspaceTabsFor } from "@/stores/ui";
 import { keys, queryClient } from "@/lib/queries";
@@ -85,4 +85,20 @@ export function useGlobalShortcuts() {
     window.addEventListener("keydown", handleGlobalShortcut);
     return () => window.removeEventListener("keydown", handleGlobalShortcut);
   }, []);
+}
+
+/** Ctrl+F on a page with its own search goes to that field instead of the WebView's find bar. */
+export function usePageSearch() {
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || !hasPrimaryModifier(e) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "f" || dialogOpen() || !field.current) return;
+      e.preventDefault();
+      field.current.focus();
+      field.current.select();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+  return field;
 }

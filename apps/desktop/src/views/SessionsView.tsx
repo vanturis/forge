@@ -4,8 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Archive, ArchiveRestore, History, MessageSquare, Power, Search, Trash2 } from "lucide-react";
 import type { Session } from "@forge/protocol";
 import { call, keys, useLiveSessions, useSearch } from "@/lib/queries";
+import { usePageSearch } from "@/lib/shortcuts";
 import { errorMessage } from "@/lib/rpc";
-import { relativeTime } from "@/lib/utils";
+import { cn, relativeTime } from "@/lib/utils";
 import { useModelLabel } from "@/lib/models";
 import { useDebouncedValue } from "@/lib/timing-hooks";
 import { useUi } from "@/stores/ui";
@@ -27,6 +28,10 @@ import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
 
 const sv = t.views.sessions;
+/** Columns a narrow page can do without; the title takes what is left. */
+const FROM_MEDIUM = "hidden @4xl/page:table-cell";
+const FROM_WIDE = "hidden @[60rem]/page:table-cell";
+
 const am = t.workspace.archive;
 
 /** Not a status of a session: this choice of the filter lists the archive instead. */
@@ -45,6 +50,7 @@ const STATUS = [
 
 export function SessionsView() {
   const [q, setQ] = useState("");
+  const search = usePageSearch();
   const request = useUi((s) => s.sessionsRequest);
   const [status, setStatus] = useState(request ?? "all");
   useEffect(() => {
@@ -85,7 +91,7 @@ export function SessionsView() {
       <div className="mb-4 flex gap-2">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-subtle" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={sv.searchPlaceholder} className="pl-8" aria-label={sv.searchLabel} />
+          <Input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder={sv.searchPlaceholder} className="pl-8" aria-label={sv.searchLabel} />
         </div>
         <Select value={status} onChange={setStatus} options={STATUS} className="w-52" aria-label={sv.statusFilter} />
       </div>
@@ -142,15 +148,15 @@ export function SessionsView() {
                     </button>
                     <div className="truncate font-mono text-2xs text-subtle">{s.claudeSessionId ?? sv.noClaudeId}</div>
                   </td>
-                  <td className="px-4 py-2 text-muted">{s.projectName}</td>
+                  <td className="max-w-40 truncate px-4 py-2 text-muted" title={s.projectName}>{s.projectName}</td>
                   <td className="px-4 py-2">
                     <SessionStatusBadge status={s.status} live={s.live} autoContinueAt={s.autoContinueAt} />
                   </td>
-                  <td className="px-4 py-2">
+                  <td className={cn("px-4 py-2", FROM_WIDE)}>
                     <ProfileBadge profile={s.profile} />
                   </td>
-                  <td className="px-4 py-2 text-muted">{s.model ? modelLabel(s.model) : sv.defaultModel}</td>
-                  <td className="px-4 py-2 text-muted">{relativeTime(s.updatedAt)}</td>
+                  <td className={cn("whitespace-nowrap px-4 py-2 text-muted", FROM_MEDIUM)}>{s.model ? modelLabel(s.model) : sv.defaultModel}</td>
+                  <td className="whitespace-nowrap px-4 py-2 text-muted">{relativeTime(s.updatedAt)}</td>
                   <td className="px-2 py-1" onClick={(e) => e.stopPropagation()}>
                     <div className="flex justify-end gap-0.5">
                       {s.live && (
@@ -205,8 +211,8 @@ function SessionsTableHead() {
         <th className="px-4 py-2 font-medium">{sv.columnSession}</th>
         <th className="px-4 py-2 font-medium">{sv.columnProject}</th>
         <th className="px-4 py-2 font-medium">{sv.columnStatus}</th>
-        <th className="px-4 py-2 font-medium">{sv.columnProfile}</th>
-        <th className="px-4 py-2 font-medium">{sv.columnModel}</th>
+        <th className={cn("px-4 py-2 font-medium", FROM_WIDE)}>{sv.columnProfile}</th>
+        <th className={cn("px-4 py-2 font-medium", FROM_MEDIUM)}>{sv.columnModel}</th>
         <th className="px-4 py-2 font-medium">{sv.columnUpdated}</th>
         <th className="w-px px-2 py-2">
           <span className="sr-only">{sv.columnActions}</span>
@@ -234,10 +240,10 @@ function SessionsTableSkeleton({ rows = 8 }: { rows?: number }) {
               <td className="px-4 py-2">
                 <Skeleton className="h-5 w-16 rounded-full" />
               </td>
-              <td className="px-4 py-2">
+              <td className={cn("px-4 py-2", FROM_WIDE)}>
                 <Skeleton className="h-5 w-20 rounded-full" />
               </td>
-              <td className="px-4 py-2">{line(["w-16", "w-20"], r)}</td>
+              <td className={cn("px-4 py-2", FROM_MEDIUM)}>{line(["w-16", "w-20"], r)}</td>
               <td className="px-4 py-2">{line(["w-24", "w-20", "w-16"], r)}</td>
               <td className="px-2 py-1">
                 <div className="flex justify-end">

@@ -2,8 +2,8 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 
-/* Room for the pixel picture at the head of a page (Page). */
-@custom-variant roomy (@media (min-width: 1240px) and (min-height: 700px));
+/* Height for the whole pixel picture at the head of a page (Page); below that its upper part is cut off. */
+@custom-variant tall (@media (min-height: 780px));
 
 /* Design tokens. Components use these via Tailwind classes (bg-surface, text-muted …), never raw colors. */
 @theme {
@@ -899,10 +899,6 @@ html[data-morph-page]::view-transition-old(root),
 html[data-morph-page]::view-transition-new(root) {
   animation-duration: 260ms;
 }
-/* The view inside brings its own movement here. */
-html[data-morph-page] [data-shell] .animate-view-in {
-  animation: none;
-}
 ::view-transition-group(morph-shell) {
   overflow: clip;
   border-radius: var(--radius-xl);
@@ -931,7 +927,7 @@ html[data-morph-page="close"]::view-transition-new(morph-shell) {
 @keyframes forge-page-out {
   to {
     opacity: 0;
-    transform: translateY(var(--page-out)) scale(0.985);
+    transform: translateY(var(--page-out));
   }
 }
 @keyframes forge-page-in {
@@ -941,22 +937,22 @@ html[data-morph-page="close"]::view-transition-new(morph-shell) {
   }
 }
 html[data-morph-page="down"] {
-  --page-out: -28px;
-  --page-in: 56px;
+  --page-out: -12px;
+  --page-in: 28px;
 }
 html[data-morph-page="up"] {
-  --page-out: 28px;
-  --page-in: -56px;
+  --page-out: 12px;
+  --page-in: -28px;
 }
 ::view-transition-group(morph-page) {
   overflow: clip;
   border-radius: var(--radius-xl);
 }
 ::view-transition-old(morph-page) {
-  animation: forge-page-out 200ms ease-in both;
+  animation: forge-page-out 140ms ease-in both;
 }
 ::view-transition-new(morph-page) {
-  animation: forge-page-in 480ms var(--ease-morph) both;
+  animation: forge-page-in 380ms var(--ease-morph) 60ms both;
 }
 ::view-transition-group(*.glide) {
   overflow: clip;
@@ -995,6 +991,12 @@ html[data-morph-page="close"]::view-transition-new(morph-shell) {
   --color-border: color-mix(in srgb, var(--color-fg) 16%, transparent);
   --color-border-strong: color-mix(in srgb, var(--color-fg) 28%, transparent);
 }
+/* Loose on the blurred desktop the sidebar falls apart: there it is a panel of its own, like the main area. */
+[data-see-through] .clear-panel {
+  border-radius: var(--radius-xl);
+  background-color: var(--color-shell-side);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
 [data-see-through] .clear-ground .pixel-pick {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-fg) 14%, transparent);
 }
@@ -1005,6 +1007,52 @@ html[data-morph-page="close"]::view-transition-new(morph-shell) {
 [data-see-through] .clear-card {
   background-color: color-mix(in srgb, var(--color-backdrop) 55%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-fg) 14%, transparent);
+}
+
+/*
+ * Charts of iron (components/report/usage-charts.tsx, and in the same way on the website's stats): squares of 4px,
+ * white-hot where a bar ends, cooler towards its base, a checkered row between two heats. No gaps between the
+ * squares: they would blur wherever a bar does not start on a whole pixel.
+ */
+.iron-up,
+.iron-right {
+  --iron-white: color-mix(in srgb, var(--color-accent) 30%, #ffe9b8);
+  --iron-hot: var(--color-accent);
+  --iron-warm: color-mix(in srgb, var(--color-accent) 80%, var(--color-bg));
+  --iron-dim: color-mix(in srgb, var(--color-accent) 60%, var(--color-bg));
+}
+.iron-cold {
+  --iron-white: color-mix(in srgb, var(--color-fg) 46%, var(--color-surface));
+  --iron-hot: color-mix(in srgb, var(--color-fg) 28%, var(--color-surface));
+  --iron-warm: color-mix(in srgb, var(--color-fg) 22%, var(--color-surface));
+  --iron-dim: color-mix(in srgb, var(--color-fg) 17%, var(--color-surface));
+}
+.iron-up,
+.iron-cold {
+  background:
+    linear-gradient(var(--iron-white) 0 0) 0 0 / 100% 4px no-repeat,
+    repeating-conic-gradient(var(--iron-hot) 0 25%, var(--iron-warm) 0 50%) 0 28px / 8px 8px repeat-x,
+    repeating-conic-gradient(var(--iron-warm) 0 25%, var(--iron-dim) 0 50%) 0 84px / 8px 8px repeat-x,
+    linear-gradient(to bottom, var(--iron-hot) 32px, var(--iron-warm) 32px 88px, var(--iron-dim) 88px);
+}
+.iron-right {
+  background:
+    linear-gradient(var(--iron-white) 0 0) 100% 0 / 4px 100% no-repeat,
+    repeating-conic-gradient(var(--iron-hot) 0 25%, var(--iron-warm) 0 50%) right 60px top 0 / 8px 8px repeat-y,
+    repeating-conic-gradient(var(--iron-warm) 0 25%, var(--iron-dim) 0 50%) right 156px top 0 / 8px 8px repeat-y,
+    linear-gradient(to left, var(--iron-hot) 64px, var(--iron-warm) 64px 160px, var(--iron-dim) 160px);
+}
+/* One of --n places for a column, on whole pixels so all of them have the same width and sharp edges. */
+.iron-col {
+  --from: round(calc(100% * var(--i) / var(--n)), 2px);
+  position: absolute;
+  bottom: 0;
+  left: var(--from);
+  width: calc(round(calc(100% * (var(--i) + 1) / var(--n)), 2px) - var(--from));
+  height: 100%;
+}
+.iron-grid {
+  background: repeating-linear-gradient(to right, var(--color-border) 0 3px, transparent 3px 8px);
 }
 
 /* A bar of squares lights up from the left, column by column. */

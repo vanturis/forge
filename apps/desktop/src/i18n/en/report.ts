@@ -159,6 +159,7 @@ export const report: typeof De = {
       subPeak: (from, to, work) => `Working time per hour, peak ${from} to ${to} with ${work}`,
       sub: "Working time per hour",
       range: (from, to) => `${from} to ${to}`,
+      empty: "No work on this day yet.",
       row: (work, turns, tokens) => `${work}, ${turns} turns, ${tokens} new tokens`,
     },
     trend: {

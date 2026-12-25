@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Check, Gauge, RotateCcw } from "lucide-react";
+import type { MenuItem } from "@/components/ui/dropdown";
 import { contextItems } from "@/lib/context-menu";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -19,7 +20,7 @@ export const effortName = (level: string | null) => t.chat.composer.effortNames[
  * sparks the higher it stands. The first stop is "default" (no choice of its own). Dragging only previews; the
  * level is set once the pointer lets go.
  */
-export function EffortSlider({ value, levels, onChange, disabled = false, className }: { value: string | null; levels: readonly string[]; onChange: (level: string | null) => void; disabled?: boolean; className?: string }) {
+export function EffortSlider({ value, levels, onChange, disabled = false, more = [], className }: { value: string | null; levels: readonly string[]; onChange: (level: string | null) => void; disabled?: boolean; /** further entries of the context menu */ more?: MenuItem[]; className?: string }) {
   const c = t.chat.composer;
   const stops: Array<string | null> = [null, ...levels];
   const last = stops.length - 1;
@@ -108,15 +109,14 @@ export function EffortSlider({ value, levels, onChange, disabled = false, classN
         setDrag(null);
       }}
       onPointerCancel={() => setDrag(null)}
-      onContextMenu={contextItems(() =>
-        disabled
-          ? []
-          : stops.map((s, i) => ({
-              label: s ? `${c.effort}: ${effortName(s)}` : c.effortReset,
-              icon: s === value ? <Check className="h-3.5 w-3.5" /> : s ? <Gauge className="h-3.5 w-3.5" /> : <RotateCcw className="h-3.5 w-3.5" />,
-              onSelect: () => pick(i),
-            })),
-      )}
+      onContextMenu={contextItems(() => [
+        ...(disabled ? [] : stops).map((s, i) => ({
+          label: s ? `${c.effort}: ${effortName(s)}` : c.effortReset,
+          icon: s === value ? <Check className="h-3.5 w-3.5" /> : s ? <Gauge className="h-3.5 w-3.5" /> : <RotateCcw className="h-3.5 w-3.5" />,
+          onSelect: () => pick(i),
+        })),
+        ...more,
+      ])}
       className={cn(
         "group/effort relative h-8 shrink-0 touch-none select-none rounded-sm text-small",
         disabled ? "opacity-50" : "cursor-pointer",
