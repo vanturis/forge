@@ -24,9 +24,11 @@ interface DialogProps {
   dismissable?: boolean;
   /** Title and description only for screen readers; the children bring their own layout without body padding (the setup assistant). */
   hideHeader?: boolean;
+  /** A press outside, before the dialog closes for it; `preventDefault` keeps it from closing. */
+  onPressOutside?: (e: Event & { detail: { originalEvent: Event } }) => void;
 }
 
-export function Dialog({ open, onOpenChange, title, description, children, footer, className, bodyClassName, overlayClassName, container, dismissable = true, hideHeader = false }: DialogProps) {
+export function Dialog({ open, onOpenChange, title, description, children, footer, className, bodyClassName, overlayClassName, container, dismissable = true, hideHeader = false, onPressOutside }: DialogProps) {
   const keep = dismissable ? undefined : (e: Event) => e.preventDefault();
   const hasBody = children !== undefined && children !== null && children !== false;
   const local = !!container;
@@ -37,6 +39,7 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
         <D.Content
           onEscapeKeyDown={keep}
           onInteractOutside={keep}
+          onPointerDownOutside={onPressOutside}
           // Radix only asks when nothing inside took focus itself (autoFocus). Its default would focus the first
           // button, the close X, and show the focus ring on a dialog nobody reached by keyboard.
           onOpenAutoFocus={(e) => {

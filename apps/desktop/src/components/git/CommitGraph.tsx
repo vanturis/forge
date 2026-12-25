@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent } from "react";
 import { Cloud, GitBranch, Tag } from "lucide-react";
 import type { CommitInfo } from "@forge/protocol";
-import { cn, relativeTime } from "@/lib/utils";
-import { locale, t } from "@/i18n";
+import { cn, formatDate, relativeTime } from "@/lib/utils";
+import { t } from "@/i18n";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { layoutGraph, parseRefs, type GraphSegment, type GraphY } from "./graph-layout";
 import { AuthorAvatar } from "./AuthorAvatar";
@@ -40,7 +40,7 @@ export function dayLabel(iso: string, now = new Date()): string {
   yesterday.setDate(now.getDate() - 1);
   if (d.toDateString() === now.toDateString()) return t.git.graph.today;
   if (d.toDateString() === yesterday.toDateString()) return t.git.graph.yesterday;
-  return d.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", ...(d.getFullYear() !== now.getFullYear() && { year: "numeric" }) });
+  return formatDate(d, { weekday: "long", day: "numeric", month: "long", ...(d.getFullYear() !== now.getFullYear() && { year: "numeric" }) });
 }
 
 /**

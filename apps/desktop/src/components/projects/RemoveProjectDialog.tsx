@@ -65,7 +65,7 @@ export function RemoveProjectDialog({ project, onClose }: { project: Pick<Projec
           }
           // The dialog closes and the card breaks first, then the others move up.
           setTimeout(() => {
-            glide(document.querySelector<HTMLElement>("[data-groups]"), () => qc.setQueryData<ProjectWithStatus[]>(keys.projects, (list) => list?.filter((p) => p.id !== project.id && p.parentId !== project.id)), 30);
+            glide(document.querySelector<HTMLElement>("[data-groups]"), () => qc.setQueryData<ProjectWithStatus[]>(keys.projects, (list) => list?.filter((p) => p.id !== project.id && p.parentId !== project.id)), 250);
             void qc.invalidateQueries({ queryKey: keys.projects });
           }, 260);
           const parts = [r.folderDeleted && t.projects.remove.folderDeleted, r.githubDeleted && t.projects.remove.repoDeleted(i?.githubRepo ?? "")].filter(Boolean);

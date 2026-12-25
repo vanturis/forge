@@ -1,5 +1,6 @@
 import type { PlanUsage, RateLimitState } from "@forge/protocol";
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
+import { formatDate } from "@/lib/utils";
 
 const LABELS: Record<string, string> = {
   five_hour: t.lib.rateLimit.fiveHour,
@@ -18,12 +19,12 @@ export function limitLabel(limitType: string | null | undefined): string {
 /** "14:05", or "Mo., 14:05" when the time is not today. */
 export function limitTime(iso: string, now = Date.now()): string {
   const d = new Date(iso);
-  const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
-  return d.toDateString() === new Date(now).toDateString() ? time : `${d.toLocaleDateString(locale, { weekday: "short" })}, ${time}`;
+  const time = formatDate(d, { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === new Date(now).toDateString() ? time : `${formatDate(d, { weekday: "short" })}, ${time}`;
 }
 
 export function limitDateTime(iso: string): string {
-  return new Date(iso).toLocaleString(locale, { weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return formatDate(iso, { weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
 /**

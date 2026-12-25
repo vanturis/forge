@@ -20,11 +20,11 @@ import { errorMessage } from "@/lib/rpc";
 import { uiSound } from "@/lib/ui-sounds";
 import { isWorking } from "@/lib/working";
 import { forecastLabel, forecastSentence } from "@/lib/usage-forecast";
-import { cn, formatPercent, planLabel, relativeTime } from "@/lib/utils";
+import { cn, formatDate, formatPercent, planLabel, relativeTime } from "@/lib/utils";
 import { toast } from "@/stores/toast";
 import { useUi, type UsageCardOwner } from "@/stores/ui";
 import { TokenRateChip } from "./TokenRate";
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
 
 const ts = t.layout.sidebar;
 
@@ -261,7 +261,7 @@ function ClaudeUpdateButton() {
 
 /** Tooltip of a usage bar; the stored reset time can already lie in the past until the next update. */
 export function resetText(resetsAt: string, now = Date.now()): string {
-  const at = new Date(resetsAt).toLocaleString(locale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  const at = formatDate(resetsAt, { weekday: "short", hour: "2-digit", minute: "2-digit" });
   const when = relativeTime(resetsAt, now);
   const left = new Date(resetsAt).getTime() - now;
   if (left <= 0) return t.layout.sidebar.wasReset(when, at);

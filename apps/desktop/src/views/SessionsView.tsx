@@ -8,7 +8,7 @@ import { usePageSearch } from "@/lib/shortcuts";
 import { errorMessage } from "@/lib/rpc";
 import { cn, relativeTime } from "@/lib/utils";
 import { useModelLabel } from "@/lib/models";
-import { useDebouncedValue } from "@/lib/timing-hooks";
+import { useDebouncedValue, useGrowingCount } from "@/lib/timing-hooks";
 import { useUi } from "@/stores/ui";
 import { toast } from "@/stores/toast";
 import { Page } from "@/components/layout/Page";
@@ -75,6 +75,8 @@ export function SessionsView() {
   // Unfiltered, so the button stays usable while a search or status filter shows nothing.
   const anySessions = useQuery({ queryKey: keys.allSessions("", "all"), queryFn: () => call("sessions.listAll", {}) });
   const searching = query.trim().length >= 3;
+  // Building and laying out hundreds of rows would hold up the way to this page.
+  const rows = useGrowingCount(40, 60);
 
   return (
     <Page
@@ -129,7 +131,7 @@ export function SessionsView() {
           <table className="w-full text-body">
             <SessionsTableHead />
             <tbody className="stagger divide-y divide-border">
-              {sessions.data.map((s) => (
+              {sessions.data.slice(0, rows.count).map((s) => (
                 <tr
                   key={s.id}
                   data-thing={`session:${s.id}`}
@@ -196,6 +198,7 @@ export function SessionsView() {
               ))}
             </tbody>
           </table>
+          {rows.count < sessions.data.length && <div ref={rows.more} className="h-px" />}
         </div>
       )}
       <DeleteSessionDialog session={deleting} onClose={() => setDeleting(null)} />

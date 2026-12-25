@@ -218,6 +218,21 @@ export interface Scene {
 }
 
 /** Runs a scene while it is on screen; `still` draws it once. Returns the clean-up. */
+/** Text and background colour of the canvas, read anew twice a second: asking in every frame makes the browser work out the styles of a page that is just being built. */
+export function inks(canvas: HTMLCanvasElement): () => { color: RGB; back: RGB } {
+  let known: { color: RGB; back: RGB } | null = null;
+  let read = 0;
+  return () => {
+    const now = performance.now();
+    if (!known || now - read > 500) {
+      const style = getComputedStyle(canvas);
+      known = { color: rgb(style.color), back: rgb(style.backgroundColor) };
+      read = now;
+    }
+    return known;
+  };
+}
+
 export function play(canvas: HTMLCanvasElement, scene: Scene, still: boolean): () => void {
   let frame = 0;
   let last = 0;

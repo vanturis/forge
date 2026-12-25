@@ -447,6 +447,27 @@ body {
   font-kerning: normal;
   overflow: hidden;
 }
+/* Radix writes this on the body as well. Inherited it would reach every element; the page itself never scrolls, so it is always 0. */
+@property --removed-body-scroll-bar-size {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+/*
+ * An open window or menu (Radix) takes the pointer from everything by `pointer-events: none` on the body. That is
+ * inherited, so the browser worked out the style of every element on the page again, on opening and on closing.
+ * The app keeps its own value and a pane in front of it catches the pointer instead; windows and menus lie above it.
+ */
+#root {
+  pointer-events: auto;
+}
+body[style*="pointer-events: none"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  pointer-events: auto;
+}
 
 /*
  * One focus style for everything (outline, not ring), in the base layer so utilities like
@@ -885,93 +906,6 @@ body {
   max-height: 8.5rem;
   overflow: hidden;
   mask-image: linear-gradient(to bottom, #000 6.5rem, transparent 8.5rem);
-}
-
-/* Movement between views (lib/page-morph.ts). */
-::view-transition {
-  pointer-events: none;
-}
-html[data-morph-page]::view-transition-group(*) {
-  animation-duration: 520ms;
-  animation-timing-function: var(--ease-morph);
-}
-html[data-morph-page]::view-transition-old(root),
-html[data-morph-page]::view-transition-new(root) {
-  animation-duration: 260ms;
-}
-::view-transition-group(morph-shell) {
-  overflow: clip;
-  border-radius: var(--radius-xl);
-}
-/* Both pictures keep their proportions while the frame between them grows. */
-::view-transition-old(morph-shell),
-::view-transition-new(morph-shell) {
-  height: 100%;
-  object-fit: cover;
-  object-position: top left;
-}
-html[data-morph-page="open"]::view-transition-old(morph-shell),
-html[data-morph-page="close"]::view-transition-old(morph-shell) {
-  animation-duration: 220ms;
-}
-html[data-morph-page="open"]::view-transition-new(morph-shell),
-html[data-morph-page="close"]::view-transition-new(morph-shell) {
-  animation-duration: 360ms;
-}
-::view-transition-old(morph-name),
-::view-transition-new(morph-name) {
-  width: auto;
-  height: 100%;
-}
-/* Pages pass each other in the order of the sidebar. */
-@keyframes forge-page-out {
-  to {
-    opacity: 0;
-    transform: translateY(var(--page-out));
-  }
-}
-@keyframes forge-page-in {
-  from {
-    opacity: 0;
-    transform: translateY(var(--page-in));
-  }
-}
-html[data-morph-page="down"] {
-  --page-out: -12px;
-  --page-in: 28px;
-}
-html[data-morph-page="up"] {
-  --page-out: 12px;
-  --page-in: -28px;
-}
-::view-transition-group(morph-page) {
-  overflow: clip;
-  border-radius: var(--radius-xl);
-}
-::view-transition-old(morph-page) {
-  animation: forge-page-out 140ms ease-in both;
-}
-::view-transition-new(morph-page) {
-  animation: forge-page-in 380ms var(--ease-morph) 60ms both;
-}
-::view-transition-group(*.glide) {
-  overflow: clip;
-  border-radius: var(--radius-xl);
-}
-/* What becomes another shape keeps its size and is cut by the frame: scaled words would jump at the reader. */
-::view-transition-old(*.glide),
-::view-transition-new(*.glide),
-html[data-morph-page="open"]::view-transition-old(morph-shell),
-html[data-morph-page="close"]::view-transition-new(morph-shell) {
-  height: 100%;
-  object-fit: none;
-  object-position: top left;
-}
-::view-transition-old(*.glide) {
-  animation-duration: 160ms;
-}
-::view-transition-new(*.glide) {
-  animation-duration: 280ms;
 }
 
 /*

@@ -48,7 +48,7 @@ export function Page({ title, subtitle, actions, room, children }: { title: stri
           </div>
         </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-7 pb-6 pt-3">
+      <div data-page-body className="min-h-0 flex-1 overflow-y-auto px-7 pb-6 pt-3">
         {/* What the page holds comes in one piece after the other (stagger in styles.css). */}
         <div className={cn("stagger", PAGE_COLUMN)}>{children}</div>
       </div>

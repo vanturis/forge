@@ -53,13 +53,21 @@ export function PixelPick({ pick, from = "bottom", enter = false, tone = "text-a
     shown.current = pick;
     let frame = 0;
     let drawn = 0;
+    let color = "";
+    let cols = 1;
+    let rows = 1;
+    // Read apart from drawing: measuring in every frame of the flare forced a layout of the page that is just being built.
+    const measure = () => {
+      cols = Math.max(1, Math.ceil(el.clientWidth / PX));
+      rows = Math.max(1, Math.ceil(el.clientHeight / PX));
+      color = getComputedStyle(el).color;
+    };
     const draw = (flare: number) => {
-      const cols = Math.max(1, Math.ceil(el.clientWidth / PX));
-      const rows = Math.max(1, Math.ceil(el.clientHeight / PX));
+      if (!color) measure();
       if (el.width !== cols) el.width = cols;
       if (el.height !== rows) el.height = rows;
       ctx.clearRect(0, 0, cols, rows);
-      ctx.fillStyle = getComputedStyle(el).color;
+      ctx.fillStyle = color;
       for (let x = 0; x < cols; x++) {
         for (let y = 0; y < rows; y++) {
           ctx.globalAlpha = GLOW[pickGlow(x, y, cols, rows, flare, from)]!;
@@ -78,9 +86,13 @@ export function PixelPick({ pick, from = "bottom", enter = false, tone = "text-a
     };
     frame = requestAnimationFrame(step);
     // The plate changes its width on the way to a longer word, and the accent colour with the scheme.
-    const size = new ResizeObserver(() => draw(progress()));
+    const redraw = () => {
+      measure();
+      draw(progress());
+    };
+    const size = new ResizeObserver(redraw);
     size.observe(el);
-    const scheme = new MutationObserver(() => draw(progress()));
+    const scheme = new MutationObserver(redraw);
     scheme.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class", "data-theme"] });
     return () => {
       cancelAnimationFrame(frame);

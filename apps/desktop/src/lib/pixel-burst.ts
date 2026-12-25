@@ -71,8 +71,6 @@ export function sparkPixels(x: number, y: number, count = 34, random = Math.rand
 
 const quiet = () => typeof window === "undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || document.visibilityState !== "visible";
 
-let bursts = 0;
-
 /** Plays pixels once on a canvas of its own above everything; clicks go through it. */
 function play(pixels: Pixel[], fromSparks = false) {
   if (!pixels.length) return;
@@ -85,8 +83,6 @@ function play(pixels: Pixel[], fromSparks = false) {
   canvas.setAttribute("aria-hidden", "true");
   canvas.dataset.pixelBurst = "";
   Object.assign(canvas.style, { position: "fixed", inset: "0", width: "100vw", height: "100vh", pointerEvents: "none", zIndex: "2147483000" });
-  // Above the pictures of a movement between views (page-morph.ts) as well.
-  canvas.style.setProperty("view-transition-name", `pixel-burst-${++bursts}`);
   document.body.append(canvas);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   const end = Math.max(...pixels.map((p) => p.wait + p.life));

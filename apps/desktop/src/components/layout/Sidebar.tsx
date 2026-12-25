@@ -92,6 +92,7 @@ export function Sidebar() {
             return (
               <button
                 key={n.view}
+                data-nav={n.view}
                 onClick={() => goTo(n.view)}
                 aria-current={active ? "page" : undefined}
                 aria-label={n.label}
@@ -150,6 +151,7 @@ export function Sidebar() {
           return (
             <button
               key={n.view}
+              data-nav={n.view}
               onClick={() => goTo(n.view)}
               aria-current={active ? "page" : undefined}
               title={badge?.label}

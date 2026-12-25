@@ -1,4 +1,4 @@
-import { blend, css, drawCat, heat, layer, lightUp, play, rand, rect, rgb, robotBody, type Light, type RGB } from "@scenes/pixel-stage";
+import { blend, css, drawCat, heat, inks, layer, lightUp, play, rand, rect, robotBody, type Light, type RGB } from "@scenes/pixel-stage";
 
 /** Height in pixels of the picture: a robot and the iron it stands on. */
 const H = 28;
@@ -57,6 +57,7 @@ export function usageScene(canvas: HTMLCanvasElement, still: boolean, zoom: numb
     robot.x = robot.to = work().x;
   };
 
+  const ink = inks(canvas);
   const step = (dt: number) => {
     clock += dt;
     pointer.i += (pointer.to - pointer.i) * Math.min(1, dt * 6);
@@ -94,7 +95,7 @@ export function usageScene(canvas: HTMLCanvasElement, still: boolean, zoom: numb
   };
 
   const draw = () => {
-    const { ramp, iron, warm } = heat(rgb(getComputedStyle(canvas).color));
+    const { ramp, iron, warm } = heat(ink().color);
     const busy = state().working && !robot.moving;
     body.g.clearRect(0, 0, W, H);
     glow.g.clearRect(0, 0, W, H);

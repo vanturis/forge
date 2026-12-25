@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { Activity, lazy, startTransition, Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, ExternalLink, RotateCw } from "lucide-react";
 import { isTauri, rpc } from "@/lib/rpc";
 import { openExternal } from "@/lib/native";
-import { useUi } from "@/stores/ui";
+import { useUi, type View } from "@/stores/ui";
 import { usePageMorph } from "@/lib/page-morph";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Toaster } from "@/components/layout/Toaster";
@@ -188,8 +188,7 @@ function Shell() {
   useUiSounds();
   useNarrowFold();
   useEffect(() => void reopenChatWindows(), []);
-  const activeProjectId = useUi((s) => s.activeProjectId);
-  const view = usePageMorph(useUi((s) => s.view), activeProjectId);
+  const view = usePageMorph(useUi((s) => s.view), useUi((s) => s.activeProjectId));
   const settingsOpen = useUi((s) => s.settingsOpen);
   const extensionsOpen = useUi((s) => s.extensionsOpen);
   return (
@@ -203,24 +202,7 @@ function Shell() {
           <ErrorBoundary>
             <InstallRepairBanner />
           </ErrorBoundary>
-          <ErrorBoundary resetKey={`${view}:${activeProjectId}`}>
-            <Suspense
-              fallback={
-                <div data-page-loading className="flex min-h-0 flex-1 flex-col">
-                  <PageSkeleton />
-                </div>
-              }
-            >
-              {/* Keyed per view: each switch moves the new view in (page-morph.ts), without view transitions it fades in. */}
-              <div key={view} data-view className="flex min-h-0 min-w-0 flex-1 animate-view-in flex-col">
-                {view === "home" && <HomeView />}
-                {view === "projects" && <ProjectsView />}
-                {view === "sessions" && <sessions.View />}
-                {view === "report" && <report.View />}
-                {view === "workspace" && <WorkspaceView />}
-              </div>
-            </Suspense>
-          </ErrorBoundary>
+          <Views view={view} />
         </main>
       </div>
       <NewProjectDialog />
@@ -252,6 +234,61 @@ function Shell() {
       <RemoteCheckDialog />
       <PushAllDialog />
       <RemoteDialog />
+    </div>
+  );
+}
+
+/** The pages of the sidebar, in the order they are made ready. */
+const PAGES: ReadonlyArray<{ id: Exclude<View, "workspace">; Page: ComponentType }> = [
+  { id: "home", Page: HomeView },
+  { id: "projects", Page: ProjectsView },
+  { id: "sessions", Page: sessions.View },
+  { id: "report", Page: report.View },
+];
+
+/**
+ * The main area. The pages of the sidebar stay built while another one shows, asleep (`Activity`: no effects, no
+ * queries, no painting), and those not opened yet are built in idle time: a switch only wakes one up. The
+ * workspace is too big for that and holds terminals and previews, so it comes and goes.
+ */
+function Views({ view }: { view: View }) {
+  const activeProjectId = useUi((s) => s.activeProjectId);
+  const [built, setBuilt] = useState<readonly View[]>([view]);
+  if (!built.includes(view)) setBuilt([...built, view]);
+  const next = PAGES.find((p) => !built.includes(p.id))?.id;
+  useEffect(() => {
+    if (!next) return;
+    let wanted = true;
+    whenIdle(() => {
+      if (wanted) startTransition(() => setBuilt((b) => (b.includes(next) ? b : [...b, next])));
+    });
+    return () => void (wanted = false);
+  }, [next]);
+  return (
+    <>
+      {PAGES.filter((p) => built.includes(p.id)).map(({ id, Page }) => (
+        <Activity key={id} mode={id === view ? "visible" : "hidden"}>
+          <ViewFrame id={id} resetKey={view}>
+            <Page />
+          </ViewFrame>
+        </Activity>
+      ))}
+      {view === "workspace" && (
+        <ViewFrame id="workspace" resetKey={activeProjectId}>
+          <WorkspaceView />
+        </ViewFrame>
+      )}
+    </>
+  );
+}
+
+/** One view; `data-view` is what moves on a switch (page-morph.ts). */
+function ViewFrame({ id, resetKey, children }: { id: View; resetKey: unknown; children: ReactNode }) {
+  return (
+    <div data-view={id} className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <ErrorBoundary resetKey={resetKey}>
+        <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
+      </ErrorBoundary>
     </div>
   );
 }

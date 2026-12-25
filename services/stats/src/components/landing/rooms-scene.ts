@@ -1,4 +1,4 @@
-import { blend, css, drawCat, heat, layer, lightUp, paintBricks, PIECE_COLORS, PIECES, play, rand, rect, rgb, robotBody, seeded, sprite, type Light, type RGB } from "./pixel-stage";
+import { blend, css, drawCat, heat, inks, layer, lightUp, paintBricks, PIECE_COLORS, PIECES, play, rand, rect, robotBody, seeded, sprite, type Light, type RGB } from "./pixel-stage";
 
 /**
  * The other rooms of the smithy, one behind the title of every page: the library (docs), the gauge room (live
@@ -571,13 +571,14 @@ export function room(canvas: HTMLCanvasElement, name: Room, still: boolean, zoom
     paintBricks(wall.g, W, H, FLOOR);
     scene.furnish(wall.g, W, from, to);
   };
+  const ink = inks(canvas);
   const step = (dt: number) => {
     clock += dt;
     pointer.i += (pointer.to - pointer.i) * Math.min(1, dt * 6);
     scene.step(dt, clock);
   };
   const draw = () => {
-    const style = getComputedStyle(canvas);
+    const { color, back } = ink();
     const lights: Light[] = [];
     body.g.drawImage(wall.c, 0, 0);
     glow.g.clearRect(0, 0, W, H);
@@ -588,12 +589,12 @@ export function room(canvas: HTMLCanvasElement, name: Room, still: boolean, zoom
       clock,
       b: body.g,
       g: glow.g,
-      fire: heat(rgb(style.color)),
+      fire: heat(color),
       lights,
       robot: (w, eye = CALM, y = FLOOR + 3) => robotBody(body, glow, { x: Math.round(w.x), y, dir: w.dir, pace: w.moving ? Math.floor(clock * 9) % 4 : null, bob: w.moving ? 0 : Math.floor(clock * 1.3) % 2, eye }),
     });
     if (pointer.i > 0.02) lights.push({ x: pointer.x, y: pointer.y, r: 46, i: pointer.i, c: [255, 226, 186] });
-    lightUp(screen, body, glow, lights, rgb(style.backgroundColor), (y) => Math.min(1, (y + 6) / 20) * Math.min(1, (H - y) / 6));
+    lightUp(screen, body, glow, lights, back, (y) => Math.min(1, (y + 6) / 20) * Math.min(1, (H - y) / 6));
   };
 
   size();

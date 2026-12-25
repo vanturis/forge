@@ -1,4 +1,4 @@
-import { createContext, memo, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, memo, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Check, Copy } from "lucide-react";
@@ -21,13 +21,46 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
   );
 });
 
-/** The parsed elements without a wrapper; memoized, so an unchanged block is not parsed again. */
-const MarkdownBody = memo(function MarkdownBody({ text }: { text: string }) {
-  return (
-    <ReactMarkdown remarkPlugins={PLUGINS} components={COMPONENTS} urlTransform={urlTransform}>
-      {text}
-    </ReactMarkdown>
-  );
+/** Parsed texts, the one used last at the end. Rows of a virtual list come and go; parsing them each time made scrolling stutter. */
+const parsed = new Map<string, ReactElement>();
+/** Characters kept, about ten long chats. */
+const KEEP_CHARS = 1_500_000;
+let keptChars = 0;
+
+function parse(text: string, keep: boolean): ReactElement {
+  const known = parsed.get(text);
+  if (known) {
+    parsed.delete(text);
+    parsed.set(text, known);
+    return known;
+  }
+  // Called, not rendered: it is a plain function without hooks, and its elements can be shown again.
+  const made = ReactMarkdown({ remarkPlugins: PLUGINS, components: COMPONENTS, urlTransform, children: text });
+  if (!keep) return made;
+  parsed.set(text, made);
+  keptChars += text.length;
+  for (const old of parsed.keys()) {
+    if (keptChars <= KEEP_CHARS) break;
+    parsed.delete(old);
+    keptChars -= old.length;
+  }
+  return made;
+}
+
+/** Parses texts in idle time before somebody scrolls to them; the returned function stops it. */
+export function warmMarkdown(texts: readonly string[]): () => void {
+  if (typeof requestIdleCallback !== "function") return () => {};
+  let next = 0;
+  let handle = requestIdleCallback(function work(idle) {
+    while (next < texts.length && idle.timeRemaining() > 4) parse(texts[next++]!, true);
+    if (next < texts.length) handle = requestIdleCallback(work);
+  });
+  return () => cancelIdleCallback(handle);
+}
+
+/** The parsed elements without a wrapper; memoized, so an unchanged block is not parsed again. `growing`: still being written, not worth keeping. */
+const MarkdownBody = memo(function MarkdownBody({ text, growing = false }: { text: string; growing?: boolean }) {
+  return parse(text, !growing);
 });
 
 /**
@@ -40,7 +73,7 @@ export const StreamingMarkdown = memo(function StreamingMarkdown({ text }: { tex
   return (
     <div className="markdown break-words text-ui">
       {blocks.map((b, i) => (
-        <MarkdownBody key={i} text={b} />
+        <MarkdownBody key={i} text={b} growing={i === blocks.length - 1} />
       ))}
     </div>
   );

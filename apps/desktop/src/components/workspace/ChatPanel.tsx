@@ -34,6 +34,7 @@ import { SessionBar } from "./SessionBar";
 import { ChatSurface } from "./chat-surface";
 import { ChatSlotContext, focusComposer, MAIN_SLOT, useChatUsage, type ChatSlot } from "./chat-slot";
 import { FileLinkContext, type FileLinkTarget } from "./file-links";
+import { warmMarkdown } from "./Markdown";
 import { ItemView } from "./ChatItemView";
 import { BackgroundIndicator, WorkingIndicator } from "./WorkingIndicator";
 import { AgentPanel } from "./AgentPanel";
@@ -289,6 +290,14 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
   const onRetry = retryPrompt && !working ? retryLast : undefined;
   const clearRetry = useCallback(() => setRetryText(null), []);
 
+  // The answers above the visible ones are parsed while nothing happens, so scrolling up finds them ready.
+  const warm = !!buffer?.loaded && !working;
+  useEffect(() => {
+    if (!warm) return;
+    const texts = previous.current.flatMap((it) => (it.kind === "assistant" ? [it.text] : []));
+    return warmMarkdown(texts.reverse().slice(0, 150));
+  }, [warm]);
+
   // Sent but not yet echoed by the sidecar; dropped as soon as the real message is in the buffer.
   const pending = usePending(sessionId);
   useEffect(() => usePendingMessages.getState().settle(sessionId, events), [sessionId, events]);
@@ -318,7 +327,12 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
   useEffect(() => {
     if (editing) follow.unpin();
   }, [editing, follow]);
+  // Leaving the thread: keep position and row heights for the next visit. The position comes from
+  // onScroll: React has already detached scrollRef when the cleanup below runs on unmount.
+  const offset = useRef(saved && !saved.pinned ? saved.offset : 0);
   const virtualizer = useVirtualizer({
+    // Off until the history is there: only then the place to start at is known.
+    enabled: !!buffer?.loaded,
     count: items.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => 48,
@@ -326,13 +340,23 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
     getItemKey: (i) => items[i]!.key,
     paddingStart: buffer?.hasOlder ? OLDER_BAR_HEIGHT : 0,
     initialMeasurementsCache: saved?.measurements,
-    initialOffset: saved && !saved.pinned ? saved.offset : undefined,
+    // At the end from the first picture on. Starting at the top built the first rows only to throw them away.
+    initialOffset: () => (follow.pinned ? (saved?.measurements.at(-1)?.end ?? items.length * 48) : offset.current),
   });
+  // At the end the chat holds itself there (the ResizeObserver below), once per frame. The virtualizer would do it
+  // too, row by row as each one is measured, with a layout for every row.
+  const holdOnMeasure = useCallback(() => {
+    virtualizer.shouldAdjustScrollPositionOnItemSizeChange = follow.pinned ? () => false : undefined;
+  }, [virtualizer, follow]);
+  useLayoutEffect(holdOnMeasure, [holdOnMeasure]);
   /** The questions on screen for the rail, by seq: the one the topmost row belongs to, to the last one visible. */
   const visibleQuestions = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return null;
-    const rows = virtualizer.getVirtualItems().filter((v) => v.end > el.scrollTop && v.start < el.scrollTop + el.clientHeight);
+    // What the virtualizer already knows: asking the element would force a layout on every frame of a scroll.
+    const top = virtualizer.scrollOffset ?? el.scrollTop;
+    const bottom = top + (virtualizer.scrollRect?.height ?? el.clientHeight);
+    const rows = virtualizer.getVirtualItems().filter((v) => v.end > top && v.start < bottom);
     const asked = (from: number | undefined) => {
       for (let i = from ?? -1; i >= 0; i--) {
         const it = items[i];
@@ -343,9 +367,6 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
     const to = asked(rows.at(-1)?.index);
     return to === null ? null : { from: asked(rows[0]?.index) ?? to, to };
   }, [items, virtualizer]);
-  // Leaving the thread: keep position and row heights for the next visit. The position comes from
-  // onScroll: React has already detached scrollRef when this cleanup runs on unmount.
-  const offset = useRef(saved && !saved.pinned ? saved.offset : 0);
   useEffect(
     () => () => rememberView(sessionId, { offset: offset.current, pinned: follow.pinned, measurements: virtualizer.measurementsCache }),
     [sessionId, virtualizer, follow],
@@ -554,6 +575,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
           // Set directly: a state update here would re-render the thread on every scroll frame.
           el.toggleAttribute("data-scrolled", el.scrollTop > 0);
           const hint = follow.scrolled(el.scrollTop, el.scrollHeight, el.clientHeight, performance.now());
+          holdOnMeasure();
           if (hint === "pinned") setJump(null);
           else if (hint === "far") setJump((j) => j ?? "end");
         }}

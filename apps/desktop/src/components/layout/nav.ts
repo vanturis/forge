@@ -15,6 +15,15 @@ export const NAV: ReadonlyArray<{ view: NavTarget; label: string; Icon: LucideIc
   { view: "settings", label: t.layout.nav.settings, Icon: Settings },
 ];
 
+/** The entry of the sidebar under a point. Asked by place: under a modal window the page itself takes no pointer. */
+export function navTargetAt(x: number, y: number): NavTarget | null {
+  for (const el of document.querySelectorAll<HTMLElement>("[data-nav]")) {
+    const r = el.getBoundingClientRect();
+    if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) return el.dataset.nav as NavTarget;
+  }
+  return null;
+}
+
 export function goTo(target: NavTarget) {
   const ui = useUi.getState();
   if (target === "settings") ui.openSettings(ui.settingsSection);

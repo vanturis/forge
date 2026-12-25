@@ -117,7 +117,11 @@ function PaletteBody({ onClose, openDialog }: { onClose: () => void; openDialog:
   const loading = sources.loading || hitsPending;
 
   useEffect(() => setIndex(0), [query]);
+  const placed = useRef(false);
   useEffect(() => {
+    // It opens at the top: scrolling to the first row would only force a layout of the whole window.
+    if (!placed.current && index === 0) return;
+    placed.current = true;
     listRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`)?.scrollIntoView({ block: "nearest" });
   }, [index]);
 

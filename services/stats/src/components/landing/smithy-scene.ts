@@ -5,7 +5,7 @@
  * that is scaled up. It is lit pixel by pixel: the wall shows only where fire, hot iron or the pointer lights it.
  */
 
-import { blend, css, drawCat, FPS, heat, layer, lightUp, paintBricks, PIECE_COLORS, PIECES, play, rand, rect, rgb, robotBody, sprite, type Light } from "./pixel-stage";
+import { blend, css, drawCat, FPS, heat, inks, layer, lightUp, paintBricks, PIECE_COLORS, PIECES, play, rand, rect, robotBody, sprite, type Light } from "./pixel-stage";
 
 /** Height of the picture in its own pixels, and where the floor begins. */
 const H = 116;
@@ -298,9 +298,9 @@ export function smithy(canvas: HTMLCanvasElement, still: boolean, zoom?: number)
     }
   }
 
+  const ink = inks(canvas);
   function draw() {
-    const accent = rgb(getComputedStyle(canvas).color);
-    const back = rgb(getComputedStyle(canvas).backgroundColor);
+    const { color: accent, back } = ink();
     const { ramp, hot, white, warm, iron } = heat(accent);
 
     body.g.drawImage(wall.c, 0, 0);

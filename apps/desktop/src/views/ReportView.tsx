@@ -94,7 +94,10 @@ export function ReportView() {
 
   // Past midnight "today" moves on; a report that showed today follows it.
   useEffect(() => {
-    const timer = setInterval(() => setToday(localDay(new Date())), 60_000);
+    const read = () => setToday(localDay(new Date()));
+    // The page sleeps while another one shows, possibly over midnight.
+    read();
+    const timer = setInterval(read, 60_000);
     return () => clearInterval(timer);
   }, []);
   const [seenToday, setSeenToday] = useState(today);
