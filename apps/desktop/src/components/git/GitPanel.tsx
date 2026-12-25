@@ -119,7 +119,7 @@ export function GitPanel({
   const doCommit = async (allowSensitive: boolean) => {
     try {
       const r = await call("git.commit", { projectId: project.id, message: message.trim(), paths: [...selected], allowSensitive });
-      toast.success(t.git.panel.commitCreated, `${r.hash.slice(0, 7)} ${r.summary}`);
+      toast.celebrate(t.git.panel.commitCreated, `${r.hash.slice(0, 7)} ${r.summary}`);
       setMessage("");
       setSelected(new Set());
       setFlagged(null);

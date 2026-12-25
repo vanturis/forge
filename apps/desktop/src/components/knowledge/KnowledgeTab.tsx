@@ -154,6 +154,7 @@ export function KnowledgeTab({ project }: { project: Project }) {
                 return (
                 <li
                   key={e.id}
+                  data-thing={`knowledge:${e.id}`}
                   onContextMenu={contextItems(() => [
                     { label: t.knowledge.tab.checkRefs, icon: <RefreshCw className="h-3.5 w-3.5" />, onSelect: () => void recheck(e.id) },
                     ...(missing
@@ -564,6 +565,7 @@ function EntryEditor({
 
       <ConfirmDialog
         open={deleting}
+        shatters={`knowledge:${id}`}
         onOpenChange={setDeleting}
         title={t.knowledge.tab.deleteTitle}
         description={t.knowledge.tab.deleteDescription(shown.title)}

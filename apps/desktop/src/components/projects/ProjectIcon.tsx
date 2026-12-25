@@ -17,7 +17,7 @@ const TILE_COLORS = [
 ] as const;
 
 /** Color of a project's tile: a hash of its id, so it survives restarts and renames without being stored. */
-function projectTileColor(id: string): string {
+export function projectTileColor(id: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193);
   return TILE_COLORS[(h >>> 0) % TILE_COLORS.length]!;

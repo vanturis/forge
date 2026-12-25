@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { CalendarDays, CheckCircle2, ChevronRight, Database, Download, ExternalLink, FolderOpen, FolderPlus, GitBranch, GitPullRequestArrow, MessageSquare, MessageSquareDashed, Phone, Play, RotateCcw, Server, ShieldQuestion, Sparkles, SquareTerminal } from "lucide-react";
+import { CheckCircle2, ChevronRight, Database, Download, ExternalLink, FolderOpen, FolderPlus, GitBranch, GitPullRequestArrow, MessageSquare, MessageSquareDashed, Phone, Play, RotateCcw, Server, ShieldQuestion, Sparkles, SquareTerminal } from "lucide-react";
 import type { ResultOf } from "@forge/protocol";
 import { SessionMark, useOtherAgentReady } from "@/lib/agents";
 import { call, keys, useAppUpdate, useClaudeSetup, useDiagnostics, useLiveSessions, usePhoneState, useProjects } from "@/lib/queries";
@@ -36,19 +36,13 @@ const h = t.views.home;
 export function HomeView() {
   const projects = useProjects();
   const setNewProject = useUi((s) => s.setNewProject);
-  const openReport = useUi((s) => s.openReport);
   const none = projects.isSuccess && splitProjects(projects.data).roots.length === 0;
 
   return (
     <Page
       title={h.title}
       subtitle={h.subtitle}
-      actions={
-        <Button variant="ghost" onClick={() => openReport(null)}>
-          <CalendarDays className="h-4 w-4" />
-          {h.dailyReport}
-        </Button>
-      }
+      room="hall"
     >
       <ApiKeyWarning />
       {projects.isLoading && (

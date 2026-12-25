@@ -32,7 +32,8 @@ interface Spark {
   life: number;
 }
 
-export function smithy(canvas: HTMLCanvasElement, still: boolean): () => void {
+/** `zoom` fixes the size of a pixel (the desktop app); without it the picture grows with its width. */
+export function smithy(canvas: HTMLCanvasElement, still: boolean, zoom?: number): () => void {
   const screen = canvas.getContext("2d")!;
   // what is lit, and what shines by itself
   const body = layer();
@@ -115,7 +116,7 @@ export function smithy(canvas: HTMLCanvasElement, still: boolean): () => void {
 
   function size() {
     const width = canvas.clientWidth || 1;
-    scale = Math.min(8, Math.max(3, Math.round(width / 350)));
+    scale = zoom ?? Math.min(8, Math.max(3, Math.round(width / 350)));
     const next = Math.ceil(width / scale);
     canvas.style.height = `${H * scale}px`;
     if (next === W) return;

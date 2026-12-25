@@ -118,7 +118,7 @@ export function ForgeToolCard({
           aria-expanded={open}
           title={open ? t.chat.details.hide : t.chat.details.show}
         >
-          <span className="shrink-0 font-semibold text-fg">{view.title}</span>
+          <span className="shrink-0 font-medium text-fg">{view.title}</span>
           {view.ref && <span className="min-w-0 truncate text-small text-muted">{view.ref}</span>}
           <ChevronRight
             aria-hidden

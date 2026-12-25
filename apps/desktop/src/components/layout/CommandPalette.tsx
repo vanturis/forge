@@ -165,7 +165,7 @@ function PaletteBody({ onClose, openDialog }: { onClose: () => void; openDialog:
           return (
             <div key={e.id} role="none">
               {header && (
-                <div role="presentation" className="px-2.5 pb-1 pt-2 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">
+                <div role="presentation" className="px-2.5 pb-1 pt-2 text-small font-medium text-subtle">
                   {t.layout.palette.groups[header]}
                 </div>
               )}

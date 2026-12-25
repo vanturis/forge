@@ -107,7 +107,7 @@ export function CommitGraph({
                     <path key={k} d={`M${x(s.toLane)} 0V${HEADER_H}`} className={cn("fill-none", LANE_COLORS[s.color]!.stroke)} strokeWidth={1.5} />
                   ))}
                 </svg>
-                <span className="pl-1 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{dayLabel(c.date)}</span>
+                <span className="pl-1 text-small font-medium text-subtle">{dayLabel(c.date)}</span>
               </li>
             )}
             <li>

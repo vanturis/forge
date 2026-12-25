@@ -244,7 +244,7 @@ export function ToolCard({ item, sessionId, sessionLive, projectDir }: { item: T
             aria-label={`${toolDisplayName(use.name)}${summary ? ` ${summary}` : ""}`}
             title={label ? `${label}: ${open ? t.chat.details.hide : t.chat.details.show}` : open ? t.chat.details.hide : t.chat.details.show}
           />
-          <span className="shrink-0 font-semibold text-fg">{toolDisplayName(use.name)}</span>
+          <span className="shrink-0 font-medium text-fg">{toolDisplayName(use.name)}</span>
           {summary && (
             <span className="min-w-0 truncate font-mono text-small text-muted">
               <ToolTarget name={use.name} input={use.input} summary={summary} />
@@ -289,7 +289,7 @@ function TaskLink({ item, sessionId, title }: { item: ToolItem; sessionId: strin
     const task: TaskView = { kind: "agent", sessionId, toolUseId: use.toolUseId, title: title || t.chat.tool.subagent };
     return (
       <Guide className="mt-1">
-        <button type="button" className="flex items-center gap-1.5 text-small text-accent hover:underline" onClick={() => openTask(task)} onContextMenu={contextItems(() => taskMenu(task))}>
+        <button type="button" className="flex items-center gap-1.5 text-small text-subtle transition-colors hover:text-fg" onClick={() => openTask(task)} onContextMenu={contextItems(() => taskMenu(task))}>
           <MessagesSquare className="h-3.5 w-3.5" /> {t.chat.task.agentDescription}
         </button>
       </Guide>
@@ -300,7 +300,7 @@ function TaskLink({ item, sessionId, title }: { item: ToolItem; sessionId: strin
   const task: TaskView = { kind: "shell", sessionId, taskId, toolUseId: use.toolUseId, title: title || t.chat.tool.backgroundCommand };
   return (
     <Guide className="mt-1">
-      <button type="button" className="flex items-center gap-1.5 text-small text-accent hover:underline" onClick={() => openTask(task)} onContextMenu={contextItems(() => taskMenu(task))}>
+      <button type="button" className="flex items-center gap-1.5 text-small text-subtle transition-colors hover:text-fg" onClick={() => openTask(task)} onContextMenu={contextItems(() => taskMenu(task))}>
         <SquareTerminal className="h-3.5 w-3.5" /> {t.chat.tool.viewOutput}
       </button>
     </Guide>
@@ -396,7 +396,7 @@ function DiffPreview({ lines, expanded, onToggle, truncated }: { lines: DiffLine
 function Pre({ label, text, truncated, error }: { label: string; text: string; truncated?: boolean; error?: boolean }) {
   return (
     <div>
-      <div className="mb-1 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{label}</div>
+      <div className="mb-1 text-small font-medium text-subtle">{label}</div>
       <pre className={cn("max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-md bg-surface p-2 font-mono text-small", error ? "text-danger" : "text-muted")}>
         <LinkedText text={text} />
       </pre>

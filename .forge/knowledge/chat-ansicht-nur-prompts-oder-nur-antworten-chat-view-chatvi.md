@@ -1,21 +1,28 @@
 ---
-title: "Chat-Ansicht: nur Prompts oder nur Antworten (chat-view, ChatViewToggle)"
-summary: "Wie der Chat auf nur Prompts oder nur Antworten umschaltet, wo der Zustand liegt und wie Suche/Sprünge damit umgehen; wichtig bei Änderungen am SessionThread, an Chat-Items oder an der Kopfzeile."
-tags: ["chat","ui","ansicht","filter"]
-updated: "2026-10-18T20:55:57.597Z"
+title: "Chat-Ansichten: Fokus-Modus, nur Prompts, nur Antworten (chat-view, focus-items, view-morph, focusChat)"
+summary: "Wie der Fokus-Modus (nach T3 Code) und die gefilterten Ansichten des Chats aufgebaut sind, wo der Zustand liegt und wie der Morph beim Wechsel läuft; vor Änderungen an SessionThread oder Chat-Items lesen."
+tags: ["chat","ui","einstellungen","stolperfalle"]
+updated: "2026-12-25T13:45:15.236Z"
 ---
 
-Eingebaut 2026-10-18 auf Wunsch des Nutzers: im Chat nur die eigenen Prompts oder nur die Antworten von Claude sehen.
+## Ansichten (`components/workspace/chat-view.tsx`)
+`ChatView` = all | focus | prompts | answers | files. „Alles“ und „Fokus“ sind ein **Modus**: Einstellung `focusChat` (Standard aus), gilt für alle Sessions, geändert über `chooseChatView`. Die übrigen sind ein kurzer Blick auf eine Session (Card-State-Store, bis zum Neustart).
 
-## Aufbau (apps/desktop/src/components/workspace/chat-view.tsx)
-- `ChatView` = "all" | "prompts" | "answers". Zustand **pro Session** im Card-State-Store (`cardKey(sessionId, "chat", "view")`): bleibt beim Wechseln der Session und Schließen des Chats, nicht über einen Neustart. Ohne React: `chatView(id)`, `setChatView(id, v)` (Palette, Rechtsklick).
-- `filterChatItems(items, view)`: Prompts = alle `user`-Items (auch von FORGE gesendete); Antworten = `assistant`-Items mit Text (Hauptgespräch; Werkzeuge, Karten, Ergebnisse fallen weg). `turnStarts` = Antworten nach einem Prompt: bekommen im Antwort-Modus Claudes Marker (`LeadMarker`) und den Abstand `turn`.
-- `SessionThread` (ChatPanel.tsx) virtualisiert nur die gefilterten Items; `allItems` bleibt für Arrivals und die Zählung. Beim Wechsel der Ansicht springt der Verlauf ans Ende (Layout-Effekt mit `shownView`).
-- Im gefilterten Modus: Leiste über dem Verlauf „Nur Prompts: 12 von 340 Einträgen · Alles zeigen“, leerer Zustand mit `EmptyState`, Hover-Knopf „Im Verlauf zeigen“ je Zeile (setzt `focusEvent`). Ausstehende Nachrichten nur außerhalb des Antwort-Modus.
-- Sprünge (Suche, Strg+F, „Im Verlauf zeigen“): Der Fokus-Effekt schaltet zuerst auf "all" und läuft dann erneut, weil ein Treffer in einer ausgeblendeten Zeile liegen kann.
+Einstiege: ein Knopf `FocusToggle` in der Projektleiste (Rechtsklick: alle Ansichten), Menü „⋯“, Rechtsklick im Chat, Palette, Einstellungen, Telefon (`focusChat`). Das Chat-Fenster hat kein „⋯“ und behält deshalb die Reihe `ChatViewToggle`.
 
-## Einstiege
-Umschalter in der Kopfzeile (`ChatViewToggle` in `SessionBar`, in schmalen Ansichten nur Symbole), Rechtsklick im Chat („Ansicht: …“), Befehlspalette (`chat-view-<v>`). Texte in `t.chat.view` (de/en). Kein Telefon-Werkzeug: reine Bildschirm-Ansicht ohne RPC; am Telefon liest `sessions`/`details` den Verlauf ohnehin zusammengefasst vor.
+## Fokus-Modus (Vorbild T3 Code, Auftrag des Besitzers)
+- Kein Code, keine Diffs: Text, Bilder, Arbeit als eine Zeile je Gruppe. `focus-items.ts` bildet die Zeilen (`focusItems`, `workLabel`, `workSummary`), `FocusRows.tsx` zeichnet sie. Fertige Durchläufe falten sich hinter „Hat … gearbeitet“.
+- Fragen, Pläne, Freigaben und Fehler bleiben immer sichtbar (`hasOwnCard`, `alwaysShown`).
 
-## Tests
-`chat-view.test.tsx` (Filter, Turn-Anfänge, Umschalter; Tooltip braucht `TooltipProvider`).
+## Morph beim Wechsel (`view-morph.ts`)
+Eigene FLIP-Bewegung mit WAAPI über `data-morph` (Schlüssel aus `morphKeys`), nicht View Transitions: der Verlauf ist virtualisiert, Zeilen entstehen und vergehen. Für Seitenwechsel gilt dagegen `lib/page-morph.ts`.
+
+## Sprünge
+Suche, Strg+F und „Im Verlauf zeigen“ schalten zuerst auf „all“, weil ein Treffer in einer ausgeblendeten Zeile liegen kann.
+
+## Subagenten (`AgentPanel.tsx`, `agent-runs.ts`)
+Leiste rechts neben dem Chat, jeder Subagent genau einmal; bis zu drei mit Neuigkeiten stehen offen (`pickStage`). Ist sie offen, lässt `WorkingIndicator` seine Liste weg, sonst steht alles doppelt. In schmalen Fenstern liegt sie über dem Chat und endet über der Eingabe (`--dock`).
+
+Vom Besitzer abgelehnt: ein „Leitstand“ mit Kacheln, Puls und Robotern („viel zu AI“) und ein Dialog mit Textspalten nebeneinander („ganz schlimm“, viel Leere, Namen doppelt).
+
+Zuordnung im Sidecar: Setzt eine neue Session einen Subagenten aus der vorigen fort, ordnet `startedAgents(events)` (`sessions/task-message.ts`) die Zeilen dem ursprünglichen Agent-Aufruf zu. Früher falsch gespeicherte Zeilen bleiben beim SendMessage-Aufruf.

@@ -24,12 +24,12 @@ export function SubBar({ className, children, ...rest }: HTMLAttributes<HTMLDivE
 }
 
 /**
- * A control in a Bar that shows a choice (session, permission profile): the same box as the tab tray
- * next to it. Everything in a Bar is 36px high (h-9) with 13px text and has the corners of a field
+ * A control in a Bar that shows a choice (session, permission profile): bare like the tabs next to
+ * it, a surface only under the pointer or while its menu is open. Everything in a Bar is 36px high (h-9) with 13px text and has the corners of a field
  * (rounded-md, like buttons, selects and inputs), so nothing looks larger, smaller or rounder than its neighbours.
  */
 export const BAR_CHIP =
-  "flex h-9 items-center gap-2 whitespace-nowrap rounded-md border border-border bg-surface-2/50 px-3 text-body font-medium shadow-xs transition-colors duration-120 hover:border-border-strong hover:bg-surface-3";
+  "flex h-9 items-center gap-2 whitespace-nowrap rounded-md px-3 text-body font-medium transition-colors duration-120 hover:bg-surface-2 data-[state=open]:bg-surface-3";
 
 const NOTE_TONE = { neutral: "text-muted", accent: "text-accent", warning: "text-warning", danger: "text-danger" } as const;
 
@@ -53,8 +53,8 @@ export function BarDivider() {
 }
 
 /**
- * The look of what is chosen. Navigation (sidebar, section menus) marks its entry neutral with an
- * orange icon; tabs and the open session carry the orange tint.
+ * The look of what is chosen: a calm grey surface, no outline and no orange fill. The orange is left to
+ * the icon of the entry (navigation, tabs).
  */
-export const ACTIVE_NAV = "bg-surface-3 text-fg shadow-xs [&>svg:first-child]:text-accent";
-export const ACTIVE_TINT = "bg-accent-soft text-fg ring-1 ring-inset ring-accent/40";
+export const ACTIVE_NAV = "bg-surface-3 text-fg [&>svg:first-child]:text-accent";
+export const ACTIVE_TINT = "bg-surface-3 text-fg";

@@ -6,6 +6,7 @@ import { call, keys } from "@/lib/queries";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
 import { chatWindowsOfProject, closeChatWindows } from "@/lib/chat-windows";
 import { closeProjectTerminals } from "@/lib/terminal-registry";
+import { prepareShatter } from "@/lib/pixel-burst";
 import { cn } from "@/lib/utils";
 import { useAgentReview } from "@/stores/agent-review";
 import { useUi } from "@/stores/ui";
@@ -136,7 +137,7 @@ function Details({ r }: { r: AgentReview }) {
   return (
     <div className="flex flex-col gap-4">
       <section>
-        <h3 className="mb-1.5 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{m.summary}</h3>
+        <h3 className="mb-1.5 text-small font-medium text-subtle">{m.summary}</h3>
         {r.summary.trim() ? (
           <div className="max-h-64 overflow-y-auto rounded-lg border border-border bg-surface-2 px-3 py-2">
             <Markdown text={r.summary} />
@@ -146,7 +147,7 @@ function Details({ r }: { r: AgentReview }) {
         )}
       </section>
       <section>
-        <h3 className="mb-1.5 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{m.changes}</h3>
+        <h3 className="mb-1.5 text-small font-medium text-subtle">{m.changes}</h3>
         <p className="text-body text-muted">{facts.join(". ")}.</p>
         {r.commits.length > 0 && (
           <ul className="mt-2 flex flex-col gap-1">
@@ -179,6 +180,7 @@ function Actions({ r, onDone }: { r: AgentReview; onDone: () => void }) {
       // A terminal open in the worktree folder keeps Windows from deleting it.
       closeProjectTerminals([r.projectId]);
       const windows = await chatWindowsOfProject(qc, r.projectId);
+      const shatter = prepareShatter(action === "discard" ? `project:${r.projectId}` : null);
       const res = await call("agents.finish", { projectId: r.projectId, action });
       // Conflict and waiting keep the worktree, and its chats stay open.
       if (res.outcome !== "conflict" && res.outcome !== "waiting") closeChatWindows(windows);
@@ -206,7 +208,11 @@ function Actions({ r, onDone }: { r: AgentReview; onDone: () => void }) {
       }
       const ui = useUi.getState();
       if (ui.view === "workspace" && ui.activeProjectId === r.projectId) openProject(r.rootId);
-      toast.success(res.outcome === "merged" ? m.merged : m.discarded, res.message);
+      if (res.outcome === "merged") toast.celebrate(m.merged, res.message);
+      else {
+        shatter();
+        toast.success(m.discarded, res.message);
+      }
     } catch (e) {
       toast.error(action === "merge" ? m.notMerged : m.notDiscarded, errorMessage(e));
       void qc.invalidateQueries({ queryKey: keys.agentReview(r.projectId) });

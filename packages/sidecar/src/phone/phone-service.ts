@@ -503,6 +503,8 @@ function settingText(s: Settings, key: keyof ForgeSettingsPatch | "alwaysOnTop")
       return m.settings.desktopNotifications(s.desktopNotifications);
     case "enterToSend":
       return s.enterToSend ? m.settings.enterSends : m.settings.enterNewLine;
+    case "focusChat":
+      return m.settings.focusChat(s.focusChat);
     case "inlineImages":
       return m.settings.inlineImages(s.inlineImages);
     case "autoContinueAfterLimit":
@@ -3372,7 +3374,7 @@ export class PhoneService {
           const cur = await call("settings.get", {});
           const update: Partial<Settings> = {};
           const changed: Array<keyof ForgeSettingsPatch> = [];
-          const flags = ["claudeEnabled", "sounds", "uiSounds", "desktopNotifications", "enterToSend", "inlineImages", "autoContinueAfterLimit", "limitWarnings", "idleCompaction", "fullContextWindow", "promptSuggestions", "autoBackgroundTasks", "updateChecks", "debugLogs", "uiCompare", "learnTemplates", "askPushOnClose", "usageStats"] as const;
+          const flags = ["claudeEnabled", "sounds", "uiSounds", "desktopNotifications", "enterToSend", "inlineImages", "focusChat", "autoContinueAfterLimit", "limitWarnings", "idleCompaction", "fullContextWindow", "promptSuggestions", "autoBackgroundTasks", "updateChecks", "debugLogs", "uiCompare", "learnTemplates", "askPushOnClose", "usageStats"] as const;
           for (const k of flags) {
             const v = patch[k];
             if (v === undefined) continue;

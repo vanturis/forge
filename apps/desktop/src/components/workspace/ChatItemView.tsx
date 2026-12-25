@@ -17,6 +17,8 @@ import { UserMessage } from "./UserMessage";
 import { AutoContinueCard } from "./AutoContinueCard";
 import { HandoffCard } from "./handoff";
 import { UiCompareCard } from "./UiCompareCard";
+import { FoldRow, ImagesRow, ThinkingRow, WorkRow } from "./FocusRows";
+import { useFocusLayout } from "./focus-layout";
 import { t } from "@/i18n";
 
 /**
@@ -129,6 +131,14 @@ export const ItemView = memo(function ItemView({ item, sessionId, live, projectD
       return <UiCompareCard item={item} sessionId={sessionId} />;
     case "handoff":
       return <HandoffCard body={item.body} ts={item.ts} sessionId={sessionId} />;
+    case "fold":
+      return <FoldRow item={item} />;
+    case "work":
+      return <WorkRow item={item} sessionId={sessionId} live={live} projectDir={projectDir} />;
+    case "images":
+      return <ImagesRow item={item} sessionId={sessionId} />;
+    case "thinking":
+      return <ThinkingRow />;
   }
 });
 
@@ -146,9 +156,10 @@ function NoticeActionButton({ action }: { action: NoticeAction }) {
 
 function AssistantMessage({ item }: { item: Extract<ChatItem, { kind: "assistant" }> }) {
   const text = useThrottledValue(item.text, item.streaming ? STREAM_RENDER_MS : 0);
+  const focus = useFocusLayout() !== null;
   return (
-    <ChatRow className="group relative text-ui leading-[1.65]" marker={<Dot className="bg-fg" />}>
-      <div onContextMenu={contextItems(() => (item.streaming ? [] : [{ label: t.chat.item.copyAnswer, icon: <Copy className="h-3.5 w-3.5" />, hint: "Markdown", onSelect: () => copyText(item.text) }]))}>
+    <ChatRow bare={focus} className="group relative text-ui leading-[1.65]" marker={<Dot className="bg-fg" />}>
+      <div data-morph-text onContextMenu={contextItems(() => (item.streaming ? [] : [{ label: t.chat.item.copyAnswer, icon: <Copy className="h-3.5 w-3.5" />, hint: "Markdown", onSelect: () => copyText(item.text) }]))}>
         {item.streaming ? <StreamingMarkdown text={text} /> : <Markdown text={text} />}
         {item.streaming && <span className="animate-soft-pulse mt-1 inline-block h-3.5 w-1.5 bg-muted" aria-label={t.chat.item.writing} />}
       </div>

@@ -102,7 +102,7 @@ function UsageBreakdown({ u, planShown }: { u: SessionUsage; planShown?: boolean
       </div>
       {planShown && u.shareUnknown ? null : u.windows.length > 0 ? (
         <div className="space-y-3">
-          <div className="text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{u.shareUnknown ? m.windowsTitleTotal : m.windowsTitle}</div>
+          <div className="text-small font-medium text-subtle">{u.shareUnknown ? m.windowsTitleTotal : m.windowsTitle}</div>
           {u.windows.map((w) =>
             u.shareUnknown ? <Meter key={w.key} label={w.label} value={w.utilization} detail={resetText(w.resetsAt)} toneOf={usageTone} precise /> : <WindowShare key={w.key} w={w} />,
           )}

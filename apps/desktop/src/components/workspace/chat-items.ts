@@ -53,7 +53,17 @@ export type ChatItem =
   | { kind: "uiCompare"; key: string; ts: string; body: Body<"ui.compare"> }
   /** a long session went on in a new one, or this one continues an older one */
   | { kind: "handoff"; key: string; ts: string; body: Body<"session.handoff"> }
-  | AutoContinueItem;
+  | AutoContinueItem
+  | FocusRow;
+
+/** Rows only the focus view has (focus-items.ts): a turn's work, folded or running, its tool calls as one line, its images. */
+export type FocusRow =
+  /** `covers`: keys of the rows folded away */
+  | { kind: "fold"; key: string; ts: string; running: boolean; durationMs: number | null; open: boolean; covers: string[] }
+  /** `live`: Claude is at it right now */
+  | { kind: "work"; key: string; ts: string; tools: Array<Extract<ChatItem, { kind: "tool" }>>; live: boolean }
+  | { kind: "images"; key: string; ts: string; tools: Array<Extract<ChatItem, { kind: "tool" }>> }
+  | { kind: "thinking"; key: string; ts: string };
 
 function switchItem(ev: SessionEvent, from: AgentId, to: AgentId): ChatItem {
   const title = t.chat.events.agentSwitched(AGENT_NAMES[to]);
@@ -600,6 +610,8 @@ function isCompactRow(item: ChatItem): boolean {
     case "notice":
     case "check":
     case "autoContinue":
+    case "work":
+    case "thinking":
       return true;
     default:
       return false;
@@ -609,7 +621,8 @@ function isCompactRow(item: ChatItem): boolean {
 export function rowSpacing(prev: ChatItem | undefined, item: ChatItem): RowSpacing {
   if (!prev) return "first";
   if (item.kind === "user") return "turn";
-  if (item.kind === "result") return "tight";
+  // Under a prompt of the focus view its buttons already keep the distance.
+  if (item.kind === "result" || (item.kind === "fold" && prev.kind === "user")) return "tight";
   if (isCompactRow(prev) && isCompactRow(item)) return "tight";
   return "block";
 }

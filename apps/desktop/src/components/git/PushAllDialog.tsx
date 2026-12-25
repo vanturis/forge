@@ -54,7 +54,7 @@ function PushAll({ mode, projects }: { mode: "close" | "manual"; projects: Unpus
       setResults(next);
       if (done.every((r) => r.pushed)) {
         if (closing) return void (await leave());
-        toast.success(tp.allPushed);
+        toast.celebrate(tp.allPushed);
         dismiss();
       }
     } catch (e) {

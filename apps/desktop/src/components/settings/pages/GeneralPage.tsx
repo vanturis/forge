@@ -44,6 +44,12 @@ export function GeneralPage({ s, save }: PageProps) {
           onChange={(v) => void save({ enterToSend: v })}
         />
         <SwitchRow
+          label={sv.focusChat}
+          description={sv.focusChatDescription}
+          checked={s.focusChat}
+          onChange={(v) => void save({ focusChat: v })}
+        />
+        <SwitchRow
           label={sv.inlineImages}
           description={sv.inlineImagesDescription}
           checked={s.inlineImages}

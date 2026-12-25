@@ -14,7 +14,6 @@ export const views: typeof De = {
   home: {
     title: "Home",
     subtitle: "What is running right now and what is waiting for you",
-    dailyReport: "Daily report",
     loadingHome: "Loading home page",
     recentlyEdited: "Recently edited",
     importFolder: "Import folder",
@@ -217,6 +216,8 @@ export const views: typeof De = {
     enterSends: "Enter sends",
     enterSendsOn: "Shift+Enter inserts a new line.",
     enterSendsOff: "Ctrl+Enter sends, Enter inserts a new line.",
+    focusChat: "Focus mode in the chat",
+    focusChatDescription: "The chat shows only text and images. What Claude does appears as short lines instead of code and diffs, and finished work folds away. A click shows the details.",
     inlineImages: "Show images right in the chat",
     inlineImagesDescription: "Images the AI reads (e.g. PNGs, screenshots) appear right in the chat and the subagent view. Off: only on click.",
     notificationsLabel: byPlatform({ windows: "Windows notifications", macos: "Notifications", linux: "Desktop notifications" }),

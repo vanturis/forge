@@ -561,6 +561,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultProfile: "autonomous",
   enterToSend: true,
   inlineImages: true,
+  focusChat: false,
   sounds: true,
   uiSounds: true,
   debugLogs: false,

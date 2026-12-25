@@ -129,7 +129,7 @@ export function McpTab({ agent = "claude", projectId }: { agent?: AgentId; proje
         {servers?.map((s) => {
           const auth = authSummary(s);
           return (
-            <div key={s.name} className="flex items-center gap-3 px-3 py-2 text-body" onContextMenu={contextItems(() => menu(s))}>
+            <div key={s.name} data-thing={`mcp:${s.name}`} className="flex items-center gap-3 px-3 py-2 text-body" onContextMenu={contextItems(() => menu(s))}>
               <Server className="h-4 w-4 shrink-0 text-muted" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
@@ -186,6 +186,7 @@ export function McpTab({ agent = "claude", projectId }: { agent?: AgentId; proje
       <McpServerDialog open={!!dialog} onOpenChange={(o) => !o && setDialog(null)} agent={agent} projectId={projectId} editName={dialog?.edit ?? null} onSaved={refresh} />
       <ConfirmDialog
         open={!!removing}
+        shatters={removing && `mcp:${removing.name}`}
         onOpenChange={(o) => !o && setRemoving(null)}
         title={m.removeTitle(removing?.name ?? "")}
         description={say(removing?.scope ? m.removeFrom(mcpScopeLabel(removing.scope)) : m.removeDescription)}

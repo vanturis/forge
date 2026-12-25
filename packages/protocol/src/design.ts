@@ -47,7 +47,7 @@ export const DEFAULT_SCHEME_ID = "default";
  * the schemes pale and low in contrast.
  */
 export const SCHEME_PRESETS: readonly ColorScheme[] = [
-  { id: DEFAULT_SCHEME_ID, name: "FORGE", backdrop: "#0b0b0c", colors: { bg: "#131314", surface: "#19191a", fg: "#ececee", accent: "#f97316", success: "#3fb97a", warning: "#d9a23b", danger: "#f0605a" } },
+  { id: DEFAULT_SCHEME_ID, name: "FORGE", backdrop: "#0b0b0c", colors: { bg: "#111112", surface: "#171718", fg: "#ececee", accent: "#f97316", success: "#3fb97a", warning: "#d9a23b", danger: "#f0605a" } },
   { id: "gruvbox", name: "Gruvbox", backdrop: "#0e0d0c", colors: { bg: "#171514", surface: "#1e1c1a", fg: "#ebdbb2", accent: "#fabd2f", success: "#b8bb26", warning: "#fe8019", danger: "#fb4934" } },
   { id: "vampire", name: "Vampire", backdrop: "#0b0c12", colors: { bg: "#13141d", surface: "#191a26", fg: "#f8f8f2", accent: "#bd93f9", success: "#50fa7b", warning: "#ffb86c", danger: "#ff5555" } },
   { id: "nord", name: "Nord", backdrop: "#0b0e13", colors: { bg: "#13171e", surface: "#191e27", fg: "#eceff4", accent: "#88c0d0", success: "#a3be8c", warning: "#ebcb8b", danger: "#bf616a" } },

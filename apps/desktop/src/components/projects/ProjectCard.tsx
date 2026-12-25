@@ -18,6 +18,7 @@ import type { MenuItem } from "@/components/ui/dropdown";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu } from "@/components/ui/dropdown";
 import { ProjectIcon } from "./ProjectIcon";
+import { ProjectPixels } from "./ProjectPixels";
 import { setProjectGroup } from "./ProjectGroupDialogs";
 import { switchProjectAgents } from "./AgentsSwitch";
 import { checkRemote } from "@/stores/remote-check";
@@ -28,19 +29,8 @@ import { agentBusy, agentLabel } from "@/lib/project-tree";
 import { LocalOnlyBadge } from "@/components/settings/SyncLocalOnly";
 import { t } from "@/i18n";
 
-export function ProjectCard({
-  p,
-  agents = [],
-  onRemove,
-  onGroupDrop,
-}: {
-  p: ProjectWithStatus;
-  agents?: ProjectWithStatus[];
-  onRemove: (p: ProjectWithStatus) => void;
-  /** set: the card can be dragged onto a group section of the projects page */
-  onGroupDrop?: (p: ProjectWithStatus, group: string | null) => void;
-}) {
-  const dragged = useProjectDrag((s) => s.project?.id === p.id);
+/** What can be done with a project: for its card (right click and "…") and its line in a closed group. */
+export function useProjectMenu(p: ProjectWithStatus, onRemove: (p: ProjectWithStatus) => void): () => MenuItem[] {
   const openProject = useUi((s) => s.openProject);
   const openProjectSettings = useUi((s) => s.openProjectSettings);
   const openReport = useUi((s) => s.openReport);
@@ -54,8 +44,7 @@ export function ProjectCard({
       toast.error(t.projects.card.favoriteNotSaved, errorMessage(e));
     }
   };
-  // Shared by the context menu and the "…" button so both offer the same actions.
-  const menuItems = (): MenuItem[] => [
+  return (): MenuItem[] => [
     // A worktree's folder is FORGE's own; only a main project gets its folder set again.
     ...(!p.exists && !p.parentId ? [{ label: t.projects.folders.relocate, icon: <FolderInput className="h-3.5 w-3.5" />, onSelect: () => useProjectFolderDialogs.getState().openRelocate(p) }] : []),
     { label: t.projects.card.newSession, icon: <MessageSquarePlus className="h-3.5 w-3.5" />, onSelect: () => openProject(p.id, null) },
@@ -93,22 +82,46 @@ export function ProjectCard({
     { label: t.projects.card.copyPath, icon: <Copy className="h-3.5 w-3.5" />, onSelect: () => copyText(p.path) },
     { label: t.projects.card.removeOrDelete, icon: <Trash2 className="h-3.5 w-3.5" />, danger: true, onSelect: () => onRemove(p) },
   ];
+}
+
+export function ProjectCard({
+  p,
+  agents = [],
+  onRemove,
+  onGroupDrop,
+}: {
+  p: ProjectWithStatus;
+  agents?: ProjectWithStatus[];
+  onRemove: (p: ProjectWithStatus) => void;
+  /** set: the card can be dragged onto a group section of the projects page */
+  onGroupDrop?: (p: ProjectWithStatus, group: string | null) => void;
+}) {
+  const dragged = useProjectDrag((s) => s.project?.id === p.id);
+  const openProject = useUi((s) => s.openProject);
+  const openProjectSettings = useUi((s) => s.openProjectSettings);
+  const menuItems = useProjectMenu(p, onRemove);
 
   return (
     <div
+      data-tile={p.id}
+      data-thing={`project:${p.id}`}
+      data-glide={p.id}
       className={cn(
-        "group flex flex-col rounded-xl border border-border bg-surface shadow-sm transition-[border-color,opacity] hover:border-border-strong",
+        "group flex flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-sm transition-[border-color,opacity] hover:border-border-strong",
         !p.exists && "opacity-70",
         dragged && "border-dashed border-accent opacity-50",
       )}
       onPointerDown={onGroupDrop && ((e) => startProjectDrag(e, p, onGroupDrop))}
       onContextMenu={contextItems(menuItems)}
     >
-      <button className="flex items-center gap-3 px-4 pb-2.5 pt-4 text-left" onClick={() => openProject(p.id, null)} aria-label={t.projects.card.openNamed(p.name)} title={`${p.name}\n${p.path}`}>
-        <ProjectIcon id={p.parentId ?? p.id} name={p.name} size={32} />
+      <ProjectPixels id={p.parentId ?? p.id} className="h-14 shrink-0 opacity-60 transition-opacity duration-200 group-hover:opacity-100" />
+      <button className="flex items-center gap-3 px-4 pb-2.5 pt-3 text-left" onClick={() => openProject(p.id, null)} aria-label={t.projects.card.openNamed(p.name)} title={`${p.name}\n${p.path}`}>
+        <span data-tile-icon className="flex shrink-0">
+          <ProjectIcon id={p.parentId ?? p.id} name={p.name} size={32} />
+        </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="truncate text-ui font-semibold">{p.name}</span>
+            <span data-tile-name className="truncate text-ui font-semibold">{p.name}</span>
             {p.favorite && <Star className="h-3.5 w-3.5 shrink-0 fill-warning text-warning" aria-label={t.projects.card.favorite} />}
             <LocalOnlyBadge projectId={p.id} />
           </div>
@@ -149,7 +162,7 @@ export function ProjectCard({
 
       {agents.length > 0 && <AgentList agents={agents} />}
 
-      <div className="mt-auto flex items-center justify-between line-t px-4 py-2 text-caption text-muted">
+      <div className="mt-auto flex items-center justify-between px-4 pb-2.5 pt-1 text-caption text-muted">
         <span className="truncate">
           {p.lastSession ? t.projects.card.lastSession(relativeTime(p.lastSession.updatedAt), p.lastSession.title ?? null) : t.projects.card.noSession}
         </span>

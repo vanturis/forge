@@ -45,9 +45,10 @@ export function TextSkeleton({ lines = 3, className, label }: { lines?: number; 
 }
 
 /** One card: icon and title line, a short body, a footer bar. Matches project and agent cards. */
-export function CardSkeleton({ className, body = 1, footer = true }: { className?: string; body?: number; footer?: boolean }) {
+export function CardSkeleton({ className, body = 1, footer = true, band = false }: { className?: string; body?: number; footer?: boolean; /** the pixel picture on top of a project's card */ band?: boolean }) {
   return (
     <div className={cn("flex flex-col rounded-xl border border-border bg-surface shadow-sm", className)}>
+      {band && <Skeleton className="h-14 shrink-0 rounded-none rounded-t-xl opacity-50" />}
       <div className="flex items-center gap-3 px-4 pb-2.5 pt-4">
         <Skeleton className="h-8 w-8 shrink-0 rounded-lg" />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -79,6 +80,7 @@ export function CardGridSkeleton({
   gap = "gap-3",
   body,
   footer,
+  band,
   className,
   cardClassName,
   label,
@@ -88,6 +90,7 @@ export function CardGridSkeleton({
   gap?: string;
   body?: number;
   footer?: boolean;
+  band?: boolean;
   className?: string;
   cardClassName?: string;
   label?: string;
@@ -95,7 +98,7 @@ export function CardGridSkeleton({
   return (
     <SkeletonRegion label={label} className={cn("grid", gap, className)} style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${min}px, 1fr))` }}>
       {Array.from({ length: count }, (_, i) => (
-        <CardSkeleton key={i} body={body} footer={footer} className={cardClassName} />
+        <CardSkeleton key={i} body={body} footer={footer} band={band} className={cardClassName} />
       ))}
     </SkeletonRegion>
   );
@@ -210,7 +213,25 @@ export function KeyValueSkeleton({ rows = 4, className, label }: { rows?: number
 }
 
 /** A chat thread while its history loads: a prompt, an answer, a tool line. */
-export function ChatSkeleton() {
+export function ChatSkeleton({ focus = false }: { focus?: boolean }) {
+  // Focus view: a bubble on the right, the line with the time, the answer in the narrow column.
+  if (focus) {
+    return (
+      <SkeletonRegion label={t.ui.loadingHistory} className="chat-lane chat-lane-focus flex flex-1 flex-col gap-9 px-6 pt-6">
+        {["w-72", "w-52"].map((w) => (
+          <div key={w} className="flex flex-col gap-5">
+            <Skeleton className={cn("h-11 self-end rounded-2xl", w)} />
+            <Skeleton className="h-3 w-32" />
+            <div className="flex flex-col gap-2.5">
+              <Skeleton className="h-3 w-[92%]" />
+              <Skeleton className="h-3 w-[78%]" />
+              <Skeleton className="h-3 w-[45%]" />
+            </div>
+          </div>
+        ))}
+      </SkeletonRegion>
+    );
+  }
   return (
     <SkeletonRegion label={t.ui.loadingHistory} className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-7 px-6 pt-6">
       {[0, 1].map((n) => (
@@ -250,13 +271,15 @@ export function ComposerSkeleton() {
 }
 
 /** Thread and composer together, for places that show the whole chat column before it is ready. */
-export function ChatColumnSkeleton() {
+export function ChatColumnSkeleton({ focus = false }: { focus?: boolean }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-hidden">
-        <ChatSkeleton />
+        <ChatSkeleton focus={focus} />
       </div>
-      <ComposerSkeleton />
+      <div className={cn("chat-lane shrink-0", focus && "chat-lane-focus")}>
+        <ComposerSkeleton />
+      </div>
     </div>
   );
 }

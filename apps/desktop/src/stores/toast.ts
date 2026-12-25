@@ -10,6 +10,8 @@ export interface Toast {
   action?: { label: string; onClick: () => void };
   /** ms until it closes by itself; defaults depend on the tone */
   duration?: number;
+  /** something is finished for good (merged, committed, pushed): sparks fly when it appears */
+  celebrate?: boolean;
   /** playing its exit animation; removed right after */
   leaving?: boolean;
 }
@@ -95,6 +97,7 @@ export const toast = {
     else savedId = s.push({ tone: "success", title: t.stores.autoSaved, duration: SAVED_MS });
   },
   success: (title: string, body?: string) => useToasts.getState().push({ tone: "success", title, body }),
+  celebrate: (title: string, body?: string) => useToasts.getState().push({ tone: "success", title, body, celebrate: true }),
   error: (title: string, body?: string) => useToasts.getState().push({ tone: "error", title, body }),
   /** Something could not be loaded; `retry` tries again. The same text is quiet for a minute, unless the user asked again. */
   loadFailed: (title: string, body: string, retry?: () => void) => {

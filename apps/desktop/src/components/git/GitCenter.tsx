@@ -216,7 +216,7 @@ export function GitCenter({ project }: { project: Project }) {
         {tab === "branches" && !notRepo && (
           <div className="min-h-0 flex-1 overflow-y-auto">
             <div className="flex items-center gap-2 px-4 pb-1 pt-3">
-              <span className="flex-1 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{t.git.center.localBranches}</span>
+              <span className="flex-1 text-small font-medium text-subtle">{t.git.center.localBranches}</span>
               <Button size="sm" variant="ghost" className="h-7" onClick={() => setNewBranch(true)} disabled={!branches.data}>
                 <Plus className="h-3.5 w-3.5" /> {t.git.center.newBranch}
               </Button>
@@ -231,7 +231,7 @@ export function GitCenter({ project }: { project: Project }) {
               return (
                 <div key={String(remote)}>
                   {remote && (
-                    <div className="px-4 pb-1 pt-3 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{t.git.center.remoteBranches}</div>
+                    <div className="px-4 pb-1 pt-3 text-small font-medium text-subtle">{t.git.center.remoteBranches}</div>
                   )}
                   <ul className="px-2 pb-2">
                     {list.map((b) => {

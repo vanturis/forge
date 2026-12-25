@@ -28,6 +28,7 @@ export function DeleteSessionDialog({ session, onClose }: { session: SessionRef 
       description={t.workspace.deleteSession.description(s?.title ?? t.workspace.deleteSession.untitled, !!s?.live)}
       confirmLabel={t.workspace.deleteSession.delete}
       danger
+      shatters={s && `session:${s.id}`}
       onConfirm={async () => {
         if (!s) return;
         try {

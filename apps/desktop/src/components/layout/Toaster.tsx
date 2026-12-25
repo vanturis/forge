@@ -1,7 +1,19 @@
+import { useEffect, useRef } from "react";
 import { AlertTriangle, CheckCircle2, CircleStop, Info, X, XCircle } from "lucide-react";
 import { useToasts } from "@/stores/toast";
+import { sparks } from "@/lib/pixel-burst";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
+
+/** The mark of something finished for good; sparks fly from it once it stands in its place. */
+function Sparking() {
+  const mark = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => sparks(mark.current), 140);
+    return () => clearTimeout(timer);
+  }, []);
+  return <CheckCircle2 ref={mark} className="mt-0.5 h-4 w-4 shrink-0 text-success" />;
+}
 
 export function Toaster() {
   const { toasts, dismiss, pause, resume } = useToasts();
@@ -20,7 +32,7 @@ export function Toaster() {
             t.tone === "error" ? "border-danger/40" : t.tone === "success" ? "border-success/40" : t.tone === "warning" ? "border-warning/50" : t.tone === "stopped" ? "border-accent/50" : "border-border",
           )}
         >
-          {t.tone === "success" && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />}
+          {t.tone === "success" && (t.celebrate ? <Sparking /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />)}
           {t.tone === "error" && <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />}
           {t.tone === "warning" && <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />}
           {t.tone === "stopped" && <CircleStop className="mt-0.5 h-4 w-4 shrink-0 text-accent" />}

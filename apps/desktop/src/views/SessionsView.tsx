@@ -73,6 +73,7 @@ export function SessionsView() {
   return (
     <Page
       title={sv.title}
+      room="library"
       subtitle={sv.openSessions(openCount)}
       actions={
         <Button variant="danger-ghost" disabled={!anySessions.data?.length} onClick={() => setDeletingAll(true)}>
@@ -125,6 +126,7 @@ export function SessionsView() {
               {sessions.data.map((s) => (
                 <tr
                   key={s.id}
+                  data-thing={`session:${s.id}`}
                   className="cursor-pointer bg-surface hover:bg-surface-2"
                   onClick={() => openProject(s.projectId, s.id)}
                   onContextMenu={contextItems(() => [

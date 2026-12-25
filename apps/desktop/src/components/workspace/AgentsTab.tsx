@@ -151,7 +151,7 @@ export function AgentsTab({ project }: { project: ProjectWithStatus }) {
                 ];
               };
               return (
-                <div key={w.id} className="flex flex-col gap-2 rounded-xl border border-border bg-surface shadow-sm p-4" onContextMenu={contextItems(menu)}>
+                <div key={w.id} data-thing={`project:${w.id}`} className="flex flex-col gap-2 rounded-xl border border-border bg-surface shadow-sm p-4" onContextMenu={contextItems(menu)}>
                   <div className="flex items-center gap-2">
                     <GitBranch className="h-4 w-4 shrink-0 text-accent" />
                     <span className="min-w-0 flex-1 truncate font-mono text-body" title={w.path}>
@@ -208,6 +208,7 @@ export function AgentsTab({ project }: { project: ProjectWithStatus }) {
         ].join(" ")}
         confirmLabel={force || deleteBranch ? t.workspace.agents.removeAnyway : t.workspace.agents.remove}
         danger
+        shatters={removing && `project:${removing.id}`}
         requireText={force ? t.workspace.agents.confirmWord : undefined}
         onConfirm={remove}
       >

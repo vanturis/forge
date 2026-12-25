@@ -71,6 +71,7 @@ function ArchiveList({ projectId, enabled, onLeave }: { projectId: string | null
           return (
             <li
               key={s.id}
+              data-thing={`session:${s.id}`}
               className="flex items-center gap-1 bg-surface py-1.5 pl-3 pr-2 hover:bg-surface-2"
               onContextMenu={contextItems(() => [
                 { label: m.open, icon: <Eye className={MENU_ICON} />, onSelect: () => open(s) },

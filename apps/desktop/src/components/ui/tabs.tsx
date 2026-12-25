@@ -89,9 +89,9 @@ export function TabBar<V extends string>({
     <T.Root value={value} onValueChange={(v) => onChange(v as V)} className="contents">
       <T.List
         ref={list}
-        // One look for every tab row: a rounded tray, the active tab tinted orange.
+        // One look for every tab row: bare tabs without a tray, a grey pill behind the active one.
         // 36px high with its border (34px with size md), the height of the controls next to it.
-        className={cn("relative flex items-center gap-0.5 rounded-md border border-border bg-surface-2/50 p-0.5 shadow-xs", fit && "min-w-0 flex-1 overflow-hidden", className)}
+        className={cn("relative flex items-center gap-0.5 rounded-md border border-transparent p-0.5", fit && "min-w-0 flex-1 overflow-hidden", className)}
       >
         {tabs.map((t) => (
           <Fragment key={t.value}>

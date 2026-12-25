@@ -736,6 +736,8 @@ export const Settings = z.object({
   enterToSend: z.boolean(),
   /** images in tool results (Read of a PNG, screenshots) show right in the chat and the subagent view */
   inlineImages: z.boolean(),
+  /** the chat shows texts and images only, Claude's work as single lines without code */
+  focusChat: z.boolean(),
   sounds: z.boolean(),
   /** quiet ticks for actions in the interface (switching views and tabs, folding panels, sending) */
   uiSounds: z.boolean(),

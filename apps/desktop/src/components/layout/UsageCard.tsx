@@ -7,15 +7,18 @@ import { ProviderLogo } from "@/components/providers/ProviderLogo";
 import { claudeAccountItems } from "@/components/settings/ClaudeLoginDialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, type MenuItem } from "@/components/ui/dropdown";
-import { Figure, SegmentedBar, ThinBar, toneFill, toneText, usageTone } from "@/components/ui/meter";
+import { Figure, ThinBar, toneFill, toneText, usageTone } from "@/components/ui/meter";
+import { PixelUsage } from "@/components/ui/pixel-scene";
 import { IconTile } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { providerPlan, refreshProviderUsage, useProviderUsage } from "@/components/usage/ProviderUsage";
 import { usageItems } from "@/components/usage/UsageWindows";
+import { agentOf } from "@/lib/agents";
 import { contextItems } from "@/lib/context-menu";
-import { call, useClaudeSetup, useClaudeUpdate, useDiagnostics, useGitHubAccount, useSettings, useUsage } from "@/lib/queries";
+import { call, useClaudeSetup, useClaudeUpdate, useDiagnostics, useGitHubAccount, useLiveSessions, useSettings, useUsage } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { uiSound } from "@/lib/ui-sounds";
+import { isWorking } from "@/lib/working";
 import { forecastLabel, forecastSentence } from "@/lib/usage-forecast";
 import { cn, formatPercent, planLabel, relativeTime } from "@/lib/utils";
 import { toast } from "@/stores/toast";
@@ -123,20 +126,21 @@ function ProviderUsageCard({ id, rail, owners }: { id: ProviderId; rail: boolean
   );
 }
 
-function Mark({ owner, large }: { owner: UsageCardOwner; large: boolean }) {
-  // Keyed: the next mark pops in when the card changes hands.
+/** Keyed: the next mark pops in when the card changes hands. */
+function SmallMark({ owner }: { owner: UsageCardOwner }) {
   return (
-    <IconTile>
-      <span key={owner} className="grid animate-pop-in place-items-center">
-        <ProviderLogo id={owner} className={large ? "h-6 w-6" : "h-5 w-5"} />
-      </span>
-    </IconTile>
+    <span key={owner} className="grid animate-pop-in place-items-center">
+      <ProviderLogo id={owner} className="h-5 w-5" />
+    </span>
   );
 }
 
 function Card({ owner, owners, rail, line, windows, loadingLine, loadingUsage, note, items, footer }: CardData & { owner: UsageCardOwner; owners: UsageCardOwner[]; rail: boolean; footer?: ReactNode }) {
   const name = ownerName(owner);
+  // Its robot forges while a session of this provider really works.
+  const working = (useLiveSessions().data ?? []).some((s) => agentOf(s) === owner && isWorking(s.status));
   const header = `${name} · ${line}`;
+  const github = useGitHubAccount().data;
   const show = (next: UsageCardOwner) => {
     uiSound("switch");
     useUi.getState().showUsageOf(next);
@@ -145,6 +149,10 @@ function Card({ owner, owners, rail, line, windows, loadingLine, loadingUsage, n
   const all = (): MenuItem[] => [
     ...(owners.length > 1 ? owners.map((o): MenuItem => ({ label: ownerName(o), icon: <ProviderLogo id={o} className="h-4 w-4" />, checked: o === owner, onSelect: () => show(o) })) : []),
     ...items().map((x, i) => (i === 0 && owners.length > 1 ? { ...x, separatorBefore: true } : x)),
+    // Its picture stood in the head of the card; beside the plan it read as the Claude account.
+    ...(github
+      ? [{ label: ts.githubAs(github.login), icon: <AuthorAvatar name={github.name ?? github.login} url={github.avatarUrl} className="h-3.5 w-3.5" />, onSelect: () => useUi.getState().openSettings("github") }]
+      : []),
   ];
   const top = primaryWindow(windows);
   const others = windows.filter((w) => w !== top);
@@ -158,7 +166,9 @@ function Card({ owner, owners, rail, line, windows, loadingLine, loadingUsage, n
           items={all()}
           trigger={
             <button className="flex flex-col items-center gap-1 rounded-lg px-1 py-1 focus-visible:outline-none" aria-label={`${name}, ${line}`} title={top ? `${header}\n${top.label}: ${formatPercent(top.utilization)} %` : header}>
-              <Mark owner={owner} large={false} />
+              <IconTile>
+                <SmallMark owner={owner} />
+              </IconTile>
               {loadingUsage ? <Skeleton className="h-2.5 w-7" /> : top && <span className={cn("text-caption tabular-nums", tone === "ok" ? "text-muted" : toneText(tone))}>{formatPercent(top.utilization)} %</span>}
             </button>
           }
@@ -168,39 +178,33 @@ function Card({ owner, owners, rail, line, windows, loadingLine, loadingUsage, n
   }
   const summary = (
     // The menu hands focus back to the button when it closes; the global focus outline would frame the card.
-    <button className="flex w-full flex-col gap-4 text-left focus-visible:outline-none" title={ts.cardTitle(name)}>
-      <div className="flex w-full items-center gap-3">
+    <button className="flex w-full flex-col text-left focus-visible:outline-none" title={ts.cardTitle(name)}>
+      <div className="flex h-8 w-full items-center gap-2">
         {/* Room for the mark, which is a button of its own above this one. */}
-        <span aria-hidden className="h-9 w-9 shrink-0" />
-        <div className="min-w-0 flex-1">
-          <div className="text-ui font-semibold leading-tight">{name}</div>
-          {loadingLine ? (
-            <SkeletonRegion label={ts.loadingAccount} className="mt-1 flex h-4 items-center">
-              <Skeleton className="h-2.5 w-20" />
-            </SkeletonRegion>
-          ) : (
-            <div className="mt-0.5 flex h-4 min-w-0 items-center text-small text-muted">
-              <span className="truncate">{line}</span>
-            </div>
-          )}
-        </div>
-        <GitHubAvatar />
+        <span aria-hidden className="h-5 w-5 shrink-0" />
+        <span className="min-w-0 flex-1 truncate text-body font-semibold">{name}</span>
+        {loadingLine ? (
+          <SkeletonRegion label={ts.loadingAccount} className="flex shrink-0 items-center">
+            <Skeleton className="h-2.5 w-14" />
+          </SkeletonRegion>
+        ) : (
+          <span className="max-w-[60%] shrink-0 truncate text-small text-subtle">{line}</span>
+        )}
       </div>
       {loadingUsage ? (
-        <SkeletonRegion label={ts.loadingUsage} className="flex w-full flex-col gap-2">
-          <div className="flex h-4.5 items-end justify-between">
-            <Skeleton className="h-3 w-14" />
+        <SkeletonRegion label={ts.loadingUsage} className="flex w-full flex-col">
+          <Skeleton className="mt-[46px] h-2.5 w-full rounded-none" />
+          <div className="mt-2.5 flex h-5 items-center justify-between">
+            <Skeleton className="h-3 w-28" />
             <Skeleton className="h-4 w-11" />
           </div>
-          <Skeleton className="h-2 w-full rounded-[3px]" />
-          <Skeleton className="mt-1 h-2.5 w-24" />
         </SkeletonRegion>
       ) : (
         top && (
-          <div key={owner} className="flex w-full animate-fade-in flex-col gap-3.5" aria-label={ts.usageLabel}>
-            <UsageHero w={top} owner={owner} />
+          <div key={owner} className="flex w-full animate-fade-in flex-col" aria-label={ts.usageLabel}>
+            <UsageHero w={top} owner={owner} working={working} />
             {others.length > 0 && (
-              <div className="flex flex-col gap-2 border-t border-border pt-3">
+              <div className="mt-2 flex flex-col gap-1.5">
                 {others.map((w) => (
                   <UsageRow key={w.key} w={w} claude={owner === "claude"} />
                 ))}
@@ -209,36 +213,24 @@ function Card({ owner, owners, rail, line, windows, loadingLine, loadingUsage, n
           </div>
         )
       )}
-      {note && <div className="text-caption text-warning">{note}</div>}
+      {note && <div className="mt-2 text-caption text-warning">{note}</div>}
     </button>
   );
   return (
-    <div className="relative mx-2.5 mb-2.5 mt-2.5 flex flex-col gap-4 rounded-xl border border-border bg-surface-2 p-3.5 shadow-sm transition-colors duration-120 hover:border-border-strong" onContextMenu={contextItems(all)}>
+    // No box around it: the card is the foot of the sidebar, and its meter the only picture.
+    <div className="relative mx-2.5 mb-1.5 mt-2.5 flex flex-col gap-3 rounded-xl p-2.5 transition-colors duration-120 hover:bg-surface" onContextMenu={contextItems(all)}>
       <DropdownMenu align="start" header={header} items={all()} trigger={summary} />
       {owners.length > 1 ? (
-        <button type="button" onClick={() => show(next)} aria-label={ts.showUsageOf(ownerName(next))} title={ts.showUsageOf(ownerName(next))} className="absolute left-3.5 top-3.5 rounded-md transition-transform duration-120 hover:scale-105 active:scale-90">
-          <Mark owner={owner} large />
+        <button type="button" onClick={() => show(next)} aria-label={ts.showUsageOf(ownerName(next))} title={ts.showUsageOf(ownerName(next))} className="absolute left-2.5 top-4 grid h-5 w-5 place-items-center rounded-sm transition-transform duration-120 hover:scale-110 active:scale-90">
+          <SmallMark owner={owner} />
         </button>
       ) : (
-        <span className="pointer-events-none absolute left-3.5 top-3.5">
-          <Mark owner={owner} large />
+        <span className="pointer-events-none absolute left-2.5 top-4 grid h-5 w-5 place-items-center">
+          <SmallMark owner={owner} />
         </span>
       )}
       {footer}
     </div>
-  );
-}
-
-/** Picture of the signed-in GitHub account; nothing without a login. */
-function GitHubAvatar() {
-  const account = useGitHubAccount();
-  if (account.isPending) return <Skeleton className="h-7 w-7 shrink-0 rounded-full" />;
-  const a = account.data;
-  if (!a) return null;
-  return (
-    <span title={t.layout.sidebar.githubAs(a.login)}>
-      <AuthorAvatar name={a.name ?? a.login} url={a.avatarUrl} className="h-7 w-7 ring-2 ring-fg/10" />
-    </span>
   );
 }
 
@@ -290,28 +282,26 @@ export function primaryWindow(windows: UsageWindow[]): UsageWindow | undefined {
 }
 
 /**
- * The main window, large: name and share, a segmented meter, and below it when it
- * resets (or, near the limit, the forecast) with the live output beside it.
+ * The main window: its share as glowing iron with the robot at work on it, and below in one line what it is,
+ * when it resets (or, near the limit, the forecast) and the number, with the live output beside it.
  */
-function UsageHero({ w, owner }: { w: UsageWindow; owner: UsageCardOwner }) {
+function UsageHero({ w, owner, working }: { w: UsageWindow; owner: UsageCardOwner; working: boolean }) {
   const value = Math.min(100, Math.max(0, w.utilization));
   const tone = usageTone(w.utilization);
   const warn = useSettings().data?.limitWarnings ?? true;
   const forecast = warn ? forecastLabel(w) : null;
   return (
     <div title={usageTitle(w, owner === "claude")} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={w.label}>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 truncate text-small text-muted">{w.label}</span>
+      <PixelUsage value={value} working={working} className={tone === "danger" ? "text-danger" : "text-accent"} />
+      <div className="mt-2 flex items-end justify-between gap-2">
+        <span className="min-w-0 flex-1">
+          <span className="flex h-5 items-center gap-2 text-small text-muted">
+            <span className="truncate">{w.label}</span>
+            <TokenRateChip agent={owner} />
+          </span>
+          <span className={cn("block truncate text-caption tabular-nums", forecast?.limit ? "text-warning" : "text-subtle")}>{forecast?.limit ? forecast.text : w.resetsAt ? resetShort(w.resetsAt) : ""}</span>
+        </span>
         <Figure value={formatPercent(w.utilization)} tone={tone} />
-      </div>
-      <SegmentedBar value={value} tone={tone} className="mt-2.5" />
-      <div className="mt-2 flex h-5 items-center justify-between gap-2">
-        {forecast?.limit ? (
-          <span className="min-w-0 truncate text-caption tabular-nums text-warning">{forecast.text}</span>
-        ) : (
-          <span className="min-w-0 truncate text-caption text-subtle">{w.resetsAt ? resetShort(w.resetsAt) : ""}</span>
-        )}
-        <TokenRateChip agent={owner} />
       </div>
     </div>
   );

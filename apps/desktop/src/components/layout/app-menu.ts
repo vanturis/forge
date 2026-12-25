@@ -117,6 +117,7 @@ export const APP_MENU: ReadonlyArray<{ submenu: string; items: readonly MenuNode
       a("split-restore", m.splitRestore),
       "-",
       a("chat-view-all", m.chatAll),
+      a("chat-view-focus", m.chatFocus),
       a("chat-view-prompts", m.chatPrompts),
       a("chat-view-answers", m.chatAnswers),
       a("chat-view-files", m.chatFiles),

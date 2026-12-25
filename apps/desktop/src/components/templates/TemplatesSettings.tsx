@@ -88,7 +88,7 @@ export function TemplatesSettings() {
         { label: t.templates.common.delete, icon: <Trash2 className={icon} />, danger: true, onSelect: () => setDeleting(tpl) },
       ];
       return (
-        <div key={tpl.id} className="group flex items-center gap-4 px-4 py-3" onContextMenu={contextItems(() => actions)}>
+        <div key={tpl.id} data-thing={`template:${tpl.id}`} className="group flex items-center gap-4 px-4 py-3" onContextMenu={contextItems(() => actions)}>
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-2">
               <span className="truncate text-body font-semibold">{tpl.name}</span>
@@ -177,6 +177,7 @@ export function TemplatesSettings() {
       ))}
       <ConfirmDialog
         open={!!deleting}
+        shatters={deleting && `template:${deleting.id}`}
         onOpenChange={(o) => !o && setDeleting(null)}
         title={t.templates.settings.deleteTitle}
         description={deleting ? t.templates.settings.deleteDescription(deleting.name, !!deleting.learned) : undefined}

@@ -31,32 +31,9 @@ export function searchComposerHistory(projectId: string, query: string): string[
     .slice(0, MAX_MATCHES);
 }
 
-const SENT_KEY = "forge.composerSent";
-/** After this many messages the keys for sending and a new line are known. */
-const KEYS_KNOWN_AFTER = 5;
-
-/** Whether the composer should still name the keys. Counted over all projects, on this computer. */
-export function showKeyHints(): boolean {
-  try {
-    return Number(localStorage.getItem(SENT_KEY) ?? 0) < KEYS_KNOWN_AFTER;
-  } catch {
-    return true;
-  }
-}
-
-function countSent() {
-  if (!showKeyHints()) return;
-  try {
-    localStorage.setItem(SENT_KEY, String(Number(localStorage.getItem(SENT_KEY) ?? 0) + 1));
-  } catch {
-    /* then the hint stays */
-  }
-}
-
 export function rememberSent(projectId: string, text: string) {
   const t = text.trim();
   if (!t) return;
-  countSent();
   const next = [t, ...read(projectId).filter((x) => x !== t)].slice(0, MAX_ENTRIES);
   try {
     localStorage.setItem(storageKey(projectId), JSON.stringify(next));

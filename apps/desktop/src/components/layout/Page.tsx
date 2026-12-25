@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { AlwaysOnTopButton } from "./AlwaysOnTopButton";
 import { SyncButton } from "./SyncButton";
 import { PhoneButton } from "./PhoneButton";
+import type { Room } from "@scenes/rooms-scene";
+import { PixelScene } from "@/components/ui/pixel-scene";
 import { hasTitleBar, windowDrag } from "@/lib/title-bar";
 import { cn } from "@/lib/utils";
 
@@ -29,11 +31,12 @@ export function AppButtons({ divider = false }: { divider?: boolean }) {
 /** On a very wide window a page keeps to a centred column: lists and forms do not run across the whole screen. */
 const PAGE_COLUMN = "mx-auto w-full max-w-[1500px]";
 
-export function Page({ title, subtitle, actions, children }: { title: string; subtitle?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+export function Page({ title, subtitle, actions, room, children }: { title: string; subtitle?: ReactNode; actions?: ReactNode; /** a pixel picture as the head of the page, as on the website. Title and actions stand in its dark left part, never on the picture; a small window shows the page without it */ room?: Room; children: ReactNode }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header {...windowDrag} className="select-none px-7 pb-3 pt-5">
-        <div className={cn("flex min-h-10 animate-fade-in items-center justify-between gap-4", PAGE_COLUMN)}>
+      <header {...windowDrag} className={cn("relative isolate shrink-0 select-none px-7 pb-3 pt-5", room && "roomy:h-42")}>
+        {room && <PixelScene name={room} className="absolute inset-0 -z-10 hidden animate-fade-in roomy:block" />}
+        <div className={cn("flex min-h-10 animate-fade-in items-center justify-between gap-4", room && "roomy:h-full roomy:flex-col roomy:items-start", PAGE_COLUMN)}>
           <div className="min-w-0">
             <h1 className="text-display font-semibold leading-tight tracking-tight">{title}</h1>
             {subtitle && <div className="mt-0.5 text-body text-muted">{subtitle}</div>}

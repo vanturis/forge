@@ -24,6 +24,20 @@ const BACKGROUND_ID_RE = /in background with ID:\s*([A-Za-z0-9_-]+)/;
 const AGENT_TOOLS = new Set(["Agent", "Task"]);
 const MAX_COMMAND = 500;
 
+/** The subagents a session started so far: task id -> the Agent call that first started it, which their steps name for good. */
+export function startedAgents(events: readonly SessionEvent[]): Map<string, string> {
+  const calls = new Set<string>();
+  const out = new Map<string, string>();
+  for (const { body: b } of events) {
+    if (b.type === "tool.use" && AGENT_TOOLS.has(b.name)) calls.add(b.toolUseId);
+    // Not the SendMessage call that resumed one.
+    if ((b.type !== "tool.result" && b.type !== "background.task") || !b.toolUseId || !calls.has(b.toolUseId)) continue;
+    const taskId = b.type === "background.task" ? b.taskId : AGENT_ID_RE.exec(b.content.text)?.[1];
+    if (taskId && !out.has(taskId)) out.set(taskId, b.toolUseId);
+  }
+  return out;
+}
+
 /**
  * Finds a task of the session by its id or the call that started it: running ones from the live
  * process, ended ones from the stored events.

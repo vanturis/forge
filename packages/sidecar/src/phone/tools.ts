@@ -254,6 +254,8 @@ export interface ForgeSettingsPatch {
   enterToSend?: boolean;
   /** images in tool results show right in the chat */
   inlineImages?: boolean;
+  /** focus mode of the chat: texts and images, no code */
+  focusChat?: boolean;
   autoContinueAfterLimit?: boolean;
   /** warnings before the usage limit is reached */
   limitWarnings?: boolean;
@@ -1001,6 +1003,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
       full_context_window: { type: "boolean", optional: true },
       prompt_suggestions: { type: "boolean", optional: true },
       inline_images: { type: "boolean", optional: true },
+      focus_chat: { type: "boolean", optional: true },
       auto_background_tasks: { type: "boolean", optional: true },
       bash_background_minutes: { type: "number", optional: true, min: 30, max: 120 },
       idle_close_minutes: { type: "number", optional: true, min: 0, max: 1440 },
@@ -1029,6 +1032,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
         desktopNotifications: optBool(a.desktop_notifications),
         enterToSend: optBool(a.enter_to_send),
         inlineImages: optBool(a.inline_images),
+        focusChat: optBool(a.focus_chat),
         autoContinueAfterLimit: optBool(a.auto_continue),
         limitWarnings: optBool(a.limit_warnings),
         claudeEnabled: optBool(a.claude_enabled),

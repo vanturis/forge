@@ -38,12 +38,16 @@ export class Normalizer {
   private thinkingSeen = new Set<string>();
   /** taskId -> description of tasks Claude moved to the background */
   private backgroundTasks = new Map<string, string>();
-  /** subagent task id -> the Agent call that first started it */
-  private agentCalls = new Map<string, string>();
   /** SDK message uuid -> what the message put into the timeline, so a later message can take it back */
   private emitted = new Map<string, { texts: string[]; toolUseIds: string[] }>();
   /** calls of the running turn shown as not checked by auto mode; the result lists them again */
   private uncheckedShown = new Set<string>();
+
+  /**
+   * `agentCalls`: subagent task id -> the Agent call that first started it. A new process of a session gets
+   * those of the earlier ones (startedAgents), or a subagent resumed from there would lose its steps.
+   */
+  constructor(private readonly agentCalls = new Map<string, string>()) {}
 
   /**
    * The call a task belongs to. SendMessage resumes a finished subagent as a task with the same id,

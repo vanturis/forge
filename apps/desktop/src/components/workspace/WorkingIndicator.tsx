@@ -1,5 +1,5 @@
 import { useContext, memo, useEffect, useState, type ReactNode } from "react";
-import { ArrowDownToLine, Bot, ChevronDown, ChevronUp, Hourglass, MessageSquareText, MessagesSquare, RefreshCw, Square, SquareTerminal } from "lucide-react";
+import { ArrowDownToLine, Bot, ChevronDown, ChevronUp, PanelRightOpen, Hourglass, MessageSquareText, MessagesSquare, RefreshCw, Square, SquareTerminal } from "lucide-react";
 import type { ApiRetry, BackgroundTask, SubagentProgress } from "@forge/protocol";
 import { call } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
@@ -13,6 +13,7 @@ import { Kbd, Tooltip } from "@/components/ui/misc";
 import { ChatRow } from "./ChatRow";
 import { AgentContext, AgentMark } from "@/lib/agents";
 import { PROVIDER_TONE } from "@/components/providers/provider-tone";
+import { useLatestFirst } from "./latest-first";
 import { formatElapsed, pickPhrase, retryText } from "./working";
 import { t } from "@/i18n";
 
@@ -41,23 +42,28 @@ export function taskMenu(task: TaskView | null, more: MenuItem[] = []): MenuItem
       ? { label: t.chat.working.openSubagentHistory, icon: <MessagesSquare className="h-3.5 w-3.5" />, onSelect: () => openTask(task) }
       : { label: t.chat.tool.viewOutput, icon: <SquareTerminal className="h-3.5 w-3.5" />, onSelect: () => openTask(task) },
     { label: t.chat.working.writeMessage, icon: <MessageSquareText className="h-3.5 w-3.5" />, onSelect: () => openTask({ ...task, compose: true }) },
+    ...(task.kind === "agent" && !useUi.getState().agentBoard ? [{ label: t.chat.board.open, icon: <PanelRightOpen className="h-3.5 w-3.5" />, onSelect: () => useUi.getState().openAgentBoard({ sessionId: task.sessionId, toolUseId: task.toolUseId }) }] : []),
     ...more,
   ];
 }
 
+const NO_AGENTS: SubagentProgress[] = [];
 /** Rows shown while a long task list is folded; a list one row longer is shown whole, hiding a single row saves nothing. */
 const FOLDED_ROWS = 3;
 
 /**
  * Many background tasks or subagents would push the chat out of view: past FOLDED_ROWS + 1 the list
- * folds to its first rows, and unfolded it scrolls within a fixed height.
+ * folds to the rows with the latest news, and unfolded it scrolls within a fixed height. `follow`: the
+ * session whose subagents can also be followed in the panel beside the chat.
  */
-function useFolded<T>(items: T[]) {
+function useFolded<T>(items: T[], follow: string | null) {
   const [open, setOpen] = useState(false);
   const foldable = items.length > FOLDED_ROWS + 1;
   const shown = foldable && !open ? items.slice(0, FOLDED_ROWS) : items;
-  const toggle = foldable ? (
+  const toggle = (foldable || follow) && (
     <ChatRow>
+      <div className="flex items-center gap-4">
+      {foldable && (
       <button
         type="button"
         className="flex items-center gap-1 text-subtle underline-offset-2 hover:text-fg hover:underline"
@@ -67,8 +73,15 @@ function useFolded<T>(items: T[]) {
         {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         {open ? t.ui.showFewer : t.chat.working.moreTasks(items.length - FOLDED_ROWS)}
       </button>
+      )}
+      {follow && (
+        <button type="button" className="text-subtle underline-offset-2 hover:text-fg hover:underline" onClick={() => useUi.getState().openAgentBoard({ sessionId: follow, toolUseId: null })}>
+          {t.chat.board.open}
+        </button>
+      )}
+      </div>
     </ChatRow>
-  ) : null;
+  );
   return { shown, toggle, scrolls: foldable && open };
 }
 
@@ -106,7 +119,8 @@ export const BackgroundIndicator = memo(function BackgroundIndicator({ tasks, se
       });
     }
   };
-  const fold = useFolded(tasks);
+  const inPanel = useUi((s) => !!sessionId && s.agentBoard?.sessionId === sessionId);
+  const fold = useFolded(useLatestFirst(inPanel ? tasks.filter((x) => x.taskType !== "local_agent") : tasks), sessionId && !inPanel && tasks.filter((x) => x.taskType === "local_agent").length > 1 ? sessionId : null);
   return (
     <div className="flex flex-col gap-0.5 px-6 pb-4 text-small">
       <div className={cn("flex flex-col gap-0.5", fold.scrolls && "max-h-48 overflow-y-auto")}>
@@ -199,6 +213,7 @@ export const WorkingIndicator = memo(function WorkingIndicator({
   retry,
   thinkingTokens,
   thinking = false,
+  quiet = false,
 }: {
   startedAt: string;
   subagents?: SubagentProgress[];
@@ -206,10 +221,14 @@ export const WorkingIndicator = memo(function WorkingIndicator({
   retry?: ApiRetry | null;
   thinkingTokens?: number | null;
   thinking?: boolean;
+  /** the chat above already shows that Claude works (focus view): only subagents and retries */
+  quiet?: boolean;
 }) {
   const now = useNow();
   const elapsed = now - new Date(startedAt).getTime();
-  const agents = useFolded(subagents);
+  // Subagents shown in the panel beside the chat are not listed a second time.
+  const inPanel = useUi((s) => !!sessionId && s.agentBoard?.sessionId === sessionId);
+  const agents = useFolded(useLatestFirst(inPanel ? NO_AGENTS : subagents), sessionId && !inPanel && subagents.length > 1 ? sessionId : null);
   const toBackground = async (toolUseId: string | null) => {
     if (!sessionId) return;
     try {
@@ -219,15 +238,16 @@ export const WorkingIndicator = memo(function WorkingIndicator({
       toast.error(t.chat.working.notMoved, errorMessage(e));
     }
   };
+  if (quiet && (!subagents.length || inPanel) && !retry) return null;
   return (
     // No scrolling here: a scroll bar would flicker next to the turning mark. Only the unfolded list of subagents scrolls.
-    <div data-working-indicator className="shrink-0 overflow-clip px-6 pt-2 text-small">
-      <WorkingLine startedAt={startedAt} now={now}>
+    <div data-working-indicator className={cn("shrink-0 overflow-clip px-6 pt-2 text-small", quiet && "chat-lane chat-lane-focus")}>
+      {!quiet && <WorkingLine startedAt={startedAt} now={now}>
         <span className="tabular-nums text-subtle">
           ({formatElapsed(elapsed)}
           {thinkingTokens != null && !retry && <> · {(thinking ? t.chat.working.thinking : t.chat.working.thought)(formatTokens(thinkingTokens))}</>} · <Kbd>Esc</Kbd> {t.chat.working.toInterrupt})
         </span>
-      </WorkingLine>
+      </WorkingLine>}
       {retry && (
         <ChatRow marker={<RefreshCw className="h-3.5 w-3.5 text-warning" />}>
           <span className="text-muted" role="status">
@@ -237,7 +257,7 @@ export const WorkingIndicator = memo(function WorkingIndicator({
       )}
       <div className={cn(agents.scrolls && "max-h-48 overflow-y-auto")}>
       {agents.shown.map((a) => (
-        <ChatRow key={a.taskId} marker={<Bot className="h-3.5 w-3.5 text-accent" />}>
+        <ChatRow key={a.taskId} marker={<Bot className="h-3.5 w-3.5 text-subtle" />}>
           <div
             className="group/agent flex min-w-0 items-baseline gap-2"
             onContextMenu={contextItems(() =>

@@ -534,7 +534,8 @@ function cellar(): RoomScene {
 
 const ROOMS: Record<Room, () => RoomScene> = { library, gauges, hall, dock, cellar };
 
-export function room(canvas: HTMLCanvasElement, name: Room, still: boolean): () => void {
+/** `zoom` fixes the size of a pixel (the desktop app); without it the picture grows with its width. */
+export function room(canvas: HTMLCanvasElement, name: Room, still: boolean, zoom?: number): () => void {
   const screen = canvas.getContext("2d")!;
   const body = layer();
   const glow = layer();
@@ -549,7 +550,7 @@ export function room(canvas: HTMLCanvasElement, name: Room, still: boolean): () 
 
   const size = () => {
     const width = canvas.clientWidth || 1;
-    scale = Math.min(6, Math.max(3, Math.round(width / 350)));
+    scale = zoom ?? Math.min(6, Math.max(3, Math.round(width / 350)));
     const next = Math.ceil(width / scale);
     canvas.style.height = `${H * scale}px`;
     if (next === W) return;

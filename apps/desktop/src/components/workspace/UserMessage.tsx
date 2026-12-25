@@ -23,6 +23,7 @@ import { withUltrathink } from "./ultrathink";
 import { MentionedText } from "./project-mentions";
 import { ProviderRefs } from "./provider-mentions";
 import { useChatSlot } from "./chat-slot";
+import { useFocusLayout } from "./focus-layout";
 import { t } from "@/i18n";
 
 /** A prompt of the user, with rewinding the files to the state before it and branching the conversation there. */
@@ -34,6 +35,8 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
   const projectId = session?.projectId ?? null;
   const say = useAgentText();
   const slot = useChatSlot();
+  /** focus view: a bubble on the right, the buttons below it */
+  const focus = useFocusLayout() !== null;
   const qc = useQueryClient();
   const fork = async () => {
     if (!projectId) return;
@@ -79,10 +82,55 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
   const hasMeta = chips.length > 0 || item.auto || item.edited;
   if (!chips.length && isSlashCommand(item.text) && !editing) return <CommandMessage item={item} />;
   if (item.agents) return <AgentReturnMessage item={item} agents={item.agents} />;
+  const actions = (
+    <div className="ml-auto flex h-[1lh] shrink-0 items-center gap-1">
+      <HoverTime time={clockTime(item.ts)} />
+      {canEdit && !editing && (
+        <Tooltip content={t.chat.user.editTooltip}>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+            onClick={() => useMessageEdit.getState().start(sessionId, item.seq)}
+            aria-label={t.chat.user.editLabel}
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+        </Tooltip>
+      )}
+      {item.uuid && (
+        <Tooltip content={t.chat.user.forkTooltip}>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+            onClick={() => setForkOpen(true)}
+            aria-label={t.chat.user.fork}
+          >
+            <GitBranch className="h-3.5 w-3.5" />
+          </Button>
+        </Tooltip>
+      )}
+      {item.uuid && (
+        <Tooltip content={t.chat.user.rewindTooltip}>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            className={cn("opacity-0 group-hover:opacity-100 focus-visible:opacity-100", loading && "opacity-100")}
+            onClick={() => void check()}
+            loading={loading}
+            aria-label={t.chat.user.rewind}
+          >
+            {!loading && <Undo2 className="h-3.5 w-3.5" />}
+          </Button>
+        </Tooltip>
+      )}
+    </div>
+  );
   return (
     <div
-      data-message-box
-      className={cn("group -mx-3 rounded-md px-3 py-2.5 transition-shadow duration-500", item.remote ? "border border-accent/30 bg-accent-soft" : "bg-fg/10 inset-ring inset-ring-fg/10")}
+      data-message-box={focus ? undefined : true}
+      className={cn("group", !focus && cn("relative isolate -mx-3 rounded-md px-3 py-2.5 transition-shadow duration-500", item.remote ? "border border-accent/30 bg-accent-soft" : "bg-fg/10 inset-ring inset-ring-fg/10"))}
       onContextMenu={contextItems(() =>
         editing
           ? []
@@ -100,7 +148,7 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
             ],
       )}
     >
-      <ChatRow className="text-ui leading-[1.65]" marker={item.remote ? <PhoneAvatar /> : <UserAvatar />}>
+      <ChatRow bare={focus} className={cn("text-ui leading-[1.65]", focus && cn("focus-bubble", editing && "w-full max-w-full", item.remote && "bg-accent-soft"))} box={focus} marker={item.remote ? <PhoneAvatar /> : <UserAvatar />}>
         <div className="flex min-w-0 items-start gap-3">
           <div className="min-w-0 flex-1">
             {item.remote && <RemoteLabel />}
@@ -108,7 +156,7 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
             {editing ? (
               <MessageEditor item={item} sessionId={sessionId} />
             ) : (
-              <div className="whitespace-pre-wrap break-words">{item.text.includes("@") || item.providers ? <MentionedText text={item.text} projectId={projectId} providers={item.providers} plain={item.plain} /> : withUltrathink(item.text)}</div>
+              <div data-morph-text className="whitespace-pre-wrap break-words">{item.text.includes("@") || item.providers ? <MentionedText text={item.text} projectId={projectId} providers={item.providers} plain={item.plain} /> : withUltrathink(item.text)}</div>
             )}
             {item.providers && !editing && <ProviderRefs refs={item.providers} />}
             {hasMeta && (
@@ -132,51 +180,10 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
               </div>
             )}
           </div>
-          <div className="ml-auto flex h-[1lh] shrink-0 items-center gap-1">
-            <HoverTime time={clockTime(item.ts)} />
-            {canEdit && !editing && (
-              <Tooltip content={t.chat.user.editTooltip}>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                  onClick={() => useMessageEdit.getState().start(sessionId, item.seq)}
-                  aria-label={t.chat.user.editLabel}
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-              </Tooltip>
-            )}
-            {item.uuid && (
-              <Tooltip content={t.chat.user.forkTooltip}>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                  onClick={() => setForkOpen(true)}
-                  aria-label={t.chat.user.fork}
-                >
-                  <GitBranch className="h-3.5 w-3.5" />
-                </Button>
-              </Tooltip>
-            )}
-            {item.uuid && (
-              <Tooltip content={t.chat.user.rewindTooltip}>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  className={cn("opacity-0 group-hover:opacity-100 focus-visible:opacity-100", loading && "opacity-100")}
-                  onClick={() => void check()}
-                  loading={loading}
-                  aria-label={t.chat.user.rewind}
-                >
-                  {!loading && <Undo2 className="h-3.5 w-3.5" />}
-                </Button>
-              </Tooltip>
-            )}
-          </div>
+          {!focus && actions}
         </div>
       </ChatRow>
+      {focus && !editing && <div className="flex h-7 items-center justify-end pt-1">{actions}</div>}
       <ConfirmDialog
         open={forkOpen}
         onOpenChange={(o) => {

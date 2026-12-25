@@ -19,6 +19,7 @@ import type { RemoteBridge } from "./remote-bridge.js";
 import type { RuntimeCatalog } from "./runtime-catalog.js";
 import type { SessionCore } from "./session-core.js";
 import type { SessionStream } from "./stream.js";
+import { startedAgents, TASK_EVENT_TYPES } from "./task-message.js";
 import type { TurnAutomation } from "./turn-automation.js";
 import type { BuiltTurn, MessageSource, TaskTurn, TurnDispatch } from "./turns.js";
 import { tr } from "../i18n/index.js";
@@ -348,7 +349,7 @@ export class SessionLifecycle {
     const live: LiveSession = {
       agent,
       rt: null as unknown as RuntimeSession,
-      normalizer: new Normalizer(),
+      normalizer: new Normalizer(resume ? startedAgents(this.core.db.listEventsOfTypes(rec.id, TASK_EVENT_TYPES)) : undefined),
       pending: new Map(),
       profile,
       projectDir: rec.cwd,

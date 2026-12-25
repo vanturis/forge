@@ -315,6 +315,7 @@ export const phoneTools: typeof De = {
       ui_sounds: "Interface sounds: quiet ticks when switching, folding and sending",
       desktop_notifications: "Windows notifications",
       enter_to_send: "Enter sends the message",
+      focus_chat: "Focus mode: the chat shows only text and images, work as short lines without code",
       inline_images: "Show images from tool results (e.g. PNGs read, screenshots) right in the chat",
       auto_continue: "Continue automatically after a usage limit",
       limit_warnings: "warnings before the usage limit is reached (badge in the composer, forecast notices, hints to Claude); off only shows a reached limit",

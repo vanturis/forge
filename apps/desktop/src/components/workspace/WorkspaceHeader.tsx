@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useShallow } from "zustand/react/shallow";
-import { BookOpen, Bot, CalendarDays, ChevronDown, ChevronRight, Columns2, FileText, FlaskConical, FolderTree, GitBranch, GitMerge, LayoutGrid, Maximize2, MessageSquare, PanelsTopLeft, Settings2, SquareTerminal, Star, Tag, Wrench, X } from "lucide-react";
-import { isTmpChat, type ProfileId } from "@forge/protocol";
+import { Bot, CalendarDays, ChevronDown, ChevronRight, Columns2, FolderTree, GitMerge, LayoutGrid, Maximize2, PanelsTopLeft, Settings2, SquareTerminal, Star, Tag, Wrench, X } from "lucide-react";
+import { isTmpChat } from "@forge/protocol";
 import { TempChatIcon } from "./TempChat";
 import { call, keys, useProject, useProjects } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
@@ -14,14 +14,13 @@ import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, type MenuItem } from "@/components/ui/dropdown";
 import { Bar, BAR_CHIP, BarDivider } from "@/components/ui/bar";
-import { TabBar, type TabDef } from "@/components/ui/tabs";
+import { AreaTabs, type AreaTab } from "./AreaTabs";
 import { contextItems } from "@/lib/context-menu";
 import { DevToolsBadge } from "@/components/devtools/DevToolsBadge";
 import { BarSlot } from "./bar-slots";
 import { Badge, Tooltip } from "@/components/ui/misc";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProjectIcon } from "@/components/projects/ProjectIcon";
-import { PROFILE_IDS, PROFILE_INFO, ProfileIcon, useAutoModeOffered } from "@/components/projects/ProfileBadge";
 import { RemoteControlButton } from "@/components/workspace/RemoteControl";
 import { InTitleBar } from "@/components/layout/TitleBar";
 import { hasTitleBar } from "@/lib/title-bar";
@@ -197,24 +196,8 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
   const workspaceTab = useWorkspaceTab(project);
   const visibleTabs = workspaceTabsFor(project);
 
-  const sandboxOnly = project.tags.includes("sandbox-only");
-  const autoOffered = useAutoModeOffered();
-
   /** Shows a project change at once; the refetch afterwards brings the stored state, also after an error. */
   const optimistic = (patch: Partial<typeof project>) => qc.setQueryData(keys.project(projectId), (p: typeof project | undefined) => (p ? { ...p, ...patch } : p));
-
-  const setProfile = async (profile: ProfileId) => {
-    optimistic({ profile });
-    try {
-      await call("projects.update", { projectId, profile });
-      await qc.invalidateQueries({ queryKey: keys.project(projectId) });
-      void qc.invalidateQueries({ queryKey: keys.projects });
-      toast.success(m.profileSet(PROFILE_INFO[profile].label), m.profileSetHint);
-    } catch (e) {
-      void qc.invalidateQueries({ queryKey: keys.project(projectId) });
-      toast.error(m.profileNotChanged, errorMessage(e));
-    }
-  };
 
   const toggleFavorite = async () => {
     const favorite = !project.favorite;
@@ -255,27 +238,28 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
 
   const name = (
     // Next to the tools a narrow bar (split view) keeps only the project's icon.
-    <span role="heading" aria-level={1} className={cn("min-w-0 max-w-52 truncate text-ui font-semibold tracking-tight", toolsShown && "hidden @3xl:inline")} title={`${project.name}\n${shortPath(project.path, 4)}`}>
+    <span data-open-name role="heading" aria-level={1} className={cn("min-w-0 max-w-52 truncate text-body font-medium", toolsShown && "hidden @3xl:inline")} title={`${project.name}\n${shortPath(project.path, 4)}`}>
       {project.name}
     </span>
   );
-  const icon = temp ? <TempChatIcon size={26} className="rounded-md" /> : <ProjectIcon id={project.parentId ?? project.id} name={project.name} size={26} className="rounded-md" />;
+  const icon = (
+    <span data-open-icon className="flex shrink-0">
+      {temp ? <TempChatIcon size={22} className="rounded-md" /> : <ProjectIcon id={project.parentId ?? project.id} name={project.name} size={22} className="rounded-md" />}
+    </span>
+  );
 
+  // The settings are in the project's menu; they stand here only while they are open.
   const tools = (
     [
-      { value: "chat", label: "Chat", icon: <MessageSquare className="h-4 w-4" /> },
-      { value: "agents", label: wv.tabAgents, icon: <Bot className="h-4 w-4" /> },
-      { value: "git", label: "Git", icon: <GitBranch className="h-4 w-4" />, badge: project.git?.changedCount ? <Badge tone="warning">{project.git.changedCount}</Badge> : undefined },
-      { value: "files", label: wv.tabFiles, icon: <FileText className="h-4 w-4" /> },
-      { value: "devtools", label: wv.tabDevTools, icon: <FlaskConical className="h-4 w-4" />, badge: <DevToolsBadge project={project} /> },
-      { value: "knowledge", label: wv.tabKnowledge, icon: <BookOpen className="h-4 w-4" /> },
-      { value: "settings", label: wv.tabSettings, icon: <Settings2 className="h-4 w-4" />, iconOnly: true },
-    ] satisfies TabDef<WorkspaceTab>[]
-  ).filter((def) => visibleTabs.includes(def.value));
-
-  const room = useRef<HTMLDivElement>(null);
-  // What the names would add to the tray, rather too much than too little: 8px a letter plus the gap to the icon.
-  const labels = useToolLabels(room, tools.reduce((w, tool) => w + (tool.iconOnly ? 0 : tool.label.length * 8 + 10), 0));
+      { value: "chat", label: "Chat" },
+      { value: "agents", label: wv.tabAgents },
+      { value: "git", label: "Git", mark: project.git?.changedCount ? <span className="text-caption tabular-nums text-subtle">{project.git.changedCount}</span> : undefined },
+      { value: "files", label: wv.tabFiles },
+      { value: "devtools", label: wv.tabDevTools, mark: <DevToolsBadge project={project} /> },
+      { value: "knowledge", label: wv.tabKnowledge },
+      { value: "settings", label: wv.tabSettings },
+    ] satisfies AreaTab<WorkspaceTab>[]
+  ).filter((def) => visibleTabs.includes(def.value) && (def.value !== "settings" || workspaceTab === "settings"));
 
   // Only with a session behind it: another tool than the chat leaves the slot empty.
   const session = (
@@ -286,7 +270,8 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
   );
 
   return (
-    <Bar rule>
+    // The chat dissolves under the bar by itself; the other areas get a line.
+    <Bar rule={!pane && workspaceTab !== "chat"}>
       <AreaGrip area={pane ? pane.id : MAIN_AREA} />
       {/*
         The widths at which words give way to icons are measured here, without the layout switches and the
@@ -294,7 +279,8 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
         Linux), and the same steps must leave the same room on both.
       */}
       <div className="@container flex min-w-0 flex-1 items-center gap-2">
-        {/* Project, then its tools, then the session of the chat: the tools keep their place whatever tool is open. */}
+        {/* Left where you are, in the middle the areas of the project, right what can be done. Both sides take the same width, so the middle holds still. */}
+        <div className="flex min-w-0 flex-1 basis-0 items-center">
         <div className="flex min-w-0 shrink-0 items-center">
           {temp ? (
             <span className="flex min-w-0 items-center gap-2 pl-1 pr-1">
@@ -328,31 +314,32 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
           )}
         </div>
 
+        <div className="flex min-w-0 flex-1 items-center gap-1">{session}</div>
+        </div>
+
         {toolsShown && (
           <>
-            {/* Names next to the icons only while the bar keeps plenty of room after them (useToolLabels); else the names are tooltips. */}
-            <div className="hidden shrink-0 @3xl:flex">
-              <TabBar<WorkspaceTab> size="lg" labels={labels} value={workspaceTab} onChange={setWorkspaceTab} tabs={tools} />
+            <div className="hidden shrink-0 @4xl:flex">
+              <AreaTabs<WorkspaceTab> label={m.toolbar} value={workspaceTab} onChange={setWorkspaceTab} tabs={tools} />
             </div>
-            {/* A narrow bar (split view) has no room for the tray: the open tool as a chip with the others in its menu. */}
-            <div className="shrink-0 @3xl:hidden">
+            {/* A narrow bar has no room for the words: the open area with the others in its menu. */}
+            <div className="shrink-0 @4xl:hidden">
               <DropdownMenu
-                align="start"
+                align="end"
                 header={m.toolbar}
-                items={tools.map((tool) => ({ label: tool.label, icon: tool.icon, hint: tool.value === workspaceTab ? m.open : undefined, onSelect: () => setWorkspaceTab(tool.value) }))}
+                items={tools.map((tool) => ({ label: tool.label, hint: tool.value === workspaceTab ? m.open : undefined, onSelect: () => setWorkspaceTab(tool.value) }))}
                 trigger={
-                  <button className={cn(BAR_CHIP, "gap-1.5 px-2.5 [&>svg:first-child]:text-accent")} aria-label={m.toolbar} title={tools.find((tool) => tool.value === workspaceTab)?.label}>
-                    {tools.find((tool) => tool.value === workspaceTab)?.icon}
-                    <ChevronDown className="h-3.5 w-3.5 text-muted" />
+                  <button className={cn(BAR_CHIP, "gap-1.5 px-2.5")} aria-label={m.toolbar}>
+                    {tools.find((tool) => tool.value === workspaceTab)?.label}
+                    <ChevronDown className="h-3.5 w-3.5 text-subtle" />
                   </button>
                 }
               />
             </div>
           </>
         )}
-        <div ref={room} className="flex min-w-0 flex-1 items-center gap-1.5">
-          {session}
-        </div>
+
+        <div className={cn("flex min-w-0 shrink-0 items-center justify-end gap-1", toolsShown && "@4xl:flex-1 @4xl:basis-0")}>
 
         {!pane && split && (
           <Tooltip content={m.mainAreaTooltip}>
@@ -368,24 +355,6 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
           </Button>
         )}
         <BarSlot name="menu" />
-        {!temp && (
-          <DropdownMenu
-            header={m.profileHeader}
-            trigger={
-              <button className={cn(BAR_CHIP, "shrink-0 px-2.5")} aria-label={m.profileAria(PROFILE_INFO[project.profile].label)} title={m.profileChange}>
-                <ProfileIcon profile={project.profile} />
-                <span className="hidden @4xl:inline">{PROFILE_INFO[project.profile].label}</span>
-              </button>
-            }
-            items={PROFILE_IDS.map((p) => ({
-              label: `${PROFILE_INFO[p].label}${p === project.profile ? m.active : ""}`,
-              disabled: (p === "autonomous" && sandboxOnly) || (p === "auto" && !autoOffered && project.profile !== p),
-              hint: p === "autonomous" && sandboxOnly ? "sandbox-only" : p === "auto" && !autoOffered && project.profile !== p ? t.projects.profile.autoUnavailableShort : undefined,
-              icon: <ProfileIcon profile={p} />,
-              onSelect: () => void setProfile(p),
-            }))}
-          />
-        )}
         <BarSlot name="actions" />
         {pane && (
           <>
@@ -393,6 +362,7 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
             <PaneActions pane={pane} />
           </>
         )}
+        </div>
       </div>
       {controls && (
         <>
@@ -407,45 +377,6 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
       )}
     </Bar>
   );
-}
-
-/** Free width the bar must keep after the names of the tools came in, and below which they go again. */
-const LABELS_SHOW_ROOM = 260;
-const LABELS_KEEP_ROOM = 120;
-
-/**
- * Whether the tools in the bar show their names: only while the room next to the session (`room`, the
- * stretch between the session and the controls on the right) stays generous with them. The owner wants
- * the names, but not at the price of a crowded bar. Decided with a session in the bar; another tool
- * than the chat has none and keeps the last answer, so the tray does not change when the tool does.
- */
-function useToolLabels(room: RefObject<HTMLDivElement | null>, labelWidth: number): boolean {
-  const [labels, setLabels] = useState(false);
-  useLayoutEffect(() => {
-    const el = room.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const measure = () => {
-      const lead = el.querySelector<HTMLElement>('[data-bar-slot="lead"] > *');
-      if (!lead) return;
-      const free = el.clientWidth - lead.offsetWidth;
-      setLabels((shown) => (shown ? free >= LABELS_KEEP_ROOM : free >= labelWidth + LABELS_SHOW_ROOM));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    // The session arrives through a portal and changes with its title and remarks.
-    const mo = new MutationObserver(() => {
-      const lead = el.querySelector<HTMLElement>('[data-bar-slot="lead"] > *');
-      if (lead) ro.observe(lead);
-      measure();
-    });
-    mo.observe(el, { childList: true, subtree: true });
-    return () => {
-      ro.disconnect();
-      mo.disconnect();
-    };
-  }, [room, labelWidth]);
-  return labels;
 }
 
 /** Projects to pick for a split pane: favourites first, then the most recently opened. Agents come with their main project. */

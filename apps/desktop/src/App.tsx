@@ -4,6 +4,7 @@ import { AlertTriangle, ExternalLink, RotateCw } from "lucide-react";
 import { isTauri, rpc } from "@/lib/rpc";
 import { openExternal } from "@/lib/native";
 import { useUi } from "@/stores/ui";
+import { usePageMorph } from "@/lib/page-morph";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Toaster } from "@/components/layout/Toaster";
 import { ContextMenuHost } from "@/components/layout/ContextMenuHost";
@@ -174,24 +175,24 @@ function Shell() {
   useAlwaysOnTop();
   useUiSounds();
   useEffect(() => void reopenChatWindows(), []);
-  const view = useUi((s) => s.view);
   const activeProjectId = useUi((s) => s.activeProjectId);
+  const view = usePageMorph(useUi((s) => s.view), activeProjectId);
   const settingsOpen = useUi((s) => s.settingsOpen);
   const extensionsOpen = useUi((s) => s.extensionsOpen);
   return (
     <div className="flex h-full min-w-0 flex-col">
-      {/* Sidebar and main area float as two rounded panels on the window backdrop. */}
-      <div className={cn("flex min-h-0 min-w-0 flex-1 gap-2.5 px-2.5 pb-2.5", hasTitleBar ? "pt-1.5" : "pt-2.5")}>
+      {/* The sidebar lies flat on the window backdrop; only the main area is a panel on it. */}
+      <div className={cn("flex min-h-0 min-w-0 flex-1 gap-1.5 px-2 pb-2", hasTitleBar ? "pt-1" : "pt-2")}>
         <ErrorBoundary>
           <Sidebar />
         </ErrorBoundary>
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-shell-main shadow-sm">
+        <main data-shell className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-shell-main">
           <ErrorBoundary>
             <InstallRepairBanner />
           </ErrorBoundary>
           <ErrorBoundary resetKey={`${view}:${activeProjectId}`}>
             <Suspense fallback={<PageSkeleton />}>
-              {/* Keyed per view: each switch fades the new view in (enter only, nothing waits for an exit). */}
+              {/* Keyed per view: each switch moves the new view in (page-morph.ts), without view transitions it fades in. */}
               <div key={view} className="flex min-h-0 min-w-0 flex-1 animate-view-in flex-col">
                 {view === "home" && <HomeView />}
                 {view === "projects" && <ProjectsView />}
@@ -239,7 +240,7 @@ function Shell() {
 /** Stand-in for a lazy view in the frame of `Page`: header with title and subtitle, then content. */
 function PageSkeleton() {
   return (
-    <SkeletonRegion label={t.app.loadingView} className="flex min-h-0 flex-1 flex-col">
+    <SkeletonRegion label={t.app.loadingView} data-page-loading className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-18 items-center px-7 pb-3 pt-5">
         <div className="flex flex-col gap-2">
           <Skeleton className="h-6 w-44" />

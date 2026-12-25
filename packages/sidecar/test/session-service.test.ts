@@ -806,6 +806,23 @@ describe("SessionService", () => {
     ]);
   });
 
+  it("keeps a subagent resumed after a restart of the session with its first call, so its steps show", async () => {
+    const s = await svc.start({ projectId, prompt: "Recherchiere" });
+    const first = rt.sinks.at(-1)!;
+    first.onMessage({ type: "system", subtype: "init", session_id: "c-restart" });
+    first.onMessage({ type: "assistant", message: { id: "m1", content: [{ type: "tool_use", id: "ta1", name: "Agent", input: { description: "Recherche", prompt: "Finde die Routen" } }] } });
+    first.onMessage({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "ta1", content: "Drei Routen.\nagentId: a1 (use SendMessage)" }] } });
+    first.onMessage({ type: "result", subtype: "success", is_error: false, result: "ok", usage: {} });
+    await svc.close(s.id);
+    await svc.send(s.id, "Mach mit dem Subagenten weiter");
+    const next = rt.sinks.at(-1)!;
+    expect(next).not.toBe(first);
+    next.onMessage({ type: "system", subtype: "task_started", task_id: "a1", tool_use_id: "ts1", description: "Recherche", task_type: "local_agent" });
+    next.onMessage({ type: "system", subtype: "background_tasks_changed", tasks: [{ task_id: "a1", task_type: "local_agent", description: "Recherche" }] });
+    expect(svc.get(s.id).background).toMatchObject([{ taskId: "a1", toolUseId: "ta1" }]);
+    expect(svc.get(s.id).subagents).toEqual([]);
+  });
+
   it("writes about a background command to Claude, since the command reads no input", async () => {
     const s = await svc.start({ projectId, prompt: "Starte den Dev-Server" });
     const sink = rt.sinks[0]!;

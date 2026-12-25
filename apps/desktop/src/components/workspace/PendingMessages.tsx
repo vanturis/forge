@@ -1,16 +1,17 @@
 import { FileText } from "lucide-react";
 import type { PendingMessage } from "@/stores/pending-messages";
+import { cn } from "@/lib/utils";
 import { ChatRow } from "./ChatRow";
 import { UserAvatar } from "./UserMessage";
 import { t } from "@/i18n";
 
 /** Messages on their way to Claude: they look like sent ones, a little dimmer, until the real one arrives. */
-export function PendingMessages({ items }: { items: PendingMessage[] }) {
+export function PendingMessages({ items, focus = false }: { items: PendingMessage[]; /** as bubbles on the right, like the prompts of the focus view */ focus?: boolean }) {
   return (
-    <div className="flex w-full flex-col gap-3 pl-6 pr-9 pt-8">
+    <div className={cn("flex w-full flex-col gap-3 pl-6 pr-9 pt-8", focus && "px-6")}>
       {items.map((m) => (
-        <div key={m.id} className="-mx-3 animate-slide-up-in rounded-md bg-surface-2 px-3 py-2.5 opacity-70" aria-busy>
-          <ChatRow className="text-ui leading-[1.65]" marker={<UserAvatar />}>
+        <div key={m.id} className={cn("animate-slide-up-in opacity-70", focus ? "focus-bubble" : "-mx-3 rounded-md bg-surface-2 px-3 py-2.5")} aria-busy>
+          <ChatRow bare={focus} className="text-ui leading-[1.65]" marker={<UserAvatar />}>
             <div className="flex min-w-0 items-start gap-3">
               <div className="min-w-0 flex-1">
                 <div className="whitespace-pre-wrap break-words">{m.text}</div>

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { prepareShatter } from "@/lib/pixel-burst";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { Dialog } from "./dialog";
@@ -16,11 +17,13 @@ interface ConfirmDialogProps {
   /** if set, the user must type this exact text before confirming */
   requireText?: string;
   confirmDisabled?: boolean;
+  /** what is deleted, as in its `data-thing`: once confirmed it breaks into pixels (lib/pixel-burst.ts) */
+  shatters?: string | null;
   /** Closes the dialog on success. On failure: show the error yourself, then rethrow to keep the dialog open. */
   onConfirm: () => Promise<void> | void;
 }
 
-export function ConfirmDialog({ open, onOpenChange, title, description, children, confirmLabel, danger, requireText, confirmDisabled, onConfirm }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, onOpenChange, title, description, children, confirmLabel, danger, requireText, confirmDisabled, shatters, onConfirm }: ConfirmDialogProps) {
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const blocked = confirmDisabled === true || (requireText !== undefined && typed.trim() !== requireText);
@@ -47,8 +50,10 @@ export function ConfirmDialog({ open, onOpenChange, title, description, children
             loading={busy}
             onClick={async () => {
               setBusy(true);
+              const shatter = prepareShatter(shatters);
               try {
                 await onConfirm();
+                shatter();
                 close(false);
               } catch {
                 // Contract: onConfirm shows its own error (toast) and rethrows, so the dialog stays open for another try.

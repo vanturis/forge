@@ -14,7 +14,6 @@ export const views = {
   home: {
     title: "Start",
     subtitle: "Was gerade läuft und was auf dich wartet",
-    dailyReport: "Tagesbericht",
     loadingHome: "Lädt Startseite",
     recentlyEdited: "Zuletzt bearbeitet",
     importFolder: "Ordner importieren",
@@ -218,6 +217,8 @@ export const views = {
     enterSends: "Enter sendet",
     enterSendsOn: "Umschalt+Enter macht eine neue Zeile.",
     enterSendsOff: "Strg+Enter sendet, Enter macht eine neue Zeile.",
+    focusChat: "Fokus-Modus im Chat",
+    focusChatDescription: "Der Chat zeigt nur Text und Bilder. Was Claude tut, steht in kurzen Zeilen statt mit Code und Diffs, fertige Arbeit klappt ein. Ein Klick zeigt die Einzelheiten.",
     inlineImages: "Bilder direkt im Chat anzeigen",
     inlineImagesDescription: "Von der KI gelesene Bilder (z. B. PNGs, Screenshots), erscheinen gleich im Chat und in der Subagent-Ansicht. Aus: erst auf Klick.",
     notificationsLabel: byPlatform({ windows: "Windows-Benachrichtigungen", macos: "Mitteilungen", linux: "Desktop-Benachrichtigungen" }),

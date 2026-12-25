@@ -201,6 +201,9 @@ interface UiState {
   /** subagent or background command whose own history is shown over the chat */
   taskView: TaskView | null;
   openTask: (t: TaskView | null) => void;
+  /** control room of the subagents of a session; with toolUseId that one is pinned first */
+  agentBoard: { sessionId: string; toolUseId: string | null } | null;
+  openAgentBoard: (b: { sessionId: string; toolUseId: string | null } | null) => void;
   /** file shown in the Dateien tab, per project */
   selectedFile: Record<string, string | null>;
   selectFile: (projectId: string, path: string | null) => void;
@@ -367,6 +370,7 @@ export const useUi = create<UiState>((set, get) => ({
   paletteOpen: false,
   focusEvent: null,
   taskView: null,
+  agentBoard: null,
   selectedFile: {},
   fileJump: null,
   knowledgeRequest: null,
@@ -410,6 +414,7 @@ export const useUi = create<UiState>((set, get) => ({
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   setFocusEvent: (focusEvent) => set({ focusEvent }),
   openTask: (taskView) => set({ taskView }),
+  openAgentBoard: (agentBoard) => set({ agentBoard }),
   selectFile: (projectId, path) => set((s) => ({ selectedFile: { ...s.selectedFile, [projectId]: path } })),
   openFile: (projectId, path, line) => {
     set((s) => ({

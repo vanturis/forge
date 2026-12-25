@@ -90,7 +90,7 @@ export function UiCompareCard({ item, sessionId }: { item: Extract<ChatItem, { k
   return (
     <ChatRow className="group text-body" markerClassName={FORGE_MARKER_OFFSET} marker={<GitCompareArrows className={cn(EVENT_ICON, FORGE_ICON_TONE[tone])} />}>
       <div onContextMenu={menu}>
-        <ForgeHighlight tone={tone}>
+        <ForgeHighlight tone={tone} wide>
           <div className="flex min-w-0 items-baseline gap-2">
             <div className="min-w-0 flex-1 break-words">
               <span className="font-semibold text-fg">{t.chat.compare.title}</span>

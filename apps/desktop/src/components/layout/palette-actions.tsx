@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { AgentMark, agentOf, leadingAgents, type asModelInfo } from "@/lib/agents";
-import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, ImagePlus, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquareOff, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, RotateCw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
+import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, PanelRightOpen, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, ImagePlus, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquareOff, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, RotateCw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
 import { AGENT_IDS, AGENT_NAMES, PROVIDER_IDS, findProviderMentions, isTmpChat, mentionable, type AgentId } from "@forge/protocol";
 import { openTempChat } from "@/lib/temp-chat";
 import { insertMentionSoon } from "@/lib/project-mention";
@@ -56,7 +56,7 @@ import { RULE_GROUPS } from "@/components/settings/PolicySettings";
 import { SETTING_OPTIONS, SETTING_TOGGLES, togglePatch } from "@/components/settings/settings-index";
 import { idleCloseLabel } from "@/components/settings/idle-close";
 import { handoffSession, longSessionLabel } from "@/components/workspace/handoff";
-import { CHAT_VIEWS, chatView, setChatView } from "@/components/workspace/chat-view";
+import { CHAT_VIEWS, chatView, chooseChatView } from "@/components/workspace/chat-view";
 import { withPlain } from "@/components/workspace/provider-mentions";
 import { questionStepper } from "@/components/workspace/QuestionRail";
 import { formatTokens } from "@/lib/utils";
@@ -327,12 +327,12 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
     if (session) {
       const s = session;
       const current = chatView(s.id);
-      const labels = { all: t.chat.view.paletteAll, prompts: t.chat.view.palettePrompts, answers: t.chat.view.paletteAnswers, files: t.chat.view.paletteFiles };
+      const labels = { all: t.chat.view.paletteAll, focus: t.chat.view.paletteFocus, prompts: t.chat.view.palettePrompts, answers: t.chat.view.paletteAnswers, files: t.chat.view.paletteFiles };
       for (const v of CHAT_VIEWS) {
         if (v.id === current) continue;
         act(`chat-view-${v.id}`, labels[v.id], icon(v.Icon), () => {
           ui.setWorkspaceTab("chat");
-          setChatView(s.id, v.id);
+          chooseChatView(s.id, v.id);
         }, { keywords: t.chat.view.keywords });
       }
       const step = questionStepper(s.id);
@@ -382,6 +382,10 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
           call("sessions.close", { sessionId: s.id }).catch((e: unknown) => toast.error(t.layout.actions.stopFailed, errorMessage(e)));
         }, { keywords: "session schließen prozess schließen stoppen bleibt fortsetzbar claude-prozess beenden close stop process resumable" });
       }
+      act("agent-board", t.chat.board.palette, icon(PanelRightOpen), () => {
+        ui.setWorkspaceTab("chat");
+        ui.openAgentBoard({ sessionId: s.id, toolUseId: null });
+      }, { keywords: t.chat.board.keywords });
       // Background tasks and subagents of the session: write to one (its window opens with the input focused).
       const tasks = [
         ...s.background.map((b) => taskViewOf(b, s.id)),

@@ -1,15 +1,12 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowUp, ImagePlus, ListTodo, Paperclip, Square } from "lucide-react";
-import { findProjectMentions, findTemplates, matchMentionTargets, matchModels, modelQueryAt, AGENT_NAMES, mentionQueryAt, mentionText, suggestTemplates, templatePlaceholders, type Project, type ProjectWithStatus, type PromptTemplate, type AgentId, type Session, type TextSpan, takesMessagesWhileWorking } from "@forge/protocol";
+import { findProjectMentions, findTemplates, matchMentionTargets, matchModels, modelQueryAt, AGENT_NAMES, mentionQueryAt, mentionText, isTmpChat, suggestTemplates, templatePlaceholders, type Project, type ProjectWithStatus, type PromptTemplate, type AgentId, type Session, type TextSpan, takesMessagesWhileWorking } from "@forge/protocol";
 import { useSettings, useTemplates } from "@/lib/queries";
 import { isWorking } from "@/lib/working";
 import { cn } from "@/lib/utils";
-import { COMPOSER_HISTORY_EVENT, composerHistory, rememberSent, searchComposerHistory, showKeyHints } from "@/stores/composer-history";
+import { COMPOSER_HISTORY_EVENT, composerHistory, rememberSent, searchComposerHistory } from "@/stores/composer-history";
 import { addContextItems } from "@/lib/context-menu";
 import { draftKey, NO_PLAIN, useDrafts } from "@/stores/drafts";
 import { useImageDialog } from "@/stores/image-dialog";
-import { Button } from "@/components/ui/button";
-
 import { Kbd, Tooltip } from "@/components/ui/misc";
 import { CONTEXT_SHOWN_FROM, ContextMeter } from "./ContextMeter";
 import { SessionUsageMeter } from "@/components/usage/SessionUsage";
@@ -32,7 +29,11 @@ import { ModelSuggestions, nameMenu, plainMark, ProviderChoiceBar, providerMark,
 import { composerMention, mergeMentions, ProjectMentionMenu, useMentionTargets, withMentions } from "./project-mentions";
 import { insertMention, MENTION_INSERT_EVENT } from "@/lib/project-mention";
 import { ArchivedBar } from "./SessionArchive";
-import { ModelMenu } from "./ModelMenu";
+import { EffortSlider } from "./EffortSlider";
+import { AddMenu, PlanSwitch, SendButton, StopButton } from "./ComposerControls";
+import { ModelPicker } from "./ModelPicker";
+import { ProfileMenu } from "./ProfileMenu";
+import { SpeedMenu } from "./SpeedMenu";
 import { useModelChoice } from "./useModelChoice";
 import { agentText } from "@/lib/agents";
 import { SideAnswerCard, sideQuestionText, useSideQuestion } from "./SideQuestion";
@@ -549,6 +550,8 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
 
   const choice = useModelChoice(session, options, !!resumeClaudeSessionId);
 
+  const effortProps = choice.efforts && { value: options.effort, levels: choice.efforts, onChange: (v: string | null) => void options.changeEffort(v), disabled: working };
+
   // Claude Code's guess at the next message: shown in place of the placeholder while the field is empty.
   const suggestion = !text && !dictating && session?.status === "idle" ? (session.suggestion ?? null) : null;
   const takeSuggestion = () => {
@@ -612,14 +615,12 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
       )}
       <div
         className={cn(
-          "relative rounded-2xl border bg-surface shadow-lg shadow-black/20 transition-[border-color,background-color,transform] duration-150 ease-snappy",
+          "relative rounded-2xl border bg-surface/70 shadow-lg shadow-black/20 backdrop-blur-xl transition-[border-color,background-color,transform] duration-150 ease-snappy",
           attachments.dragging
             ? "scale-[1.01] border-accent bg-accent-soft"
             : dictation.state === "starting" || dictation.state === "recording"
               ? "dictation-ring"
-              : working
-                ? "border-accent/40"
-                : "border-border focus-within:border-accent",
+              : "border-fg/8 focus-within:border-fg/18",
         )}
       >
         {attachments.dragging && (
@@ -871,32 +872,16 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
         </div>
         <ProviderChoiceBar named={named} onModel={setModel} onOnlyWord={(names) => setPlain(withPlain(plain, names))} />
         <div className="flex items-center gap-2 px-4 pb-3.5 pt-2">
-          <Tooltip content={t.chat.composer.attachTooltip}>
-            <Button size="icon-sm" variant="ghost" onClick={() => void attachments.pick()} aria-label={t.chat.composer.attach} disabled={attachments.full}>
-              <Paperclip className="h-3.5 w-3.5" />
-            </Button>
-          </Tooltip>
-          {Object.values(settings.data?.providers ?? {}).some((p) => p.enabled) && (
-            <Tooltip content={t.providers.image.composer}>
-              <Button size="icon-sm" variant="ghost" onClick={() => useImageDialog.getState().show({ projectId: project.id, draftKey: key })} aria-label={t.providers.image.composer}>
-                <ImagePlus className="h-3.5 w-3.5" />
-              </Button>
-            </Tooltip>
-          )}
+          <AddMenu
+            full={attachments.full}
+            onAttach={() => void attachments.pick()}
+            onImage={Object.values(settings.data?.providers ?? {}).some((p) => p.enabled) ? () => useImageDialog.getState().show({ projectId: project.id, draftKey: key }) : undefined}
+          />
           <DictationButton state={dictation.state} seconds={dictation.seconds} onToggle={toggleDictation} onPrepare={dictation.prewarm} />
           <Tooltip content={options.isPlan ? say(t.chat.composer.planOn) : t.chat.composer.planOff}>
-            <Button
-              size="sm"
-              variant={options.isPlan ? "secondary" : "outline"}
-              onClick={() => void options.togglePlan()}
-              aria-pressed={options.isPlan}
-              aria-label={t.chat.composer.plan}
-              className={cn("h-8 shrink-0 px-2.5 @2xl/composer:px-3", options.isPlan && "border-accent/40 text-accent")}
-            >
-              <ListTodo className="h-3.5 w-3.5" />
-              <span className="hidden @2xl/composer:inline">{t.chat.composer.plan}</span>
-            </Button>
+            <PlanSwitch on={options.isPlan} onToggle={() => void options.togglePlan()} />
           </Tooltip>
+          {!isTmpChat(project) && <ProfileMenu project={project} />}
 
           {/* The displays give way first: still too narrow after the breakpoints, they are cut off here instead of pushing send and stop out of the window. */}
           <div className="flex min-w-0 flex-1 items-center justify-end gap-2 overflow-hidden">
@@ -908,20 +893,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
             )}
             {session?.context && session.context.percentage >= CONTEXT_SHOWN_FROM && <ContextMeter usage={session.context} onCompact={() => void compactSession(session.id)} disabled={working || waiting || sending} />}
           </div>
-          {showKeyHints() && (
-            <span className="hidden shrink-0 whitespace-nowrap text-caption text-subtle @5xl/composer:inline">
-              {enterToSend ? (
-                <>
-                  <Kbd>Enter</Kbd> {t.chat.composer.send} · <Kbd>{t.chat.composer.shiftEnter}</Kbd> {t.chat.composer.newline}
-                </>
-              ) : (
-                <>
-                  <Kbd>{t.chat.composer.ctrlEnter}</Kbd> {t.chat.composer.send}
-                </>
-              )}
-            </span>
-          )}
-          <ModelMenu
+          <ModelPicker
             agent={choice.agent}
             others={choice.others}
             onAgent={options.changeAgent}
@@ -930,43 +902,34 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
             models={choice.models}
             model={choice.model}
             onModel={(v) => void options.changeModel(v)}
-            effortLevels={choice.efforts}
-            effort={options.effort}
-            onEffort={(v) => void options.changeEffort(v)}
             disabled={working}
-            fastSession={session && (choice.supportsFast || session.fastMode) ? session : null}
+            footer={effortProps && <EffortSlider {...effortProps} className="w-full" />}
+          />
+          {/* Narrow: the effort is only in the model's popover instead of squeezing the row. */}
+          {effortProps && <EffortSlider {...effortProps} className="hidden w-52 @3xl/composer:block @5xl/composer:w-60" />}
+          <SpeedMenu
+            id={key}
+            agent={choice.agent}
+            session={session}
+            effort={options.effort}
+            levels={choice.efforts ?? []}
+            fastSupported={choice.supportsFast}
+            working={working}
+            onEffort={options.changeEffort}
             onFast={options.changeFastMode}
           />
-          {working && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 shrink-0 gap-1.5 border-accent/40 bg-accent-soft px-2.5 text-accent hover:border-accent/60 hover:bg-accent/20"
-              onClick={stop}
-              aria-label={t.chat.composer.stop}
-              title={t.chat.composer.stop}
-              disabled={session?.status === "stopping"}
-            >
-              <Square className="h-3 w-3 fill-current" />
-              <span className="hidden @2xl/composer:inline">{t.chat.composer.stopShort}</span>
-            </Button>
-          )}
+          {working && <StopButton stopping={session?.status === "stopping"} onClick={stop} />}
           {(!working || text.trim() || files.length > 0) && (
-            <Button
-              size="icon"
-              variant="primary"
-              // Disabled it turns grey instead of a faded orange; the glow echoes the logo's rim.
-              className="h-8 w-8 shrink-0 shadow-[0_0_12px_-2px_var(--color-accent)] disabled:bg-surface-3 disabled:text-subtle disabled:opacity-100 disabled:shadow-none aria-disabled:bg-surface-3 aria-disabled:text-subtle aria-disabled:shadow-none"
+            <SendButton
+              tick={sentTick}
               onClick={submit}
               // The message shows in the chat at once ("wird gesendet"), so no spinner here: the arrow flies off.
               disabled={(!text.trim() && !files.length) || (waiting && !localTyped) || sending || dictating}
               // Not disabled: a click says why nothing goes out.
-              aria-disabled={(blocked && !localTyped) || undefined}
-              aria-label={working && !blocked ? t.chat.composer.sendBetween : t.chat.composer.sendLabel}
-              title={blocked && !localTyped ? say(t.chat.composer.blockedBody) : working && !blocked ? t.chat.composer.sendBetweenTitle : undefined}
-            >
-              <ArrowUp key={sentTick} className={cn("h-4 w-4", sentTick > 0 && "animate-send")} />
-            </Button>
+              blocked={blocked && !localTyped}
+              label={working && !blocked ? t.chat.composer.sendBetween : t.chat.composer.sendLabel}
+              title={blocked && !localTyped ? say(t.chat.composer.blockedBody) : working && !blocked ? t.chat.composer.sendBetweenTitle : t.chat.composer.sendTitle(enterToSend ? "Enter" : t.chat.composer.ctrlEnter)}
+            />
           )}
         </div>
       </div>

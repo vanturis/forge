@@ -1,8 +1,15 @@
-import { afterEach, describe, expect, it } from "vitest";
+import type * as Rpc from "@/lib/rpc";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import type { ChatItem } from "./chat-items";
-import { ChatViewToggle, chatView, filterChatItems, setChatView } from "./chat-view";
+
+const callMock = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/rpc", async (original) => ({ ...(await original<typeof Rpc>()), rpc: { call: callMock } }));
+
+const { ChatViewToggle, chatView, chooseChatView, filterChatItems, setChatView } = await import("./chat-view");
+const { keys, queryClient } = await import("@/lib/queries");
 
 afterEach(cleanup);
 
@@ -34,14 +41,29 @@ describe("chat views", () => {
   it("remembers the view per session and switches it from the header", () => {
     expect(chatView("s-view")).toBe("all");
     render(
-      <TooltipProvider>
-        <ChatViewToggle sessionId="s-view" compact={false} />
-      </TooltipProvider>,
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <ChatViewToggle sessionId="s-view" compact={false} />
+        </TooltipProvider>
+      </QueryClientProvider>,
     );
     fireEvent.click(screen.getByRole("radio", { name: "Prompts" }));
     expect(chatView("s-view")).toBe("prompts");
     expect(screen.getByRole("radio", { name: "Prompts" }).getAttribute("aria-checked")).toBe("true");
     setChatView("s-view", "answers");
     expect(chatView("s-other")).toBe("all");
+  });
+
+  it("saves focus as the mode of every session", async () => {
+    queryClient.setQueryData(keys.settings, { focusChat: false } as never);
+    callMock.mockResolvedValue({ focusChat: true });
+    setChatView("s-one", "answers");
+    chooseChatView("s-one", "focus");
+    expect(chatView("s-one")).toBe("focus");
+    expect(chatView("s-two")).toBe("focus");
+    // A search hit may show the whole chat of one session without leaving the mode.
+    setChatView("s-two", "all");
+    expect([chatView("s-one"), chatView("s-two")]).toEqual(["focus", "all"]);
+    queryClient.removeQueries({ queryKey: keys.settings });
   });
 });

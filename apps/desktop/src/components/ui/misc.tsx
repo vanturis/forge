@@ -209,7 +209,7 @@ export function ErrorBanner({ title = t.ui.error, children, action }: { title?: 
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-2 flex items-center justify-between">
-      <h2 className="text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{children}</h2>
+      <h2 className="text-small font-medium text-subtle">{children}</h2>
       {action}
     </div>
   );

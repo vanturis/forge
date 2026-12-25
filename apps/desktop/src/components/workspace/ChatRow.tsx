@@ -12,10 +12,12 @@ const GUTTER = "w-6";
 
 /**
  * One line of the chat column: a narrow gutter with a marker (avatar, dot, icon) and the content.
+ * `bare` leaves the gutter out (focus view).
  * The gutter is one line high (1lh), so the marker sits on the first text line in any font size.
  */
-export function ChatRow({ marker, children, className, markerClassName }: { marker?: ReactNode; children: ReactNode; className?: string; markerClassName?: string }) {
+export function ChatRow({ marker, children, className, markerClassName, bare = false, box = false }: { marker?: ReactNode; children: ReactNode; className?: string; markerClassName?: string; bare?: boolean; /** the content is the box of a prompt */ box?: boolean }) {
   const lead = useContext(LeadMarker);
+  if (bare) return <div data-message-box={box || undefined} className={cn("min-w-0", className)}>{children}</div>;
   return (
     <div className={cn("flex gap-2.5", className)}>
       <span className={cn("flex h-[1lh] shrink-0 items-center justify-center", GUTTER, markerClassName)}>{lead ?? marker}</span>

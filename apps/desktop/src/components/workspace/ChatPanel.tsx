@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
 import { Bot, History, ListTree, MessageSquareDashed, MessageSquarePlus, Search, Terminal, User } from "lucide-react";
 import { AGENT_IDS, AGENT_NAMES, isTmpChat, type AgentId, type ExternalSession, type Project, type Session, type SessionEvent } from "@forge/protocol";
 import { useOlderHistory, useSession, useSessionHistory, useSessions, useSettings } from "@/lib/queries";
 import { isBusy, isWorking } from "@/lib/working";
 import { cn, relativeTime } from "@/lib/utils";
+import { cardKey, useCardState } from "@/stores/card-state";
 import { draftKey, useDrafts } from "@/stores/drafts";
 import { toast } from "@/stores/toast";
 import { shownSessions, splitActive, useUi, type SplitPane } from "@/stores/ui";
@@ -20,7 +21,11 @@ import { selectedSeed, useChatFindTarget } from "@/lib/chat-find";
 import { addContextItems } from "@/lib/context-menu";
 import { PendingMessages } from "./PendingMessages";
 import { ChatFindBar, type FindRequest } from "./ChatFindBar";
-import { CHAT_VIEWS, chatView, filterChatItems, setChatView, useChatView } from "./chat-view";
+import { CHAT_VIEWS, chatView, chooseChatView, filterChatItems, setChatView, useChatView } from "./chat-view";
+import { focusItems, morphKeys } from "./focus-items";
+import { captureRows, onBeforeViewChange, playMorph, type Shot } from "./view-morph";
+import { FocusLayoutContext, type FocusLayout } from "./focus-layout";
+import { PixelScene } from "@/components/ui/pixel-scene";
 import { questionMenuItems, QuestionRail } from "./QuestionRail";
 import { InChatWindowPane } from "./InChatWindowPane";
 import { LatestFileView } from "./LatestFileView";
@@ -32,6 +37,7 @@ import { ChatSlotContext, focusComposer, MAIN_SLOT, useChatUsage, type ChatSlot 
 import { FileLinkContext, type FileLinkTarget } from "./file-links";
 import { ItemView } from "./ChatItemView";
 import { BackgroundIndicator, WorkingIndicator } from "./WorkingIndicator";
+import { AgentPanel } from "./AgentPanel";
 import { TaskThreadDialog } from "./TaskThread";
 import { turnStartedAt } from "./working";
 import { anchoredScrollTop, captureAnchor, type ScrollAnchor } from "./scroll-anchor";
@@ -51,6 +57,7 @@ const LEADS = Object.fromEntries(AGENT_IDS.map((id) => [id, <AgentMark key={id} 
 
 const NO_EVENTS: SessionEvent[] = [];
 const NO_STREAMING: Record<string, string> = {};
+const NO_FOLDS: ReadonlySet<string> = new Set();
 /** room above the first row for the "load older" button */
 const OLDER_BAR_HEIGHT = 44;
 const ROW_SPACING: Record<RowSpacing, string> = { first: "pt-5", turn: "pt-8", block: "pt-3.5", tight: "pt-1.5" };
@@ -139,11 +146,11 @@ export function ChatPanel({ project, detached = false, pane }: { project: Projec
         if (e.target instanceof Element && e.target.closest("textarea, input")) return;
         const seed = selectedSeed(e.currentTarget);
         const current = sessionId ? chatView(sessionId) : null;
-        const viewMenu = { all: t.chat.view.menuAll, prompts: t.chat.view.menuPrompts, answers: t.chat.view.menuAnswers, files: t.chat.view.menuFiles };
+        const viewMenu = { all: t.chat.view.menuAll, focus: t.chat.view.menuFocus, prompts: t.chat.view.menuPrompts, answers: t.chat.view.menuAnswers, files: t.chat.view.menuFiles };
         addContextItems(e, [
           { label: seed ? t.chat.find.menuFor(seed.length > 30 ? `${seed.slice(0, 30)}…` : seed) : t.chat.find.menu, icon: <Search className="h-3.5 w-3.5" />, hint: t.layout.actions.ctrl("F"), onSelect: () => openFind(seed) },
           ...(sessionId && current
-            ? CHAT_VIEWS.filter((v) => v.id !== current).map((v) => ({ label: viewMenu[v.id], icon: <v.Icon className="h-3.5 w-3.5" />, onSelect: () => setChatView(sessionId, v.id) }))
+            ? CHAT_VIEWS.filter((v) => v.id !== current).map((v) => ({ label: viewMenu[v.id], icon: <v.Icon className="h-3.5 w-3.5" />, onSelect: () => chooseChatView(sessionId, v.id) }))
             : []),
           ...(sessionId ? questionMenuItems(sessionId) : []),
         ]);
@@ -213,7 +220,11 @@ function NewSessionPane({ project, external, agent, draft: key }: { project: Pro
   const pending = usePending(key);
   return (
     <>
-      <div className="min-h-0 flex-1 animate-view-in overflow-y-auto">
+      <div className="relative isolate min-h-0 flex-1 animate-view-in overflow-y-auto">
+        {!pending.length && (
+          // The smithy waits above the message field. In a low window it makes room for the text.
+          <PixelScene name="smithy" className="absolute inset-x-0 bottom-0 -z-10 animate-fade-in [@media(max-height:680px)]:hidden" />
+        )}
         {pending.length ? (
           <PendingMessages items={pending} />
         ) : external ? (
@@ -236,6 +247,21 @@ function NewSessionPane({ project, external, agent, draft: key }: { project: Pro
   );
 }
 
+/** The row to hold on to when the view changes: the topmost one that both views show, or the prompt it belongs to. */
+function stayingRow(before: readonly ChatItem[], after: readonly ChatItem[], picture: Shot): { index: number; top: number } | null {
+  const at = new Map(after.map((it, i) => [it.key, i]));
+  for (const row of picture.rows) {
+    const index = at.get(row.keys[0]!);
+    if (index !== undefined && row.box.top >= 0) return { index, top: row.box.top };
+  }
+  const first = picture.rows[0]?.keys[0];
+  for (let i = before.findIndex((it) => morphKeys(it).includes(first ?? "")); i >= 0; i--) {
+    const index = at.get(before[i]!.key);
+    if (index !== undefined && before[i]!.kind === "user") return { index, top: 24 };
+  }
+  return null;
+}
+
 function SessionThread({ sessionId, session, project }: { sessionId: string; session: Session | null; project: Project }) {
   const { buffer, error, retry } = useSessionHistory(sessionId);
   const events = buffer?.events ?? NO_EVENTS;
@@ -248,12 +274,20 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
   // Only prompts or only answers: the rows of that view; everything else works on them as on the whole chat.
   const [view, setView] = useChatView(sessionId);
   const filtered = useMemo(() => filterChatItems(allItems, view), [allItems, view]);
-  const items = filtered.items;
-  const retryPrompt = useMemo(() => lastUserPrompt(events), [events]);
   const agent = agentOf(session);
   // Rows from before a change of provider keep the mark and the name of the one that wrote them.
   const switches = useMemo(() => switchesOf(eventItems), [eventItems]);
   const working = isWorking(session?.status);
+  const inFocus = view === "focus";
+  const [openFolds, setOpenFolds] = useCardState<ReadonlySet<string>>(cardKey(sessionId, "chat", "folds"), NO_FOLDS);
+  // Rows keep their identity while unchanged: a text that streams in must not render the lines above it again.
+  const previousFocus = useRef<ChatItem[]>([]);
+  const focusRows = useMemo(
+    () => (previousFocus.current = inFocus ? reuseStableItems(previousFocus.current, focusItems(allItems, working, openFolds)) : []),
+    [inFocus, allItems, working, openFolds],
+  );
+  const items = inFocus ? focusRows : filtered.items;
+  const retryPrompt = useMemo(() => lastUserPrompt(events), [events]);
   const startedAt = useMemo(() => (working ? (turnStartedAt(events) ?? session?.updatedAt ?? null) : null), [working, events, session?.updatedAt]);
   const [retryText, setRetryText] = useState<string | null>(null);
   const retryLast = useCallback(() => setRetryText(retryPrompt), [retryPrompt]);
@@ -270,6 +304,16 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  /** Height of the composer and the lines above it; the chat runs on beneath them. */
+  const [dock, setDock] = useState(0);
+  const dockRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => setDock(el.offsetHeight);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   /** "new": content grew while scrolled up; "end": far from the end. Shows the jump button. */
   const [jump, setJump] = useState<JumpKind | null>(null);
   const [saved] = useState(() => threadViews.get(sessionId));
@@ -341,7 +385,8 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
   useEffect(() => {
     if (!focus || focus.sessionId !== sessionId || !buffer?.loaded) return;
     // A hit may be a row the view hides: back to the whole chat, then this runs again with all rows.
-    if (view !== "all") {
+    const inView = view === "all" || (view === "focus" && items.some((it) => (it.kind === "user" || it.kind === "assistant") && it.seq === focus.seq));
+    if (!inView) {
       setChatView(sessionId, "all");
       return;
     }
@@ -369,16 +414,63 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
     setFocused(items[i]!.key);
   }, [focus, sessionId, buffer?.loaded, items, virtualizer, oldestSeq, loadUntil, follow, view]);
 
-  // Another view starts at its end, like the chat itself.
-  const shownView = useRef(view);
+  // The picture of the rows before the view changes, and what ends a movement that still runs.
+  const shot = useRef<Shot | null>(null);
+  const endMorph = useRef<(() => void) | null>(null);
+  useEffect(() => onBeforeViewChange(() => void (shot.current = captureRows(scrollRef.current))), []);
+  useEffect(() => () => endMorph.current?.(), []);
+
+  const focusLayout = useMemo<FocusLayout | null>(
+    () =>
+      inFocus
+        ? {
+            hold: () => follow.unpin(),
+            toggleFold: (key) => {
+              follow.unpin();
+              shot.current = captureRows(scrollRef.current);
+              setOpenFolds((open) => {
+                const next = new Set(open);
+                if (!next.delete(key)) next.add(key);
+                return next;
+              });
+            },
+          }
+        : null,
+    // The setter only depends on the session, and the thread is keyed by it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [inFocus, follow],
+  );
+
+  // Another view keeps the place: at the end it stays there, further up the text being read stays under the
+  // eyes. The rows on screen move to their new shape; a fold that opens or closes does the same.
+  const shape = useRef({ view, openFolds, rows: items });
   useLayoutEffect(() => {
-    if (shownView.current === view) return;
-    shownView.current = view;
-    follow.pin();
-    setJump(null);
+    const before = shape.current;
+    shape.current = { view, openFolds, rows: items };
+    const switched = before.view !== view;
+    if (!switched && before.openFolds === openFolds) return;
     const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [view, follow]);
+    const picture = shot.current;
+    shot.current = null;
+    endMorph.current?.();
+    if (!el) return;
+    const place = switched && !follow.pinned && picture ? stayingRow(before.rows, items, picture) : null;
+    if (switched && !place) {
+      follow.pin();
+      setJump(null);
+    }
+    const settle = () => {
+      if (place) {
+        const start = virtualizer.measurementsCache[place.index]?.start;
+        const row = el.querySelector(`[data-index="${place.index}"] [data-morph]`);
+        // Measured where the row is there already, estimated until then.
+        if (row) el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - place.top;
+        else if (start !== undefined) el.scrollTop = start - place.top;
+      } else if (follow.pinned) el.scrollTop = el.scrollHeight;
+    };
+    if (picture && contentRef.current) endMorph.current = playMorph(el, contentRef.current, picture, settle);
+    else settle();
+  }, [view, openFolds, items, follow, virtualizer]);
   useEffect(() => {
     if (!highlight) return;
     const t = setTimeout(() => setHighlight(null), 2500);
@@ -399,8 +491,10 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
     let lastHeight = 0;
     let lastViewport = 0;
     const onResize = () => {
-      const h = content.offsetHeight;
-      const viewport = el.clientHeight;
+      // Without the room for the dock: a composer that grows is no new message.
+      const under = parseFloat(content.style.paddingBottom) || 0;
+      const h = content.offsetHeight - under;
+      const viewport = el.clientHeight - under;
       const grew = h > lastHeight;
       if (follow.pinned && (grew || viewport < lastViewport)) el.scrollTop = el.scrollHeight;
       else if (!follow.pinned && lastHeight > 0 && grew) setJump("new");
@@ -420,7 +514,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
         <LoadError query={{ error, refetch: retry }} title={t.chat.panel.historyFailed} instead className="flex-1 justify-center p-6" />
       );
     }
-    return <ChatColumnSkeleton />;
+    return <ChatColumnSkeleton focus={inFocus} />;
   }
 
   const jumpToEnd = () => {
@@ -432,8 +526,9 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
   };
 
   return (
-    <>
-      {view !== "all" && (
+    <div className="@container/thread relative flex min-h-0 flex-1" style={{ "--dock": `${dock}px` } as CSSProperties}>
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {view !== "all" && !inFocus && (
         <div className="mx-auto mb-1 flex shrink-0 animate-fade-in items-center justify-center gap-3 rounded-full border border-border bg-surface-2 px-4 py-1 text-small shadow-xs" role="status">
           <span className="text-muted">{view === "files" ? t.chat.view.bannerFiles : t.chat.view.banner(view === "prompts" ? t.chat.view.bannerPrompts : t.chat.view.bannerAnswers, items.length, allItems.length)}</span>
           <button type="button" className="font-medium text-accent hover:underline" onClick={() => setView("all")}>
@@ -443,7 +538,8 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
       )}
       {view === "files" && <LatestFileView project={project} sessionId={sessionId} working={isBusy(session?.status)} loading={!buffer?.loaded && !error} />}
       {/* Stays mounted in the file view: scrolling and following hold on to these elements. */}
-      <div className={cn("relative flex min-h-0 flex-1 animate-view-in flex-col", view === "files" && "hidden")}>
+      {/* Reaches down behind the dock (composer), so the chat runs on blurred beneath it. */}
+      <div className={cn("relative flex min-h-0 flex-1 animate-view-in flex-col", view === "files" && "hidden")} style={{ marginBottom: -dock }}>
       <div
         ref={scrollRef}
         data-chat-thread
@@ -467,7 +563,8 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
           else if (hint === "far") setJump((j) => j ?? "end");
         }}
       >
-        <div ref={contentRef}>
+        <FocusLayoutContext.Provider value={focusLayout}>
+        <div ref={contentRef} className={cn(inFocus && "chat-lane chat-lane-focus")} style={{ paddingBottom: dock }}>
           <div className="relative w-full" style={{ height: virtualizer.getTotalSize() + 24 }}>
             {hasOlder && (
               <div className="absolute inset-x-0 top-0 flex items-end justify-center" style={{ height: OLDER_BAR_HEIGHT }}>
@@ -480,16 +577,18 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
               const item = items[v.index]!;
               const turnStart = filtered.turnStarts.has(item.key);
               const lead = leadAt(switches, item.ts, agent);
-              const seq = view !== "all" && (item.kind === "user" || item.kind === "assistant") ? item.seq : null;
+              const seq = view !== "all" && !inFocus && (item.kind === "user" || item.kind === "assistant") ? item.seq : null;
               return (
                 <div
                   key={v.key}
                   data-index={v.index}
                   ref={virtualizer.measureElement}
-                  className={cn("group/row absolute left-0 right-0 pl-6 pr-9", ROW_SPACING[turnStart && v.index > 0 ? "turn" : rowSpacing(items[v.index - 1], item)])}
+                  className={cn("group/row absolute left-0 right-0 pl-6 pr-9", ROW_SPACING[turnStart && v.index > 0 ? "turn" : rowSpacing(items[v.index - 1], item)], inFocus && "px-6")}
                   style={{ transform: `translateY(${v.start}px)` }}
                 >
                   <div
+                    data-morph={morphKeys(item).join(" ")}
+                    data-morph-kind={item.kind}
                     data-find-current={focused === item.key || undefined}
                     className={cn(
                       "relative rounded-md transition-shadow duration-500",
@@ -498,7 +597,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
                     )}
                   >
                     <AgentContext.Provider value={lead}>
-                      <LeadMarker.Provider value={(view === "answers" ? turnStart : startsAnswer(items[v.index - 1], item)) ? LEADS[lead] : null}>
+                      <LeadMarker.Provider value={!inFocus && (view === "answers" ? turnStart : startsAnswer(items[v.index - 1], item)) ? LEADS[lead] : null}>
                         <ItemView item={item} sessionId={sessionId} live={!!session?.live} projectDir={session?.cwd ?? project.path} onRetry={onRetry} />
                       </LeadMarker.Provider>
                     </AgentContext.Provider>
@@ -518,22 +617,32 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
               );
             })}
           </div>
-          {view !== "all" && !items.length && (
+          {view !== "all" && !inFocus && !items.length && (
             <EmptyState icon={view === "prompts" ? <User className="h-9 w-9" /> : <Bot className="h-9 w-9" />} title={view === "prompts" ? t.chat.view.emptyPrompts : t.chat.view.emptyAnswers} />
           )}
-          {pending.length > 0 && view !== "answers" && <PendingMessages items={pending} />}
+          {pending.length > 0 && view !== "answers" && <PendingMessages items={pending} focus={inFocus} />}
           {!!session?.background.length && <BackgroundIndicator tasks={session.background} sessionId={sessionId} />}
         </div>
+        </FocusLayoutContext.Provider>
       </div>
+      <div className="pointer-events-none absolute inset-x-0 top-0" style={{ bottom: dock }}>
       {/* In the prompts view the questions are the rows themselves. */}
-      {view === "all" && <QuestionRail sessionId={sessionId} items={eventItems} hasOlder={hasOlder} oldestSeq={oldestSeq} scrollRef={scrollRef} visible={visibleQuestions} onEnd={jumpToEnd} />}
+      {(view === "all" || inFocus) && <QuestionRail sessionId={sessionId} items={eventItems} hasOlder={hasOlder} oldestSeq={oldestSeq} scrollRef={scrollRef} visible={visibleQuestions} onEnd={jumpToEnd} />}
       {jump && <JumpToEnd kind={jump} onClick={jumpToEnd} />}
       </div>
+      </div>
+      <div ref={dockRef} className="relative z-10 shrink-0">
+      <div aria-hidden className="dock-veil" />
       {/* Outside the scroll area: the line stays right above the composer, however short the chat is. */}
-      {startedAt && <WorkingIndicator startedAt={startedAt} subagents={session?.subagents} sessionId={sessionId} retry={session?.retry} thinkingTokens={session?.thinkingTokens} thinking={session?.thinking} />}
+      {startedAt && <WorkingIndicator quiet={inFocus} startedAt={startedAt} subagents={session?.subagents} sessionId={sessionId} retry={session?.retry} thinkingTokens={session?.thinkingTokens} thinking={session?.thinking} />}
       {/* Without the session its composer would be the one of a new session, and Enter would start one. */}
-      {session ? <Composer project={project} session={session} prefill={retryText} onPrefillConsumed={clearRetry} /> : <ComposerSkeleton />}
+      <div className={cn("chat-lane chat-lane-move shrink-0", inFocus && "chat-lane-focus")}>
+        {session ? <Composer project={project} session={session} prefill={retryText} onPrefillConsumed={clearRetry} /> : <ComposerSkeleton />}
+      </div>
+      </div>
       <TaskThreadDialog sessionId={sessionId} projectDir={session?.cwd ?? project.path} />
-    </>
+    </div>
+    <AgentPanel sessionId={sessionId} session={session} events={buffer.events} projectDir={session?.cwd ?? project.path} />
+    </div>
   );
 }

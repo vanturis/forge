@@ -18,12 +18,12 @@
 
 :root {
   --backdrop: #0b0b0c;
-  --bg: #131314;
-  --surface: #19191a;
-  --surface-2: #202022;
-  --surface-3: #29292b;
-  --border: #2c2c2f;
-  --border-strong: #3f3f43;
+  --bg: #111112;
+  --surface: #171718;
+  --surface-2: #1d1d1f;
+  --surface-3: #262628;
+  --border: #232326;
+  --border-strong: #38383c;
   --fg: #ececee;
   --muted: #a3a3a8;
   --subtle: #73737a;

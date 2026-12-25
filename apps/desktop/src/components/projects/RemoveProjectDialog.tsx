@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 import type { Project, ProjectWithStatus } from "@forge/protocol";
 import { call, keys, useGitHubLogin } from "@/lib/queries";
+import { glide } from "@/lib/page-morph";
 import { errorMessage } from "@/lib/rpc";
 import { closeProjectTerminals } from "@/lib/terminal-registry";
 import { useUi } from "@/stores/ui";
@@ -45,6 +46,7 @@ export function RemoveProjectDialog({ project, onClose }: { project: Pick<Projec
       description={destructive ? t.projects.remove.irreversible : t.projects.remove.removeDescription}
       confirmLabel={destructive ? t.projects.remove.deleteForever : t.projects.remove.remove}
       danger
+      shatters={project && `project:${project.id}`}
       requireText={destructive ? project?.name : undefined}
       confirmDisabled={info.isLoading || needsScope}
       onConfirm={async () => {
@@ -56,8 +58,16 @@ export function RemoveProjectDialog({ project, onClose }: { project: Pick<Projec
           }
           const r = await call("projects.remove", { projectId: project.id, deleteFolder, deleteGitHubRepo: deleteRepo });
           const ui = useUi.getState();
-          if (ui.activeProjectId === project.id) ui.closeProject();
-          await qc.invalidateQueries({ queryKey: keys.projects });
+          if (ui.activeProjectId === project.id) {
+            // Only from the project itself the way leads to the start page; the list of projects stays open.
+            if (ui.view === "workspace") ui.closeProject();
+            else useUi.setState({ activeProjectId: null });
+          }
+          // The dialog closes and the card breaks first, then the others move up.
+          setTimeout(() => {
+            glide(document.querySelector<HTMLElement>("[data-groups]"), () => qc.setQueryData<ProjectWithStatus[]>(keys.projects, (list) => list?.filter((p) => p.id !== project.id && p.parentId !== project.id)), 30);
+            void qc.invalidateQueries({ queryKey: keys.projects });
+          }, 260);
           const parts = [r.folderDeleted && t.projects.remove.folderDeleted, r.githubDeleted && t.projects.remove.repoDeleted(i?.githubRepo ?? "")].filter(Boolean);
           toast.success(destructive ? t.projects.remove.deleted : t.projects.remove.removed, parts.length ? parts.join(", ") : project.path);
         } catch (e) {

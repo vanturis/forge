@@ -167,6 +167,7 @@ export const projects = {
   },
   groups: {
     none: "Ohne Gruppe",
+    more: (n: number) => `${n} weitere`,
     count: (n: number) => `${n} ${n === 1 ? "Projekt" : "Projekte"}`,
     setGroup: "Gruppe festlegen",
     changeGroup: "Gruppe ändern",

@@ -142,6 +142,7 @@ export const layout = {
     splitClose: "Geteilte Ansicht schließen",
     splitRestore: "Geteilte Ansicht wieder öffnen",
     chatAll: "Ganzen Verlauf zeigen",
+    chatFocus: "Fokus-Ansicht zeigen",
     chatPrompts: "Nur eigene Nachrichten zeigen",
     chatAnswers: "Nur Antworten zeigen",
     chatFiles: "Zuletzt bearbeitete Datei zeigen",
@@ -414,6 +415,7 @@ export const layout = {
   actions: {
     toggles: {
       enterToSend: "Enter sendet",
+      focusChat: "Fokus-Modus im Chat",
       inlineImages: "Bilder direkt im Chat anzeigen",
       desktopNotifications: byPlatform({ windows: "Windows-Benachrichtigungen", macos: "Mitteilungen", linux: "Desktop-Benachrichtigungen" }),
       alwaysOnTop: "Im Vordergrund bleiben",

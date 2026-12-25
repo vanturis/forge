@@ -12,7 +12,7 @@ export function DictationButton({ state, seconds, onToggle, onPrepare }: { state
   if (state === "recording")
     return (
       <Tooltip content={t.chat.dictation.stopTooltip}>
-        <Button size="sm" variant="outline" onClick={onToggle} aria-label={t.chat.dictation.stop} className="h-8 gap-1.5 border-danger/40 px-2.5 text-danger">
+        <Button size="sm" variant="outline" onClick={onToggle} aria-label={t.chat.dictation.stop} className="h-8 gap-1.5 rounded-full border-danger/40 px-3 text-danger">
           <span className="h-2 w-2 animate-soft-pulse rounded-full bg-danger" aria-hidden />
           <span className="tabular-nums">{clock(seconds)}</span>
         </Button>
@@ -26,8 +26,8 @@ export function DictationButton({ state, seconds, onToggle, onPrepare }: { state
     );
   return (
     <Tooltip content={t.chat.dictation.tooltip}>
-      <Button size="icon-sm" variant="ghost" onClick={onToggle} onPointerEnter={onPrepare} aria-label={t.chat.dictation.dictate} loading={state === "starting"}>
-        <Mic className="h-3.5 w-3.5" />
+      <Button size="icon" variant="ghost" className="rounded-full" onClick={onToggle} onPointerEnter={onPrepare} aria-label={t.chat.dictation.dictate} loading={state === "starting"}>
+        <Mic className="h-4 w-4" />
       </Button>
     </Tooltip>
   );

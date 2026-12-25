@@ -245,16 +245,21 @@ export function play(canvas: HTMLCanvasElement, scene: Scene, still: boolean): (
     }
   });
   io.observe(canvas);
-  const resize = () => {
+  // the picture follows its own width, which also changes while the window stays as it is (a panel opens beside it)
+  let width = canvas.clientWidth;
+  const ro = new ResizeObserver(() => {
+    if (canvas.clientWidth === width) return;
+    width = canvas.clientWidth;
     scene.size();
-    if (still) scene.draw();
-  };
-  window.addEventListener("resize", resize);
+    // a new size empties the canvas; the next frame may be a while away
+    scene.draw();
+  });
+  ro.observe(canvas);
   window.addEventListener("pointermove", move, { passive: true });
   return () => {
     cancelAnimationFrame(frame);
     io.disconnect();
-    window.removeEventListener("resize", resize);
+    ro.disconnect();
     window.removeEventListener("pointermove", move);
   };
 }

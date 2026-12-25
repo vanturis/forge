@@ -10,6 +10,7 @@ import { useSessionArchiveDialog } from "@/stores/session-archive";
 import { archiveMenuItems } from "./session-archive";
 import { errorMessage } from "@/lib/rpc";
 import { cn, relativeTime } from "@/lib/utils";
+import { isBusy } from "@/lib/working";
 import { EXTERNAL_PREFIX, type SplitPane } from "@/stores/ui";
 import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
@@ -21,15 +22,15 @@ import { ProjectIcon } from "@/components/projects/ProjectIcon";
 import { ChatWindowPinButton } from "@/components/layout/AlwaysOnTopButton";
 import { sessionStatusLabel, SessionStatusText } from "./SessionStatusBadge";
 import { SummaryButton, SummaryDialog } from "./SummaryButton";
-import { CHAT_VIEWS, chatView, ChatViewToggle, setChatView } from "./chat-view";
+import { CHAT_VIEWS, chatView, ChatViewToggle, chooseChatView, FocusToggle } from "./chat-view";
 import { DeleteSessionDialog } from "./DeleteSessionDialog";
 import { useSplitLayout } from "./chat-slot";
 import { SessionMark } from "@/lib/agents";
 import { t } from "@/i18n";
 
-/** The session in the bar: lower than the controls around it and without a box, a step in the path behind the project (owner's wish). */
+/** The session in the bar: without a box, a step in the path behind the project (owner's wish). */
 const SESSION_CHIP =
-  "flex h-7 min-w-14 max-w-52 shrink items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 text-small font-medium transition-colors duration-120 hover:bg-surface-3 data-[state=open]:bg-surface-3";
+  "flex h-7 min-w-14 max-w-80 shrink items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 text-body font-medium transition-colors duration-120 hover:bg-surface-3 data-[state=open]:bg-surface-3";
 
 /**
  * The session of a chat in the bar above it: picker and state next to the project, the actions on the
@@ -100,11 +101,11 @@ export function SessionBar({
   const canStop = !!session?.live && (session.status === "idle" || session.status === "error");
   const stopProcess = () => session && call("sessions.close", { sessionId: session.id }).catch((e: unknown) => toast.error(m.stopFailed, errorMessage(e)));
   // What the row has no button for: the same entries as the right click, plus window and stop.
-  const viewMenu = { all: t.chat.view.menuAll, prompts: t.chat.view.menuPrompts, answers: t.chat.view.menuAnswers, files: t.chat.view.menuFiles };
+  const viewMenu = { all: t.chat.view.menuAll, focus: t.chat.view.menuFocus, prompts: t.chat.view.menuPrompts, answers: t.chat.view.menuAnswers, files: t.chat.view.menuFiles };
   const moreItems: MenuItem[] = session
     ? [
         // The views of the chat, for when the bar has no room for their switch.
-        ...CHAT_VIEWS.filter((v) => v.id !== chatView(session.id)).map((v) => ({ label: viewMenu[v.id], icon: <v.Icon className="h-3.5 w-3.5" />, onSelect: () => setChatView(session.id, v.id) })),
+        ...CHAT_VIEWS.filter((v) => v.id !== chatView(session.id)).map((v) => ({ label: viewMenu[v.id], icon: <v.Icon className="h-3.5 w-3.5" />, onSelect: () => chooseChatView(session.id, v.id) })),
         ...(!inChatWindow ? [{ label: m.openWindow, icon: <SquareArrowOutUpRight className="h-3.5 w-3.5" />, onSelect: () => void openChatWindow(project.id, session.id, session.title) }] : []),
         ...(canStop ? [{ label: m.stopProcess, icon: <Power className="h-3.5 w-3.5" />, hint: session.background.length ? m.stopHintBackground : m.stopHint, onSelect: () => void stopProcess() }] : []),
         { label: t.chat.summary.label, icon: <NotebookText className="h-3.5 w-3.5" />, onSelect: () => setSummary(true) },
@@ -133,9 +134,8 @@ export function SessionBar({
             <button
               className={SESSION_CHIP}
               aria-label={m.pickSession}
-              title={title}
+              title={session ? `${title}\n${sessionStatusLabel(session.status, session.live, session.autoContinueAt)}` : title}
             >
-              {shownLead && <SessionMark agent={shownLead.agent} size={13} />}
               <span className="truncate">{title}</span>
               <ChevronDown className="h-3 w-3 shrink-0 text-subtle" />
             </button>
@@ -170,7 +170,8 @@ export function SessionBar({
       )}
       {/* State and remarks are never cut off: a narrow bar keeps their dot and icons, the words go into the tooltips. */}
       <div className="flex shrink-0 items-center gap-2.5">
-        {session && (
+        {/* A word only when something is going on; how a resting session ended says the tooltip of its title. */}
+        {session && (detached || isBusy(session.status) || session.status === "error" || !!session.autoContinueAt) && (
           <span
             title={sessionStatusLabel(session.status, session.live, session.autoContinueAt)}
             className="shrink-0 whitespace-nowrap text-body text-muted [&_[data-status-label]]:hidden @3xl:[&_[data-status-label]]:inline"
@@ -232,12 +233,8 @@ export function SessionBar({
   const actions = (
     <div className="flex shrink-0 animate-fade-in items-center gap-1">
       {isTmpChat(project) && <TempChatBadge compact={compact} />}
-      {session && (
-        // In the bar of an area the switch shows only with room to spare; the menu next to it has the views too.
-        <div className={slotted ? "hidden @[96rem]:flex" : "flex"}>
-          <ChatViewToggle sessionId={session.id} compact={compact || slotted} />
-        </div>
-      )}
+      {/* The bar of an area has one switch for the mode; the other views are in the menu next to it. */}
+      {session && (slotted ? <FocusToggle sessionId={session.id} /> : <ChatViewToggle sessionId={session.id} compact={compact} />)}
       {/* Only a chat window shows the summary as a button; in the bar of an area it sits in the menu (owner's wish). */}
       {session && detached && <SummaryButton sessionId={session.id} title={session.title} size="icon" />}
       {detached ? (
@@ -255,10 +252,8 @@ export function SessionBar({
         </>
       ) : (
         <>
-          <Button size={compact ? "icon" : "md"} variant="primary" className={cn("ml-1 h-9", compact ? "w-9" : "gap-1.5 px-2.5 @3xl:px-3.5")} aria-label={m.newSession} onClick={() => onSelect(null)} title={pane ? m.newInPane : m.newSessionTitle}>
+          <Button size="icon" variant="ghost" className="shrink-0" aria-label={m.newSession} onClick={() => onSelect(null)} title={pane ? m.newInPane : m.newSessionTitle}>
             <Plus className="h-4 w-4" />
-            {/* Its word goes first when the bar gets narrow; the button itself always stays. */}
-            {!compact && <span className="hidden @3xl:inline">{m.new}</span>}
           </Button>
           <DeleteSessionDialog session={deleting} onClose={() => setDeleting(null)} />
           {session && <SummaryDialog key={session.id} sessionId={session.id} title={session.title} open={summary} onOpenChange={setSummary} />}

@@ -137,7 +137,7 @@ describe("design settings", () => {
     await waitFor(() => expect(calls("settings.update")).toHaveLength(1));
     const saved = calls("settings.update")[0] as unknown as Settings;
     expect(saved.customSchemes).toHaveLength(1);
-    expect(saved.customSchemes[0]).toMatchObject({ name: "Mitternacht", colors: { accent: "#00ff88", bg: "#131314" } });
+    expect(saved.customSchemes[0]).toMatchObject({ name: "Mitternacht", colors: { accent: "#00ff88", bg: "#111112" } });
     expect(saved.colorScheme).toBe(saved.customSchemes[0]!.id);
     expect(saved.colorScheme).toMatch(/^custom-[a-z0-9]{4,24}$/);
     // Saved and chosen: the window keeps the colors, and the card is there.

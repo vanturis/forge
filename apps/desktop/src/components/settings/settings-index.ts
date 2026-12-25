@@ -21,6 +21,7 @@ export const SETTING_TOGGLES: Record<ToggleKey, { label: string; section: Settin
   claudeEnabled: { label: t.layout.actions.toggles.claudeEnabled, section: "providers", keywords: "claude code anthropic anbieter einschalten ausschalten aktivieren deaktivieren provider enable disable" },
   enterToSend: { label: t.layout.actions.toggles.enterToSend, section: "general", keywords: "enter sendet senden zeilenumbruch tastatur send newline keyboard" },
   inlineImages: { label: t.layout.actions.toggles.inlineImages, section: "general", keywords: "bilder bild inline chat anzeigen png screenshot vorschau subagent images image inline show preview" },
+  focusChat: { label: t.layout.actions.toggles.focusChat, section: "general", keywords: "fokus modus ansicht t3 code nur text ohne code einfach ruhig werkzeuge ausblenden zusammenfassen chat focus mode view plain simple hide tools diffs" },
   desktopNotifications: { label: t.layout.actions.toggles.desktopNotifications, section: "notifications", keywords: "windows desktop benachrichtigung meldung notification" },
   alwaysOnTop: { label: t.layout.actions.toggles.alwaysOnTop, section: "general", keywords: "vordergrund hauptfenster fenster immer oben anheften anpinnen always on top main window pin" },
   sounds: { label: t.layout.actions.toggles.sounds, section: "notifications", keywords: "töne ton sound sounds signal klang audio" },

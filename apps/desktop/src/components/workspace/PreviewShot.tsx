@@ -74,17 +74,19 @@ async function asReference(img: { mediaType: string; base64: string }) {
 /**
  * The images of a tool result (Read of a PNG, a screenshot), read back from the Claude Code transcript:
  * the chat event only keeps the text. Shown right away, or behind a button when inline images are off.
+ * `thumb`: a small tile of fixed size until it is enlarged, for several side by side.
  * `size` (preview screenshots) gives the placeholder its final shape; parts of one full page stack into one picture.
  */
-export function ToolImages({ call: tc, size, alt }: { call: ToolCall; size?: { width: number; height: number }; alt?: string }) {
+export function ToolImages({ call: tc, size, alt, thumb = false }: { call: ToolCall; size?: { width: number; height: number }; alt?: string; thumb?: boolean }) {
   const inline = useSettings().data?.inlineImages ?? true;
   const [asked, setAsked] = useState(false);
   const show = inline || asked;
   const [wide, setWide] = useCardState(cardKey(tc.sessionId, `img${tc.toolUseId}`, "wide"), false);
   const q = useToolImages(tc, show);
   const images = q.data ?? [];
-  const box = cn("mt-2 w-full overflow-hidden rounded-md border border-border", wide ? "max-w-none" : "max-w-md");
-  const ratio = { aspectRatio: size ? `${size.width} / ${size.height}` : DEFAULT_RATIO };
+  const tile = thumb && !wide;
+  const box = cn("overflow-hidden rounded-md border border-border", tile ? "h-36 w-56 max-w-full" : "w-full", !thumb && "mt-2", !tile && (wide ? "max-w-none" : "max-w-md"));
+  const ratio = tile ? undefined : { aspectRatio: size ? `${size.width} / ${size.height}` : DEFAULT_RATIO };
   const label = alt ?? t.chat.toolImages.alt;
 
   if (!show)
@@ -116,12 +118,12 @@ export function ToolImages({ call: tc, size, alt }: { call: ToolCall; size?: { w
         ...(images.length === 1 ? [{ label: t.providers.image.useAsReference, icon: <ImagePlus className="h-3.5 w-3.5" />, onSelect: () => void asReference(images[0]!) }] : []),
       ])}
     >
-      {images.map((img, i) => (
+      {(tile ? images.slice(0, 1) : images).map((img, i) => (
         <img
           key={i}
           src={`data:${img.mediaType};base64,${img.base64}`}
           alt={images.length > 1 ? t.chat.toolImages.altPart(label, i + 1, images.length) : label}
-          className={cn("block h-auto w-full object-contain", !wide && !size && "max-h-96")}
+          className={tile ? "block h-full w-full object-cover object-top" : cn("block h-auto w-full object-contain", !wide && !size && "max-h-96")}
           style={i === 0 && size ? ratio : undefined}
         />
       ))}

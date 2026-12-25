@@ -77,8 +77,9 @@ export function EventCard({
   const [open, setOpen] = useState(defaultOpen);
   const expandable = !!children;
   const text = (
-    <span className="min-w-0">
-      <span className="font-semibold text-fg">{title}</span>
+    // One line: a long command would otherwise fill the chat; the tooltip has all of it.
+    <span className={cn("min-w-0", !expandable && !highlight && "block truncate")} title={!expandable ? detail : undefined}>
+      <span className="font-medium text-fg">{title}</span>
       {refText && <span className="ml-2 font-mono text-small text-accent">{refText}</span>}
       {detail && <span className="ml-2 text-muted">{detail}</span>}
     </span>

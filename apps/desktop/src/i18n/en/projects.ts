@@ -166,6 +166,7 @@ export const projects: typeof De = {
     grantScope: "Grant permission",
   },
   groups: {
+    more: (n) => `${n} more`,
     none: "No group",
     count: (n) => `${n} ${n === 1 ? "project" : "projects"}`,
     setGroup: "Set group",

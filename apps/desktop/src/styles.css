@@ -2,21 +2,24 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 
+/* Room for the pixel picture at the head of a page (Page). */
+@custom-variant roomy (@media (min-width: 1240px) and (min-height: 700px));
+
 /* Design tokens. Components use these via Tailwind classes (bg-surface, text-muted …), never raw colors. */
 @theme {
   /* FORGE brand: Forge Orange #F97316 on neutral grays. The surfaces carry no blue cast, so the UI reads calm and serious. */
   /* the window behind the floating panels of the shell: a step below bg, so sidebar and main area stand out */
   --color-backdrop: #0b0b0c;
-  --color-bg: #131314;
-  --color-sidebar: #19191a;
+  --color-bg: #111112;
+  --color-sidebar: #171718;
   /* the floating panels of the shell (sidebar, main area, chat window); translucent with the transparency setting (lib/design.ts) */
   --color-shell-side: var(--color-sidebar);
   --color-shell-main: var(--color-bg);
-  --color-surface: #19191a;
-  --color-surface-2: #202022;
-  --color-surface-3: #29292b;
-  --color-border: #2c2c2f;
-  --color-border-strong: #3f3f43;
+  --color-surface: #171718;
+  --color-surface-2: #1d1d1f;
+  --color-surface-3: #262628;
+  --color-border: #232326;
+  --color-border-strong: #38383c;
   --color-fg: #ececee;
   --color-muted: #a3a3a8;
   --color-subtle: #73737a;
@@ -100,15 +103,16 @@
   --radius-2xl: 24px;
 
   /*
-   * Depth on dark surfaces: a hairline of light on the top edge plus a soft drop. xs for controls,
-   * sm for cards and the panels of the shell, md for filled buttons, lg and up for everything that floats.
+   * Flat: what lies on the page has no bevel, only its colour and a quiet border (light edges on every
+   * control made the app look dated). xs and sm are nearly nothing, md a filled button; only what floats
+   * (menus, dialogs: lg and up) casts a real shadow.
    */
-  --shadow-xs: inset 0 1px 0 rgb(255 255 255 / 0.03);
-  --shadow-sm: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.3);
-  --shadow-md: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-lg: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 0 0 1px rgb(0 0 0 / 0.4), 0 12px 28px -10px rgb(0 0 0 / 0.6);
-  --shadow-xl: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px rgb(0 0 0 / 0.45), 0 20px 44px -14px rgb(0 0 0 / 0.65);
-  --shadow-2xl: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px rgb(0 0 0 / 0.5), 0 28px 56px -16px rgb(0 0 0 / 0.7);
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.16);
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 0 0 1px rgb(0 0 0 / 0.4), 0 12px 28px -10px rgb(0 0 0 / 0.6);
+  --shadow-xl: 0 0 0 1px rgb(0 0 0 / 0.45), 0 20px 44px -14px rgb(0 0 0 / 0.65);
+  --shadow-2xl: 0 0 0 1px rgb(0 0 0 / 0.5), 0 28px 56px -16px rgb(0 0 0 / 0.7);
 
   /* the Claude mark while a turn runs, like the spinner in the Claude Code shell */
   --animate-spin-slow: forge-spin 2.4s linear infinite;
@@ -135,6 +139,7 @@
   --animate-menu-out: forge-fade-out 100ms var(--ease-exit) both;
   --animate-slide-up-in: forge-rise-in 200ms var(--ease-snappy) both;
   --animate-toast-out: forge-toast-out 150ms var(--ease-exit) both;
+  --ease-morph: cubic-bezier(0.22, 1, 0.36, 1);
   /* view, tab and session switches: enter only, so a switch never waits */
   --animate-view-in: forge-view-in 240ms var(--ease-snappy) both;
   --animate-shimmer: forge-shimmer 1.4s ease-in-out infinite;
@@ -783,4 +788,238 @@ body {
   background-repeat: no-repeat;
   background-size: calc(100% - 2 * var(--rule-inset, 1rem)) 1px;
   background-position: var(--rule-inset, 1rem) 100%;
+}
+
+/*
+ * The lane of the chat. The focus view reads in a narrow column in the middle, with the composer on the
+ * same edges; the composer glides there when the view changes (the rows move on their own, view-morph.ts).
+ */
+.chat-lane {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 100%;
+}
+.chat-lane-focus {
+  max-width: 53rem;
+}
+.chat-lane-move {
+  transition: max-width 560ms var(--ease-morph);
+}
+/* A prompt in the focus view. */
+.focus-bubble {
+  position: relative;
+  isolation: isolate;
+  margin-left: auto;
+  width: fit-content;
+  max-width: 80%;
+  border-radius: 20px;
+  border-bottom-right-radius: 6px;
+  background-color: color-mix(in srgb, var(--color-fg) 8%, transparent);
+  padding: 0.625rem 1rem;
+}
+
+/* Focus view of the chat: a light runs through the line that names what Claude is doing right now. */
+@keyframes forge-focus-shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+.focus-shine {
+  background: linear-gradient(90deg, var(--color-muted) 40%, var(--color-fg) 50%, var(--color-muted) 60%) 0 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: forge-focus-shine 2.2s linear infinite;
+}
+@media (forced-colors: active) {
+  .focus-shine {
+    color: CanvasText;
+  }
+}
+
+/* Corners of a pixel picture: two steps of 4px instead of a curve. */
+.pixel-corners {
+  clip-path: polygon(0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px));
+}
+
+/* Pixel art (components/ui/pixels.tsx). Whole steps instead of fades: pixels switch, they do not blur. */
+@keyframes forge-pixel-fire {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  35% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.45;
+  }
+}
+.pixel-fire {
+  animation: forge-pixel-fire 1.2s steps(5) infinite;
+}
+/* Pixel pictures (PixelScene): hard pixels, and the picture comes out of the dark of the page. */
+.pixel-scene canvas {
+  image-rendering: pixelated;
+}
+
+/* Sparks that fly off the send button with a message: four hard pixels, each its own way. */
+@keyframes forge-send-spark {
+  to {
+    transform: translate(var(--dx), var(--dy));
+    opacity: 0;
+  }
+}
+.send-spark {
+  animation: forge-send-spark 420ms steps(7) both;
+}
+
+/* Behind the composer and the lines above it: the chat dissolves into a blur instead of ending at an edge. */
+.dock-veil {
+  position: absolute;
+  inset: -20px 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: color-mix(in srgb, var(--color-bg) 62%, transparent);
+  backdrop-filter: blur(10px);
+  mask-image: linear-gradient(to top, #000 calc(100% - 44px), transparent);
+}
+
+/* Subagents beside the chat: the panel pushes the chat aside; without room for both it lies over it. */
+@keyframes forge-agent-panel {
+  from {
+    width: 0;
+    opacity: 0;
+  }
+}
+.agent-panel {
+  position: absolute;
+  /* Lying over the chat it ends above the composer. */
+  inset-block: 0 calc(var(--dock, 0px) + 0.5rem);
+  right: 0.5rem;
+  z-index: 20;
+  width: min(23rem, calc(100% - 1rem));
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+  animation: forge-agent-panel 420ms var(--ease-morph);
+}
+.agent-panel > * {
+  width: min(23rem, 100cqw - 1rem);
+}
+@container thread (min-width: 60rem) {
+  .agent-panel {
+    position: relative;
+    inset: auto;
+    flex-shrink: 0;
+    margin: 0 0.75rem 0.75rem 0;
+    box-shadow: none;
+  }
+}
+.agent-panel[data-leaving] {
+  width: 0;
+  margin-right: 0;
+  opacity: 0;
+  transition: width 320ms var(--ease-morph), margin 320ms var(--ease-morph), opacity 200ms;
+}
+/* The words of a subagent: a few lines, the rest dissolves. */
+.agent-words {
+  max-height: 8.5rem;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 6.5rem, transparent 8.5rem);
+}
+
+/* Movement between views (lib/page-morph.ts). */
+::view-transition {
+  pointer-events: none;
+}
+html[data-morph-page]::view-transition-group(*) {
+  animation-duration: 520ms;
+  animation-timing-function: var(--ease-morph);
+}
+html[data-morph-page]::view-transition-old(root),
+html[data-morph-page]::view-transition-new(root) {
+  animation-duration: 260ms;
+}
+/* The view inside brings its own movement here. */
+html[data-morph-page] [data-shell] .animate-view-in {
+  animation: none;
+}
+::view-transition-group(morph-shell) {
+  overflow: clip;
+  border-radius: var(--radius-xl);
+}
+/* Both pictures keep their proportions while the frame between them grows. */
+::view-transition-old(morph-shell),
+::view-transition-new(morph-shell) {
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+}
+html[data-morph-page="open"]::view-transition-old(morph-shell),
+html[data-morph-page="close"]::view-transition-old(morph-shell) {
+  animation-duration: 220ms;
+}
+html[data-morph-page="open"]::view-transition-new(morph-shell),
+html[data-morph-page="close"]::view-transition-new(morph-shell) {
+  animation-duration: 360ms;
+}
+::view-transition-old(morph-name),
+::view-transition-new(morph-name) {
+  width: auto;
+  height: 100%;
+}
+/* Pages pass each other in the order of the sidebar. */
+@keyframes forge-page-out {
+  to {
+    opacity: 0;
+    transform: translateY(var(--page-out)) scale(0.985);
+  }
+}
+@keyframes forge-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--page-in));
+  }
+}
+html[data-morph-page="down"] {
+  --page-out: -28px;
+  --page-in: 56px;
+}
+html[data-morph-page="up"] {
+  --page-out: 28px;
+  --page-in: -56px;
+}
+::view-transition-group(morph-page) {
+  overflow: clip;
+  border-radius: var(--radius-xl);
+}
+::view-transition-old(morph-page) {
+  animation: forge-page-out 200ms ease-in both;
+}
+::view-transition-new(morph-page) {
+  animation: forge-page-in 480ms var(--ease-morph) both;
+}
+::view-transition-group(*.glide) {
+  overflow: clip;
+  border-radius: var(--radius-xl);
+}
+/* What becomes another shape keeps its size and is cut by the frame: scaled words would jump at the reader. */
+::view-transition-old(*.glide),
+::view-transition-new(*.glide),
+html[data-morph-page="open"]::view-transition-old(morph-shell),
+html[data-morph-page="close"]::view-transition-new(morph-shell) {
+  height: 100%;
+  object-fit: none;
+  object-position: top left;
+}
+::view-transition-old(*.glide) {
+  animation-duration: 160ms;
+}
+::view-transition-new(*.glide) {
+  animation-duration: 280ms;
 }

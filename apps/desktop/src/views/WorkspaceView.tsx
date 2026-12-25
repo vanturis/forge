@@ -35,7 +35,12 @@ import { t } from "@/i18n";
 const wv = t.views.workspace;
 
 export function WorkspaceView() {
-  const projectId = useUi((s) => s.activeProjectId);
+  const active = useUi((s) => s.activeProjectId);
+  const leaving = useUi((s) => s.view !== "workspace");
+  // A closed project stays on screen until the next view has taken over (page-morph.ts).
+  const [last, setLast] = useState(active);
+  if (active && active !== last) setLast(active);
+  const projectId = active ?? (leaving ? last : null);
   if (!projectId) return <EmptyState title={wv.noProjectOpen}>{wv.noProjectOpenHint}</EmptyState>;
   return (
     <SplitWorkspace projectId={projectId}>

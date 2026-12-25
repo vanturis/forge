@@ -3,6 +3,7 @@ import { isTmpChat } from "@forge/protocol";
 import { type ReactNode } from "react";
 import { useAppUpdate, useLiveSessions, usePendingRequests, useProjects } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
+import { PixelPick } from "@/components/ui/pixel-pick";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { contextItems } from "@/lib/context-menu";
 import { SIDEBAR_RAIL_WIDTH, SIDEBAR_WIDTH, useUi } from "@/stores/ui";
@@ -60,10 +61,10 @@ export function Sidebar() {
   const frame = (width: number, className: string, children: ReactNode) => (
     <aside
       style={{ width }}
-      className="shrink-0 select-none overflow-hidden rounded-2xl border border-border bg-shell-side shadow-sm transition-[width] duration-200 ease-snappy"
+      className="shrink-0 select-none overflow-hidden transition-[width] duration-200 ease-snappy"
       onContextMenu={menu}
     >
-      <div key={width} style={{ width: width - 2 }} className={cn("flex h-full animate-fade-in flex-col", className)}>
+      <div key={width} style={{ width }} className={cn("flex h-full animate-fade-in flex-col", className)}>
         {children}
       </div>
     </aside>
@@ -98,7 +99,7 @@ export function Sidebar() {
                 className={cn(RAIL_BUTTON, active ? NAV_ACTIVE : "text-muted hover:bg-surface-2 hover:text-fg")}
               >
                 <n.Icon className="h-4.5 w-4.5" />
-                {count?.urgent && count.n > 0 && <span aria-hidden className="absolute right-1 top-1 h-2 w-2 animate-soft-pulse rounded-full bg-warning ring-2 ring-sidebar" />}
+                {count?.urgent && count.n > 0 && <span aria-hidden className="absolute right-1 top-1 h-2 w-2 animate-soft-pulse rounded-full bg-warning ring-2 ring-backdrop" />}
               </button>
             );
           })}
@@ -165,7 +166,7 @@ export function Sidebar() {
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pt-4">
         <div className="flex items-center justify-between pb-1 pl-2.5 pr-0.5">
-          <span className="text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{t.layout.sidebar.opened}</span>
+          <span className="text-small font-medium text-subtle">{t.layout.sidebar.opened}</span>
           <div className="flex items-center gap-0.5">
             <Button size="icon-sm" variant="ghost" onClick={() => void openTempChat()} className="h-6 w-6 text-subtle hover:bg-surface-2" aria-label={t.layout.sidebar.tempChat} title={t.layout.sidebar.tempChatTitle}>
               <MessageSquareDashed className="h-4 w-4" />
@@ -196,7 +197,7 @@ export function Sidebar() {
 /** The mark behind the chosen entry of the navigation; it slides to the next one. Rows are 36px with 2px between them. */
 function NavIndicator({ index, className }: { index: number; className?: string }) {
   if (index < 0) return null;
-  return <span aria-hidden className={cn("pointer-events-none absolute h-9 rounded-md bg-surface-3 shadow-xs transition-transform duration-200 ease-snappy", className)} style={{ transform: `translateY(${index * 38}px)` }} />;
+  return <PixelPick pick={index} className={cn("h-9 rounded-md transition-transform duration-300 ease-morph", className)} style={{ transform: `translateY(${index * 38}px)` }} />;
 }
 
 /** Folds the sidebar to its rail and back (Ctrl+B). In the title bar where FORGE draws one, else at the top of the sidebar. */
@@ -241,7 +242,7 @@ function RailProjects() {
             className={cn(RAIL_BUTTON, current ? "bg-surface-3 shadow-xs" : "hover:bg-surface-2")}
           >
             {isTmpChat(projects.data?.find((p) => p.id === g.projectId)) ? <TempChatIcon /> : <ProjectIcon id={g.projectId} name={g.projectName} size={24} className="rounded-md" />}
-            {lead && <span aria-hidden className={cn("absolute right-1 top-1 h-2 w-2 rounded-full ring-2 ring-sidebar", sessionDotClass(lead))} />}
+            {lead && <span aria-hidden className={cn("absolute right-1 top-1 h-2 w-2 rounded-full ring-2 ring-backdrop", sessionDotClass(lead))} />}
           </button>
         );
       })}

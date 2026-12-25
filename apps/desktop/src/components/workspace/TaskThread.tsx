@@ -463,7 +463,7 @@ function TaskComposer({ task }: { task: TaskView }) {
 function Section({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section>
-      <h3 className="mb-1.5 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{label}</h3>
+      <h3 className="mb-1.5 text-small font-medium text-subtle">{label}</h3>
       {children}
     </section>
   );

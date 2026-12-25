@@ -53,6 +53,7 @@ beforeEach(() => {
     defaultProfile: "balanced",
     enterToSend: true,
     inlineImages: true,
+    focusChat: false,
     sounds: true,
     uiSounds: false,
     debugLogs: false,

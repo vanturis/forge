@@ -142,6 +142,7 @@ export const layout: typeof De = {
     splitClose: "Close Split View",
     splitRestore: "Reopen Split View",
     chatAll: "Show Whole Conversation",
+    chatFocus: "Show Focus View",
     chatPrompts: "Show Only My Messages",
     chatAnswers: "Show Only Answers",
     chatFiles: "Show Last Edited File",
@@ -413,6 +414,7 @@ export const layout: typeof De = {
   actions: {
     toggles: {
       enterToSend: "Enter sends",
+      focusChat: "Focus mode in the chat",
       inlineImages: "Show images right in the chat",
       desktopNotifications: byPlatform({ windows: "Windows notifications", macos: "Notifications", linux: "Desktop notifications" }),
       alwaysOnTop: "Stay on top",

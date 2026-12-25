@@ -1,35 +1,38 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Eye, FolderInput, FolderMinus, FolderPlus, Folders, ListPlus, MoreHorizontal, Pencil, Search, X } from "lucide-react";
 import type { ProjectWithStatus } from "@forge/protocol";
 import { call, keys, useProjects } from "@/lib/queries";
 import { contextItems } from "@/lib/context-menu";
-import { cn } from "@/lib/utils";
+import { glide } from "@/lib/page-morph";
+import { cn, relativeTime } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { useProjectGroupDialogs } from "@/stores/project-groups";
 import { Page } from "@/components/layout/Page";
 import { Button } from "@/components/ui/button";
-import { Collapse } from "@/components/ui/collapse";
 import { DropdownMenu, type MenuItem } from "@/components/ui/dropdown";
 import { Input } from "@/components/ui/input";
 import { LoadError } from "@/components/ui/load-error";
 import { EmptyState } from "@/components/ui/misc";
 import { Select } from "@/components/ui/select";
 import { AddProjectActions } from "@/components/projects/AddProjectActions";
-import { ProjectCard } from "@/components/projects/ProjectCard";
+import { ProjectCard, useProjectMenu } from "@/components/projects/ProjectCard";
+import { ProjectIcon } from "@/components/projects/ProjectIcon";
+import { ProjectPixels } from "@/components/projects/ProjectPixels";
+import { PixelFire } from "@/components/ui/pixels";
 import { RemoveProjectDialog } from "@/components/projects/RemoveProjectDialog";
 import { setProjectGroup } from "@/components/projects/ProjectGroupDialogs";
 import { MissingFoldersBanner, UntrackedFolders } from "@/components/projects/UntrackedFolders";
 import { sortGroupFolders } from "@/components/projects/ProjectFolderDialogs";
-import { ProjectDragGhost, dropTargetProps, useDropState, useProjectDrag } from "@/components/projects/project-drag";
+import { ProjectDragGhost, dropTargetProps, startProjectDrag, useDropState, useProjectDrag } from "@/components/projects/project-drag";
 import { CardGridSkeleton } from "@/components/ui/skeleton";
-import { groupKey, groupNames, groupProjects, splitProjects, withEmptyGroups, type ProjectGroupSection } from "@/lib/project-tree";
+import { agentBusy, groupKey, groupNames, groupProjects, splitProjects, withEmptyGroups, type ProjectGroupSection } from "@/lib/project-tree";
 import { t } from "@/i18n";
 
 type Filter = "all" | "favorites" | "dirty" | "missing";
 /** value of the "all groups" entry; group keys are lower-case names and "" */
 const ALL_GROUPS = "*";
-const GRID = "stagger grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3";
+const GRID = "stagger grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4";
 
 export function ProjectsView() {
   const projects = useProjects();
@@ -100,6 +103,7 @@ export function ProjectsView() {
   return (
     <Page
       title={t.views.projects.title}
+      room="dock"
       subtitle={t.views.projects.subtitle(roots.length, agentCount)}
       actions={
         <>
@@ -111,7 +115,7 @@ export function ProjectsView() {
       }
     >
       <div className="mb-4 flex gap-2">
-        <div className="relative flex-1">
+        <div className="relative max-w-xl flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-subtle" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.views.projects.searchPlaceholder} className="pl-8" aria-label={t.views.projects.searchLabel} />
         </div>
@@ -142,7 +146,7 @@ export function ProjectsView() {
         />
       </div>
       {projects.isSuccess && filter !== "missing" && <MissingFoldersBanner roots={roots} onShow={() => setFilter("missing")} />}
-      {projects.isLoading && <CardGridSkeleton count={6} min={300} gap="gap-3" body={1} label={t.views.projects.loading} />}
+      {projects.isLoading && <CardGridSkeleton count={6} min={300} gap="gap-4" body={1} band label={t.views.projects.loading} />}
       {projects.isError && <LoadError query={projects} title={t.views.common.projectsLoadFailed} />}
       {projects.isSuccess && items.length === 0 && (
         <EmptyState title={projects.data.length ? t.views.projects.noMatches : t.views.common.noProjectsYet}>
@@ -150,21 +154,36 @@ export function ProjectsView() {
         </EmptyState>
       )}
       {grouped ? (
-        <div className="flex flex-col gap-5">
+        // A closed group is a tile among the others, an open one takes the whole width; dense fills the gap before it.
+        <div data-groups className={cn(GRID, "grid-flow-dense")}>
           {sections.map((s) => (
             // While searching or filtering, closed groups open: a hit must not hide behind a header.
-            <GroupSection key={s.key} section={s} forceOpen={filtering} filtered={activeGroup !== null}>
+            <GroupSection key={s.key} section={s} forceOpen={filtering} filtered={activeGroup !== null} onRemove={setRemoving} onGroupDrop={moveToGroup}>
               {s.projects.length > 0 ? <div className={GRID}>{s.projects.map(card)}</div> : <EmptyGroup section={s} />}
             </GroupSection>
           ))}
         </div>
       ) : (
-        <div className={GRID}>{items.map(card)}</div>
+        <div data-groups className={GRID}>
+          {items.map(card)}
+          {projects.isSuccess && items.length > 0 && !filtering && <AddTile />}
+        </div>
       )}
       {projects.isSuccess && <UntrackedFolders hide={filtering || activeGroup !== null} />}
       <RemoveProjectDialog project={removing} onClose={() => setRemoving(null)} />
       <ProjectDragGhost />
     </Page>
+  );
+}
+
+/** The last place of the grid: one more project. */
+function AddTile() {
+  const setNewProject = useUi((s) => s.setNewProject);
+  return (
+    <button type="button" onClick={() => setNewProject("import")} className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border text-body text-subtle transition-colors duration-120 hover:border-border-strong hover:bg-surface hover:text-fg">
+      <FolderPlus className="h-5 w-5" />
+      {t.layout.sidebar.addProject}
+    </button>
   );
 }
 
@@ -176,7 +195,7 @@ async function removeEmptyGroup(qc: ReturnType<typeof useQueryClient>, name: str
   void qc.invalidateQueries({ queryKey: keys.untracked });
 }
 
-function GroupSection({ section, forceOpen, filtered, children }: { section: ProjectGroupSection; forceOpen: boolean; filtered: boolean; children: ReactNode }) {
+function GroupSection({ section, forceOpen, filtered, onRemove, onGroupDrop, children }: { section: ProjectGroupSection; forceOpen: boolean; filtered: boolean; onRemove: (p: ProjectWithStatus) => void; onGroupDrop: (p: ProjectWithStatus, group: string | null) => void; children: ReactNode }) {
   const collapsed = useUi((s) => s.collapsedProjectGroups.includes(section.key));
   const toggle = useUi((s) => s.toggleProjectGroup);
   const showProjectGroup = useUi((s) => s.showProjectGroup);
@@ -211,47 +230,124 @@ function GroupSection({ section, forceOpen, filtered, children }: { section: Pro
             : []),
         ];
 
+  // The button moves from the tile to the head of the open group and back; the keyboard stays on it.
+  const switchTo = (e: MouseEvent<HTMLElement>) => {
+    if (e.detail === 0) refocus = section.key;
+    // Its projects move from their lines into cards and back, the other groups make room.
+    glide(e.currentTarget.closest<HTMLElement>("[data-groups]"), () => toggle(section.key, open));
+  };
+  const head = (el: HTMLButtonElement | null) => {
+    if (!el || refocus !== section.key) return;
+    refocus = null;
+    el.focus();
+  };
+  const menu = items().length > 0 && (
+    <DropdownMenu
+      trigger={
+        <Button size="icon-sm" variant="ghost" className="h-6 w-6 shrink-0 rounded text-subtle" aria-label={m.actions}>
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      }
+      items={items()}
+    />
+  );
+  const dropLook = cn(drop === "target" && "outline-dashed outline-1 outline-border-strong", drop === "over" && "bg-accent-soft outline outline-2 outline-accent");
+
+  if (!open) {
+    const shown = section.projects.length > TILE_ROWS + 1 ? section.projects.slice(0, TILE_ROWS) : section.projects;
+    const rest = section.projects.length - shown.length;
+    return (
+      <section
+        aria-label={label}
+        data-glide={`group ${section.key}`}
+        {...dropTargetProps(section.key, section.name)}
+        onContextMenu={contextItems(items)}
+        className={cn("group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface outline-offset-2 transition-colors duration-120 hover:border-border-strong", dropLook)}
+      >
+        {/* The pictures of its projects side by side. */}
+        <div aria-hidden className="flex h-14 shrink-0 gap-1 opacity-60 transition-opacity duration-200 group-hover:opacity-100">
+          {section.projects.slice(0, 4).map((p) => (
+            <ProjectPixels key={p.id} id={p.id} className="h-full min-w-0 flex-1" />
+          ))}
+        </div>
+        <div className="flex items-center gap-1 pl-4 pr-2.5 pt-2">
+          <button ref={head} type="button" onClick={switchTo} aria-expanded={false} title={m.toggle(label, false)} className="group/head flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 text-left">
+            <span className={cn("truncate text-ui font-semibold", !section.name && "text-muted")}>{label}</span>
+            <span className="shrink-0 text-small tabular-nums text-subtle">{section.projects.length}</span>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-subtle transition-transform duration-120 group-hover/head:translate-x-0.5" />
+          </button>
+          {menu}
+        </div>
+        <div className="flex flex-col px-2 pb-2 pt-1">
+          {shown.map((p) => (
+            <GroupRow key={p.id} p={p} onRemove={onRemove} onGroupDrop={onGroupDrop} />
+          ))}
+          {rest > 0 && (
+            <button type="button" onClick={switchTo} className="h-8 rounded-md px-2 text-left text-small text-subtle transition-colors duration-120 hover:text-fg">
+              {m.more(rest)}
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <section
-      aria-label={label}
-      {...dropTargetProps(section.key, section.name)}
-      className={cn(
-        "rounded-xl outline-offset-4 transition-[outline-color,background-color] duration-120",
-        drop === "target" && "outline-dashed outline-1 outline-border-strong",
-        drop === "over" && "bg-accent-soft outline outline-2 outline-accent",
-      )}
-    >
-      <div className="mb-2 flex h-7 items-center gap-2" onContextMenu={contextItems(items)}>
+    <section aria-label={label} data-glide={`group ${section.key}`} {...dropTargetProps(section.key, section.name)} className={cn("col-span-full rounded-xl py-1 outline-offset-4 transition-[outline-color,background-color] duration-120", dropLook)}>
+      <div className="mb-2 flex h-8 items-center gap-1" onContextMenu={contextItems(items)}>
         <button
+          ref={head}
           type="button"
-          onClick={() => toggle(section.key, open)}
+          onClick={switchTo}
           disabled={empty}
-          aria-expanded={open}
-          title={m.toggle(label, open)}
-          className="flex min-w-0 items-center gap-2 rounded-md px-1 py-0.5 text-left text-muted transition-colors duration-120 hover:text-fg"
+          aria-expanded
+          title={m.toggle(label, true)}
+          className="flex min-w-0 items-center gap-2 rounded-md px-1 py-0.5 text-left"
         >
-          <ChevronRight className={cn("h-4 w-4 shrink-0 transition-transform duration-120", open && "rotate-90")} />
-          <Folders className={cn("h-4 w-4 shrink-0", section.name ? "text-accent" : "text-subtle")} />
-          <span className={cn("truncate text-body font-semibold", section.name ? "text-fg" : "text-muted")}>{label}</span>
-          <span className="shrink-0 text-caption tabular-nums text-subtle">{m.count(section.projects.length)}</span>
+          <span className={cn("truncate text-ui font-semibold", !section.name && "text-muted")}>{label}</span>
+          <span className="shrink-0 text-small tabular-nums text-subtle">{section.projects.length}</span>
+          {!empty && <ChevronRight className="h-3.5 w-3.5 shrink-0 rotate-90 text-subtle" />}
         </button>
-        <div className="h-px flex-1 bg-border" />
-        {items().length > 0 && (
-          <DropdownMenu
-            trigger={
-              <Button size="icon-sm" variant="ghost" className="h-6 w-6 rounded text-subtle" aria-label={m.actions}>
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            }
-            items={items()}
-          />
-        )}
+        {menu}
       </div>
-      {/* The collapse clips its content; the margin keeps focus rings of the cards visible. */}
-      <Collapse open={open} className="-m-1 p-1">
-        {children}
-      </Collapse>
+      {children}
     </section>
+  );
+}
+
+/** Projects a closed group names; one more is shown instead of "1 more". */
+const TILE_ROWS = 3;
+/** Group whose head takes the focus when it appears in its other shape. */
+let refocus: string | null = null;
+
+/** A project in a closed group: one click opens it, without opening the group first. */
+function GroupRow({ p, onRemove, onGroupDrop }: { p: ProjectWithStatus; onRemove: (p: ProjectWithStatus) => void; onGroupDrop: (p: ProjectWithStatus, group: string | null) => void }) {
+  const openProject = useUi((s) => s.openProject);
+  const menu = useProjectMenu(p, onRemove);
+  const busy = agentBusy(p);
+  return (
+    <button
+      type="button"
+      data-tile={p.id}
+      data-thing={`project:${p.id}`}
+      data-glide={p.id}
+      onClick={() => openProject(p.id, null)}
+      onPointerDown={(e) => startProjectDrag(e, p, onGroupDrop)}
+      onContextMenu={contextItems(menu)}
+      title={`${p.name}\n${p.path}`}
+      aria-label={t.projects.card.openNamed(p.name)}
+      className={cn("flex h-9 min-w-0 items-center gap-2.5 rounded-md px-2 text-left text-body transition-colors duration-120 hover:bg-surface-3", !p.exists && "opacity-60")}
+    >
+      <span data-tile-icon className="flex shrink-0">
+        <ProjectIcon id={p.id} name={p.name} size={22} />
+      </span>
+      <span className="flex min-w-0 flex-1">
+        <span data-tile-name className="truncate">
+          {p.name}
+        </span>
+      </span>
+      {busy ? <PixelFire /> : <span className={cn("shrink-0 text-caption tabular-nums", p.exists ? "text-subtle" : "text-danger")}>{!p.exists ? t.projects.card.folderMissing : p.lastSession ? relativeTime(p.lastSession.updatedAt) : ""}</span>}
+    </button>
   );
 }
 

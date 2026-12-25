@@ -180,7 +180,7 @@ function Menu<Id extends string>({ groups, current, onSelect, label }: { groups:
               <ChevronRight aria-hidden className={cn("h-3.5 w-3.5 shrink-0 text-subtle transition-transform duration-200 ease-snappy", g.submenu.open && "rotate-90")} />
             </button>
           )}
-          {g.label && !g.submenu && <div className="px-2.5 pb-1 text-caption font-semibold uppercase tracking-[0.08em] text-subtle">{g.label}</div>}
+          {g.label && !g.submenu && <div className="px-2.5 pb-1 text-small font-medium text-subtle">{g.label}</div>}
           {(!g.submenu || g.submenu.open) && g.sections.map((x) => {
             const active = x.id === current;
             return (

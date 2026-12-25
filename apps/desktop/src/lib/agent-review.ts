@@ -43,7 +43,7 @@ export function agentAutoMerged(e: ServerEventPayload<"agent.autoMerge">) {
   if (e.outcome === "merged") {
     // Its sessions went with the worktree, as after merging in the dialog.
     closeChatWindows(e.sessionIds);
-    toast.success(t.lib.agent.merged(title), withoutPrefix(e.message));
+    toast.celebrate(t.lib.agent.merged(title), withoutPrefix(e.message));
   } else if (e.outcome === "conflict") toast.notify({ tone: "warning", title: t.lib.agent.conflicts(title), body: e.message });
   else if (e.outcome === "waiting") toast.notify({ tone: "info", title: t.lib.agent.waiting(title), body: withoutPrefix(e.message) });
   else {

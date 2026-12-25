@@ -314,6 +314,7 @@ export function OpenSessions() {
                     <Branch key={s.id} last={n === g.tabs.length - 1 && !news.length}>
                       <div
                         data-session-tab={s.id}
+                        data-thing={`session:${s.id}`}
                         onContextMenu={contextItems(() => [
                           { label: t.layout.openSessions.open, icon: <MessageSquare className={MENU_ICON} />, onSelect: () => openChat(s.projectId, s.id) },
                           ...(canSplit ? [{ label: t.layout.openSessions.openBeside, icon: <Columns2 className={MENU_ICON} />, onSelect: () => addSplitPane(s.projectId, s.id) }] : []),
