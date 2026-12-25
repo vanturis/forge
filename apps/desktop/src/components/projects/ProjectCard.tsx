@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Bot, CalendarDays, Code2, Copy, FileStack, FolderInput, FolderMinus, FolderSearch, Folders, GitBranch, GitCompareArrows, History, Link, MessageSquarePlus, MoreHorizontal, Settings2, Shield, ShieldAlert, ShieldCheck, ShieldHalf, Star, Tag, Trash2 } from "lucide-react";
+import { AlertTriangle, Bot, CalendarDays, Copy, FileStack, FolderInput, FolderMinus, FolderSearch, Folders, GitBranch, GitCompareArrows, History, Link, MessageSquarePlus, MoreHorizontal, Settings2, Shield, ShieldAlert, ShieldCheck, ShieldHalf, Star, Tag, Trash2 } from "lucide-react";
 import type { ProjectWithStatus } from "@forge/protocol";
 import { SessionMark } from "@/lib/agents";
 import { call, keys } from "@/lib/queries";
@@ -17,8 +17,9 @@ import { useGitRemoteDialog } from "@/stores/git-remote";
 import type { MenuItem } from "@/components/ui/dropdown";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu } from "@/components/ui/dropdown";
-import { ProjectIcon } from "./ProjectIcon";
-import { ProjectPixels } from "./ProjectPixels";
+import { PixelFire } from "@/components/ui/pixels";
+import { PixelPick } from "@/components/ui/pixel-pick";
+import { ProjectIcon, projectTileColor } from "./ProjectIcon";
 import { setProjectGroup } from "./ProjectGroupDialogs";
 import { switchProjectAgents } from "./AgentsSwitch";
 import { checkRemote } from "@/stores/remote-check";
@@ -71,6 +72,15 @@ export function useProjectMenu(p: ProjectWithStatus, onRemove: (p: ProjectWithSt
       ? [{ label: p.agentsEnabled ? t.projects.agents.menuOff : t.projects.agents.menuOn, icon: <Bot className="h-3.5 w-3.5" />, onSelect: () => switchProjectAgents(qc, p, !p.agentsEnabled) }]
       : []),
     {
+      label: t.projects.card.tagsAndAutomation,
+      icon: <Tag className="h-3.5 w-3.5" />,
+      hint: p.tags.length > 0 ? t.projects.card.tagCount(p.tags.length) : undefined,
+      onSelect: () => {
+        openProject(p.id);
+        openProjectSettings("automation");
+      },
+    },
+    {
       label: t.projects.card.projectSettings,
       icon: <Settings2 className="h-3.5 w-3.5" />,
       onSelect: () => {
@@ -98,8 +108,10 @@ export function ProjectCard({
 }) {
   const dragged = useProjectDrag((s) => s.project?.id === p.id);
   const openProject = useUi((s) => s.openProject);
-  const openProjectSettings = useUi((s) => s.openProjectSettings);
   const menuItems = useProjectMenu(p, onRemove);
+  const [hot, setHot] = useState(false);
+  const id = p.parentId ?? p.id;
+  const facts = [p.path, p.technologies.length > 0 && p.technologies.join(", "), p.tags.length > 0 && `${t.projects.card.activeTags} ${p.tags.map(tagLabel).join(", ")}`].filter(Boolean);
 
   return (
     <div
@@ -107,53 +119,41 @@ export function ProjectCard({
       data-thing={`project:${p.id}`}
       data-glide={p.id}
       className={cn(
-        "group flex flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-sm transition-[border-color,opacity] hover:border-border-strong",
+        "group relative flex min-h-27 flex-col overflow-hidden rounded-xl border border-border bg-surface transition-[border-color,opacity] hover:border-border-strong",
         !p.exists && "opacity-70",
         dragged && "border-dashed border-accent opacity-50",
       )}
+      onPointerEnter={() => setHot(true)}
+      onPointerLeave={() => setHot(false)}
       onPointerDown={onGroupDrop && ((e) => startProjectDrag(e, p, onGroupDrop))}
       onContextMenu={contextItems(menuItems)}
     >
-      <ProjectPixels id={p.parentId ?? p.id} className="h-14 shrink-0 opacity-60 transition-opacity duration-200 group-hover:opacity-100" />
-      <button className="flex items-center gap-3 px-4 pb-2.5 pt-3 text-left" onClick={() => openProject(p.id, null)} aria-label={t.projects.card.openNamed(p.name)} title={`${p.name}\n${p.path}`}>
-        <span data-tile-icon className="flex shrink-0">
-          <ProjectIcon id={p.parentId ?? p.id} name={p.name} size={32} />
+      {/* Calm at rest; under the pointer embers in the project's own colour catch fire at its foot. */}
+      {hot && <PixelPick pick={p.id} enter tone={projectTileColor(id).split(" ").at(-1)} className="inset-x-0 bottom-0 h-10 bg-transparent" />}
+      <button className="relative flex flex-1 flex-col px-4 pb-3.5 pt-4 text-left" onClick={() => openProject(p.id, null)} aria-label={t.projects.card.openNamed(p.name)} title={`${p.name}\n${facts.join("\n")}`}>
+        <span className="flex w-full items-center gap-3 pr-7">
+          <span data-tile-icon className="flex shrink-0">
+            <ProjectIcon id={id} name={p.name} size={36} />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span data-tile-name className="truncate text-ui font-semibold">{p.name}</span>
+              {p.favorite && <Star className="h-3.5 w-3.5 shrink-0 fill-warning text-warning" aria-label={t.projects.card.favorite} />}
+              <LocalOnlyBadge projectId={p.id} />
+              {p.profile !== "autonomous" && <ProfileIcon profile={p.profile} />}
+            </span>
+            <GitLine p={p} />
+          </span>
         </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span data-tile-name className="truncate text-ui font-semibold">{p.name}</span>
-            {p.favorite && <Star className="h-3.5 w-3.5 shrink-0 fill-warning text-warning" aria-label={t.projects.card.favorite} />}
-            <LocalOnlyBadge projectId={p.id} />
-          </div>
-          <GitLine p={p} />
-        </div>
-        {p.profile !== "autonomous" && <ProfileIcon profile={p.profile} />}
+        <span className="mt-auto flex w-full min-w-0 items-center gap-3 pt-3.5 text-small">
+          {agentBusy(p) && <PixelFire />}
+          <span className={cn("min-w-0 flex-1 truncate", p.lastSession ? "text-muted" : "text-subtle")}>{p.lastSession ? (p.lastSession.title ?? t.projects.card.untitled) : t.projects.card.noSession}</span>
+          {p.lastSession && <span className="shrink-0 text-caption tabular-nums text-subtle">{relativeTime(p.lastSession.updatedAt)}</span>}
+        </span>
       </button>
 
-      {(p.technologies.length > 0 || p.tags.length > 0) && (
-        <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3">
-          {p.technologies.length > 0 && (
-            <Summary icon={<Code2 className="h-3 w-3" />} title={`${t.projects.card.technologies}\n${p.technologies.map((tech) => `- ${tech}`).join("\n")}`}>
-              {p.technologies.length === 1 ? p.technologies[0] : `${p.technologies[0]} +${p.technologies.length - 1}`}
-            </Summary>
-          )}
-          {p.tags.length > 0 && (
-            <Summary
-              icon={<Tag className="h-3 w-3" />}
-              title={`${t.projects.card.activeTags}\n${p.tags.map((tag) => `- ${tagLabel(tag)}`).join("\n")}\n\n${t.projects.card.tagsClickHint}`}
-              onClick={() => {
-                openProject(p.id);
-                openProjectSettings("automation");
-              }}
-            >
-              {t.projects.card.tagCount(p.tags.length)}
-            </Summary>
-          )}
-        </div>
-      )}
-
       {!p.exists && !p.parentId && (
-        <div className="px-4 pb-3">
+        <div className="relative px-4 pb-3.5">
           <Button size="sm" className="w-full" onClick={() => useProjectFolderDialogs.getState().openRelocate(p)}>
             <FolderInput className="h-3.5 w-3.5" /> {t.projects.folders.relocate}
           </Button>
@@ -162,13 +162,10 @@ export function ProjectCard({
 
       {agents.length > 0 && <AgentList agents={agents} />}
 
-      <div className="mt-auto flex items-center justify-between px-4 pb-2.5 pt-1 text-caption text-muted">
-        <span className="truncate">
-          {p.lastSession ? t.projects.card.lastSession(relativeTime(p.lastSession.updatedAt), p.lastSession.title ?? null) : t.projects.card.noSession}
-        </span>
+      <div className="absolute right-2.5 top-3 opacity-0 transition-opacity duration-120 focus-within:opacity-100 group-hover:opacity-100 has-[[data-state=open]]:opacity-100">
         <DropdownMenu
           trigger={
-            <Button size="icon-sm" variant="ghost" className="h-6 w-6 rounded text-subtle" aria-label={t.projects.card.projectActions}>
+            <Button size="icon-sm" variant="ghost" className="h-7 w-7 text-subtle" aria-label={t.projects.card.projectActions}>
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           }
@@ -189,7 +186,7 @@ function GitLine({ p }: { p: ProjectWithStatus }) {
     );
   if (!p.git) return <div className="text-caption text-subtle">{p.gitEnabled ? t.projects.card.noGitRepo : t.projects.card.gitOff}</div>;
   const g = p.git;
-  const state = g.conflicted ? t.projects.card.conflict : g.changedCount > 0 ? t.projects.card.changed(g.changedCount) : t.projects.card.clean;
+  const state = g.conflicted ? t.projects.card.conflict : g.changedCount > 0 ? t.projects.card.changed(g.changedCount) : null;
   const remote = g.remoteUrl ? (g.remoteUrl.includes("github.com") ? "GitHub" : g.remoteUrl) : t.projects.card.noRemote;
   const changes = g.conflicted ? t.projects.card.mergeConflict : g.changedCount > 0 ? t.projects.card.filesChanged(g.changedCount) : t.projects.card.noOpenChanges;
   return (
@@ -197,10 +194,10 @@ function GitLine({ p }: { p: ProjectWithStatus }) {
       className="flex min-w-0 items-center gap-1.5 text-caption text-muted"
       title={t.projects.card.gitTitle(g.branch ?? t.projects.card.noBranch, changes, remote, g.ahead || g.behind ? t.projects.card.aheadBehind(g.ahead, g.behind) : "")}
     >
-      <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", g.conflicted ? "bg-danger" : g.changedCount > 0 ? "bg-warning" : "bg-success")} aria-hidden />
       <GitBranch className="h-3 w-3 shrink-0" />
       <span className="truncate font-mono">{g.branch ?? t.projects.card.noBranch}</span>
-      <span className={cn("shrink-0", g.conflicted ? "text-danger" : g.changedCount > 0 ? "text-warning" : "text-subtle")}>· {state}</span>
+      {/* Clean is the normal case and needs no word. */}
+      {state && <span className={cn("shrink-0", g.conflicted ? "text-danger" : "text-warning")}>· {state}</span>}
     </div>
   );
 }
@@ -216,24 +213,8 @@ const PROFILE_ICON = {
 function ProfileIcon({ profile }: { profile: ProjectWithStatus["profile"] }) {
   const { Icon, tone } = PROFILE_ICON[profile];
   return (
-    <span className={cn("shrink-0 self-start", tone)} title={t.projects.card.profileTitle(PROFILE_INFO[profile].label, PROFILE_INFO[profile].description)}>
-      <Icon className="h-4 w-4" aria-label={t.projects.card.profileLabel(PROFILE_INFO[profile].label)} />
-    </span>
-  );
-}
-
-/** Several facts bundled into one chip; the full list in its tooltip. */
-function Summary({ icon, title, children, onClick }: { icon: ReactNode; title: string; children: ReactNode; onClick?: () => void }) {
-  const cls = "inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-surface-2 px-2 text-caption font-medium text-muted";
-  return onClick ? (
-    <button type="button" className={cn(cls, "transition-colors duration-120 hover:border-border-strong hover:text-fg")} title={title} onClick={onClick}>
-      {icon}
-      {children}
-    </button>
-  ) : (
-    <span className={cls} title={title}>
-      {icon}
-      {children}
+    <span className={cn("shrink-0", tone)} title={t.projects.card.profileTitle(PROFILE_INFO[profile].label, PROFILE_INFO[profile].description)}>
+      <Icon className="h-3.5 w-3.5" aria-label={t.projects.card.profileLabel(PROFILE_INFO[profile].label)} />
     </span>
   );
 }
@@ -243,7 +224,7 @@ function AgentList({ agents }: { agents: ProjectWithStatus[] }) {
   const openProject = useUi((s) => s.openProject);
   const busy = agents.filter(agentBusy).length;
   return (
-    <div className="mx-4 mb-3 rounded-lg border border-border bg-surface-2">
+    <div className="relative mx-4 mb-4 rounded-lg bg-surface-2">
       <div className="flex items-center gap-1.5 px-2.5 pb-1 pt-2 text-caption text-muted">
         <Bot className="h-3.5 w-3.5" />
         {t.projects.card.agents(agents.length)}

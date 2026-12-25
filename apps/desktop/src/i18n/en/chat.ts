@@ -98,7 +98,6 @@ export const chat: typeof De = {
     planOn: "Plan mode: Claude only plans and changes nothing",
     planOff: "Plan only (plan mode)",
     plan: "Plan",
-    build: "Build",
     add: "Add",
     fast: "Fast Mode",
     fastOn: "Fast Mode is on: faster answers, billed from usage credits.",

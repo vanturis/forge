@@ -18,7 +18,6 @@ import { Select } from "@/components/ui/select";
 import { AddProjectActions } from "@/components/projects/AddProjectActions";
 import { ProjectCard, useProjectMenu } from "@/components/projects/ProjectCard";
 import { ProjectIcon } from "@/components/projects/ProjectIcon";
-import { ProjectPixels } from "@/components/projects/ProjectPixels";
 import { PixelFire } from "@/components/ui/pixels";
 import { RemoveProjectDialog } from "@/components/projects/RemoveProjectDialog";
 import { setProjectGroup } from "@/components/projects/ProjectGroupDialogs";
@@ -32,7 +31,7 @@ import { t } from "@/i18n";
 type Filter = "all" | "favorites" | "dirty" | "missing";
 /** value of the "all groups" entry; group keys are lower-case names and "" */
 const ALL_GROUPS = "*";
-const GRID = "stagger grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4";
+const GRID = "stagger grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3";
 
 export function ProjectsView() {
   const projects = useProjects();
@@ -146,7 +145,7 @@ export function ProjectsView() {
         />
       </div>
       {projects.isSuccess && filter !== "missing" && <MissingFoldersBanner roots={roots} onShow={() => setFilter("missing")} />}
-      {projects.isLoading && <CardGridSkeleton count={6} min={300} gap="gap-4" body={1} band label={t.views.projects.loading} />}
+      {projects.isLoading && <CardGridSkeleton count={6} min={300} gap="gap-3" body={0} cardClassName="min-h-27" label={t.views.projects.loading} />}
       {projects.isError && <LoadError query={projects} title={t.views.common.projectsLoadFailed} />}
       {projects.isSuccess && items.length === 0 && (
         <EmptyState title={projects.data.length ? t.views.projects.noMatches : t.views.common.noProjectsYet}>
@@ -264,13 +263,7 @@ function GroupSection({ section, forceOpen, filtered, onRemove, onGroupDrop, chi
         onContextMenu={contextItems(items)}
         className={cn("group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface outline-offset-2 transition-colors duration-120 hover:border-border-strong", dropLook)}
       >
-        {/* The pictures of its projects side by side. */}
-        <div aria-hidden className="flex h-14 shrink-0 gap-1 opacity-60 transition-opacity duration-200 group-hover:opacity-100">
-          {section.projects.slice(0, 4).map((p) => (
-            <ProjectPixels key={p.id} id={p.id} className="h-full min-w-0 flex-1" />
-          ))}
-        </div>
-        <div className="flex items-center gap-1 pl-4 pr-2.5 pt-2">
+        <div className="flex items-center gap-1 pl-4 pr-2.5 pt-3">
           <button ref={head} type="button" onClick={switchTo} aria-expanded={false} title={m.toggle(label, false)} className="group/head flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 text-left">
             <span className={cn("truncate text-ui font-semibold", !section.name && "text-muted")}>{label}</span>
             <span className="shrink-0 text-small tabular-nums text-subtle">{section.projects.length}</span>

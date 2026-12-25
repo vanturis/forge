@@ -35,7 +35,7 @@ export function Page({ title, subtitle, actions, room, children }: { title: stri
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header {...windowDrag} className={cn("relative isolate shrink-0 select-none px-7 pb-3 pt-5", room && "roomy:h-42")}>
-        {room && <PixelScene name={room} className="absolute inset-0 -z-10 hidden animate-fade-in roomy:block" />}
+        {room && <PixelScene name={room} className="absolute inset-0 -z-10 hidden animate-fade-in mask-[linear-gradient(90deg,transparent_53%,#000_70%)] roomy:block" />}
         <div className={cn("flex min-h-10 animate-fade-in items-center justify-between gap-4", room && "roomy:h-full roomy:flex-col roomy:items-start", PAGE_COLUMN)}>
           <div className="min-w-0">
             <h1 className="text-display font-semibold leading-tight tracking-tight">{title}</h1>

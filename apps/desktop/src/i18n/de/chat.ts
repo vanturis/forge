@@ -98,7 +98,6 @@ export const chat = {
     planOn: "Plan-Modus: Claude plant nur und ändert nichts",
     planOff: "Nur planen (Plan-Modus)",
     plan: "Planen",
-    build: "Bauen",
     add: "Hinzufügen",
     fast: "Fast Mode",
     fastOn: "Fast Mode ist an: schnellere Antworten, abgerechnet über Nutzungsguthaben.",

@@ -124,10 +124,11 @@ describe("start page", () => {
 });
 
 describe("project card", () => {
-  it("bundles technologies, tags and git details into short chips with tooltips", () => {
+  it("names project, branch and changes; technologies and tags wait in the tooltip", () => {
     show(<ProjectCard p={project("app") as never} onRemove={() => {}} />);
-    expect(screen.getByText("Next.js +2").closest("[title]")!.getAttribute("title")).toBe("Technologien\n- Next.js\n- React\n- Drizzle");
-    expect(screen.getByText("2 Tags").closest("[title]")!.getAttribute("title")).toContain("- Automatisch committen");
+    const title = screen.getByRole("button", { name: /öffnen$/ }).getAttribute("title")!;
+    expect(title).toContain("Next.js, React, Drizzle");
+    expect(title).toContain("Automatisch committen");
     expect(screen.getByText("main").closest("[title]")!.getAttribute("title")).toContain("- Remote: GitHub");
     expect(screen.getByText("· 4 geändert")).toBeTruthy();
     expect(screen.queryByText("React")).toBeNull();

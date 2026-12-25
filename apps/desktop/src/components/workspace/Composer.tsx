@@ -18,6 +18,7 @@ import { ComposerHistoryMenu } from "./ComposerHistoryMenu";
 import { CLEAR_COMMANDS, isClearCommand, SlashCommandMenu, useSlashCommands, type Command } from "./SlashCommandMenu";
 import { InfoCommandDialog, infoCommand, INFO_COMMANDS, type InfoCommand } from "./InfoCommandDialog";
 import { useAttachments } from "./useAttachments";
+import { DictationFire } from "./DictationFire";
 import { DictationButton, DictationToggleBar } from "./DictationButton";
 import { DICTATION_TOGGLE_EVENT } from "@/stores/dictation";
 import { toast } from "@/stores/toast";
@@ -610,21 +611,22 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
           }}
         />
       )}
-      {(toggled || sendAfter) && !held && (
-        <DictationToggleBar state={dictation.state} seconds={dictation.seconds} sending={sendAfter} onSend={sendDictation} onStop={() => void dictation.stop()} onDiscard={discardDictation} />
-      )}
       <div
         className={cn(
           "relative rounded-2xl border bg-surface/70 shadow-lg shadow-black/20 backdrop-blur-xl transition-[border-color,background-color,transform] duration-150 ease-snappy",
           attachments.dragging
             ? "scale-[1.01] border-accent bg-accent-soft"
             : dictation.state === "starting" || dictation.state === "recording"
-              ? "dictation-ring"
+              ? "border-accent/70"
               : "border-fg/8 focus-within:border-fg/18",
         )}
       >
         {attachments.dragging && (
           <div className="pointer-events-none absolute inset-0 z-10 flex animate-fade-in items-center justify-center rounded-xl text-body text-accent">{t.chat.composer.dropFiles}</div>
+        )}
+        <DictationFire on={dictation.state === "starting" || dictation.state === "recording"} voice={dictation.voice} />
+        {(toggled || sendAfter) && !held && (
+          <DictationToggleBar state={dictation.state} seconds={dictation.seconds} sending={sendAfter} onSend={sendDictation} onStop={() => void dictation.stop()} onDiscard={discardDictation} />
         )}
         <AttachmentList files={files} preparing={attachments.preparing} onRemove={attachments.remove} />
         {dictation.state !== "idle" && dictation.live && (

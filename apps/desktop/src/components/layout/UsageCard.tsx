@@ -218,7 +218,7 @@ function Card({ owner, owners, rail, line, windows, loadingLine, loadingUsage, n
   );
   return (
     // No box around it: the card is the foot of the sidebar, and its meter the only picture.
-    <div className="relative mx-2.5 mb-1.5 mt-2.5 flex flex-col gap-3 rounded-xl p-2.5 transition-colors duration-120 hover:bg-surface" onContextMenu={contextItems(all)}>
+    <div className="clear-card relative mx-2.5 mb-1.5 mt-2.5 flex flex-col gap-3 rounded-xl p-2.5 transition-colors duration-120 hover:bg-surface" onContextMenu={contextItems(all)}>
       <DropdownMenu align="start" header={header} items={all()} trigger={summary} />
       {owners.length > 1 ? (
         <button type="button" onClick={() => show(next)} aria-label={ts.showUsageOf(ownerName(next))} title={ts.showUsageOf(ownerName(next))} className="absolute left-2.5 top-4 grid h-5 w-5 place-items-center rounded-sm transition-transform duration-120 hover:scale-110 active:scale-90">

@@ -61,7 +61,7 @@ export function Sidebar() {
   const frame = (width: number, className: string, children: ReactNode) => (
     <aside
       style={{ width }}
-      className="shrink-0 select-none overflow-hidden transition-[width] duration-200 ease-snappy"
+      className="clear-ground shrink-0 select-none overflow-hidden transition-[width] duration-200 ease-snappy"
       onContextMenu={menu}
     >
       <div key={width} style={{ width }} className={cn("flex h-full animate-fade-in flex-col", className)}>

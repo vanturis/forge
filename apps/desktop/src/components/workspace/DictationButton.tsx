@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Kbd, Spinner, Tooltip } from "@/components/ui/misc";
+import { PixelFire } from "@/components/ui/pixels";
 import type { DictationState } from "./useDictation";
 import { t } from "@/i18n";
 
@@ -12,8 +13,8 @@ export function DictationButton({ state, seconds, onToggle, onPrepare }: { state
   if (state === "recording")
     return (
       <Tooltip content={t.chat.dictation.stopTooltip}>
-        <Button size="sm" variant="outline" onClick={onToggle} aria-label={t.chat.dictation.stop} className="h-8 gap-1.5 rounded-full border-danger/40 px-3 text-danger">
-          <span className="h-2 w-2 animate-soft-pulse rounded-full bg-danger" aria-hidden />
+        <Button size="sm" variant="outline" onClick={onToggle} aria-label={t.chat.dictation.stop} className="h-8 gap-1.5 rounded-full border-accent/50 px-3 text-accent">
+          <PixelFire />
           <span className="tabular-nums">{clock(seconds)}</span>
         </Button>
       </Tooltip>
@@ -34,14 +35,14 @@ export function DictationButton({ state, seconds, onToggle, onPrepare }: { state
 }
 
 /**
- * Above the composer while dictation is switched on (Ctrl+Space or a click on the microphone): says that it
+ * At the top of the composer while dictation is switched on (Ctrl+Space or a click on the microphone): says that it
  * keeps running and how it ends. Each key is also a button.
  */
 export function DictationToggleBar({ state, seconds, sending, onSend, onStop, onDiscard }: { state: DictationState; seconds: number; sending: boolean; onSend: () => void; onStop: () => void; onDiscard: () => void }) {
   const d = t.chat.dictation;
   if (sending || state === "transcribing")
     return (
-      <div role="status" className="mb-2 flex animate-fade-in items-center gap-2 rounded-xl border border-border bg-surface shadow-sm px-3.5 py-2 text-small text-muted">
+      <div role="status" className="flex animate-fade-in items-center gap-2 px-5 pt-3.5 text-small text-muted">
         <Spinner className="h-3.5 w-3.5" /> {sending ? d.sendingAfter : d.recognizing}
       </div>
     );
@@ -53,9 +54,9 @@ export function DictationToggleBar({ state, seconds, sending, onSend, onStop, on
     </button>
   );
   return (
-    <div role="status" aria-live="polite" className="mb-2 flex animate-fade-in flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-danger/40 bg-danger-soft px-3.5 py-2 text-small">
+    <div role="status" aria-live="polite" className="flex animate-fade-in flex-wrap items-center gap-x-3 gap-y-1 px-5 pt-3.5 text-small">
       <span className="flex items-center gap-2 font-semibold text-fg">
-        <span className="h-2 w-2 animate-soft-pulse rounded-full bg-danger" aria-hidden />
+        <PixelFire />
         {d.toggleOn}
         <span className="font-normal tabular-nums text-muted">{clock(seconds)}</span>
       </span>

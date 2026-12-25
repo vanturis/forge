@@ -1,5 +1,5 @@
 import { forwardRef, type CSSProperties } from "react";
-import { Hammer, ImagePlus, ListTodo, Paperclip, Plus } from "lucide-react";
+import { Check, ImagePlus, ListTodo, Paperclip, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PixelPick } from "@/components/ui/pixel-pick";
 import { DropdownMenu } from "@/components/ui/dropdown";
@@ -34,10 +34,9 @@ export function AddMenu({ full, onAttach, onImage }: { full: boolean; onAttach: 
   );
 }
 
-/** Build or only plan: one switch with both sides visible, the pill slides to the chosen one. */
+/** Only plan, as a switch that is on or off; off, Claude simply builds. */
 export const PlanSwitch = forwardRef<HTMLButtonElement, { on: boolean; onToggle: () => void }>(function PlanSwitch({ on, onToggle, ...rest }, ref) {
   const m = t.chat.composer;
-  const side = (active: boolean) => cn("relative flex h-7 items-center justify-center gap-1.5 rounded-full px-2.5 transition-colors duration-200", active ? "text-fg [&>svg]:text-accent" : "text-subtle group-hover:text-muted");
   return (
     <button
       ref={ref}
@@ -46,17 +45,12 @@ export const PlanSwitch = forwardRef<HTMLButtonElement, { on: boolean; onToggle:
       onClick={onToggle}
       aria-pressed={on}
       aria-label={m.plan}
-      className="group relative grid h-8 shrink-0 grid-cols-2 items-center rounded-full bg-surface-2 p-0.5 text-small font-medium"
+      className={cn("relative flex h-8 shrink-0 items-center gap-1.5 overflow-hidden rounded-full px-3 text-small font-medium transition-colors duration-200", on ? "text-fg" : "text-subtle hover:bg-surface-2 hover:text-fg")}
     >
-      <PixelPick pick={on} className={cn("inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full transition-transform duration-300 ease-morph", on && "translate-x-full")} />
-      <span className={side(!on)}>
-        <Hammer className={ICON} />
-        <span className="hidden @2xl/composer:inline">{m.build}</span>
-      </span>
-      <span className={side(on)}>
-        <ListTodo className={ICON} />
-        <span className="hidden @2xl/composer:inline">{m.plan}</span>
-      </span>
+      {on && <PixelPick pick="plan" enter className="inset-0 rounded-full" />}
+      <ListTodo className={cn(ICON, "relative", on && "text-accent")} />
+      <span className="relative hidden @2xl/composer:inline">{m.plan}</span>
+      {on && <Check aria-hidden className="relative h-3.5 w-3.5 animate-pop-in text-accent" />}
     </button>
   );
 });

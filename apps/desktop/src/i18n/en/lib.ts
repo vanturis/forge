@@ -9,6 +9,7 @@ export const lib: typeof De = {
     justNow: "just now",
   },
   tokensUnknown: "n/a",
+  millions: (n) => `${n}M`,
   plan: (name: string) => `${name} plan`,
   notifications: {
     autoResumed: "Resumed automatically",

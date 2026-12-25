@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 export interface AreaTab<V extends string> {
   value: V;
   label: string;
+  /** in the menu of a narrow bar; the row itself shows words only */
+  icon?: ReactNode;
   /** a number or a dot after the word */
   mark?: ReactNode;
 }

@@ -45,10 +45,9 @@ export function TextSkeleton({ lines = 3, className, label }: { lines?: number; 
 }
 
 /** One card: icon and title line, a short body, a footer bar. Matches project and agent cards. */
-export function CardSkeleton({ className, body = 1, footer = true, band = false }: { className?: string; body?: number; footer?: boolean; /** the pixel picture on top of a project's card */ band?: boolean }) {
+export function CardSkeleton({ className, body = 1, footer = true }: { className?: string; body?: number; footer?: boolean }) {
   return (
     <div className={cn("flex flex-col rounded-xl border border-border bg-surface shadow-sm", className)}>
-      {band && <Skeleton className="h-14 shrink-0 rounded-none rounded-t-xl opacity-50" />}
       <div className="flex items-center gap-3 px-4 pb-2.5 pt-4">
         <Skeleton className="h-8 w-8 shrink-0 rounded-lg" />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -80,7 +79,6 @@ export function CardGridSkeleton({
   gap = "gap-3",
   body,
   footer,
-  band,
   className,
   cardClassName,
   label,
@@ -90,7 +88,6 @@ export function CardGridSkeleton({
   gap?: string;
   body?: number;
   footer?: boolean;
-  band?: boolean;
   className?: string;
   cardClassName?: string;
   label?: string;
@@ -98,7 +95,7 @@ export function CardGridSkeleton({
   return (
     <SkeletonRegion label={label} className={cn("grid", gap, className)} style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${min}px, 1fr))` }}>
       {Array.from({ length: count }, (_, i) => (
-        <CardSkeleton key={i} body={body} footer={footer} band={band} className={cardClassName} />
+        <CardSkeleton key={i} body={body} footer={footer} className={cardClassName} />
       ))}
     </SkeletonRegion>
   );

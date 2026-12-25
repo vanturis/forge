@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useShallow } from "zustand/react/shallow";
-import { Bot, CalendarDays, ChevronDown, ChevronRight, Columns2, FolderTree, GitMerge, LayoutGrid, Maximize2, PanelsTopLeft, Settings2, SquareTerminal, Star, Tag, Wrench, X } from "lucide-react";
+import { BookOpen, Bot, CalendarDays, ChevronDown, ChevronRight, Columns2, FileText, FlaskConical, FolderTree, GitBranch, GitMerge, LayoutGrid, Maximize2, MessageSquare, PanelsTopLeft, Settings2, SquareTerminal, Star, Tag, Wrench, X } from "lucide-react";
 import { isTmpChat } from "@forge/protocol";
 import { TempChatIcon } from "./TempChat";
 import { call, keys, useProject, useProjects } from "@/lib/queries";
@@ -251,13 +251,13 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
   // The settings are in the project's menu; they stand here only while they are open.
   const tools = (
     [
-      { value: "chat", label: "Chat" },
-      { value: "agents", label: wv.tabAgents },
-      { value: "git", label: "Git", mark: project.git?.changedCount ? <span className="text-caption tabular-nums text-subtle">{project.git.changedCount}</span> : undefined },
-      { value: "files", label: wv.tabFiles },
-      { value: "devtools", label: wv.tabDevTools, mark: <DevToolsBadge project={project} /> },
-      { value: "knowledge", label: wv.tabKnowledge },
-      { value: "settings", label: wv.tabSettings },
+      { value: "chat", label: "Chat", icon: <MessageSquare className="h-3.5 w-3.5" /> },
+      { value: "agents", label: wv.tabAgents, icon: <Bot className="h-3.5 w-3.5" /> },
+      { value: "git", label: "Git", icon: <GitBranch className="h-3.5 w-3.5" />, mark: project.git?.changedCount ? <span className="text-caption tabular-nums text-subtle">{project.git.changedCount}</span> : undefined },
+      { value: "files", label: wv.tabFiles, icon: <FileText className="h-3.5 w-3.5" /> },
+      { value: "devtools", label: wv.tabDevTools, icon: <FlaskConical className="h-3.5 w-3.5" />, mark: <DevToolsBadge project={project} /> },
+      { value: "knowledge", label: wv.tabKnowledge, icon: <BookOpen className="h-3.5 w-3.5" /> },
+      { value: "settings", label: wv.tabSettings, icon: <Settings2 className="h-3.5 w-3.5" /> },
     ] satisfies AreaTab<WorkspaceTab>[]
   ).filter((def) => visibleTabs.includes(def.value) && (def.value !== "settings" || workspaceTab === "settings"));
 
@@ -327,7 +327,7 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
               <DropdownMenu
                 align="end"
                 header={m.toolbar}
-                items={tools.map((tool) => ({ label: tool.label, hint: tool.value === workspaceTab ? m.open : undefined, onSelect: () => setWorkspaceTab(tool.value) }))}
+                items={tools.map((tool) => ({ label: tool.label, icon: tool.icon, checked: tool.value === workspaceTab, onSelect: () => setWorkspaceTab(tool.value) }))}
                 trigger={
                   <button className={cn(BAR_CHIP, "gap-1.5 px-2.5")} aria-label={m.toolbar}>
                     {tools.find((tool) => tool.value === workspaceTab)?.label}

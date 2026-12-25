@@ -678,53 +678,7 @@ body {
   animation: forge-pulse 1.4s ease-in-out infinite;
 }
 
-/*
- * Composer frame while dictating, like Claude Code's voice mode: a rainbow that runs around the border,
- * with a soft glow of the same colors behind it. The surface sits in the padding box, so the gradient
- * shows only through the transparent border.
- */
-@property --dictation-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: true;
-}
-@keyframes forge-dictation-spin {
-  to {
-    --dictation-angle: 360deg;
-  }
-}
-.dictation-ring {
-  --dictation-rainbow: conic-gradient(
-    from var(--dictation-angle),
-    var(--color-danger),
-    var(--color-accent),
-    var(--color-warning),
-    var(--color-success),
-    var(--color-graph-blue),
-    var(--color-graph-purple),
-    var(--color-graph-pink),
-    var(--color-danger)
-  );
-  border-color: transparent;
-  background:
-    linear-gradient(var(--color-surface), var(--color-surface)) padding-box,
-    var(--dictation-rainbow) border-box;
-  animation: forge-dictation-spin 3s linear infinite;
-}
-/* z-index -1 without a stacking context on the composer: the glow paints behind its surface, not over it. */
-.dictation-ring::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--dictation-rainbow);
-  filter: blur(12px);
-  opacity: 0.3;
-  pointer-events: none;
-}
-
-/* "ultrathink" in a prompt: the colors of the dictation ring, running through the word like in Claude Code. */
+/* "ultrathink" in a prompt: a rainbow running through the word like in Claude Code. */
 @keyframes forge-ultrathink {
   to {
     background-position: 200% 0;
@@ -1022,4 +976,51 @@ html[data-morph-page="close"]::view-transition-new(morph-shell) {
 }
 ::view-transition-new(*.glide) {
   animation-duration: 280ms;
+}
+
+/*
+ * Transparency: behind the sidebar, the bars and the main area shows the desktop, bright or dark. Fixed greys
+ * turn into black blocks there or disappear, so everything lying on it is mixed from the text colour instead,
+ * and what has no box otherwise (the usage card, a choice) gets a fine edge.
+ */
+[data-see-through] :is(.clear-ground, [data-shell]) {
+  --color-muted: color-mix(in srgb, var(--color-fg) 82%, transparent);
+  --color-subtle: color-mix(in srgb, var(--color-fg) 66%, transparent);
+  --color-border: color-mix(in srgb, var(--color-fg) 14%, transparent);
+}
+[data-see-through] .clear-ground {
+  --color-surface: color-mix(in srgb, var(--color-fg) 6%, transparent);
+  --color-surface-2: color-mix(in srgb, var(--color-fg) 9%, transparent);
+  --color-surface-3: color-mix(in srgb, var(--color-fg) 14%, transparent);
+  --color-border: color-mix(in srgb, var(--color-fg) 16%, transparent);
+  --color-border-strong: color-mix(in srgb, var(--color-fg) 28%, transparent);
+}
+[data-see-through] .clear-ground .pixel-pick {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-fg) 14%, transparent);
+}
+/* The tint of a project's tile is too thin for a bright desktop. */
+[data-see-through] .clear-ground .project-tile {
+  box-shadow: inset 0 0 0 99px color-mix(in srgb, var(--color-backdrop) 60%, transparent);
+}
+[data-see-through] .clear-card {
+  background-color: color-mix(in srgb, var(--color-backdrop) 55%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-fg) 14%, transparent);
+}
+
+/* A bar of squares lights up from the left, column by column. */
+@keyframes forge-pixel-bar {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.pixel-bar {
+  animation: forge-pixel-bar 520ms steps(24);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pixel-bar {
+    animation: none;
+  }
 }

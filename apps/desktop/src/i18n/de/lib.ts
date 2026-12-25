@@ -9,6 +9,7 @@ export const lib = {
     justNow: "gerade eben",
   },
   tokensUnknown: "k. A.",
+  millions: (n: string) => `${n} Mio.`,
   /** "Ultra Abo" */
   plan: (name: string) => `${name} Abo`,
   notifications: {

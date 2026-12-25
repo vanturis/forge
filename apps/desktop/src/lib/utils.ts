@@ -56,6 +56,7 @@ export function formatPercent(n: number): string {
 export function formatTokens(n: number | null): string {
   if (n === null) return t.lib.tokensUnknown;
   if (n < 1000) return String(n);
+  if (n >= 999_950) return t.lib.millions((n / 1_000_000).toLocaleString(locale, { maximumFractionDigits: 1 }));
   const k = (n / 1000).toFixed(1);
   return `${language === "de" ? k.replace(".", ",") : k}k`;
 }

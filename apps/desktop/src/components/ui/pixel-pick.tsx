@@ -35,9 +35,9 @@ export function pickGlow(x: number, y: number, cols: number, rows: number, flare
  * The background of whatever is chosen: a quiet plate with embers in pixels on it. The parent moves it to the choice;
  * a new `pick` lets it flare up once, after that it stands still and costs nothing.
  */
-export function PixelPick({ pick, className, style }: { pick: string | number | boolean; className?: string; style?: CSSProperties }) {
+export function PixelPick({ pick, enter = false, tone = "text-accent", className, style }: { pick: string | number | boolean; /** flares up as it appears, not only on a new pick */ enter?: boolean; /** text class with the colour of the embers */ tone?: string; className?: string; style?: CSSProperties }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const shown = useRef(pick);
+  const shown = useRef<string | number | boolean | null>(enter ? null : pick);
   useEffect(() => {
     const el = canvas.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -84,8 +84,8 @@ export function PixelPick({ pick, className, style }: { pick: string | number | 
     };
   }, [pick]);
   return (
-    <span aria-hidden className={cn("pointer-events-none absolute overflow-hidden bg-surface-3", className)} style={style}>
-      <canvas ref={canvas} className="absolute inset-0 h-full w-full text-accent [image-rendering:pixelated]" />
+    <span aria-hidden className={cn("pixel-pick pointer-events-none absolute overflow-hidden bg-surface-3", className)} style={style}>
+      <canvas ref={canvas} className={cn("absolute inset-0 h-full w-full [image-rendering:pixelated]", tone)} />
     </span>
   );
 }

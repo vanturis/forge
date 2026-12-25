@@ -21,7 +21,7 @@ import { t } from "@/i18n";
  */
 export function TitleBar({ mode }: { mode: "bare" | "main" }) {
   return (
-    <header data-tauri-drag-region className="flex h-11 shrink-0 select-none items-center">
+    <header data-tauri-drag-region className="clear-ground flex h-11 shrink-0 select-none items-center">
       <div data-tauri-drag-region className={cn("flex min-w-0 flex-1 items-center gap-2.5", mode === "main" ? "pl-3.5" : "pl-4.5")}>
         {mode === "main" && (
           <Quiet>

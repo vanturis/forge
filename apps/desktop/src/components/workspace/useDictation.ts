@@ -53,6 +53,8 @@ export function useDictation(onText: (text: string) => void, keyterms: string[])
   /** counts starts */
   const gen = useRef(0);
   const mounted = useRef(true);
+  /** the running microphone, for the fire on the composer; null while it is off */
+  const voice = useRef<AnalyserNode | null>(null);
   const deliver = useRef(onText);
   const terms = useRef(keyterms);
   useEffect(() => {
@@ -76,6 +78,7 @@ export function useDictation(onText: (text: string) => void, keyterms: string[])
   const teardown = useCallback(() => {
     const r = rec.current;
     rec.current = null;
+    voice.current = null;
     if (!r) return null;
     r.proc.onaudioprocess = null;
     r.proc.disconnect();
@@ -183,6 +186,16 @@ export function useDictation(onText: (text: string) => void, keyterms: string[])
         else rr.queue.push(pcm);
       };
       source.connect(proc);
+      // Only a picture depends on it: never a reason for the recording to fail.
+      try {
+        const analyser = audio.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.55;
+        source.connect(analyser);
+        voice.current = analyser;
+      } catch {
+        voice.current = null;
+      }
       // Without a connection to the output the processor gets no audio; it writes silence there.
       proc.connect(audio.destination);
       r = rr;
@@ -241,7 +254,7 @@ export function useDictation(onText: (text: string) => void, keyterms: string[])
     };
   }, [teardown]);
 
-  return { state, seconds, live, start, stop, cancel, prewarm };
+  return { state, seconds, live, voice, start, stop, cancel, prewarm };
 }
 
 /** macOS asks again after its old decision is reset; if it still says no, the settings page opens. */

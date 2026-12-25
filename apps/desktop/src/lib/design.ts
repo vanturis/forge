@@ -127,9 +127,11 @@ function paint(scheme: ColorScheme, transparency: Transparency) {
     root.style.setProperty("--color-backdrop", withAlpha(base["--color-backdrop"]!, look.backdrop));
     root.style.setProperty("--color-shell-side", withAlpha(base["--color-sidebar"]!, look.panel));
     root.style.setProperty("--color-shell-main", withAlpha(base["--color-bg"]!, look.panel));
+    root.dataset.seeThrough = transparency;
   } else {
     root.style.removeProperty("--color-shell-side");
     root.style.removeProperty("--color-shell-main");
+    delete root.dataset.seeThrough;
   }
   if (isLightScheme(scheme)) root.dataset.tone = "light";
   else delete root.dataset.tone;

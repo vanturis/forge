@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  */
 export function Bar({ className, children, rule = false, ...rest }: HTMLAttributes<HTMLElement> & { children: ReactNode; /** a hairline below it that stops short of the edges (a line across the whole width looked dated): the bar of an area, with content right under it */ rule?: boolean }) {
   return (
-    <header {...windowDrag} {...rest} className={cn("relative flex h-13 shrink-0 select-none items-center gap-2 px-3.5", rule && "rule-b", className)}>
+    <header {...windowDrag} {...rest} className={cn("clear-ground relative flex h-13 shrink-0 select-none items-center gap-2 px-3.5", rule && "rule-b", className)}>
       {children}
     </header>
   );

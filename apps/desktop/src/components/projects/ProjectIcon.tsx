@@ -37,7 +37,7 @@ export function ProjectIcon({ id, name, size = 32, className }: { id: string; na
       .join("") || "?";
   return (
     <div
-      className={cn("flex shrink-0 items-center justify-center rounded-lg border font-semibold", projectTileColor(id), className)}
+      className={cn("project-tile flex shrink-0 items-center justify-center rounded-lg border font-semibold", projectTileColor(id), className)}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }}
       aria-hidden
     >
