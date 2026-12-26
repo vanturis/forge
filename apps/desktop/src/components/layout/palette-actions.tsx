@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { AgentMark, agentOf, leadingAgents, type asModelInfo } from "@/lib/agents";
-import { Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, PanelRightOpen, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, ImagePlus, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquareOff, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, RotateCw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
+import { PenLine, Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, PanelRightOpen, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, ImagePlus, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquareOff, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, RotateCw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
 import { AGENT_IDS, AGENT_NAMES, PROVIDER_IDS, findProviderMentions, isTmpChat, mentionable, type AgentId } from "@forge/protocol";
 import { openTempChat } from "@/lib/temp-chat";
 import { insertMentionSoon } from "@/lib/project-mention";
@@ -39,7 +39,7 @@ import { openChatFindSoon } from "@/lib/chat-find";
 import { dialogOpen } from "@/lib/shortcuts";
 import { COMPOSER_HISTORY_EVENT } from "@/stores/composer-history";
 import { toggleDictationSoon } from "@/stores/dictation";
-import { activeDraftKey, draftKey, useDrafts } from "@/stores/drafts";
+import { activeDraftKey, draftKey, draftTitle, newChatDraft, unsentDrafts, useDrafts } from "@/stores/drafts";
 import { useImageDialog } from "@/stores/image-dialog";
 import { lastEditablePrompt, useMessageEdit } from "@/stores/message-edit";
 import { toast } from "@/stores/toast";
@@ -749,6 +749,11 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
       () => void call("claude.update", {}).catch((e: unknown) => toast.error(t.layout.actions.updateNotStarted, errorMessage(e))),
       { keywords: "claude code update aktualisieren version cli" },
     );
+  }
+  const { drafts } = useDrafts.getState();
+  for (const d of unsentDrafts(drafts).flatMap((key) => newChatDraft(key) ?? [])) {
+    const of = qc.getQueryData<ProjectWithStatus[]>(keys.projects)?.find((p) => p.id === d.projectId);
+    if (of) act(`draft-${d.key}`, t.layout.openSessions.draftOpen(draftTitle(drafts[d.key]) ?? ""), icon(PenLine), () => ui.openProject(d.projectId, d.active), { hint: of.name, keywords: "entwurf entwürfe nicht gesendet angefangene nachricht draft drafts unsent message" });
   }
   for (const n of NAV) act(`nav-${n.view}`, t.layout.actions.goTo(n.label), icon(n.Icon), () => goTo(n.view), { keywords: `gehe zu go to ${NAV_KEYWORDS[n.view]}` });
 

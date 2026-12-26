@@ -53,9 +53,10 @@ export default definePage({
       id: "sidebar",
       de: {
         title: "Navigation links",
-        keywords: "seitenleiste sidebar einklappen ausklappen geöffnet punkt farbe grün orange gelb rot bedeutung status session offene projekte menü links verschwunden",
+        keywords: "entwurf angefangene nachricht seitenleiste sidebar einklappen ausklappen geöffnet punkt farbe grün orange gelb rot bedeutung status session offene projekte menü links verschwunden",
         body: [
           "Oben stehen Start, Projekte, Sessions, Tagesbericht, Erweiterungen und Einstellungen. Darunter listet **Geöffnet** die offenen Projekte mit ihren Sessions. Unten siehst du dein Abo und wie viel davon verbraucht ist.",
+          "Eine angefangene Nachricht bleibt dort als **Entwurf** stehen, auch wenn du das Projekt wechselst. Ein Klick öffnet sie wieder. Nach einem Neustart von FORGE ist sie weg.",
           "[[Strg+B]] klappt die Navigation auf eine schmale Leiste mit Icons ein und wieder aus.",
           {
             head: ["Punkt vor der Session", "Bedeutung"],
@@ -73,9 +74,10 @@ export default definePage({
       },
       en: {
         title: "Navigation on the left",
-        keywords: "sidebar collapse expand open dot color green orange yellow red meaning status session open projects left menu gone disappeared",
+        keywords: "draft unsent message sidebar collapse expand open dot color green orange yellow red meaning status session open projects left menu gone disappeared",
         body: [
           "At the top are Home, Projects, Sessions, Daily report, Extensions and Settings. Below, **Open** lists the open projects with their sessions. At the bottom you see your plan and how much of it is used.",
+          "A message you have begun stays there as a **Draft**, also when you switch the project. A click opens it again. After a restart of FORGE it is gone.",
           "[[Ctrl+B]] folds the navigation to a narrow bar with icons and back.",
           {
             head: ["Dot in front of the session", "Meaning"],
@@ -95,12 +97,12 @@ export default definePage({
     {
       id: "project-bar",
       de: {
-        title: "Projektleiste und Reiter",
-        keywords: "tabs reiter chat agenten git dateien dev-tools wissen einstellungen werkzeugleiste untere leiste terminal öffnen rechte seitenleiste panel ansicht menü reiter fehlt git fehlt",
+        title: "Projektleiste und Bereiche",
+        keywords: "tabs reiter bereich wechseln chat agenten git dateien dev-tools wissen einstellungen werkzeugleiste untere leiste terminal öffnen rechte seitenleiste panel ansicht menü reiter fehlt git fehlt",
         body: [
-          "Über einem offenen Projekt liegt eine Leiste: links Projekt und Reiter, dann die Session, rechts das Rechteprofil. Ein Klick auf den Projektnamen öffnet das Menü mit Favorit, Tags und Projekt-Einstellungen.",
+          "Über einem offenen Projekt liegt eine Leiste: links Projekt und Session, rechts der offene Bereich. Ein Klick auf den Bereich öffnet das Menü mit den anderen. Ein Klick auf den Projektnamen öffnet das Menü mit Favorit, Tags und Projekt-Einstellungen.",
           {
-            head: ["Reiter", "Mehr dazu"],
+            head: ["Bereich", "Mehr dazu"],
             rows: [
               ["**Chat**", "[Sessions](sessions)"],
               ["**Agenten**", "[Parallele Agenten](agents)"],
@@ -111,12 +113,12 @@ export default definePage({
               ["**Einstellungen**", "[Projekte](projects)"],
             ],
           },
-          "[[Strg+1]] bis [[Strg+7]] wechseln zwischen den Reitern. In einem Projekt ohne Git fehlen Agenten und Git, ein temporärer Chat hat keine Reiter.",
+          "[[Strg+1]] bis [[Strg+7]] wechseln zwischen den Bereichen. In einem Projekt ohne Git fehlen Agenten und Git, ein temporärer Chat hat nur den Chat.",
           "Der Knopf **Ansicht** blendet weitere Teile ein und aus:",
           {
             head: ["Eintrag", "Inhalt", "Taste"],
             rows: [
-              ["**Werkzeugleiste**", "die Reiter", ""],
+              ["**Werkzeugleiste**", "das Menü der Bereiche", ""],
               ["**Untere Leiste**", "Ausgabe, Dev-Server und Terminals", "[[Strg+J]]"],
               ["**Rechte Seitenleiste**", "Dateien, Änderungen und Aktivität, nur neben dem Chat", "[[Strg+Umschalt+E]]"],
               ["**Ansicht teilen**", "ein weiterer Bereich, siehe [Geteilte Ansicht](interface#split-view)", ""],
@@ -126,12 +128,12 @@ export default definePage({
         ],
       },
       en: {
-        title: "Project bar and tabs",
-        keywords: "tabs chat agents git files dev tools knowledge settings toolbar bottom panel open terminal right sidebar view menu tab missing git missing",
+        title: "Project bar and areas",
+        keywords: "tabs switch area chat agents git files dev tools knowledge settings toolbar bottom panel open terminal right sidebar view menu tab missing git missing",
         body: [
-          "Above an open project is a bar: project and tabs on the left, then the session, the permission profile on the right. A click on the project name opens the menu with favorite, tags and project settings.",
+          "Above an open project is a bar: project and session on the left, the open area on the right. A click on the area opens the menu with the others. A click on the project name opens the menu with favorite, tags and project settings.",
           {
-            head: ["Tab", "More about it"],
+            head: ["Area", "More about it"],
             rows: [
               ["**Chat**", "[Sessions](sessions)"],
               ["**Agents**", "[Parallel agents](agents)"],
@@ -142,12 +144,12 @@ export default definePage({
               ["**Settings**", "[Projects](projects)"],
             ],
           },
-          "[[Ctrl+1]] to [[Ctrl+7]] switch between the tabs. A project without Git has no Agents and Git tabs, a temporary chat has no tabs.",
+          "[[Ctrl+1]] to [[Ctrl+7]] switch between the areas. A project without Git has no Agents and Git, a temporary chat has only the chat.",
           "The **View** button shows and hides further parts:",
           {
             head: ["Entry", "Content", "Key"],
             rows: [
-              ["**Toolbar**", "the tabs", ""],
+              ["**Toolbar**", "the menu of the areas", ""],
               ["**Bottom panel**", "output, dev server and terminals", "[[Ctrl+J]]"],
               ["**Right sidebar**", "files, changes and activity, only next to the chat", "[[Ctrl+Shift+E]]"],
               ["**Split view**", "another area, see [Split view](interface#split-view)", ""],

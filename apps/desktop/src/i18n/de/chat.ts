@@ -651,7 +651,6 @@ export const chat = {
     since: (elapsed: string) => `seit ${elapsed}`,
     stopNamed: (description: string) => `${description} stoppen`,
     moreTasks: (n: number) => `${n} weitere anzeigen`,
-    backgroundNote: (tasks: number) => `Die KI meldet sich in dieser Session, sobald ${tasks === 1 ? "die Aufgabe" : "eine Aufgabe"} fertig ist.`,
     nothingMoved: "Nichts verschoben",
     subagentDone: "Der Subagent ist schon fertig.",
     notMoved: "Nicht in den Hintergrund verschoben",

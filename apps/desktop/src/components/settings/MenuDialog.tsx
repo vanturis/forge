@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronRight, Search, X } from "lucide-react";
+import { PICK_FRAME } from "@/components/ui/bar";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { FormSkeleton, Skeleton } from "@/components/ui/skeleton";
@@ -167,7 +168,7 @@ function Menu<Id extends string>({ groups, current, onSelect, label }: { groups:
   }, [current, groups]);
   return (
     <nav ref={nav} className={cn("relative flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-4", groups.some((g) => g.submenu) ? "gap-2" : "gap-4")} aria-label={label}>
-      {mark && <span aria-hidden className="pointer-events-none absolute top-0 rounded-md bg-surface-3 shadow-xs transition-transform duration-200 ease-snappy" style={{ insetInline: mark.inset, height: mark.height, transform: `translateY(${mark.top}px)` }} />}
+      {mark && <span aria-hidden className={cn("pointer-events-none absolute top-0 transition-transform duration-300 ease-morph", PICK_FRAME)} style={{ insetInline: mark.inset, height: mark.height, transform: `translateY(${mark.top}px)` }} />}
       {groups.map((g, i) => (
         // A submenu is a card of its own. It must stay unpositioned: the mark is placed from the nav.
         <div

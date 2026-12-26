@@ -1,6 +1,7 @@
 import { ArrowUpCircle, MessageSquareDashed, Menu, PanelLeft, Plus, Search } from "lucide-react";
 import { isTmpChat } from "@forge/protocol";
 import { type ReactNode } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useAppUpdate, useLiveSessions, usePendingRequests, useProjects } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
@@ -14,6 +15,7 @@ import { openTempChat } from "@/lib/temp-chat";
 import { goTo, NAV, type NavTarget } from "./nav";
 import { openGroups, OpenSessions, sessionDotClass, SplitViewEntry } from "./OpenSessions";
 import { groupOf, groupTabs } from "@/lib/session-tabs";
+import { newChatDraft, unsentDrafts, useDrafts } from "@/stores/drafts";
 import { isWorking } from "@/lib/working";
 import { ProjectIcon } from "@/components/projects/ProjectIcon";
 import { TempChatIcon } from "@/components/workspace/TempChat";
@@ -43,7 +45,8 @@ export function Sidebar() {
   const list = splitProjects(projects.data ?? []).roots;
   const activeProjectId = useUi((s) => s.activeProjectId);
   const hasSplit = useUi((s) => s.splitPanes.length > 0);
-  const hasOpen = liveCount > 0 || (activeProjectId !== null && (view === "workspace" || hasSplit));
+  const hasDraft = useDrafts((s) => unsentDrafts(s.drafts).some((key) => groupOf(newChatDraft(key)?.projectId ?? "", projects.data)));
+  const hasOpen = liveCount > 0 || hasDraft || (activeProjectId !== null && (view === "workspace" || hasSplit));
   const pending = usePendingRequests().data?.length ?? 0;
   const counts: Partial<Record<NavTarget, { n: number; label: string; urgent?: boolean }>> = {
     home: { n: pending, label: t.layout.sidebar.pendingCount(pending), urgent: true },
@@ -219,6 +222,7 @@ function RailProjects() {
   const projects = useProjects();
   const activeProjectId = useUi((s) => (s.view === "workspace" ? s.activeProjectId : null));
   const openProject = useUi((s) => s.openProject);
+  const drafts = useDrafts(useShallow((s) => unsentDrafts(s.drafts).flatMap((key) => newChatDraft(key)?.projectId ?? [])));
   if (live.isPending || projects.isPending)
     return (
       <SkeletonRegion label={t.layout.openSessions.loading} className="flex flex-col gap-1">
@@ -227,7 +231,7 @@ function RailProjects() {
       </SkeletonRegion>
     );
   const active = activeProjectId ? groupOf(activeProjectId, projects.data) : null;
-  const groups = openGroups(groupTabs(live.data ?? [], null, projects.data), active && { id: active.id, name: active.name });
+  const groups = openGroups(groupTabs(live.data ?? [], null, projects.data), [...drafts.map((id) => groupOf(id, projects.data)), active]);
   return (
     <>
       {groups.map((g) => {

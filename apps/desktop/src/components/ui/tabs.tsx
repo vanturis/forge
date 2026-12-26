@@ -2,7 +2,7 @@ import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "rea
 import * as T from "@radix-ui/react-tabs";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ACTIVE_TINT } from "./bar";
+import { PICK_FRAME } from "./bar";
 import { t as m } from "@/i18n";
 
 export interface TabDef<V extends string> {
@@ -89,7 +89,7 @@ export function TabBar<V extends string>({
     <T.Root value={value} onValueChange={(v) => onChange(v as V)} className="contents">
       <T.List
         ref={list}
-        // One look for every tab row: bare tabs without a tray, a grey pill behind the active one.
+        // One look for every tab row: bare tabs without a tray, the pixel frame around the active one.
         // 36px high with its border (34px with size md), the height of the controls next to it.
         className={cn("relative flex items-center gap-0.5 rounded-md border border-transparent p-0.5", fit && "min-w-0 flex-1 overflow-hidden", className)}
       >
@@ -143,8 +143,8 @@ export function TabBar<V extends string>({
           <span
             aria-hidden
             data-tab-indicator
-            // A pill behind the active tab; it slides and resizes to the next one.
-            className={cn("pointer-events-none absolute inset-y-0.5 left-0 rounded-sm", ACTIVE_TINT, settled && "transition-[transform,width] duration-200 ease-snappy")}
+            // The frame of the active tab; it slides and resizes to the next one.
+            className={cn("pointer-events-none absolute inset-y-0.5 left-0", PICK_FRAME, settled && "transition-[transform,width] duration-300 ease-morph")}
             style={{ width: bar.w, transform: `translateX(${bar.x}px)` }}
           />
         )}

@@ -32,8 +32,8 @@ export function pickGlow(x: number, y: number, cols: number, rows: number, flare
 }
 
 /**
- * The background of whatever is chosen: a quiet plate with embers in pixels on it. The parent moves it to the choice;
- * a new `pick` lets it flare up once, after that it stands still and costs nothing.
+ * Embers in pixels at the foot of a card under the pointer. Not for what is chosen: that has the pixel frame
+ * (PICK_FRAME in bar.tsx). A new `pick` lets it flare up once, after that it stands still and costs nothing.
  */
 export function PixelPick({ pick, enter = false, tone = "text-accent", className, style }: { pick: string | number | boolean; /** flares up as it appears, not only on a new pick */ enter?: boolean; /** text class with the colour of the embers */ tone?: string; className?: string; style?: CSSProperties }) {
   const canvas = useRef<HTMLCanvasElement>(null);

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { ResultOf } from "@forge/protocol";
 import { useUi, workspaceTabsFor } from "@/stores/ui";
 import { keys, queryClient } from "@/lib/queries";
+import { draftSessionId, unsentDrafts, useDrafts } from "@/stores/drafts";
 import { flatTabs, groupTabs, openSessionId, openSessionTab, shownSessionIds } from "@/lib/session-tabs";
 import { openChat } from "@/components/workspace/chat-slot";
 import { hasPrimaryModifier, isMac } from "@/lib/platform";
@@ -36,8 +37,9 @@ export function handleGlobalShortcut(e: KeyboardEvent) {
   if (k === "tab") {
     const openId = openSessionId(ui);
     const projects = queryClient.getQueryData<ResultOf<"projects.list">>(keys.projects);
-    // Like the sidebar: also the sessions of the split view's further areas without a running process.
-    const open = shownSessionIds(ui).map((id) => openSessionTab(queryClient.getQueryData<ResultOf<"sessions.get">>(keys.session(id)), projects));
+    // Like the sidebar: also those with an unsent message and those on screen without a running process.
+    const drafted = unsentDrafts(useDrafts.getState().drafts).flatMap((key) => draftSessionId(key) ?? []);
+    const open = [...drafted, ...shownSessionIds(ui)].map((id) => openSessionTab(queryClient.getQueryData<ResultOf<"sessions.get">>(keys.session(id)), projects));
     const tabs = flatTabs(groupTabs(queryClient.getQueryData<ResultOf<"sessions.listLive">>(keys.liveSessions) ?? [], open, projects));
     // In the split view the area with the cursor counts as the current one; the walk moves the cursor between areas.
     const paneId = document.activeElement?.closest<HTMLElement>("[data-split-pane]")?.dataset.splitPane;

@@ -11,7 +11,7 @@ import { cardKey, useCardStore } from "@/stores/card-state";
 import { contextItems } from "@/lib/context-menu";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/misc";
-import { ACTIVE_TINT } from "@/components/ui/bar";
+import { ACTIVE_NAV, PICK_FRAME } from "@/components/ui/bar";
 import type { ChatItem } from "./chat-items";
 import { announceViewChange } from "./view-morph";
 
@@ -110,7 +110,7 @@ export function FocusToggle({ sessionId }: { sessionId: string }) {
       <Button
         size="icon"
         variant="ghost"
-        className={cn("shrink-0", on && "bg-surface-3 text-accent hover:text-accent")}
+        className={cn("shrink-0", on && [ACTIVE_NAV, "hover:bg-transparent"])}
         aria-pressed={on}
         aria-label={shown.label}
         onClick={() => setView(on ? "all" : "focus")}
@@ -144,7 +144,7 @@ export function ChatViewToggle({ sessionId, compact }: { sessionId: string; comp
   return (
     // The tray of the tab rows (TabBar), as a radio group: the choice filters the chat, it does not switch a panel.
     <div ref={tray} role="radiogroup" aria-label={t.chat.view.group} className="relative flex shrink-0 items-center gap-0.5 rounded-md p-0.5">
-      <span ref={pill} aria-hidden className={cn("absolute inset-y-0.5 rounded-sm opacity-0 transition-[left,width] duration-400 ease-morph", ACTIVE_TINT)} />
+      <span ref={pill} aria-hidden className={cn("absolute inset-y-0.5 opacity-0 transition-[left,width] duration-400 ease-morph", PICK_FRAME)} />
       {CHAT_VIEWS.map((v) => (
         <Tooltip key={v.id} content={v.title}>
           <button

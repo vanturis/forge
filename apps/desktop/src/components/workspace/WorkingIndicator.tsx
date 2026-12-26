@@ -160,9 +160,6 @@ export const BackgroundIndicator = memo(function BackgroundIndicator({ tasks, se
         ))}
       </div>
       {fold.toggle}
-      <ChatRow>
-        <span className="text-subtle">{t.chat.working.backgroundNote(tasks.length)}</span>
-      </ChatRow>
     </div>
   );
 });

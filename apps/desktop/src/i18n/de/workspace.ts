@@ -435,6 +435,7 @@ export const workspace = {
   },
   header: {
     toolbar: "Werkzeugleiste",
+    switchArea: "Bereich wechseln",
     view: "Ansicht",
     viewTitle: "Ansicht\n- Werkzeugleiste\n- Untere Leiste\n- Rechte Seitenleiste\n- Ansicht teilen",
     bottomBar: "Untere Leiste",

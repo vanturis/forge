@@ -14,7 +14,6 @@ import { toast } from "@/stores/toast";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, type MenuItem } from "@/components/ui/dropdown";
 import { Bar, BAR_CHIP, BarDivider } from "@/components/ui/bar";
-import { AreaTabs, type AreaTab } from "./AreaTabs";
 import { contextItems } from "@/lib/context-menu";
 import { DevToolsBadge } from "@/components/devtools/DevToolsBadge";
 import { BarSlot } from "./bar-slots";
@@ -178,7 +177,7 @@ export function SplitControlBar({ projectId }: { projectId: string }) {
 
 /**
  * The one bar of a project area: project, then the session with its state (filled in by the chat below,
- * see bar-slots), the project's tools as tabs, the session's actions and the permission profile. The main
+ * see bar-slots), the open area of the project as a menu to the others, the session's actions and the permission profile. The main
  * area also carries the layout switches and the app-wide buttons (in the title bar where FORGE draws
  * one); a split pane instead a project switch, "Zum Hauptbereich" and close.
  */
@@ -253,12 +252,12 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
     [
       { value: "chat", label: "Chat", icon: <MessageSquare className="h-3.5 w-3.5" /> },
       { value: "agents", label: wv.tabAgents, icon: <Bot className="h-3.5 w-3.5" /> },
-      { value: "git", label: "Git", icon: <GitBranch className="h-3.5 w-3.5" />, mark: project.git?.changedCount ? <span className="text-caption tabular-nums text-subtle">{project.git.changedCount}</span> : undefined },
+      { value: "git", label: "Git", icon: <GitBranch className="h-3.5 w-3.5" />, hint: project.git?.changedCount ? String(project.git.changedCount) : undefined },
       { value: "files", label: wv.tabFiles, icon: <FileText className="h-3.5 w-3.5" /> },
       { value: "devtools", label: wv.tabDevTools, icon: <FlaskConical className="h-3.5 w-3.5" />, mark: <DevToolsBadge project={project} /> },
       { value: "knowledge", label: wv.tabKnowledge, icon: <BookOpen className="h-3.5 w-3.5" /> },
       { value: "settings", label: wv.tabSettings, icon: <Settings2 className="h-3.5 w-3.5" /> },
-    ] satisfies AreaTab<WorkspaceTab>[]
+    ] satisfies Array<{ value: WorkspaceTab; label: string; icon: ReactNode; hint?: string; mark?: ReactNode }>
   ).filter((def) => visibleTabs.includes(def.value) && (def.value !== "settings" || workspaceTab === "settings"));
 
   const openTool = tools.find((tool) => tool.value === workspaceTab);
@@ -281,8 +280,8 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
         Linux), and the same steps must leave the same room on both.
       */}
       <div className="@container flex min-w-0 flex-1 items-center gap-2">
-        {/* Left where you are, in the middle the areas of the project, right what can be done. Both sides take the same width, so the middle holds still. */}
-        <div className="flex min-w-0 flex-1 basis-0 items-center">
+        {/* Left where you are, right the open area and what can be done. */}
+        <div className="flex min-w-0 flex-1 items-center">
         <div className="flex min-w-0 shrink-0 items-center">
           {temp ? (
             <span className="flex min-w-0 items-center gap-2 pl-1 pr-1">
@@ -320,28 +319,24 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
         </div>
 
         {toolsShown && (
-          <>
-            <div className="hidden shrink-0 @4xl:flex">
-              <AreaTabs<WorkspaceTab> label={m.toolbar} value={workspaceTab} onChange={setWorkspaceTab} tabs={tools} />
-            </div>
-            {/* A narrow bar has no room for the words: the icon of the open area, the others in its menu. */}
-            <div className="shrink-0 @4xl:hidden">
-              <DropdownMenu
-                align="end"
-                header={m.toolbar}
-                items={tools.map((tool) => ({ label: tool.label, icon: tool.icon, checked: tool.value === workspaceTab, onSelect: () => setWorkspaceTab(tool.value) }))}
-                trigger={
-                  <button className={cn(BAR_CHIP, "gap-1.5 px-2.5 [&>svg:first-child]:h-4 [&>svg:first-child]:w-4")} aria-label={`${m.toolbar}: ${openTool?.label}`} title={openTool?.label}>
-                    {openTool?.icon}
-                    <ChevronDown className="h-3.5 w-3.5 text-subtle" />
-                  </button>
-                }
-              />
-            </div>
-          </>
+          // Only the open area shows, the others are in its menu; a narrow bar keeps its icon.
+          <DropdownMenu
+            align="end"
+            header={m.switchArea}
+            items={tools.map(({ value, ...tool }) => ({ ...tool, checked: value === workspaceTab, onSelect: () => setWorkspaceTab(value) }))}
+            trigger={
+              <button className={cn(BAR_CHIP, "shrink-0 px-2.5 [&>svg:first-child]:text-accent")} aria-label={`${m.switchArea}: ${openTool?.label}`} title={m.switchArea}>
+                {openTool?.icon}
+                <span className="hidden @3xl:inline">{openTool?.label}</span>
+                {/* What runs or crashed there stays in sight from every area. */}
+                <DevToolsBadge project={project} />
+                <ChevronDown className="h-3.5 w-3.5 text-subtle" />
+              </button>
+            }
+          />
         )}
 
-        <div className={cn("flex min-w-0 shrink-0 items-center justify-end gap-1", toolsShown && "@4xl:flex-1 @4xl:basis-0")}>
+        <div className="flex min-w-0 shrink-0 items-center justify-end gap-1">
 
         {!pane && split && (
           <Tooltip content={m.mainAreaTooltip}>

@@ -435,6 +435,7 @@ export const workspace: typeof De = {
   },
   header: {
     toolbar: "Toolbar",
+    switchArea: "Switch area",
     view: "View",
     viewTitle: "View\n- Toolbar\n- Bottom panel\n- Right sidebar\n- Split view",
     bottomBar: "Bottom panel",

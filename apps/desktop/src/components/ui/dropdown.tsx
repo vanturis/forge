@@ -11,6 +11,8 @@ export interface MenuItem {
   danger?: boolean;
   disabled?: boolean;
   hint?: string;
+  /** a dot or the like behind the label */
+  mark?: ReactNode;
   /** makes the entry a choice or a switch; a check marks it when true */
   checked?: boolean;
 }
@@ -36,6 +38,7 @@ export function MenuEntry({ item }: { item: MenuItem }) {
     >
       {item.icon}
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      {item.mark}
       {item.hint && <span className="text-small text-subtle">{item.hint}</span>}
       {item.checked !== undefined && <Check aria-hidden className={cn("h-3.5 w-3.5 shrink-0 text-accent", !item.checked && "invisible")} />}
     </M.Item>

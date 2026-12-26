@@ -74,7 +74,7 @@ export function SettingsLayout<Id extends string>({
 
 function SectionButton<Id extends string>({ section: x, active, onSelect }: { section: SettingsSectionDef<Id>; active: boolean; onSelect: (id: Id) => void }) {
   return (
-    // Second level of navigation: the same pill as the main navigation, neutral instead of orange (like the active tab).
+    // Second level of navigation: the same frame as the main navigation.
     <button
       onClick={() => onSelect(x.id)}
       aria-current={active ? "page" : undefined}

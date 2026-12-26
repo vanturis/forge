@@ -1,7 +1,7 @@
 import { forwardRef, type CSSProperties } from "react";
 import { Check, ImagePlus, ListTodo, Paperclip, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PixelPick } from "@/components/ui/pixel-pick";
+import { ACTIVE_NAV } from "@/components/ui/bar";
 import { DropdownMenu } from "@/components/ui/dropdown";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -45,12 +45,11 @@ export const PlanSwitch = forwardRef<HTMLButtonElement, { on: boolean; onToggle:
       onClick={onToggle}
       aria-pressed={on}
       aria-label={m.plan}
-      className={cn("relative flex h-8 shrink-0 items-center gap-1.5 overflow-hidden rounded-full px-3 text-small font-medium transition-colors duration-200", on ? "text-fg" : "text-subtle hover:bg-surface-2 hover:text-fg")}
+      className={cn("flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-small font-medium transition-colors duration-200", on ? ACTIVE_NAV : "text-subtle hover:bg-surface-2 hover:text-fg")}
     >
-      {on && <PixelPick pick="plan" enter className="inset-0 rounded-full" />}
-      <ListTodo className={cn(ICON, "relative", on && "text-accent")} />
-      <span className="relative hidden @2xl/composer:inline">{m.plan}</span>
-      {on && <Check aria-hidden className="relative h-3.5 w-3.5 animate-pop-in text-accent" />}
+      <ListTodo className={ICON} />
+      <span className="hidden @2xl/composer:inline">{m.plan}</span>
+      {on && <Check aria-hidden className="h-3.5 w-3.5 animate-pop-in text-accent" />}
     </button>
   );
 });

@@ -2,7 +2,8 @@ import { SessionMark } from "@/lib/agents";
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQueries } from "@tanstack/react-query";
-import { AppWindow, Archive, AtSign, Bot, CalendarDays, ChevronDown, Columns2, FileStack, Gauge, Hourglass, LayoutGrid, MessageSquare, MessageSquarePlus, Plus, SquareArrowOutUpRight, X } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
+import { AppWindow, Archive, AtSign, Bot, CalendarDays, ChevronDown, Columns2, FileStack, Gauge, Hourglass, LayoutGrid, MessageSquare, MessageSquarePlus, PenLine, Plus, SquareArrowOutUpRight, X } from "lucide-react";
 import { openChatWindow, useChatWindows } from "@/lib/chat-windows";
 import { contextItems } from "@/lib/context-menu";
 import { call, keys, useLiveSessions, useProjects, useSession } from "@/lib/queries";
@@ -14,6 +15,7 @@ import { isBusy, isWorking } from "@/lib/working";
 import { cn, formatTokens } from "@/lib/utils";
 import { handoffSession } from "@/components/workspace/handoff";
 import { archiveMenuItems } from "@/components/workspace/session-archive";
+import { draftKey, draftSessionId, draftTitle, newChatDraft, unsentDrafts, useDrafts } from "@/stores/drafts";
 import { splitActive, useUi, type SplitPane } from "@/stores/ui";
 import { toast } from "@/stores/toast";
 import { useTemplateDialogs } from "@/stores/templates";
@@ -88,6 +90,27 @@ export function openGroups(groups: TabGroup[], open: { id: string; name: string 
   return out;
 }
 
+/** Drops an unsent message; the toast brings it back. */
+function discardDraft(key: string) {
+  const undo = useDrafts.getState().discard(key);
+  toast.notify({ tone: "info", title: t.layout.openSessions.draftDiscarded, duration: 8000, action: { label: t.layout.openSessions.draftUndo, onClick: undo } });
+}
+
+function DraftBadge({ className }: { className?: string }) {
+  return <span className={cn("ml-auto shrink-0 rounded-sm border border-dashed border-border-strong px-1.5 text-caption font-medium leading-4 text-muted", className)}>{t.layout.openSessions.draft}</span>;
+}
+
+/** What a new session is called in the tree: the beginning of its unsent message. Reads the text itself, so typing redraws only this. */
+function NewSessionLabel({ draft, fallback }: { draft: string; fallback: string }) {
+  const title = useDrafts((s) => draftTitle(s.drafts[draft]));
+  return (
+    <>
+      <span className="truncate italic">{title ?? fallback}</span>
+      {title !== null && <DraftBadge className="group-hover/draft:invisible group-has-[[data-discard]:focus-visible]/draft:invisible" />}
+    </>
+  );
+}
+
 const NO_PANES: readonly SplitPane[] = [];
 const MENU_ICON = "h-3.5 w-3.5";
 
@@ -140,7 +163,8 @@ export function SplitViewEntry() {
 /**
  * Open projects in the sidebar as a tree, each with its sessions below: every session with a running
  * Claude process, plus the session open in the chat. Sessions of parallel agents sit under their main
- * project, marked as agent. A session dragged out of the tree becomes its own window, like a browser
+ * project, marked as agent. Chats with an unsent message stay listed as drafts until it is sent or
+ * dropped, wherever you go meanwhile. A session dragged out of the tree becomes its own window, like a browser
  * tab. Ctrl+Tab walks the sessions in this order.
  */
 export function OpenSessions() {
@@ -150,7 +174,7 @@ export function OpenSessions() {
   const activeProjectId = useUi((s) => (s.view === "workspace" ? s.activeProjectId : null));
   const openProject = useUi((s) => s.openProject);
   const openReport = useUi((s) => s.openReport);
-  // A new session without a message yet: listed while it is open, gone once you leave it.
+  // A new session without a message yet: listed while it is open, afterwards only if something was written.
   const newSessionProject = useUi((s) => (s.view === "workspace" && s.activeProjectId && s.activeSession[s.activeProjectId] === null ? s.activeProjectId : null));
   const openSession = useSession(openId);
   const inChatWindows = useChatWindows((s) => s.sessions);
@@ -165,17 +189,26 @@ export function OpenSessions() {
     queries: paneSessionIds.map((id) => ({ queryKey: keys.session(id), queryFn: () => call("sessions.get", { sessionId: id }) })),
   });
   const listRef = useRef<HTMLDivElement>(null);
+  const drafts = useDrafts(useShallow((s) => unsentDrafts(s.drafts)));
+  const draftSessions = useQueries({
+    queries: drafts.flatMap((key) => draftSessionId(key) ?? []).map((id) => ({ queryKey: keys.session(id), queryFn: () => call("sessions.get", { sessionId: id }) })),
+  });
+  const openChatValue = useUi((s) => (s.view === "workspace" && s.activeProjectId ? s.activeSession[s.activeProjectId] : undefined));
 
   const activeGroup = activeProjectId ? groupOf(activeProjectId, projects.data) : null;
   const paneGroups = panes.flatMap((p) => (p.projectId ? [groupOf(p.projectId, projects.data)] : []));
-  // New sessions without a message yet: the main chat's, and those of split panes (not while a pane still picks its session).
+  const newDrafts = drafts.flatMap((key) => newChatDraft(key) ?? []).filter((d) => groupOf(d.projectId, projects.data));
+  const emptyKey = newSessionProject && draftKey(newSessionProject, null);
+  // New sessions: those with an unsent message, the main chat's, and those of split panes (not while a pane still picks its session).
   const newRows = [
-    ...(newSessionProject ? [{ key: "main", projectId: newSessionProject, pane: null }] : []),
-    ...panes.flatMap((p) => (p.projectId && !p.active && !p.pick ? [{ key: p.id, projectId: p.projectId, pane: p.id }] : [])),
+    ...newDrafts.map((d) => ({ ...d, pane: null, onScreen: d.projectId === activeProjectId && d.active === openChatValue })),
+    ...(newSessionProject && emptyKey && !newDrafts.some((d) => d.key === emptyKey) ? [{ key: emptyKey, projectId: newSessionProject, active: null, pane: null, onScreen: true }] : []),
+    ...panes.flatMap((p) => (p.projectId && !p.active && !p.pick ? [{ key: draftKey(p.projectId, null, undefined, p.id), projectId: p.projectId, active: null, pane: p.id, onScreen: false }] : [])),
   ].map((r) => ({ ...r, groupId: groupOf(r.projectId, projects.data)?.id ?? r.projectId }));
   const groups = openGroups(
-    groupTabs(live.data ?? [], [openSessionTab(openSession.data, projects.data), ...paneSessions.map((q) => openSessionTab(q.data, projects.data))], projects.data),
-    [activeGroup, ...paneGroups].map((p) => p && { id: p.id, name: p.name }),
+    // Drafts first: switching between two of them must not swap their places.
+    groupTabs(live.data ?? [], [...draftSessions.map((q) => q.data), openSession.data, ...paneSessions.map((q) => q.data)].map((s) => openSessionTab(s, projects.data)), projects.data),
+    [...newDrafts.map((d) => groupOf(d.projectId, projects.data)), activeGroup, ...paneGroups].map((p) => p && { id: p.id, name: p.name }),
   );
   const agentOf = (projectId: string, groupId: string) => (projectId === groupId ? null : (projects.data?.find((p) => p.id === projectId) ?? null));
   const collapsedGroups = useUi((s) => s.collapsedGroups);
@@ -225,10 +258,11 @@ export function OpenSessions() {
         const collapsed = isCollapsed(g);
         const groupNew = newRows.filter((r) => r.groupId === g.projectId);
         const news = collapsed ? [] : groupNew;
-        const showNew = news.some((r) => !r.pane);
+        const showNew = news.some((r) => r.onScreen);
         const hasRows = g.tabs.length > 0 || groupNew.length > 0;
         // Collapsed, the project row still says whether one of its sessions waits or works.
         const lead = collapsed ? (g.tabs.find((s) => s.status === "waiting_approval") ?? g.tabs.find((s) => s.status === "error") ?? g.tabs.find((s) => isWorking(s.status) || s.background.length > 0)) : undefined;
+        const hidesDraft = collapsed && (g.tabs.some((s) => drafts.includes(s.id)) || groupNew.some((r) => drafts.includes(r.key)));
         return (
           <div key={g.projectId} data-project-group={g.projectId} className="flex flex-col">
             <div
@@ -271,6 +305,7 @@ export function OpenSessions() {
                     {g.tabs.length}
                   </span>
                 )}
+                {hidesDraft && <PenLine aria-label={t.layout.openSessions.draftHidden} className="h-3 w-3 shrink-0 text-subtle" />}
               </button>
               <button
                 onClick={() => {
@@ -304,6 +339,8 @@ export function OpenSessions() {
                   const active = i === activeIndex;
                   const attention = s.status === "waiting_approval";
                   const closable = s.live && !isBusy(s.status) && s.background.length === 0;
+                  // On screen the composer shows the text itself.
+                  const draft = !active && drafts.includes(s.id);
                   const inWindow = inChatWindows.includes(s.id);
                   const inPane = inPanes.split(" ").includes(s.id);
                   const canSplit = splitRoom > 0 && !active && !inPane && !inWindow;
@@ -330,6 +367,7 @@ export function OpenSessions() {
                                 },
                               ]
                             : []),
+                          ...(draft ? [{ label: t.layout.openSessions.draftDiscard, icon: <X className={MENU_ICON} />, onSelect: () => discardDraft(s.id) }] : []),
                           ...archiveMenuItems(s),
                           ...(closable
                             ? [
@@ -351,7 +389,7 @@ export function OpenSessions() {
                         <button
                           role="tab"
                           aria-selected={active}
-                          aria-label={`${title}, ${where}, ${statusText(s)}`}
+                          aria-label={`${title}, ${where}, ${statusText(s)}${draft ? `, ${t.layout.openSessions.draft}` : ""}`}
                           tabIndex={i === focusIndex ? 0 : -1}
                           onClick={(e) => {
                             if (consumeClick()) return;
@@ -376,6 +414,7 @@ export function OpenSessions() {
                               {s.background.length}
                             </span>
                           )}
+                          {draft && <DraftBadge />}
                         </button>
                         {canSplit && (
                           <button
@@ -413,11 +452,12 @@ export function OpenSessions() {
                 })}
                 {news.map((r, n) => {
                   const pane = r.pane;
+                  const draft = drafts.includes(r.key);
                   const newAgent = agentOf(r.projectId, g.projectId);
                   const label = newAgent ? t.layout.openSessions.newSessionInAgent(agentLabel(newAgent)) : t.layout.openSessions.newSession;
                   const icons = (
                     <>
-                      <MessageSquarePlus aria-hidden className="h-3 w-3 shrink-0 text-subtle" />
+                      {draft ? <PenLine aria-hidden className="h-3 w-3 shrink-0 text-subtle" /> : <MessageSquarePlus aria-hidden className="h-3 w-3 shrink-0 text-subtle" />}
                       {newAgent && <Bot aria-hidden className="h-3.5 w-3.5 shrink-0 text-accent" />}
                     </>
                   );
@@ -431,15 +471,46 @@ export function OpenSessions() {
                           className="flex h-8 w-full min-w-0 animate-fade-in items-center gap-2 rounded-md pl-2 pr-1 text-left text-body text-muted transition-colors duration-120 hover:bg-surface-2 hover:text-fg"
                         >
                           {icons}
-                          <span className="truncate italic">{label}</span>
+                          <NewSessionLabel draft={r.key} fallback={label} />
                           <Columns2 aria-hidden className="h-3 w-3 shrink-0 text-accent" />
                         </button>
                       ) : (
-                        <div data-new-session className={cn("flex h-8 min-w-0 animate-fade-in items-center rounded-md text-body", ACTIVE_TINT)}>
-                          <span aria-current="page" className="flex h-full min-w-0 flex-1 items-center gap-2 pl-2 pr-1" title={t.layout.openSessions.newSessionHint}>
+                        <div
+                          data-new-session
+                          onContextMenu={
+                            draft
+                              ? contextItems(() => [
+                                  { label: t.layout.openSessions.open, icon: <MessageSquare className={MENU_ICON} />, onSelect: () => openChat(r.projectId, r.active) },
+                                  { label: t.layout.openSessions.draftDiscard, icon: <X className={MENU_ICON} />, onSelect: () => discardDraft(r.key) },
+                                ])
+                              : undefined
+                          }
+                          className={cn(
+                            "group/draft relative flex h-8 min-w-0 animate-fade-in items-center rounded-md text-body transition-colors duration-120",
+                            r.onScreen ? ACTIVE_TINT : "text-muted hover:bg-surface-2 hover:text-fg",
+                          )}
+                        >
+                          <button
+                            onClick={() => openChat(r.projectId, r.active)}
+                            aria-current={r.onScreen ? "page" : undefined}
+                            title={draft ? t.layout.openSessions.draftHint : t.layout.openSessions.newSessionHint}
+                            className="flex h-full min-w-0 flex-1 cursor-default items-center gap-2 rounded-md pl-2 pr-1 text-left focus-visible:outline-offset-[-2px]"
+                          >
                             {icons}
-                            <span className="truncate italic">{label}</span>
-                          </span>
+                            <NewSessionLabel draft={r.key} fallback={label} />
+                          </button>
+                          {draft && (
+                            // In the place of the mark, so the text keeps the room.
+                            <button
+                              data-discard
+                              className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-md text-subtle opacity-0 hover:bg-border-strong hover:text-fg focus-visible:opacity-100 group-hover/draft:opacity-100"
+                              aria-label={t.layout.openSessions.draftDiscard}
+                              title={t.layout.openSessions.draftDiscard}
+                              onClick={() => discardDraft(r.key)}
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          )}
                         </div>
                       )}
                     </Branch>

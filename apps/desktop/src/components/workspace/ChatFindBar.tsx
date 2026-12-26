@@ -8,6 +8,7 @@ import { shownSessionIds } from "@/lib/session-tabs";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { useUi } from "@/stores/ui";
+import { ACTIVE_NAV } from "@/components/ui/bar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SearchHitRow, SearchHitsSkeleton } from "@/components/search/SearchHits";
@@ -207,8 +208,8 @@ export function ChatFindBar({
                 inputRef.current?.focus();
               }}
               className={cn(
-                "h-6 rounded-full px-2.5 text-small transition-colors disabled:opacity-40",
-                effective === s.value ? "bg-surface-3 text-fg" : "text-muted hover:text-fg",
+                "h-6 rounded-sm px-2.5 text-small transition-colors disabled:opacity-40",
+                effective === s.value ? ACTIVE_NAV : "text-muted hover:text-fg",
               )}
             >
               {s.label}
@@ -224,7 +225,7 @@ export function ChatFindBar({
             setPhrase((p) => !p);
             inputRef.current?.focus();
           }}
-          className={cn("flex h-6 items-center gap-1 rounded-full px-2.5 text-small transition-colors", phrase ? "bg-accent-soft text-fg" : "text-muted hover:bg-surface-3 hover:text-fg")}
+          className={cn("flex h-6 items-center gap-1 rounded-sm px-2.5 text-small transition-colors", phrase ? ACTIVE_NAV : "text-muted hover:bg-surface-3 hover:text-fg")}
         >
           <Quote className="h-3 w-3" /> {t.chat.find.phrase}
         </button>

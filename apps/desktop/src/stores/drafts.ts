@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import { renumberImages, shiftSpans, type AgentId, type Attachment, type TextSpan } from "@forge/protocol";
-import { splitActive } from "./ui";
+import { renumberImages, shiftSpans, withoutImageMarks, type AgentId, type Attachment, type TextSpan } from "@forge/protocol";
+import { EXTERNAL_PREFIX, splitActive } from "./ui";
 
 export interface PendingFile {
   id: string;
@@ -42,6 +42,8 @@ interface DraftState {
   releaseImage: (key: string, id: string) => void;
   setOptions: (key: string, patch: DraftOptions) => void;
   clear: (key: string) => void;
+  /** Drops text and files, the chosen program and model stay. The returned function brings them back, unless something new was written since. */
+  discard: (key: string) => () => void;
 }
 
 const EMPTY: Draft = { text: "", files: [], options: {} };
@@ -59,6 +61,36 @@ export function activeDraftKey(projectId: string, active: string | null | undefi
   const { sessionId, externalId } = splitActive(active);
   return draftKey(projectId, sessionId, externalId ?? undefined);
 }
+
+const unsent = (d: Draft | undefined): d is Draft => !!d && (d.text.trim() !== "" || d.files.length > 0);
+
+/** Keys of the drafts with something unsent in them, in the order they were begun. */
+export function unsentDrafts(drafts: Record<string, Draft>): string[] {
+  return Object.keys(drafts).filter((key) => unsent(drafts[key]));
+}
+
+/** What a draft is recognised by in a list: its first line, else its first file; null without anything unsent. */
+export function draftTitle(draft: Draft | undefined): string | null {
+  if (!unsent(draft)) return null;
+  const line = withoutImageMarks(draft.text).split("\n").find((l) => l.trim());
+  return (line ?? draft.files[0]?.name ?? draft.text).trim().slice(0, 120);
+}
+
+export interface NewChatDraft {
+  key: string;
+  projectId: string;
+  /** activeSession value that opens it: null, or the terminal session it continues */
+  active: string | null;
+}
+
+/** The new session of a project's main chat behind a draft key; null for a session's own draft and for those of split panes. */
+export function newChatDraft(key: string): NewChatDraft | null {
+  const m = /^new:([^:]+):([^:]*)$/.exec(key);
+  return m ? { key, projectId: m[1]!, active: m[2] ? EXTERNAL_PREFIX + m[2] : null } : null;
+}
+
+/** The FORGE session behind a draft key; null for a new session and for a subagent's field. */
+export const draftSessionId = (key: string): string | null => (key.includes(":") ? null : key);
 
 export const NO_FILES: PendingFile[] = [];
 export const NO_OPTIONS: DraftOptions = {};
@@ -128,4 +160,12 @@ export const useDrafts = create<DraftState>((set, get) => ({
       delete next[key];
       return { drafts: next };
     }),
+  discard: (key) => {
+    const before = get().drafts[key];
+    if (!before) return () => {};
+    set((s) => ({ drafts: { ...s.drafts, [key]: { ...EMPTY, options: before.options } } }));
+    return () => {
+      if (!unsent(get().drafts[key])) set((s) => ({ drafts: { ...s.drafts, [key]: before } }));
+    };
+  },
 }));

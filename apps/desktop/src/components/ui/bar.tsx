@@ -53,8 +53,10 @@ export function BarDivider() {
 }
 
 /**
- * The look of what is chosen: a calm grey surface, no outline and no orange fill. The orange is left to
- * the icon of the entry (navigation, tabs).
+ * The look of what is chosen, the same everywhere (navigation, tabs, menus, switches): the frame with pixel
+ * corners (styles.css). On the entry itself or on a plate that slides behind it.
  */
-export const ACTIVE_NAV = "bg-surface-3 text-fg [&>svg:first-child]:text-accent";
+export const PICK_FRAME = "pixel-frame";
+export const ACTIVE_NAV = "pixel-frame relative text-fg [&>svg:first-child]:text-accent";
+/** The open chat in the sidebar's tree: grey, the frame there belongs to the navigation. */
 export const ACTIVE_TINT = "bg-surface-3 text-fg";

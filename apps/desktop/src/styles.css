@@ -824,10 +824,14 @@ body[style*="pointer-events: none"]::after {
  * The frame around a choice: a line that turns its corners in steps of 3px, on a plate a little warmer than the
  * ground. Line and plate are cut apart, so both may be translucent. The line is a ring: once around outside, once inside.
  */
+.pixel-frame {
+  isolation: isolate;
+}
 .pixel-frame::before,
 .pixel-frame::after {
   content: "";
   position: absolute;
+  z-index: -1;
   inset: 0;
 }
 .pixel-frame::before {
@@ -963,9 +967,6 @@ body[style*="pointer-events: none"]::after {
   border-radius: var(--radius-xl);
   background-color: var(--color-shell-side);
   box-shadow: inset 0 0 0 1px var(--color-border);
-}
-[data-see-through] .clear-ground .pixel-pick {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-fg) 14%, transparent);
 }
 /* The tint of a project's tile is too thin for a bright desktop. */
 [data-see-through] .clear-ground .project-tile {

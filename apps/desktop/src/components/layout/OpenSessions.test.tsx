@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Session } from "@forge/protocol";
 import type * as RpcModuleNs from "@/lib/rpc";
 import type { TabSession } from "@/lib/session-tabs";
+import { draftKey, useDrafts } from "@/stores/drafts";
+import { useToasts } from "@/stores/toast";
 import { useUi } from "@/stores/ui";
 
 type RpcModule = typeof RpcModuleNs;
@@ -59,6 +61,7 @@ beforeEach(() => {
   callMock.mockReset();
   live = [];
   stored = [];
+  useDrafts.setState({ drafts: {} });
   useUi.setState({ view: "workspace", activeProjectId: "app", activeSession: {}, workspaceTab: "git", collapsedGroups: [], splitPanes: [], splitStash: null });
   callMock.mockImplementation(async (method: string, params: { sessionId?: string }) => {
     if (method === "sessions.listLive") return live;
@@ -114,7 +117,7 @@ describe("OpenSessions", () => {
     expect(screen.getByRole("tab", { name: /^Titel w1/ }).getAttribute("aria-selected")).toBe("true");
   });
 
-  it("lists a new session without a message while it is open and drops it when you leave", async () => {
+  it("lists a new session while it is open and drops it when you leave without having written anything", async () => {
     live = [tab(session("a1", "app", "2026-10-11T10:01:00Z"))];
     useUi.setState({ activeSession: { app: null } });
     setup();
@@ -201,6 +204,55 @@ describe("OpenSessions", () => {
     fireEvent.keyDown(first, { key: "End" });
     fireEvent.keyDown(document.activeElement!, { key: "Enter" });
     expect(useUi.getState().activeSession.web).toBe("w1");
+  });
+});
+
+describe("drafts", () => {
+  const write = (key: string, text: string) => act(() => useDrafts.getState().setText(key, text));
+
+  it("keeps a new session with an unsent message when another project opens, and leads back to it", async () => {
+    useUi.setState({ activeSession: { app: null } });
+    write(draftKey("app", null), "\n[Bild #1] Bitte die Tests\nund mehr");
+    setup();
+    const row = await screen.findByRole("button", { name: /^Bitte die Tests/ });
+    expect(row.getAttribute("aria-current")).toBe("page");
+
+    act(() => useUi.getState().openProject("web", null));
+    const left = screen.getByRole("button", { name: /^Bitte die Tests/ });
+    expect(left.getAttribute("aria-current")).toBeNull();
+    expect(left.textContent).toContain("Entwurf");
+    expect(left.closest("[data-project-group]")!.getAttribute("data-project-group")).toBe("app");
+
+    write(draftKey("web", null), "Zweiter");
+    const order = () => [...document.querySelectorAll<HTMLElement>("[data-project-group]")].map((g) => g.dataset.projectGroup);
+    expect(order()).toEqual(["app", "web"]);
+    fireEvent.click(left);
+    expect(useUi.getState()).toMatchObject({ activeProjectId: "app", activeSession: { app: null } });
+    expect(order()).toEqual(["app", "web"]);
+
+    // Sent or emptied, it is an ordinary new session again.
+    write(draftKey("web", null), "  ");
+    expect(order()).toEqual(["app"]);
+  });
+
+  it("drops a draft and brings it back", async () => {
+    useUi.setState({ view: "home" });
+    write(draftKey("app", null), "Bitte die Tests");
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Entwurf verwerfen" }));
+    expect(screen.queryByText("Bitte die Tests")).toBeNull();
+    act(() => useToasts.getState().toasts.at(-1)!.action!.onClick());
+    expect(screen.getByText("Bitte die Tests")).toBeTruthy();
+  });
+
+  it("marks a session with an unsent message and keeps it without a running process", async () => {
+    stored = [session("old", "app", "2026-10-01T09:00:00Z", { live: false })];
+    useUi.setState({ activeProjectId: "web", activeSession: { web: null } });
+    write("old", "Noch etwas");
+    write("task:old:t1", "an einen Subagenten");
+    setup();
+    expect((await screen.findByRole("tab", { name: /^Titel old/ })).getAttribute("aria-label")).toMatch(/, Entwurf$/);
+    expect(callMock).not.toHaveBeenCalledWith("sessions.get", { sessionId: "task:old:t1" });
   });
 });
 

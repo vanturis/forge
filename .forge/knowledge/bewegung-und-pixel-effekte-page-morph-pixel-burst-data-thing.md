@@ -1,15 +1,15 @@
 ---
-title: "Bewegung und Pixel-Effekte (page-morph, page-scenes, pixel-burst, PixelPick, pixel-frame, iron-up, data-see-through)"
+title: "Bewegung und Pixel-Effekte (page-morph, page-scenes, pixel-burst, PICK_FRAME, pixel-frame, iron-up, data-see-through)"
 summary: "Wie Seitenwechsel ruckelfrei morphen, wie die Pixel-Bilder im Kopf der Seiten gebaut sind, Gelöschtes zerspringt, Auswahl und Diagramme in Pixeln aussehen; lesen, bevor man Löschen, Auswahl, Seitenwechsel, Karten, Diagramme oder Pixel-Bilder baut."
 tags: ["ui","konvention","stolperfalle","preview","performance"]
-updated: "2026-12-26T12:35:15.443Z"
+updated: "2026-12-26T12:45:40.103Z"
 ---
 
 Auftrag des Besitzers (2026-12-25): kein bloßes Einblenden, sondern Morphs; Pixel-Art auch im Programm, aber „nicht zu viel und nicht übertrieben, professionell und clean“; Gelöschtes verschwindet mit Pixel-Splash. Die Oberfläche muss dabei ohne Ruckeln laufen, jeder Klick zählt sofort.
 
 ## Bausteine
-- **Auswahl in der Seitenleiste** (`NavIndicator`, `.pixel-frame` in `styles.css`): dünner Rahmen, dessen Ecken in Pixelstufen laufen, warme ruhige Fläche. Wunsch des Besitzers (2026-12-26): **keine Glut-Pixel innen**, nur der Rand ist Pixel-Art, nicht leuchtend.
-- **Andere Auswahl** `components/ui/pixel-pick.tsx` (Reiter, Planen): Fläche mit Glut am unteren Rand. Neuer Wert in `pick` (oder `enter`) lässt sie aufflammen. Text darüber braucht `relative`.
+- **Auswahl: überall derselbe Rahmen wie in der Seitenleiste** (Vorgabe des Besitzers, 2026-12-26): `PICK_FRAME` und `ACTIVE_NAV` in `components/ui/bar.tsx`, gezeichnet von `.pixel-frame` in `styles.css`. Dünner Rahmen mit Ecken in Pixelstufen, warme ruhige Fläche, **keine Glut-Pixel innen**, nicht leuchtend. Gilt für Reiter (`TabBar`), Menüs der Fenster, Umschalter und „Planen“. Entweder auf dem Eintrag selbst (`ACTIVE_NAV`) oder auf einer Fläche, die dahinter gleitet (`PICK_FRAME`). Die offene Session im Baum „Geöffnet“ bleibt grau (`ACTIVE_TINT`).
+- **Abgelehnt:** die Fläche mit Glut am unteren Rand als Auswahl („darf es nicht mehr geben“). `components/ui/pixel-pick.tsx` gibt es nur noch für die Projektkarten unter dem Zeiger.
 - **Effort** (`EffortSlider`, `effort-embers.ts`): Max füllt den ganzen Balken. „Standard“ glimmt nur schwach, ist aber nie aus (Wunsch des Besitzers).
 - **Anteile** `components/ui/pixel-bar.tsx`: Quadrate, exakt nach Fläche (`pixelShares`), Farben `HEAT`.
 - **Diagramme** `.iron-up`, `.iron-right`, `.iron-cold`, `.iron-col`, `.iron-grid` in `styles.css` (Tagesbericht, `usage-charts.tsx`), gleich gebaut in `services/stats/src/app/pages.css`. Glühendes Eisen in 4-px-Quadraten, Höhen in ganzen Quadraten (`squares`). **Keine Lücken zwischen den Quadraten per `mask`**: verschwimmt bei halben Pixeln und 125 % Skalierung. Wer eine Fassung ändert, zieht die andere nach.

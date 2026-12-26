@@ -8,6 +8,7 @@ import { call, keys, useRpcMutation } from "@/lib/queries";
 import { RpcCallError } from "@/lib/rpc";
 import { clockTime, cn } from "@/lib/utils";
 import { cardKey, useCardState } from "@/stores/card-state";
+import { ACTIVE_NAV } from "@/components/ui/bar";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
@@ -147,7 +148,7 @@ function ModeBar({ value, onChange, className }: { value: CompareMode; onChange:
           aria-checked={value === m.value}
           size="sm"
           variant="ghost"
-          className={cn("h-6 px-2", value === m.value && "bg-surface-3 text-fg")}
+          className={cn("h-6 px-2", value === m.value && [ACTIVE_NAV, "hover:bg-transparent"])}
           onClick={() => onChange(m.value)}
         >
           {m.icon}

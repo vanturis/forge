@@ -3,6 +3,7 @@ import { BarChart3, Copy, Table2 } from "lucide-react";
 import { forgeUsageLabel, formatDuration, formatTokens, type DailyReportUsage } from "@forge/protocol";
 import { contextItems, copyText } from "@/lib/context-menu";
 import { cn } from "@/lib/utils";
+import { ACTIVE_NAV } from "@/components/ui/bar";
 import { Button } from "@/components/ui/button";
 import { InfoTip, Tooltip } from "@/components/ui/misc";
 import { HEAT, PixelBar } from "@/components/ui/pixel-bar";
@@ -338,7 +339,7 @@ export function UsageCharts({ u, date, today, showProjects, onPickDay }: { u: Da
                   ["tokens", c.trend.tokens],
                 ] as const
               ).map(([k, label]) => (
-                <Button key={k} size="sm" variant="ghost" aria-pressed={trendKind === k} className="aria-pressed:bg-surface-2 aria-pressed:text-fg" onClick={() => setTrendKind(k)}>
+                <Button key={k} size="sm" variant="ghost" aria-pressed={trendKind === k} className={cn(trendKind === k && [ACTIVE_NAV, "hover:bg-transparent"])} onClick={() => setTrendKind(k)}>
                   {label}
                 </Button>
               ))}
