@@ -2,8 +2,10 @@
 title: "Release-Workflow: nächtlich, setup.exe, macOS/Linux-Jobs, Signatur, alte Releases aufräumen"
 summary: "Wann Releases entstehen, was sie enthalten (Windows, macOS, Linux), welche Releases nicht gelöscht werden dürfen und wie man aufräumt, wie signiert wird (FORGE_<v>.sig, Azure-Authenticode nur für eigene exe) und was bei Fehlern zu tun ist."
 tags: ["release","github-actions","installer","stolperfalle","update"]
-updated: "2026-10-20T09:20:52.628Z"
+updated: "2026-12-26T16:21:48.670Z"
 ---
+
+# Release-Workflow: nächtlich, setup.exe, macOS/Linux-Jobs, Signatur, alte Releases aufräumen
 
 Repo: `vanturis/forge`.
 
@@ -23,7 +25,7 @@ Seit 2026-10-20 gibt es nur `installer` und das neueste Release (alles bis 0.1.1
 2. Das **neueste** Release: Update-Zip und Alt-Signaturen für installierte Apps, macOS/Linux-Assets.
 3. Das **neueste Release mit `_x64-setup.exe`** für den aktuellen Laufzeit-Schlüssel, falls das neueste keines hat: FORGE Setup lädt es, die Reparatur unvollständiger Installationen auch, und der Plan-Schritt erkennt daran (setup.exe + Update-Zip mit Schlüssel + `FORGE_<v>.sig`), dass kein neuer signierter Installer nötig ist. Fehlt es, baut das nächste Release einen vollen Installer (kostet Azure-Signaturen, sonst harmlos).
 - Vorgehen „Releases auf den neuesten Stand“: Release mit `-f full=true` starten, prüfen dass es setup.exe, Update-Zip, darwin-arm64/-x64 und linux-x64 enthält, dann alle älteren löschen.
-- Download-Zähler der Website (`services/stats/src/lib/downloads.ts`) summiert `_x64-setup.exe`-Downloads über alle Releases; die der gelöschten stehen fest in `DELETED_RELEASE_DOWNLOADS` (Stand 32). Vor jedem Löschen deren Downloads dazuzählen (`gh api repos/vanturis/forge/releases/tags/<tag> --jq '[.assets[] | select(.name|endswith("_x64-setup.exe")) | .download_count] | add // 0'`); wirkt erst nach Coolify-Deploy.
+- Download-Zähler der Website (`services/stats/src/lib/downloads.ts`) summiert `_x64-setup.exe`-Downloads über alle Releases. Veraltet: Die frühere feste Konstante für die Downloads gelöschter Releases (Stand 32) gibt es nicht mehr; vor dem Löschen prüfen, wie deren Downloads jetzt gezählt werden. Downloads eines Releases abfragen: `gh api repos/vanturis/forge/releases/tags/<tag> --jq '[.assets[] | select(.name|endswith("_x64-setup.exe")) | .download_count] | add // 0'`.
 
 ## Update-Signatur
 - Ed25519 über `FORGE-UPDATE-1\n<Dateiname>\n<sha256>` (ADR 0013). Privater Schlüssel: Secret `FORGE_UPDATE_SIGNING_KEY` (fehlt er, bricht der Plan-Schritt ab; eine Kopie hat der Besitzer). Öffentlicher Schlüssel: `packages/sidecar/src/update/signature.ts`. Erst Authenticode, dann Update-Signatur.

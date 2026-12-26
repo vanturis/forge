@@ -11,7 +11,8 @@ export interface ToolImage {
 }
 
 /**
- * Images in tool results of sessions Claude Code does not lead: its transcript keeps them for the others.
+ * Images of the messages the user sent, and those in tool results of sessions Claude Code does not lead: its
+ * transcript keeps them for the others.
  * One folder per session, one file per image, 30 days.
  */
 export class ToolImageStore {

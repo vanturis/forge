@@ -40,7 +40,7 @@ import { useGlobalShortcuts } from "@/lib/shortcuts";
 import { useAlwaysOnTop } from "@/lib/window-options";
 import { useNarrowFold } from "@/lib/narrow-window";
 import { useUiSounds } from "@/lib/ui-sounds";
-import { reopenChatWindows } from "@/lib/app-install";
+import { reopenChatWindows, replaceOldSidecar } from "@/lib/app-install";
 import type { ChatWindowTarget } from "@/lib/chat-windows";
 import { ChatWindowShell } from "@/views/ChatWindowView";
 import { AgentReviewDialog } from "@/components/workspace/AgentReviewDialog";
@@ -187,7 +187,10 @@ function Shell() {
   useAlwaysOnTop();
   useUiSounds();
   useNarrowFold();
-  useEffect(() => void reopenChatWindows(), []);
+  useEffect(() => {
+    void reopenChatWindows();
+    void replaceOldSidecar().catch(() => {});
+  }, []);
   const view = usePageMorph(useUi((s) => s.view), useUi((s) => s.activeProjectId));
   const settingsOpen = useUi((s) => s.settingsOpen);
   const extensionsOpen = useUi((s) => s.extensionsOpen);

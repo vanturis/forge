@@ -4,6 +4,7 @@ import { Blend, Columns2, Copy, Equal, ExternalLink, FolderOpen, GitCompareArrow
 import type { UiCompare } from "@forge/protocol";
 import { contextItems, copyText } from "@/lib/context-menu";
 import { openExternal } from "@/lib/native";
+import { imageUrl } from "@/lib/image-url";
 import { call, keys, useRpcMutation } from "@/lib/queries";
 import { RpcCallError } from "@/lib/rpc";
 import { clockTime, cn } from "@/lib/utils";
@@ -214,7 +215,7 @@ function Shot({ sessionId, compare, side, ratio, onClick, large }: { sessionId: 
         </span>
       </div>
     );
-  const image = <img src={`data:${img.mediaType};base64,${img.base64}`} alt={t.chat.compare.imageAlt(side)} className="block h-full w-full object-contain" />;
+  const image = <img src={imageUrl(img)} decoding="async" alt={t.chat.compare.imageAlt(side)} className="block h-full w-full object-contain" />;
   if (!onClick)
     return (
       <div className={box} style={ratio}>
@@ -249,7 +250,6 @@ function SliderView({ sessionId, compare, ratio, className, onOpen, large }: { s
       </div>
     );
   }
-  const src = (i: { mediaType: string; base64: string }) => `data:${i.mediaType};base64,${i.base64}`;
   const follow = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     if (r.width > 0) setPos(Math.round(Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100))));
@@ -267,8 +267,8 @@ function SliderView({ sessionId, compare, ratio, className, onOpen, large }: { s
         onDoubleClick={onOpen}
         title={onOpen ? t.chat.compare.sliderHintZoom : t.chat.compare.sliderHint}
       >
-        <img draggable={false} src={src(after.img)} alt={t.chat.compare.imageAlt("after")} className="absolute inset-0 h-full w-full object-contain" />
-        <img draggable={false} src={src(before.img)} alt={t.chat.compare.imageAlt("before")} className="absolute inset-0 h-full w-full object-contain" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }} />
+        <img draggable={false} src={imageUrl(after.img)} alt={t.chat.compare.imageAlt("after")} className="absolute inset-0 h-full w-full object-contain" />
+        <img draggable={false} src={imageUrl(before.img)} alt={t.chat.compare.imageAlt("before")} className="absolute inset-0 h-full w-full object-contain" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }} />
         <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-accent" style={{ left: `calc(${pos}% - 1px)` }} />
         <span className="pointer-events-none absolute left-2 top-2 rounded-full border border-border bg-surface px-2 py-0.5 text-caption text-fg">{t.chat.compare.before}</span>
         <span className="pointer-events-none absolute right-2 top-2 rounded-full border border-border bg-surface px-2 py-0.5 text-caption text-fg">{t.chat.compare.after}</span>

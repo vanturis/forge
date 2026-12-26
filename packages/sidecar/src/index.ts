@@ -1,15 +1,29 @@
 import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
 import { createApp } from "./app.js";
+import { Standalone } from "./rpc/standalone.js";
+import { PROTOCOL } from "./util/build-info.js";
 import { dataDir } from "./util/paths.js";
 
 const VERSION = "0.1.0";
 
-// stdout carries the protocol exclusively; everything else goes to stderr.
-const write = (line: string) => {
-  process.stdout.write(line + "\n");
-};
 const log = (msg: string) => {
   process.stderr.write(`[forge-sidecar] ${msg}\n`);
+};
+
+// The desktop shell passes a run file: the sidecar is a process of its own then and talks over a
+// socket. Without one (tests, development from the source) it speaks on stdin and stdout.
+const runFile = process.env.FORGE_RUN_FILE;
+const linger = process.env.FORGE_LINGER;
+// Not for the sessions: a FORGE built and started in one must not take this sidecar's place.
+delete process.env.FORGE_RUN_FILE;
+delete process.env.FORGE_LINGER;
+
+let standalone: Standalone | null = null;
+// stdout carries the protocol exclusively; everything else goes to stderr.
+const write = (line: string) => {
+  if (runFile) standalone?.write(line);
+  else process.stdout.write(line + "\n");
 };
 
 const app = createApp({ dataDir: dataDir(), write, log });
@@ -23,16 +37,13 @@ async function shutdown(code = 0) {
   } catch (e) {
     log(`Fehler beim Beenden: ${e instanceof Error ? e.message : String(e)}`);
   } finally {
+    standalone?.close();
     process.exit(code);
   }
 }
 
-const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
-rl.on("line", (line) => {
-  void app.server.handleLine(line);
-});
-// The desktop shell closing stdin means the app is gone: clean up child processes.
-rl.on("close", () => void shutdown(0));
+const ready = () => app.server.emit({ event: "sidecar.ready", payload: { version: VERSION } });
+
 process.on("SIGTERM", () => void shutdown(0));
 process.on("SIGINT", () => void shutdown(0));
 // macOS and Linux: children run in process groups of their own (GROUP_SPAWN), so nothing but this
@@ -45,5 +56,30 @@ process.on("unhandledRejection", (e) => {
   log(`unhandledRejection: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
 });
 
-app.server.emit({ event: "sidecar.ready", payload: { version: VERSION } });
+if (runFile) {
+  standalone = new Standalone({
+    runFile,
+    script: fileURLToPath(import.meta.url),
+    version: process.env.FORGE_APP_VERSION ?? "",
+    protocol: PROTOCOL,
+    onLine: (line) => void app.server.handleLine(line),
+    onAttach: ready,
+    working: () => app.working() > 0,
+    onQuit: () => void shutdown(0),
+    log,
+    ...(linger ? { lingerMs: Number(linger) } : {}),
+  });
+  standalone.listen().catch((e: unknown) => {
+    log(`Keine Verbindung möglich: ${e instanceof Error ? e.message : String(e)}`);
+    void shutdown(1);
+  });
+} else {
+  const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
+  rl.on("line", (line) => {
+    void app.server.handleLine(line);
+  });
+  // Whoever started the sidecar closing stdin means it is gone: clean up child processes.
+  rl.on("close", () => void shutdown(0));
+  ready();
+}
 log(`bereit (Node ${process.version})`);

@@ -27,7 +27,7 @@ import type {
 import { activeColorScheme, colorSchemes, TRANSPARENCY_LEVELS, IDLE_CLOSE_CHOICES, BASH_BACKGROUND_CHOICES, LANGUAGE_NAMES, LANGUAGES, LONG_SESSION_CHOICES, SUPPORT_LINKS, STATS_PAGE_URL, redactRemoteUrl } from "@forge/protocol";
 import { t } from "@/i18n";
 import { openExternal } from "@/lib/native";
-import { checkInstall, installFromFile, installFull, installUpdate, supportsFullInstall } from "@/lib/app-install";
+import { cancelWaiting, checkInstall, installFromFile, installFull, installUpdate, supportsFullInstall, useInstall } from "@/lib/app-install";
 import { call, keys, refreshUsage } from "@/lib/queries";
 import { openDevServer, prepareWorktree } from "@/lib/dev-server-actions";
 import { EFFORT_LEVELS, findModel, modelLabel } from "@/lib/models";
@@ -741,7 +741,11 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
     keywords: "feedback vorschlag idee wunsch feature fehler melden bug issue verbesserung suggestion idea wish error report improvement",
   });
   const update = qc.getQueryData<AppUpdateState>(keys.appUpdate);
-  if (update?.latest && update.installable && ["available", "downloading", "ready"].includes(update.phase)) {
+  const { waiting, oldSidecar } = useInstall.getState();
+  if (waiting) {
+    act("update-now", `${t.layout.update.restartNow}: FORGE ${update?.latest?.version ?? ""}`.trim(), icon(ArrowUpCircle), () => void installUpdate(qc, { now: true }), { keywords: "update sofort jetzt installieren neustart now restart install" });
+    act("update-cancel", t.layout.update.cancelWaiting, icon(ArrowUpCircle), cancelWaiting, { keywords: "update abbrechen warten cancel waiting" });
+  } else if (!oldSidecar && update?.latest && update.installable && ["available", "downloading", "ready"].includes(update.phase)) {
     act("update-install", t.layout.actions.updateInstall(update.latest.version), icon(ArrowUpCircle), () => void installUpdate(qc), { keywords: "update installieren aktualisieren neustart version install restart" });
   }
   const installKeywords = "vollständig installation unvollständig setup installer laufzeit runtime git gh github cli node fehlt reparieren complete incomplete install missing repair";

@@ -386,7 +386,7 @@ export interface UpdateDeps {
   /** remembers across the restart which version a two-step update is heading for; tests pass their own */
   chainFile?: string;
   /** asks the main window to install the offered update (the desktop shell runs installers) */
-  requestInstall?: () => void;
+  requestInstall?: (now: boolean) => void;
   /** platform whose assets are offered (default: this one) */
   platform?: PlatformTag;
   /** how FORGE was installed (default: FORGE_INSTALL_KIND); system and dev only learn of a new version */
@@ -522,11 +522,11 @@ export class AppUpdateService {
   }
 
   /** Asks the main window to install the offered update; the phone has no other way to. */
-  requestInstall(): AppUpdateState {
+  requestInstall(now = false): AppUpdateState {
     if (!this.state.installable) throw new ForgeError("VALIDATION", tr().system.update.notInstalledApp);
     if (!this.state.latest || !OFFERED.includes(this.state.phase)) throw new ForgeError("VALIDATION", tr().system.update.noneReady);
     if (!this.d.requestInstall) throw new ForgeError("VALIDATION", tr().system.update.cannotInstallHere);
-    this.d.requestInstall();
+    this.d.requestInstall(now);
     return this.state;
   }
 

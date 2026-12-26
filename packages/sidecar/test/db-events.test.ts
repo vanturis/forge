@@ -42,3 +42,20 @@ describe("listEvents", () => {
     expect(db.listUserMessageUuids(sid)).toHaveLength(20);
   });
 });
+
+describe("indexEventTypes", () => {
+  it("leads to the prompts of a long session, which are the same without it", () => {
+    for (let i = 1; i <= 30; i++) db.appendEvent(sid, i % 10 === 0 ? { type: "user.message", text: `m${i}`, uuid: `u${i}` } : { type: "error", message: `e${i}`, retryable: false });
+    const found = () => db.listEventsOfTypes(sid, ["user.message", "approval.request"], 10).map((e) => e.seq);
+    const activity = () => db.sessionActivity("2000", "3000", null, 10).map(({ session: _s, ...a }) => a);
+    const before = [found(), activity()];
+    expect(before[0]).toEqual([20, 30]);
+    // Too large a file goes without.
+    expect(db.indexEventTypes(1)).toBe(false);
+    expect(db.indexEventTypes()).toBe(true);
+    expect(db.indexEventTypes()).toBe(false);
+    expect([found(), activity()]).toEqual(before);
+    const plan = db.sql.prepare("EXPLAIN QUERY PLAN SELECT seq, ts, body FROM events WHERE session_id = ? AND +seq > ? AND type IN (?, ?) ORDER BY +seq ASC").all(sid, 0, "a", "b") as { detail: string }[];
+    expect(plan[0]!.detail).toContain("events_type (session_id=? AND type=?)");
+  });
+});

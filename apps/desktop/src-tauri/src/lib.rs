@@ -2,6 +2,7 @@ mod chat_windows;
 mod i18n;
 mod job;
 mod mic;
+mod proc;
 mod resting;
 mod shell_env;
 mod sidecar;
@@ -39,6 +40,20 @@ fn sidecar_status(state: tauri::State<'_, Sidecar>) -> bool {
     state.is_running()
 }
 
+#[derive(serde::Serialize)]
+struct SidecarInfo {
+    /// from another version than this window: it went on through an update
+    outdated: bool,
+    protocol: String,
+}
+
+/// The running sidecar compared with this window; None until it has said hello.
+#[tauri::command]
+fn sidecar_info(app: tauri::AppHandle, state: tauri::State<'_, Sidecar>) -> Option<SidecarInfo> {
+    let hello = state.hello()?;
+    Some(SidecarInfo { outdated: hello.version != app.package_info().version.to_string(), protocol: hello.protocol })
+}
+
 /// A path clicked in a chat, shown in Explorer: a folder opens, a file is only selected in its folder.
 /// Never handed to its default program, so a path in a message cannot start anything. Async: the
 /// disk check can wait on a slow or network drive.
@@ -73,10 +88,25 @@ async fn sidecar_restart(app: tauri::AppHandle) -> Result<(), String> {
 /// Installs a downloaded update (full installer or small patch, see update.rs). Terminals and
 /// sidecar end cleanly first; the installer or the swap script is started by the shell, not by the
 /// sidecar, because the sidecar's job object would end it together with FORGE.
+///
+/// keep_sessions: sessions are working and must not stop. Then only the window restarts and the running
+/// sidecar goes on, which takes a small update whose window speaks the same protocol. Anything else
+/// installs nothing and returns false.
 #[tauri::command]
-async fn install_update(app: tauri::AppHandle, path: String) -> Result<(), String> {
-    let plan = update::prepare(&path)?;
+async fn install_update(app: tauri::AppHandle, path: String, keep_sessions: bool) -> Result<bool, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let plan = update::prepare(&path)?;
+        if keep_sessions {
+            let running = app.state::<Sidecar>().hello().map(|h| h.protocol).filter(|p| !p.is_empty());
+            if running.is_none() || plan.protocol() != running.as_deref() {
+                return Ok(false);
+            }
+            update::launch(plan)?;
+            app.state::<Terminals>().shutdown();
+            app.state::<Sidecar>().detach();
+            app.exit(0);
+            return Ok(true);
+        }
         app.state::<Terminals>().shutdown();
         app.state::<Sidecar>().shutdown();
         if let Err(e) = update::launch(plan) {
@@ -85,7 +115,7 @@ async fn install_update(app: tauri::AppHandle, path: String) -> Result<(), Strin
             return Err(e);
         }
         app.exit(0);
-        Ok(())
+        Ok(true)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -99,14 +129,14 @@ struct InstallCheck {
 
 /// What the runtime folder of a release build misses. For the start screen when the sidecar does not
 /// run; with a running sidecar the UI asks it (app.installState), which also compares versions.
-#[tauri::command]
+#[tauri::command(async)]
 fn install_check(app: tauri::AppHandle) -> InstallCheck {
     let release = !cfg!(debug_assertions);
     let missing = if release { update::runtime_gaps(sidecar::runtime_dir(&app).as_deref()) } else { Vec::new() };
     InstallCheck { release, missing }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn term_open(
     app: tauri::AppHandle,
     state: tauri::State<'_, Terminals>,
@@ -134,6 +164,9 @@ fn term_close(state: tauri::State<'_, Terminals>, id: u32) {
     state.close(id)
 }
 
+#[cfg(windows)]
+pub use sidecar::{start_sidecar, START_SIDECAR};
+
 pub fn run() {
     // Before Tauri starts any thread; the sidecar and the terminals inherit the variables.
     #[cfg(unix)]
@@ -151,6 +184,7 @@ pub fn run() {
             i18n::set_language,
             sidecar_send,
             sidecar_status,
+            sidecar_info,
             sidecar_restart,
             install_update,
             install_check,

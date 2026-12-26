@@ -9,6 +9,7 @@ import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { copyImage } from "@/components/workspace/PreviewShot";
 import { uploadPasted } from "@/components/workspace/useAttachments";
 import { contextItems } from "@/lib/context-menu";
+import { imageBlob, imageUrl } from "@/lib/image-url";
 import { call, keys } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { cn } from "@/lib/utils";
@@ -44,7 +45,7 @@ export function useProviderImage(imageId: string) {
 export async function imageToChat(image: GeneratedImage, draftKey: string) {
   try {
     const { mediaType, base64 } = await call("images.read", { imageId: image.id });
-    const blob = await fetch(`data:${mediaType};base64,${base64}`).then((r) => r.blob());
+    const blob = imageBlob({ mediaType, base64 });
     const name = `${imageName(image.prompt)}.${EXT[mediaType] ?? "png"}`;
     const file = await uploadPasted(new File([blob], name, { type: mediaType }), name);
     useDrafts.getState().updateFiles(draftKey, (cur) => [...cur, file]);
@@ -58,7 +59,7 @@ export async function imageToChat(image: GeneratedImage, draftKey: string) {
 export function ProviderImage({ image, className, draftKey, projectId, onClick }: { image: GeneratedImage; className?: string; draftKey?: string | null; projectId?: string | null; onClick?: () => void }) {
   const q = useProviderImage(image.id);
   const [large, setLarge] = useState(false);
-  const src = q.data ? `data:${q.data.mediaType};base64,${q.data.base64}` : null;
+  const src = q.data ? imageUrl(q.data) : null;
   const box = cn("overflow-hidden rounded-md border border-border bg-surface-2", className);
   const ratio = { aspectRatio: `${image.width} / ${image.height}` };
   if (q.isPending)

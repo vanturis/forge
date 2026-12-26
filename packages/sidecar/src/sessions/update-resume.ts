@@ -71,6 +71,10 @@ export class UpdateResume {
     };
   }
 
+  working(): number {
+    return this.host.live().filter((l) => l.working).length;
+  }
+
   /** The sidecar ends: notes the open sessions if this is the restart for an update. */
   noteShutdown(): boolean {
     if (!this.armed()) return false;

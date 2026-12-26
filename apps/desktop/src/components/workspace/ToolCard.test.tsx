@@ -51,7 +51,7 @@ describe("ToolCard", () => {
     const item = tool("Read", { file_path: "C:\\p1\\shot.png" }, { text: "[Bild]" });
     show({ ...item, use: { ...item.use, parentToolUseId: "agent1" } });
     expect(callMock).toHaveBeenCalledWith("sessions.toolImages", { sessionId: "s1", toolUseId: item.use.toolUseId, agentToolUseId: "agent1" });
-    expect(((await screen.findByAltText("Bild aus dem Tool-Ergebnis")) as HTMLImageElement).src).toBe("data:image/png;base64,UE5H");
+    expect(((await screen.findByAltText("Bild aus dem Tool-Ergebnis")) as HTMLImageElement).src).toMatch(/^blob:/);
     expect(screen.queryByText(/Zeile/)).toBeNull();
     callMock.mockReset();
   });
@@ -189,7 +189,7 @@ describe("jobs of other providers", () => {
     const image = { id: "r1-1", provider: "codex" as const, projectId: "p1", prompt: "Ein Amboss", mediaType: "image/png", width: 16, height: 9, bytes: 3, createdAt: "", savedAs: null };
     answer(run({ kind: "image", status: "done", images: [image] }));
     show(tool("mcp__forge__generate_image", { prompt: "Ein Amboss" }, { text: "Bild erzeugt mit Codex: 16x9 PNG\nNicht im Projekt gespeichert: hero.png gibt es schon. Datei: C:/x\n[Bild]" }));
-    expect(((await screen.findByAltText("Ein Amboss")) as HTMLImageElement).src).toBe("data:image/png;base64,UE5H");
+    expect(((await screen.findByAltText("Ein Amboss")) as HTMLImageElement).src).toMatch(/^blob:/);
     expect(screen.getByText("Nicht im Projekt gespeichert")).toBeTruthy();
     cleanup();
     show(tool("mcp__forge__generate_image", { prompt: "Ein Amboss" }, { text: "Image made with Codex: 16x9 PNG\nSaved: public/hero.png\n[Bild]" }));
@@ -295,7 +295,7 @@ describe("FORGE tools in the chat", () => {
     expect(callMock).toHaveBeenCalledWith("sessions.toolImages", { sessionId: "s1", toolUseId: item.use.toolUseId, agentToolUseId: null });
     expect((screen.getByRole("status", { name: "Lädt Bild" }) as HTMLElement).style.aspectRatio).toBe("1280 / 800");
     resolve([{ mediaType: "image/jpeg", base64: "QUJD" }]);
-    expect(((await screen.findByAltText("Screenshot der Vorschau")) as HTMLImageElement).src).toBe("data:image/jpeg;base64,QUJD");
+    expect(((await screen.findByAltText("Screenshot der Vorschau")) as HTMLImageElement).src).toMatch(/^blob:/);
     callMock.mockReset();
   });
 

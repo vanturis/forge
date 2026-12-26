@@ -1065,8 +1065,10 @@ Sicherheit:
     pythonThere: (v: string | null, bundled: boolean) => `${v ?? "Python"} ist da${bundled ? " (mitgeliefert)" : ""}`,
     pythonMissing: "Python fehlt",
     diagnostics: (facts: string, missing: string) => `${facts}.${missing ? ` Nicht verfügbar: ${missing}.` : ""}`,
-    installing: (v: string | null) =>
-      `FORGE${v ? ` ${v}` : ""} wird jetzt installiert und startet neu, dieses Gespräch endet dabei. Offene Sessions gehen danach weiter, laufende machen von selbst dort weiter, wo sie waren.`,
+    installing: (v: string | null, now: boolean) =>
+      now
+        ? `Ich installiere ${v ? `FORGE ${v}` : "das Update"}. FORGE startet jetzt neu und das Gespräch endet. Laufende Sessions machen danach von selbst weiter.`
+        : `${v ? `FORGE ${v}` : "Das Update"} wird installiert, ohne laufende Arbeit zu unterbrechen: spätestens, wenn dieses Gespräch und alle Sessions fertig sind.`,
     donated: (euros: string, count: number) => ` Bisher wurden ${euros} gespendet, in ${count} ${count === 1 ? "Beitrag" : "Beiträgen"}, vor Gebühren.`,
     support: (donate: string, sum: string, feedback: string) =>
       `FORGE ist ein Open-Source-Produkt der Vanturis UG. Einen freiwilligen Beitrag zahlt man hier: ${donate}, eine Spendenquittung gibt es nicht.${sum} Verbesserungen und Featurevorschläge kommen als Issue auf GitHub: ${feedback}. Beide Links zeigt FORGE hinter dem roten Herz neben der Suche links oben.`,

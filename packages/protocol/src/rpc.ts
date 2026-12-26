@@ -738,13 +738,17 @@ export const methods = {
   /**
    * The desktop shell ends FORGE for an update next: the open sessions are noted and continue after the
    * restart, those that were working with a message to Claude. cancel: the installation did not start.
+   * onlyIfIdle: with work going on (sessions, a phone call) nothing is noted, `working` tells how much.
    */
   "app.prepareInstall": {
-    params: z.object({ cancel: z.boolean().default(false) }),
+    params: z.object({ cancel: z.boolean().default(false), onlyIfIdle: z.boolean().default(false) }),
     result: z.object({ sessions: z.number().int(), working: z.number().int() }),
   },
-  /** asks the main window to install the offered update (event update.install); for the phone */
-  "app.installUpdate": { params: empty, result: AppUpdateState },
+  /**
+   * asks the main window to install the offered update (event update.install); for the phone. Sessions at
+   * work finish first; now: they pause for the restart instead.
+   */
+  "app.installUpdate": { params: z.object({ now: z.boolean().default(false) }), result: AppUpdateState },
   /** state of Claude's summary of the offered release; starts it and returns at once (poll while "writing") */
   "app.changelog": { params: empty, result: AppChangelog.nullable() },
   /** donations so far over the support link (euro cents), from the statistics service; null when it does not know them */
@@ -1041,7 +1045,7 @@ export type ServerEvent =
   | { event: "sync.updated"; payload: SyncStatus }
   | { event: "update.updated"; payload: AppUpdateState }
   /** the main window installs the offered update (asked for on the phone) */
-  | { event: "update.install"; payload: Record<string, never> }
+  | { event: "update.install"; payload: { now: boolean } }
   | { event: "install.updated"; payload: AppInstallState }
   /**
    * the main window opens, takes back (close) or pins a session's chat window (asked for on the phone);

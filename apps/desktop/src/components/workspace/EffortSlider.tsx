@@ -46,15 +46,18 @@ export function EffortSlider({ value, levels, onChange, disabled = false, more =
     if (!el || !ctx) return;
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
+    let timer = 0;
     let drawn = 0;
+    // Told by the observer, never asked for while drawing: that made the browser lay out the whole chat on every frame.
+    let width = el.clientWidth;
     const draw = (now: number) => {
-      const cols = Math.max(1, Math.ceil(el.clientWidth / EMBER_PX));
+      const cols = Math.max(1, Math.ceil(width / EMBER_PX));
       // At the top the whole bar glows, also the rest behind the handle.
-      const target = fill >= 1 ? cols : Math.round((LEFT + (el.clientWidth - LEFT - RIGHT) * fill) / EMBER_PX) + (fill > 0 ? 0 : 1);
+      const target = fill >= 1 ? cols : Math.round((LEFT + (width - LEFT - RIGHT) * fill) / EMBER_PX) + (fill > 0 ? 0 : 1);
       const hot = fill > 0 ? 1 : EMBERS;
       const moving = !still && (edge.current !== target || heat.current !== hot);
       // Nobody watches a window in the background; the glow stands still there.
-      if (!drawn || (now - drawn >= FRAME_MS && (moving || document.hasFocus()))) {
+      if (!drawn || moving || document.hasFocus()) {
         drawn = now;
         // Square by square to the new level, faster the further it is away.
         const gap = target - edge.current;
@@ -64,13 +67,22 @@ export function EffortSlider({ value, levels, onChange, disabled = false, more =
         if (el.height !== ROWS) el.height = ROWS;
         drawEmbers(ctx, cols, ROWS, edge.current, Math.floor(LEFT / EMBER_PX) - 2, now / 1000, heat.current);
       }
-      if (!still) frame = requestAnimationFrame(draw);
+      // 15 pictures a second; in between nothing wakes up.
+      if (!still) timer = window.setTimeout(() => (frame = requestAnimationFrame(draw)), FRAME_MS);
     };
     frame = requestAnimationFrame(draw);
-    // Without motion the glow is drawn once per width.
-    const resized = still && typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => ((drawn = 0), draw(performance.now()))) : null;
+    const resized =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(([entry]) => {
+            width = entry!.contentRect.width;
+            drawn = 0;
+            // Without motion the glow is drawn once per width.
+            if (still) draw(performance.now());
+          })
+        : null;
     resized?.observe(el);
     return () => {
+      clearTimeout(timer);
       cancelAnimationFrame(frame);
       resized?.disconnect();
     };

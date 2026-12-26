@@ -7,7 +7,7 @@ import { toast } from "@/stores/toast";
 import { useUi } from "@/stores/ui";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/misc";
-import { RestartNote, sizeLabel, useInstallAction } from "./AppUpdate";
+import { RestartNote, sizeLabel, useInstallAction, WaitingNote, waitingItems } from "./AppUpdate";
 import { t } from "@/i18n";
 
 const OFFERED = ["available", "downloading", "ready"];
@@ -20,10 +20,10 @@ export function DevChannelBadge() {
   const qc = useQueryClient();
   const openSettings = useUi((s) => s.openSettings);
   const s = useAppUpdate().data;
-  const { install, installing } = useInstallAction();
+  const { install, installing, waiting, oldSidecar } = useInstallAction();
   if (!useDevChannelOn()) return null;
   const b = t.layout.devBadge;
-  const offer = s?.latest && s.channel === "dev" && OFFERED.includes(s.phase) ? s.latest : null;
+  const offer = !oldSidecar && s?.latest && s.channel === "dev" && OFFERED.includes(s.phase) ? s.latest : null;
   const busy = installing || s?.phase === "downloading";
   const toStable = () =>
     call("settings.update", { updateChannel: "stable" })
@@ -33,12 +33,13 @@ export function DevChannelBadge() {
     <div className="flex max-w-64 flex-col gap-1.5 text-small">
       <span>{t.layout.update.devNoticeTitle}</span>
       <span>{t.layout.update.installedLine(s.currentVersion, sizeLabel(offer))}</span>
-      {s.installable ? <RestartNote /> : <span>{t.layout.update.devOnly}</span>}
+      {waiting ? <WaitingNote /> : s.installable ? <RestartNote /> : <span>{t.layout.update.devOnly}</span>}
     </div>
   );
   return (
     <div
       onContextMenu={contextItems(() => [
+        ...(waiting ? waitingItems() : []),
         { label: b.openSettings, icon: <Settings2 className="h-3.5 w-3.5" />, onSelect: () => openSettings("updates") },
         { label: b.toStable, icon: <Undo2 className="h-3.5 w-3.5" />, onSelect: () => void toStable() },
       ])}
@@ -50,7 +51,7 @@ export function DevChannelBadge() {
         </span>
         {offer ? (
           <Tooltip content={details}>
-            <span className="min-w-0 truncate">{b.update(offer.version.replace(/-dev$/, ""))}</span>
+            <span className="min-w-0 truncate">{waiting ? t.layout.update.waiting : b.update(offer.version.replace(/-dev$/, ""))}</span>
           </Tooltip>
         ) : (
           <span className="min-w-0 truncate">{b.label}</span>
@@ -58,7 +59,7 @@ export function DevChannelBadge() {
       </button>
       {offer && s?.installable ? (
         <Button size="sm" variant="primary" className="h-7 shrink-0 px-3" loading={busy} onClick={() => void install()}>
-          {busy ? (s.phase === "downloading" ? t.layout.update.loadingShort : t.layout.update.installingShort) : t.layout.update.install}
+          {busy ? (s.phase === "downloading" ? t.layout.update.loadingShort : t.layout.update.installingShort) : waiting ? t.layout.update.restartNow : t.layout.update.install}
         </Button>
       ) : (
         <span className="mr-1 shrink-0 font-mono text-caption text-dev-fg/60">dev</span>

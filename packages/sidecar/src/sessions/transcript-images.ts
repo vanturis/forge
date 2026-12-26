@@ -1,112 +1,118 @@
-import { createReadStream } from "node:fs";
-import { open, readdir, stat } from "node:fs/promises";
-import path from "node:path";
-import { transcriptToolImages } from "../claude/attachments.js";
+import { open, stat, type FileHandle } from "node:fs/promises";
+import { transcriptImages, transcriptToolImages } from "../claude/attachments.js";
+import { mainTranscript, subagentTranscripts } from "../claude/transcripts.js";
 
 type Image = { mediaType: string; base64: string };
 
 /**
- * Where the image results of one transcript file sit: the byte range of each line that holds a tool
- * result with an image, by tool_use_id. Transcripts grow to hundreds of MB (every screenshot stays in
- * them as base64); reading one through the SDK for every image card took minutes. The file is scanned
- * once, then only from where the last scan stopped, and an image is read from its own line.
+ * Where the tool results and messages of one transcript file sit, by tool_use_id and uuid. Transcripts grow beyond 1 GB (every
+ * screenshot stays in them as base64) and a chat shows the latest images first, so the file is read from
+ * its end backwards, and only as far as the result asked for. `from`..`to` is the part already searched.
  */
 interface FileIndex {
-  scanned: number;
-  lines: Map<string, [start: number, end: number]>;
-  scanning: Promise<void> | null;
+  from: number;
+  to: number;
+  at: Map<string, number>;
+  /** searches of one file run one after the other: the later ones find what the first one read */
+  queue: Promise<unknown>;
 }
 
 const indexes = new Map<string, FileIndex>();
-const IMAGE = Buffer.from('"type":"image"');
-const RESULT = Buffer.from('"tool_result"');
-const ID_RE = /"tool_use_id":"([^"]+)"/g;
+/** files whose index is kept */
+const MAX_FILES = 200;
+const BLOCK = 4 * 1024 * 1024;
+const KEYS = [Buffer.from('"tool_use_id":"'), Buffer.from('"uuid":"')];
+/** An id across the border of two blocks is whole in one of them. */
+const OVERLAP = 512;
+const NEWLINE = 10;
+/** step in which the start and end of a line are looked for */
+const LINE_STEP = 256 * 1024;
 
-/** Claude Code's folder for the transcripts of a working directory: every character but a-z, 0-9 becomes "-". */
-const projectDir = (claudeDir: string, cwd: string) => path.join(claudeDir, "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"));
-
-async function exists(file: string) {
-  return stat(file).then(
-    (s) => s.isFile(),
-    () => false,
-  );
-}
-
-/** The session's transcript: in the folder of its working directory, else wherever it is. */
-async function mainTranscript(claudeDir: string, sessionId: string, cwd: string): Promise<string | null> {
-  const direct = path.join(projectDir(claudeDir, cwd), `${sessionId}.jsonl`);
-  if (await exists(direct)) return direct;
-  const root = path.join(claudeDir, "projects");
-  for (const d of await readdir(root).catch(() => [] as string[])) {
-    const f = path.join(root, d, `${sessionId}.jsonl`);
-    if (await exists(f)) return f;
+async function read(fh: FileHandle, from: number, to: number): Promise<Buffer> {
+  const buf = Buffer.allocUnsafe(Math.max(0, to - from));
+  let got = 0;
+  while (got < buf.length) {
+    const { bytesRead } = await fh.read(buf, got, buf.length - got, from + got);
+    if (!bytesRead) break;
+    got += bytesRead;
   }
-  return null;
+  return buf.subarray(0, got);
 }
 
-/** Scans what was added to the file since the last scan; only whole lines count, a line still being written waits. */
-async function scan(file: string, idx: FileIndex): Promise<void> {
-  const { size } = await stat(file);
+/** Notes every tool result and message in a part of the file. `newer`: the part comes after what is known, so its entries win. */
+async function note(fh: FileHandle, idx: FileIndex, from: number, to: number, newer: boolean) {
+  const buf = await read(fh, from, to);
+  for (const key of KEYS) {
+    for (let i = buf.lastIndexOf(key); i >= 0; i = i ? buf.lastIndexOf(key, i - 1) : -1) {
+      const start = i + key.length;
+      const end = buf.indexOf(34, start);
+      if (end < 0 || end - start > 200) continue;
+      const id = buf.toString("latin1", start, end);
+      const known = idx.at.get(id);
+      if (known === undefined || (newer && known < from + i)) idx.at.set(id, from + i);
+    }
+  }
+}
+
+async function find(fh: FileHandle, idx: FileIndex, id: string): Promise<number | null> {
+  const { size } = await fh.stat();
   // A rewritten (shorter) file starts over.
-  if (size < idx.scanned) {
-    idx.scanned = 0;
-    idx.lines.clear();
+  if (size < idx.to) {
+    idx.at.clear();
+    idx.from = idx.to = size;
   }
-  if (size === idx.scanned) return;
-  const from = idx.scanned;
-  let lineStart = from;
-  await new Promise<void>((resolve, reject) => {
-    const s = createReadStream(file, { start: from, end: size - 1 });
-    let pending: Buffer[] = [];
-    let pos = from;
-    s.on("data", (data: Buffer | string) => {
-      const chunk = typeof data === "string" ? Buffer.from(data) : data;
-      let at = 0;
-      for (;;) {
-        const nl = chunk.indexOf(10, at);
-        if (nl < 0) {
-          if (at < chunk.length) pending.push(chunk.subarray(at));
-          break;
-        }
-        const part = chunk.subarray(at, nl);
-        const line = pending.length ? Buffer.concat([...pending, part]) : part;
-        pending = [];
-        if (line.includes(IMAGE) && line.includes(RESULT)) {
-          for (const m of line.toString("utf8").matchAll(ID_RE)) idx.lines.set(m[1]!, [lineStart, lineStart + line.length]);
-        }
-        lineStart = pos + nl + 1;
-        at = nl + 1;
-      }
-      pos += chunk.length;
-    });
-    s.on("end", () => resolve());
-    s.on("error", reject);
-  });
-  idx.scanned = lineStart;
+  if (idx.to === 0) idx.from = idx.to = size;
+  while (idx.to < size) {
+    const to = Math.min(size, idx.to + BLOCK);
+    await note(fh, idx, Math.max(0, idx.to - OVERLAP), to, true);
+    idx.to = to;
+  }
+  while (!idx.at.has(id) && idx.from > 0) {
+    const from = Math.max(0, idx.from - BLOCK);
+    await note(fh, idx, from, Math.min(size, idx.from + OVERLAP), false);
+    idx.from = from;
+  }
+  return idx.at.get(id) ?? null;
 }
 
-/** The images of one tool result in one transcript file; null when the file has no such result (yet). */
-async function imagesIn(file: string, toolUseId: string): Promise<Image[] | null> {
-  let idx = indexes.get(file);
-  if (!idx) {
-    idx = { scanned: 0, lines: new Map(), scanning: null };
-    indexes.set(file, idx);
+/** The line around a position; null while its end is not written yet. */
+async function lineAt(fh: FileHandle, pos: number): Promise<string | null> {
+  const parts: Buffer[] = [];
+  for (let to = pos; to > 0; ) {
+    const from = Math.max(0, to - LINE_STEP);
+    const buf = await read(fh, from, to);
+    const nl = buf.lastIndexOf(NEWLINE);
+    parts.unshift(buf.subarray(nl + 1));
+    if (nl >= 0) break;
+    to = from;
   }
-  if (!idx.lines.has(toolUseId)) {
-    // Several cards ask at once: one scan serves them all.
-    const current = idx;
-    current.scanning ??= scan(file, current).finally(() => (current.scanning = null));
-    await current.scanning;
+  for (let from = pos, step = LINE_STEP; ; from += step, step *= 2) {
+    const buf = await read(fh, from, from + step);
+    const nl = buf.indexOf(NEWLINE);
+    parts.push(nl >= 0 ? buf.subarray(0, nl) : buf);
+    if (nl >= 0) return Buffer.concat(parts).toString("utf8");
+    if (buf.length < step) return null;
   }
-  const range = idx.lines.get(toolUseId);
-  if (!range) return null;
+}
+
+/** The images of one tool result or message in one transcript file; null when the file has no such thing (yet). */
+async function imagesIn(file: string, id: string, pick = transcriptToolImages): Promise<Image[] | null> {
+  const idx: FileIndex = indexes.get(file) ?? { from: 0, to: 0, at: new Map(), queue: Promise.resolve() };
+  indexes.delete(file);
+  indexes.set(file, idx);
+  if (indexes.size > MAX_FILES) indexes.delete(indexes.keys().next().value!);
   const fh = await open(file, "r");
   try {
-    const buf = Buffer.alloc(range[1] - range[0]);
-    await fh.read(buf, 0, buf.length, range[0]);
-    return transcriptToolImages([JSON.parse(buf.toString("utf8"))], toolUseId);
+    const search = idx.queue.then(() => find(fh, idx, id));
+    idx.queue = search.catch(() => null);
+    const pos = await search;
+    if (pos === null) return null;
+    const line = await lineAt(fh, pos);
+    const images = line && pick([JSON.parse(line)], id);
+    // The line moved (file rewritten): the next ask searches again.
+    if (line && !images) indexes.delete(file);
+    return images || null;
   } catch {
-    // The line moved (file rewritten): the next ask scans again.
     indexes.delete(file);
     return null;
   } finally {
@@ -115,21 +121,30 @@ async function imagesIn(file: string, toolUseId: string): Promise<Image[] | null
 }
 
 /**
- * The images of a tool result, from the session's transcript or the transcripts of its subagents
- * (a subagent's calls are only in its own file under <session>/subagents/).
+ * The images of a tool result, from the session's transcript or, for a call of a subagent, from the
+ * transcript of that subagent (<session>/subagents/). `agentToolUseId`: the Agent call that started it.
  */
-export async function transcriptImagesOf(claudeDir: string, claudeSessionId: string, cwd: string, toolUseId: string, inSubagent: boolean): Promise<Image[] | null> {
+export async function transcriptImagesOf(claudeDir: string, claudeSessionId: string, cwd: string, toolUseId: string, agentToolUseId: string | null): Promise<Image[] | null> {
   const main = await mainTranscript(claudeDir, claudeSessionId, cwd);
   if (!main) return null;
-  if (!inSubagent) {
-    const found = await imagesIn(main, toolUseId);
+  if (!agentToolUseId) return imagesIn(main, toolUseId);
+  const { own, others } = await subagentTranscripts(main, agentToolUseId);
+  for (const f of own) {
+    const found = await imagesIn(f, toolUseId);
     if (found) return found;
   }
-  const subDir = path.join(path.dirname(main), claudeSessionId, "subagents");
-  const files = (await readdir(subDir).catch(() => [] as string[])).filter((f) => f.endsWith(".jsonl"));
-  for (const f of files) {
-    const found = await imagesIn(path.join(subDir, f), toolUseId);
+  // Its transcript is known: a result missing there is only not written yet.
+  if (own.length) return null;
+  const dated = await Promise.all(others.map(async (f) => ({ f, at: (await stat(f).catch(() => null))?.mtimeMs ?? 0 })));
+  for (const { f } of dated.sort((a, b) => b.at - a.at)) {
+    const found = await imagesIn(f, toolUseId);
     if (found) return found;
   }
-  return inSubagent ? imagesIn(main, toolUseId) : null;
+  return imagesIn(main, toolUseId);
+}
+
+/** The images of a message the user sent, from the session's transcript. */
+export async function messageImagesOf(claudeDir: string, claudeSessionId: string, cwd: string, uuid: string): Promise<Image[] | null> {
+  const main = await mainTranscript(claudeDir, claudeSessionId, cwd);
+  return main ? imagesIn(main, uuid, transcriptImages) : null;
 }

@@ -41,6 +41,11 @@ export const layout: typeof De = {
     dialogDescription: (installed, published, size) =>
       `Installed: ${installed}${published ? `. Released ${published}` : ""}. ${size}.`,
     installedOnly: "Updating only works in the installed app.",
+    waiting: "Waiting for sessions",
+    waitingNote: "The update installs as soon as no session is working any more.",
+    restartNow: "Restart now",
+    cancelWaiting: "Do not install",
+    oldSidecar: "FORGE is updated. The background service switches as soon as no session is working any more.",
     later: "Later",
     downloading: "Downloading …",
     installing: "Installing …",

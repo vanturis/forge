@@ -1,4 +1,5 @@
 import type { Session, SessionEvent, SessionEventBody } from "@forge/protocol";
+import { EventFold } from "@/lib/event-fold";
 
 type ToolUse = Extract<SessionEventBody, { type: "tool.use" }>;
 
@@ -24,38 +25,45 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 const isAgentCall = (name: string) => name === "Agent" || name === "Task";
 const parentOf = (b: SessionEventBody) => ("parentToolUseId" in b ? (b.parentToolUseId ?? null) : null);
 
-/** Every subagent the loaded events and the running session know, in the order they started. */
-export function agentRuns(events: readonly SessionEvent[], session: Pick<Session, "live" | "subagents" | "background"> | null, now: number): AgentRun[] {
-  const runs = new Map<string, AgentRun>();
-  for (const e of events) {
-    const b = e.body;
-    const at = Date.parse(e.ts);
-    const owner = parentOf(b);
-    const parent = owner ? runs.get(owner) : undefined;
-    if (parent) {
-      parent.lastAt = at;
-      if (b.type === "tool.use") {
-        parent.calls++;
-        parent.lastUse = b;
-      }
-    }
-    if (b.type === "tool.use" && isAgentCall(b.name)) {
-      runs.set(b.toolUseId, { toolUseId: b.toolUseId, title: str(b.input.description) || str(b.input.subagent_type) || b.name, type: str(b.input.subagent_type) || null, state: "running", startedAt: at, lastAt: at, calls: 0, lastUse: null, summary: null });
-    } else if (b.type === "tool.result") {
-      const run = runs.get(b.toolUseId);
-      // A subagent in the background answers its call at once with a launch notice; its end comes as background.task.
-      if (run && !(b.content.text.startsWith("Async agent launched") && !b.isError)) {
-        run.state = b.isError ? "failed" : "done";
-        run.lastAt = at;
-      }
-    } else if (b.type === "background.task" && b.toolUseId) {
-      const run = runs.get(b.toolUseId);
-      if (run) {
-        run.state = b.state === "started" ? "running" : b.state === "failed" ? "failed" : b.state === "stopped" ? "stopped" : "done";
-        run.lastAt = at;
-      }
+type Runs = Map<string, AgentRun>;
+
+function addEvent(runs: Runs, e: SessionEvent) {
+  const b = e.body;
+  const at = Date.parse(e.ts);
+  const owner = parentOf(b);
+  const parent = owner ? runs.get(owner) : undefined;
+  if (parent) {
+    parent.lastAt = at;
+    if (b.type === "tool.use") {
+      parent.calls++;
+      parent.lastUse = b;
     }
   }
+  if (b.type === "tool.use" && isAgentCall(b.name)) {
+    runs.set(b.toolUseId, { toolUseId: b.toolUseId, title: str(b.input.description) || str(b.input.subagent_type) || b.name, type: str(b.input.subagent_type) || null, state: "running", startedAt: at, lastAt: at, calls: 0, lastUse: null, summary: null });
+  } else if (b.type === "tool.result") {
+    const run = runs.get(b.toolUseId);
+    // A subagent in the background answers its call at once with a launch notice; its end comes as background.task.
+    if (run && !(b.content.text.startsWith("Async agent launched") && !b.isError)) {
+      run.state = b.isError ? "failed" : "done";
+      run.lastAt = at;
+    }
+  } else if (b.type === "background.task" && b.toolUseId) {
+    const run = runs.get(b.toolUseId);
+    if (run) {
+      run.state = b.state === "started" ? "running" : b.state === "failed" ? "failed" : b.state === "stopped" ? "stopped" : "done";
+      run.lastAt = at;
+    }
+  }
+}
+
+/** The subagents in the events, kept from call to call (EventFold). */
+export const agentRunFold = () => new EventFold<Runs>(() => new Map(), addEvent);
+
+/** Every subagent the loaded events and the running session know, in the order they started. */
+export function agentRuns(events: readonly SessionEvent[], session: Pick<Session, "live" | "subagents" | "background"> | null, now: number, fold = agentRunFold()): AgentRun[] {
+  // Copies: what the running session adds below must not stay in the fold.
+  const runs: Runs = new Map([...fold.over(events)].map(([id, run]) => [id, { ...run }]));
   const live = session?.live ? [...session.subagents, ...session.background.filter((b) => b.taskType === "local_agent")] : [];
   const alive = new Set<string>();
   for (const l of live) {

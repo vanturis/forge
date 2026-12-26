@@ -14,6 +14,9 @@ export class RpcCallError extends Error {
   }
 }
 
+/** The sidecar of this start is ready within this time, even with a large database. */
+const FIRST_READY_MS = 30_000;
+
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> };
 type Listener = (e: ServerEvent) => void;
 
@@ -37,7 +40,11 @@ export class RpcClient {
   private pending = new Map<string, Pending>();
   private listeners = new Set<Listener>();
   private statusListeners = new Set<(up: boolean, detail?: string) => void>();
+  private reconnectListeners = new Set<() => void>();
   private started = false;
+  private startedAt = 0;
+  /** the sidecar behind `up` has said it is ready */
+  private sawReady = false;
   up = false;
 
   /**
@@ -47,17 +54,14 @@ export class RpcClient {
   async start({ manageSidecar = true }: { manageSidecar?: boolean } = {}) {
     if (this.started) return;
     this.started = true;
+    this.startedAt = Date.now();
     // Lines come in batches: what piled up while the webview was busy arrives in one event.
     await listen<string[]>("sidecar://messages", (e) => {
       for (const line of e.payload) this.onLine(line);
     });
     await listen<{ code: number | null; stderr: string }>("sidecar://exit", (e) => {
       this.setUp(false, e.payload.stderr);
-      for (const [, p] of this.pending) {
-        clearTimeout(p.timer);
-        p.reject(new RpcCallError("SIDECAR_DOWN", t.lib.rpc.sidecarEnded));
-      }
-      this.pending.clear();
+      this.rejectPending();
     });
     const running = await invoke<boolean>("sidecar_status");
     if (running) this.setUp(true);
@@ -69,6 +73,21 @@ export class RpcClient {
     await invoke("sidecar_restart");
   }
 
+  /** Another sidecar takes over while the UI stays as it is; `onReconnect` tells when it is there. */
+  async replaceSidecar() {
+    this.sawReady = true;
+    this.rejectPending();
+    await this.restart();
+  }
+
+  private rejectPending() {
+    for (const [, p] of this.pending) {
+      clearTimeout(p.timer);
+      p.reject(new RpcCallError("SIDECAR_DOWN", t.lib.rpc.sidecarEnded));
+    }
+    this.pending.clear();
+  }
+
   private setUp(up: boolean, detail?: string) {
     this.up = up;
     for (const l of this.statusListeners) l(up, detail);
@@ -77,6 +96,22 @@ export class RpcClient {
   onStatus(l: (up: boolean, detail?: string) => void) {
     this.statusListeners.add(l);
     return () => void this.statusListeners.delete(l);
+  }
+
+  /** A new sidecar answers without `up` having changed: what was loaded before may be out of date. */
+  onReconnect(l: () => void) {
+    this.reconnectListeners.add(l);
+    return () => void this.reconnectListeners.delete(l);
+  }
+
+  private onReady() {
+    // The ready event of the first sidecar can come before this window listens, so later ones count anyway.
+    const again = this.up && (this.sawReady || Date.now() - this.startedAt > FIRST_READY_MS);
+    this.sawReady = true;
+    this.setUp(true);
+    if (!again) return;
+    this.rejectPending();
+    for (const l of this.reconnectListeners) l();
   }
 
   private onLine(line: string) {
@@ -100,7 +135,7 @@ export class RpcClient {
     }
     if (typeof msg.event === "string") {
       const ev = msg as unknown as ServerEvent;
-      if (ev.event === "sidecar.ready") this.setUp(true);
+      if (ev.event === "sidecar.ready") this.onReady();
       for (const l of this.listeners) l(ev);
     }
   }

@@ -1,8 +1,8 @@
 ---
 title: "Neuen KI-Anbieter anbinden: Checkliste (PROVIDER_IDS, AGENT_FEATURES, Adapter, Treiber, tokenMeters, Telefon, Statistik)"
 summary: "Alle Stellen, die ein weiterer Anbieter oder ein weiteres Modell-Programm neben Claude Code, Codex und Antigravity braucht, in Reihenfolge, mit dem, was der Compiler nicht meldet. Vor dem Anbinden lesen."
-tags: ["agenten","sessions","konvention","tokens","sidecar","ui","telefon","stats"]
-updated: "2026-12-24T14:51:15.155Z"
+tags: ["agenten","sessions","konvention","tokens","sidecar","ui"]
+updated: "2026-12-26T16:20:56.659Z"
 ---
 
 # Neuen Anbieter anbinden (Checkliste, Stand 2026-12-24)
@@ -30,7 +30,7 @@ Ein neues **Modell** eines vorhandenen Anbieters braucht nichts: Die Listen komm
 - Backup und Sync der Konfiguration: `providerRoots` in `config/config-files.ts`. Keine Dateien mit Geheimnissen oder rechnergebundenen Werten aufnehmen.
 
 ## 3. Tokens pro Sekunde, Verbrauch, Prognose
-- `tokenMeters[agent]` (`claude/token-meter.ts`) hat je Anbieter einen Messer, Ereignis `tokens.rate`, Anzeige `TokenRateChip`, am Telefon unter `usage`.
+- `tokenMeters[agent]` (`claude/token-meter.ts`) hat je Anbieter einen Messer, Ereignis `tokens.rate`, Anzeige `TokenRate`, am Telefon unter `usage`.
 - `AgentSession` füttert ihn selbst. Der Treiber meldet: `host.textDelta`, `host.thinking(id, delta)`, `host.tool`, `host.toolEnd`, `host.output(tokens)`, sobald das Programm eine Antwort abrechnet, am Ende `TurnEnd.usage`.
 - Text wird mit 4 Zeichen je Token geschätzt, die echte Zahl korrigiert; späte Meldungen werden verteilt (`share`). Zeit in Werkzeugen zählt nicht (`resume`).
 - Gemessen: Codex meldet nach jeder Antwort (rund 60/s) und wiederholt Meldungen, deshalb `newOutput()`. agy meldet erst am Ende und zeigt Denken nicht.

@@ -118,10 +118,25 @@ pub enum Plan {
     #[cfg(windows)]
     Installer { file: PathBuf, install_dir: Option<PathBuf> },
     #[cfg(windows)]
-    Patch { staged: PathBuf, script: PathBuf, install_dir: PathBuf, version: String },
+    Patch { staged: PathBuf, script: PathBuf, install_dir: PathBuf, version: String, protocol: Option<String> },
     /// macOS and Linux: `/bin/sh <script> <args>` swaps the app once FORGE has exited.
     #[cfg(unix)]
     Swap { script: PathBuf, args: Vec<std::ffi::OsString> },
+}
+
+impl Plan {
+    /// Protocol between window and sidecar in the update (scripts/protocol-hash.mjs). Only known for an
+    /// update that leaves the running sidecar's program files alone.
+    pub fn protocol(&self) -> Option<&str> {
+        match self {
+            #[cfg(windows)]
+            Plan::Patch { protocol, .. } => protocol.as_deref(),
+            #[cfg(windows)]
+            Plan::Installer { .. } => None,
+            #[cfg(unix)]
+            Plan::Swap { .. } => None,
+        }
+    }
 }
 
 /// Checks the downloaded file and gets it ready; nothing is changed in the installation yet.
@@ -175,13 +190,14 @@ fn prepare_file(dir: &Path, file: PathBuf, name: &str) -> Result<Plan, String> {
     }
     check_contents(&staged)?;
     let version = read_version(&staged.join("update.json"))?;
+    let protocol = read_protocol(&staged.join("update.json"));
 
     let script = dir.join("apply-update.ps1");
     // With BOM: Windows PowerShell 5.1 reads a file without it in the ANSI code page.
     let mut text = vec![0xEF, 0xBB, 0xBF];
     text.extend_from_slice(APPLY_SCRIPT.as_bytes());
     std::fs::write(&script, text).map_err(|e| e.to_string())?;
-    Ok(Plan::Patch { staged, script, install_dir, version })
+    Ok(Plan::Patch { staged, script, install_dir, version, protocol })
 }
 
 /// Only the expected files, nothing else: an update must not be able to drop files anywhere.
@@ -235,6 +251,12 @@ fn read_version(file: &Path) -> Result<String, String> {
     Ok(v.to_string())
 }
 
+#[cfg(windows)]
+fn read_protocol(file: &Path) -> Option<String> {
+    let json: serde_json::Value = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
+    json.get("protocol")?.as_str().filter(|p| !p.is_empty()).map(str::to_owned)
+}
+
 /// Starts what was prepared. The caller ends FORGE right after.
 #[cfg(unix)]
 pub fn launch(plan: Plan) -> Result<(), String> {
@@ -256,7 +278,7 @@ pub fn launch(plan: Plan) -> Result<(), String> {
             }
             cmd.spawn().map_err(|e| tr!("Installer does not start: {e}", "Installer startet nicht: {e}"))?;
         }
-        Plan::Patch { staged, script, install_dir, version } => {
+        Plan::Patch { staged, script, install_dir, version, .. } => {
             let mut cmd = Command::new("powershell.exe");
             cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File"])
                 .arg(&script)
@@ -343,6 +365,9 @@ mod tests {
         assert_eq!(read(r#"{"version":"0.1.131"}"#).unwrap(), "0.1.131");
         assert!(read(r#"{"version":"0.1.1; rm"}"#).is_err());
         assert!(read(r#"{"fullVersion":"-dev"}"#).is_err());
+        assert_eq!(read_protocol(&file), None);
+        std::fs::write(&file, r#"{"version":"0.1.131","protocol":"abc"}"#).unwrap();
+        assert_eq!(read_protocol(&file).as_deref(), Some("abc"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

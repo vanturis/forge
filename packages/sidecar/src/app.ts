@@ -78,6 +78,8 @@ export interface App {
   server: RpcServer;
   sessions: SessionService;
   db: Db;
+  /** sessions at work plus a running phone call: what must not be cut off without being asked for */
+  working(): number;
   /** Lets post-turn work and the phone finish (within limitMs), then ends all child processes and closes the DB. */
   shutdown(limitMs?: number): Promise<void>;
 }
@@ -93,8 +95,10 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
   try {
     const freed = db.compactIfWorthIt();
     if (freed > 0) opts.log?.(`Datenbank verkleinert um ${Math.round(freed / 1024 ** 2)} MB`);
+    const t = Date.now();
+    if (db.indexEventTypes()) opts.log?.(`Index der Ereignisse angelegt (${Date.now() - t} ms)`);
   } catch (e) {
-    opts.log?.(`Datenbank nicht verkleinert: ${e instanceof Error ? e.message : String(e)}`);
+    opts.log?.(`Datenbank nicht gepflegt: ${e instanceof Error ? e.message : String(e)}`);
   }
   setLanguage(db.getSettings().language);
   db.markOrphanedSessions();
@@ -384,7 +388,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     channel: () => devChannel.effective(),
     chosenChannel: () => db.getSettings().updateChannel,
     emit: (payload) => emit({ event: "update.updated", payload }),
-    requestInstall: () => emit({ event: "update.install", payload: {} }),
+    requestInstall: (now) => emit({ event: "update.install", payload: { now } }),
     enabled: () => db.getSettings().updateChecks,
     log: (m) => opts.log?.(m),
     claudeReady: async () => {
@@ -594,6 +598,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     server,
     sessions,
     db,
+    working: () => sessions.workingCount() + (phone?.inCall ? 1 : 0),
     async shutdown(limitMs = SHUTDOWN_LIMIT_MS) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const limit = new Promise<void>((r) => (timer = setTimeout(r, limitMs)));

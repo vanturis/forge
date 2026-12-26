@@ -236,7 +236,7 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
       qc.setQueryData(keys.appUpdate, e.payload);
       break;
     case "update.install":
-      if (!isChatWindow()) void installUpdate(qc);
+      if (!isChatWindow()) void installUpdate(qc, { now: e.payload.now });
       break;
     case "chatWindow.request":
       if (!isChatWindow()) handleChatWindowRequest(e.payload);
@@ -347,7 +347,7 @@ export function evictSessionBuffers(max = MAX_IDLE_BUFFERS) {
   useSessionEvents.getState().evict(shownSessions(useUi.getState()), max);
 }
 
-type EventSource = Pick<typeof rpc, "subscribe" | "onStatus">;
+type EventSource = Pick<typeof rpc, "subscribe" | "onStatus"> & Partial<Pick<typeof rpc, "onReconnect">>;
 
 /**
  * Subscribes once, outside React: the UI tree unmounts while the sidecar is down, and events must not be
@@ -358,17 +358,20 @@ export function startServerEvents(qc: QueryClient, source: EventSource = rpc): (
   const git = createGitRefresher(qc);
   const offEvents = source.subscribe((e) => routeServerEvent(qc, git, e));
   let lastUp: boolean | null = null;
+  const reload = () => {
+    useSessionEvents.getState().markAllStale();
+    void qc.invalidateQueries();
+  };
   const offStatus = source.onStatus((up) => {
-    if (up && lastUp === false) {
-      useSessionEvents.getState().markAllStale();
-      void qc.invalidateQueries();
-    }
+    if (up && lastUp === false) reload();
     lastUp = up;
   });
+  const offReconnect = source.onReconnect?.(reload);
   const evictTimer = setInterval(() => evictSessionBuffers(), EVICT_INTERVAL_MS);
   return () => {
     offEvents();
     offStatus();
+    offReconnect?.();
     clearInterval(evictTimer);
     git.dispose();
   };

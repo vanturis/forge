@@ -675,6 +675,10 @@ export class PhoneService {
     else await this.reconnect();
   }
 
+  get inCall(): boolean {
+    return this.busy;
+  }
+
   private get busy(): boolean {
     return this.active !== null || this.dialing;
   }
@@ -3564,9 +3568,10 @@ export class PhoneService {
           }
           if (action === "update_check") return updateText(await call("app.checkUpdate", {}));
           if (action === "update_download") return updateText(await call("app.downloadUpdate", {}));
-          if (action === "update_install") {
-            const st = await call("app.installUpdate", {});
-            return sy.installing(st.latest ? st.latest.version : null);
+          if (action === "update_install" || action === "update_install_now") {
+            const now = action === "update_install_now";
+            const st = await call("app.installUpdate", { now });
+            return sy.installing(st.latest ? st.latest.version : null, now);
           }
           if (action === "install_check") return installText(await call("app.checkInstall", {}));
           if (action === "support") {

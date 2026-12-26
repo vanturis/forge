@@ -31,6 +31,10 @@ export const lib = {
   install: {
     oneWorking: "Eine Session arbeitet gerade. Sie hält für den Neustart kurz an und macht danach von selbst weiter.",
     manyWorking: (n: number) => `${n} Sessions arbeiten gerade. Sie halten für den Neustart kurz an und machen danach von selbst weiter.`,
+    oneKeeps: "Eine Session arbeitet gerade. Sie läuft beim Update weiter.",
+    manyKeep: (n: number) => `${n} Sessions arbeiten gerade. Sie laufen beim Update weiter.`,
+    waitingTitle: "Update vorgemerkt",
+    waiting: (n: number) => `FORGE installiert es, sobald ${n === 1 ? "die laufende Arbeit" : `alle ${n} laufenden Arbeiten`} fertig ${n === 1 ? "ist" : "sind"}. Nichts wird unterbrochen.`,
     openStay: (n: number) => `${n === 1 ? "Die offene Session bleibt" : "Offene Sessions bleiben"} nach dem Neustart offen.`,
     installerNotReady: "Der Installer ist nicht bereit.",
     noInstaller: "Es gibt keinen passenden Installer.",

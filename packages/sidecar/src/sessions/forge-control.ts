@@ -81,7 +81,7 @@ export function needsUser(area: string, a: Record<string, unknown>): boolean {
     case "git":
       return a.allow_protected === true;
     case "forge_system":
-      return ["update_install", "backup_restore", "sync_restore"].includes(String(a.action));
+      return ["update_install", "update_install_now", "backup_restore", "sync_restore"].includes(String(a.action));
     default:
       return false;
   }

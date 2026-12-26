@@ -321,6 +321,7 @@ export const SYSTEM_ACTIONS = [
   "update_check",
   "update_download",
   "update_install",
+  "update_install_now",
   "changelog",
   "install_check",
   "install_repair",

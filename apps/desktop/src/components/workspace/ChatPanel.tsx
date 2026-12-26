@@ -42,7 +42,9 @@ import { TaskThreadDialog } from "./TaskThread";
 import { turnStartedAt } from "./working";
 import { anchoredScrollTop, captureAnchor, type ScrollAnchor } from "./scroll-anchor";
 import { FollowState, SCROLL_KEYS } from "./follow";
-import { JumpToEnd, useDragRelease, type JumpKind } from "./FollowScroll";
+import { JumpToEnd, SETTLE_MS, useDragRelease, type JumpKind } from "./FollowScroll";
+import { endGlide, glide } from "./glide";
+import { estimateRow, useMeasureAhead } from "./measure-ahead";
 import { LeadMarker } from "./ChatRow";
 import { AgentContext, agentOf, AgentMark, defaultAgent } from "@/lib/agents";
 import { t } from "@/i18n";
@@ -258,6 +260,9 @@ function stayingRow(before: readonly ChatItem[], after: readonly ChatItem[], pic
   return null;
 }
 
+/** as long as .animate-row-in runs */
+const ROW_IN_MS = 400;
+
 function SessionThread({ sessionId, session, project }: { sessionId: string; session: Session | null; project: Project }) {
   const { buffer, error, retry } = useSessionHistory(sessionId);
   const events = buffer?.events ?? NO_EVENTS;
@@ -303,11 +308,12 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
   useEffect(() => usePendingMessages.getState().settle(sessionId, events), [sessionId, events]);
 
   // Rows that arrive while the thread is open slide in once; loaded history does not.
-  const [arrivals] = useState(() => new Arrivals());
+  const [arrivals] = useState(() => new Arrivals(ROW_IN_MS));
   if (buffer?.loaded && !arrivals.isPrimed) arrivals.prime(allItems.map((it) => it.key));
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const rowsRef = useRef<HTMLDivElement>(null);
   /** Height of the composer and the lines above it; the chat runs on beneath them. */
   const [dock, setDock] = useState(0);
   const dockRef = useCallback((el: HTMLDivElement | null) => {
@@ -330,18 +336,20 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
   // Leaving the thread: keep position and row heights for the next visit. The position comes from
   // onScroll: React has already detached scrollRef when the cleanup below runs on unmount.
   const offset = useRef(saved && !saved.pinned ? saved.offset : 0);
+  const { rangeExtractor, measuring } = useMeasureAhead(scrollRef, items, !!buffer?.loaded);
   const virtualizer = useVirtualizer({
     // Off until the history is there: only then the place to start at is known.
     enabled: !!buffer?.loaded,
     count: items.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => 48,
+    estimateSize: (i) => estimateRow(items[i]),
     overscan: 8,
+    rangeExtractor,
     getItemKey: (i) => items[i]!.key,
     paddingStart: buffer?.hasOlder ? OLDER_BAR_HEIGHT : 0,
     initialMeasurementsCache: saved?.measurements,
     // At the end from the first picture on. Starting at the top built the first rows only to throw them away.
-    initialOffset: () => (follow.pinned ? (saved?.measurements.at(-1)?.end ?? items.length * 48) : offset.current),
+    initialOffset: () => (follow.pinned ? (saved?.measurements.at(-1)?.end ?? items.reduce((h, it) => h + estimateRow(it), 0)) : offset.current),
   });
   // At the end the chat holds itself there (the ResizeObserver below), once per frame. The virtualizer would do it
   // too, row by row as each one is measured, with a layout for every row.
@@ -469,6 +477,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
     const picture = shot.current;
     shot.current = null;
     endMorph.current?.();
+    endGlide(rowsRef.current);
     if (!el) return;
     const place = switched && !follow.pinned && picture ? stayingRow(before.rows, items, picture) : null;
     if (switched && !place) {
@@ -506,13 +515,17 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
     if (!el || !content) return;
     let lastHeight = 0;
     let lastViewport = 0;
+    const openedAt = performance.now();
     const onResize = () => {
       // Without the room for the dock: a composer that grows is no new message.
       const under = parseFloat(content.style.paddingBottom) || 0;
       const h = content.offsetHeight - under;
       const viewport = el.clientHeight - under;
       const grew = h > lastHeight;
-      if (follow.pinned && (grew || viewport < lastViewport)) el.scrollTop = el.scrollHeight;
+      if (follow.pinned && (grew || viewport < lastViewport)) {
+        el.scrollTop = el.scrollHeight;
+        if (lastHeight > viewport && !measuring.current && performance.now() - openedAt > SETTLE_MS) glide(rowsRef.current, h - lastHeight);
+      }
       else if (!follow.pinned && lastHeight > 0 && grew) setJump("new");
       lastHeight = h;
       lastViewport = viewport;
@@ -522,7 +535,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
     ro.observe(content);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [loaded, follow]);
+  }, [loaded, follow, measuring]);
 
   if (!buffer?.loaded) {
     if (error) {
@@ -559,7 +572,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
       <div
         ref={scrollRef}
         data-chat-thread
-        className="chat-fade-top min-h-0 flex-1 overflow-y-auto"
+        className="chat-fade-top min-h-0 flex-1 overflow-y-auto will-change-scroll"
         onWheel={(e) => follow.wheel(e.deltaY, performance.now())}
         onKeyDown={(e) => {
           if (SCROLL_KEYS.has(e.key)) follow.userInput(performance.now());
@@ -581,7 +594,9 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
         }}
       >
         <FocusLayoutContext.Provider value={focusLayout}>
-        <div ref={contentRef} className={cn(inFocus && "chat-lane chat-lane-focus")} style={{ paddingBottom: dock }}>
+        <div ref={contentRef} className={cn("overflow-y-clip", inFocus && "chat-lane chat-lane-focus")} style={{ paddingBottom: dock }}>
+          {/* Rows on their way up (glide) are clipped above: they must not count as more to scroll. */}
+          <div ref={rowsRef}>
           <div className="relative w-full" style={{ height: virtualizer.getTotalSize() + 24 }}>
             {hasOlder && (
               <div className="absolute inset-x-0 top-0 flex items-end justify-center" style={{ height: OLDER_BAR_HEIGHT }}>
@@ -600,7 +615,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
                   key={v.key}
                   data-index={v.index}
                   ref={virtualizer.measureElement}
-                  className={cn("group/row absolute left-0 right-0 pl-6 pr-9", ROW_SPACING[turnStart && v.index > 0 ? "turn" : rowSpacing(items[v.index - 1], item)], inFocus && "px-6")}
+                  className={cn("group/row absolute left-0 right-0 pl-6 pr-9 [contain:layout]", ROW_SPACING[turnStart && v.index > 0 ? "turn" : rowSpacing(items[v.index - 1], item)], inFocus && "px-6")}
                   style={{ transform: `translateY(${v.start}px)` }}
                 >
                   <div
@@ -610,7 +625,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
                     className={cn(
                       "relative rounded-md transition-shadow duration-500",
                       highlight === item.key && HIGHLIGHT,
-                      arrivals.isNew(String(v.key)) && "animate-slide-up-in",
+                      arrivals.isNew(String(v.key)) && "animate-row-in",
                     )}
                   >
                     <AgentContext.Provider value={lead}>
@@ -639,6 +654,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
           )}
           {pending.length > 0 && view !== "answers" && <PendingMessages items={pending} focus={inFocus} />}
           {!!session?.background.length && <BackgroundIndicator tasks={session.background} sessionId={sessionId} />}
+          </div>
         </div>
         </FocusLayoutContext.Provider>
       </div>

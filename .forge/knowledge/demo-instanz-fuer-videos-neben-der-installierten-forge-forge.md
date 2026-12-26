@@ -2,8 +2,10 @@
 title: "Demo-Instanz für Videos neben der installierten FORGE (.forge-demo, FORGE_DATA_DIR, WEBVIEW2_USER_DATA_FOLDER)"
 summary: "Wie man die installierte FORGE ein zweites Mal mit eigenen Daten und Demo-Projekten startet, befüllt und nach einer Aufnahme zurücksetzt, und was sich beide Instanzen trotzdem teilen."
 tags: ["release","tauri","windows","stolperfalle","preview","agenten"]
-updated: "2026-10-20T11:49:53.762Z"
+updated: "2026-12-26T15:33:20.230Z"
 ---
+
+# Demo-Instanz für Videos neben der installierten FORGE (.forge-demo, FORGE_DATA_DIR, WEBVIEW2_USER_DATA_FOLDER)
 
 Angelegt 2026-10-20 für das Launch-Video (Aufnahme mit Cap, der Nutzer nimmt selbst auf).
 
@@ -15,7 +17,7 @@ Angelegt 2026-10-20 für das Launch-Video (Aufnahme mit Cap, der Nutzer nimmt se
   - `fill.mjs`: echte Sessions mit Modell `sonnet` (ca. 15 min), am Ende `sessions.close`, sonst stehen sie nach dem Beenden des Sidecars auf "Interrupted" (`shutdown` in sessions/lifecycle.ts).
   - `demo/reset-take.ps1`: nach einer Aufnahme: schließt die Demo, verwirft Agenten (`agents.finish` discard), löscht Sessions, die nicht in `demo/keep.json` stehen, setzt nimbus auf `refs/demo/start` (eigene Ref statt Tag, damit sie im Git-Reiter nicht auftaucht), startet die Demo neu.
 - Demo-Projekte haben eine `CLAUDE.md` mit "Always answer in English": sonst antwortet Claude wegen der deutschen globalen `~/.claude/CLAUDE.md` auf Deutsch.
-- `projects/nimbus`: statische Landingpage (Port 4173) mit absichtlichem Fehler `.button.primary { color: var(--accent) }` (Text unsichtbar). Opus findet und behebt ihn in ca. 30 s inklusive Vorher/Nachher-Bild. `projects/orbit-api`: Node-API, `npm test`, Routen je Datei, damit Agenten konfliktfrei parallel arbeiten.
+- Demo-Projekte (die früheren Pfade unter `projects/` sind veraltet, es gibt sie nicht mehr): nimbus: statische Landingpage (Port 4173) mit absichtlichem Fehler `.button.primary { color: var(--accent) }` (Text unsichtbar). Opus findet und behebt ihn in ca. 30 s inklusive Vorher/Nachher-Bild. orbit-api: Node-API, `npm test`, Routen je Datei, damit Agenten konfliktfrei parallel arbeiten.
 
 ## Stolperfalle: Agenten bekommen das globale Standardprofil
 Worktree-Projekte von Agenten bekommen bei `projects.import` `defaultProfile()` aus den Einstellungen, nicht das Profil des Hauptprojekts (projects/project-manager.ts). In "Balanced" hängen Agenten dann an Freigaben (z. B. `mcp__forge__dev_control`), die in einem Video niemand bestätigt. Demo: `defaultProfile: autonomous`, nimbus selbst `balanced` (zeigt Freigabe-Karten für start_agent).

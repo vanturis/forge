@@ -441,6 +441,7 @@ export const chat: typeof De = {
     prompt: "Task",
     steps: "Steps",
     noSteps: "No steps are saved for this subagent.",
+    earlierSteps: (n: number) => (n === 1 ? "1 earlier step" : `${n} earlier steps`),
     fromTranscript: "Steps loaded from the transcript.",
     transcriptUnreadable: (message: string) => `Could not read the subagent's transcript: ${message}`,
     error: "Error",

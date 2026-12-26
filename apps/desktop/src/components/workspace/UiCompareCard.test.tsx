@@ -78,8 +78,8 @@ describe("UiCompareCard", () => {
     expect(screen.getByText("2 UI-Dateien geändert")).toBeTruthy();
     expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
     const before = await screen.findByAltText("Vorher: Screenshot der Web-App");
-    expect(before.getAttribute("src")).toBe("data:image/jpeg;base64,QkVGT1JF");
-    expect((await screen.findByAltText("Nachher: Screenshot der Web-App")).getAttribute("src")).toBe("data:image/jpeg;base64,QUZURVI=");
+    expect(before.getAttribute("src")).toMatch(/^blob:/);
+    expect((await screen.findByAltText("Nachher: Screenshot der Web-App")).getAttribute("src")).toMatch(/^blob:/);
 
     fireEvent.click(screen.getByRole("radio", { name: "Nachher" }));
     expect(screen.queryByAltText("Vorher: Screenshot der Web-App")).toBeNull();

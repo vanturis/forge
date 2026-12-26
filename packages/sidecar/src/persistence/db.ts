@@ -867,6 +867,7 @@ function toSession(r: SessionRow): SessionRecord {
 const COMPACT_MAX_FILE_BYTES = 4 * 1024 ** 3;
 const COMPACT_MIN_FREE_BYTES = 64 * 1024 ** 2;
 const COMPACT_MIN_FREE_SHARE = 0.2;
+const TYPE_INDEX_MAX_FILE_BYTES = 12 * 1024 ** 3;
 
 export class Db {
   readonly sql: DatabaseSync;
@@ -948,6 +949,20 @@ export class Db {
     this.sql.exec("VACUUM");
     this.sql.exec("PRAGMA wal_checkpoint(TRUNCATE)");
     return total - pragma("page_count") * pageSize;
+  }
+
+  /**
+   * Finds the few prompts, results and approvals among hundreds of thousands of tool calls without reading
+   * them all (that took 0.3 s in a session of 270,000 events, and everything waits meanwhile). Not a
+   * migration: it takes about a second per GB once, so a huge database goes without; every query works
+   * without it as well. Returns whether it was made now.
+   */
+  indexEventTypes(maxFileBytes = TYPE_INDEX_MAX_FILE_BYTES): boolean {
+    if (this.sql.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'events_type'").get()) return false;
+    const pragma = (name: string) => Number((this.sql.prepare(`PRAGMA ${name}`).get() as Record<string, number>)[name]);
+    if (pragma("page_count") * pragma("page_size") > maxFileBytes) return false;
+    this.sql.exec("CREATE INDEX events_type ON events(session_id, type, seq, ts)");
+    return true;
   }
 
   /**
@@ -1742,10 +1757,11 @@ export class Db {
     return rows.map((r) => ({ seq: r.seq, sessionId, ts: r.ts, body: JSON.parse(r.body) as SessionEventBody }));
   }
 
+  // The plus signs keep SQLite from walking the whole session in seq order: it is to use events_type.
   /** All events of the given types of a session after `afterSeq`, in order, however long it is. */
   listEventsOfTypes(sessionId: string, types: readonly SessionEventBody["type"][], afterSeq = 0): SessionEvent[] {
     if (!types.length) return [];
-    const rows = this.stmt(`SELECT seq, ts, body FROM events WHERE session_id = ? AND seq > ? AND type IN (${types.map(() => "?").join(", ")}) ORDER BY seq ASC`).all(
+    const rows = this.stmt(`SELECT seq, ts, body FROM events WHERE session_id = ? AND +seq > ? AND type IN (${types.map(() => "?").join(", ")}) ORDER BY +seq ASC`).all(
       sessionId,
       afterSeq,
       ...types,
@@ -1889,21 +1905,22 @@ export class Db {
        WHERE s.updated_at >= ? AND s.created_at < ? ORDER BY s.updated_at DESC`,
     ).all(from, to) as unknown as Array<SessionRow & { project_name: string; project_parent: string | null }>;
     const agg = this.stmt(
-      `SELECT COUNT(*) AS n, COALESCE(SUM(type = 'turn.result'), 0) AS turns,
-              COALESCE(SUM(type = 'turn.result' AND json_extract(body, '$.isError') = 1), 0) AS errors, MIN(ts) AS first, MAX(ts) AS last
+      `SELECT COUNT(*) AS n, COALESCE(SUM(type = 'turn.result'), 0) AS turns, MIN(ts) AS first, MAX(ts) AS last
        FROM events WHERE session_id = ? AND ts >= ? AND ts < ?`,
     );
+    // Apart from the rest: only this needs the bodies, the index has everything else.
+    const failed = this.stmt("SELECT COUNT(*) AS n FROM events WHERE session_id = ? AND type = 'turn.result' AND ts >= ? AND ts < ? AND json_extract(body, '$.isError') = 1");
     const out: SessionActivity[] = [];
     for (const r of rows) {
       if (projectIds && !projectIds.has(r.project_id)) continue;
-      const a = agg.get(r.id, from, to) as { n: number; turns: number; errors: number; first: string | null; last: string | null };
+      const a = agg.get(r.id, from, to) as { n: number; turns: number; first: string | null; last: string | null };
       if (!a.n) continue;
       out.push({
         session: toSession(r),
         projectName: r.project_name,
         projectParentId: r.project_parent,
         turns: a.turns,
-        errors: a.errors,
+        errors: a.turns ? (failed.get(r.id, from, to) as { n: number }).n : 0,
         firstAt: a.first!,
         lastAt: a.last!,
         autoCommits: this.autoCommits(r.id, from, to),
@@ -1919,7 +1936,7 @@ export class Db {
       `SELECT json_extract(body, '$.hash') AS hash, json_extract(body, '$.message') AS subject FROM events
        WHERE session_id = ? AND type = 'automation' AND ts >= ? AND ts < ?
          AND json_extract(body, '$.action') = 'commit' AND json_extract(body, '$.ok') = 1 AND json_extract(body, '$.hash') IS NOT NULL
-       ORDER BY seq`,
+       ORDER BY +seq`,
     ).all(sessionId, from, to) as Array<{ hash: string; subject: string }>;
   }
 

@@ -506,8 +506,6 @@ export class AgentSession implements RuntimeSession, DriverHost {
       else if (b.type === "image" && b.source.type === "base64") images.push({ data: b.source.data, mimeType: b.source.media_type });
       else if (b.type === "document" && b.source.type === "base64") texts.push(m.attachedAt(await this.store(b.source.data)));
     }
-    // The chat shows the images of a message again later.
-    if (images.length) await this.d.keepImages?.(messageImages(msg.uuid), images).catch(() => 0);
     return { text: msg.text, notes: texts, images, uuid: msg.uuid };
   }
 

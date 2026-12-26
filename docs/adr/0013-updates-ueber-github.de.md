@@ -118,3 +118,9 @@ falsche Signatur ohne Prüfsumme, unsignierte Assets, aktuell, noch kein Release
 vollem Installer, Download des kleinen Updates. `update-signing.test.ts`: Signaturskript gegen Prüfung, anonymer
 Abruf mit Token nur bei Ablehnung, Ratenlimit.
 Das Austausch-Skript ist von Hand geprüft (Erfolg und Rückbau bei gesperrter Datei).
+
+## Nachtrag 2026-12-26: Der Hintergrunddienst überlebt das Fenster
+
+Der Sidecar hängt nicht mehr per stdio am Fenster, sondern spricht über 127.0.0.1 mit ihm, geschützt durch einen Schlüssel in `run/sidecar.json`. Stirbt oder hängt das Fenster, laufen Sessions, Agenten und Builds weiter, und ein neues Fenster verbindet sich wieder. Beim normalen Schließen endet alles wie bisher.
+
+Damit gilt die frühere Einschränkung nur noch für den Dienst selbst: Laufende CLI-Prozesse kann ein neuer Sidecar weiterhin nicht übernehmen. Ein kleines Windows-Update, dessen Protokoll-Fingerabdruck gleich bleibt, startet deshalb nur das Fenster neu; der alte Dienst wird getauscht, sobald nichts mehr arbeitet. Alle anderen Updates warten, bis die Arbeit ruht, oder werden auf Wunsch sofort installiert und setzen die Sessions danach fort.

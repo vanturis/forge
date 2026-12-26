@@ -1,9 +1,12 @@
 ---
-title: "Parallele Agenten: Worktree vorbereiten, abschließen (Zusammenführen/Verwerfen), Merge-Reste aufräumen"
-summary: "Wie FORGE Agenten-Worktrees wie den Hauptordner einrichtet (WorktreeSetup), wie fertige Agenten zusammengeführt oder verworfen werden (auch wenn im Projekt ein anderer Branch ausgecheckt ist), wie Reste halb gelöschter Worktrees aufgeräumt werden, und die Junction-Falle beim Entfernen."
+title: "Parallele Agenten: Worktree vorbereiten, abschließen (Zusammenführen/Verwerfen), Reste aufräumen"
+summary: "Wie FORGE Agenten-Worktrees einrichtet (WorktreeSetup), fertige Agenten zusammenführt oder verwirft (auch bei anderem ausgechecktem Branch), Reste halb gelöschter Worktrees aufräumt, und die Junction-Falle beim Entfernen."
 tags: ["agenten","worktree","git","auto-merge","windows","stolperfalle"]
-updated: "2026-10-24T12:20:43.051Z"
+updated: "2026-12-26T16:21:30.171Z"
+verified: ["src-tauri/runtime"]
 ---
+
+# Parallele Agenten: Worktree vorbereiten, abschließen (Zusammenführen/Verwerfen), Reste aufräumen
 
 Kern: `packages/sidecar/src/automation/agent-finish.ts` (`AgentFinisher`), RPC `agents.review` / `agents.finish`, MCP-Werkzeug `finish_agent` (autoAllow false), Telefon-Werkzeug `finish_agent` (discard dort nur nach Tastatur-Code).
 
@@ -24,7 +27,7 @@ Agent-Kontext: `setupContext` sagt, was noch läuft; `dev_environment` mit `wait
 Warum kein gemeinsamer target-Ordner (CARGO_TARGET_DIR): Cargo sperrt ihn pro Build, und `target/debug/forge-desktop.exe` wäre für beide Builds dieselbe Datei.
 
 ## Stolperfalle: Junctions in Worktrees (2026-10-17)
-`git worktree remove --force` (Git für Windows) **folgt Junctions und leert ihr Ziel**. Ein Versuch, `src-tauri/runtime` per Junction aus dem Hauptordner einzubinden, hat beim Entfernen den runtime-Ordner des Hauptprojekts gelöscht. Deshalb nie Links in Worktrees anlegen, nur Kopien (robocopy mit `/XJ`). pnpm-Junctions in node_modules zeigen nur in den Worktree selbst; mit pnpm `enableGlobalVirtualStore` wäre das anders.
+`git worktree remove --force` (Git für Windows) **folgt Junctions und leert ihr Ziel**. Ein Versuch, `src-tauri/runtime` (veralteter Pfad, im Projekt nicht mehr vorhanden) per Junction aus dem Hauptordner einzubinden, hat beim Entfernen den runtime-Ordner des Hauptprojekts gelöscht. Deshalb nie Links in Worktrees anlegen, nur Kopien (robocopy mit `/XJ`). pnpm-Junctions in node_modules zeigen nur in den Worktree selbst; mit pnpm `enableGlobalVirtualStore` wäre das anders.
 Weitere Windows-Fallen beim Entfernen: Pfade über 260 Zeichen (`GitEngine.exec` setzt `core.longpaths=true`, `deleteFolder` löscht bei „Filename too long“ mit Node `rm`, danach `worktree prune`); nach Exit 0 bleiben manchmal leere node_modules-Gerippe stehen, `deleteFolder` löscht sie nach.
 `git check-ignore` verträgt `GIT_LITERAL_PATHSPECS=1` (setzt GitEngine immer) nicht: „pathspec magic not supported“. Für diesen Aufruf `GIT_LITERAL_PATHSPECS=0` übergeben.
 

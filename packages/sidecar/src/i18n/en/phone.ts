@@ -1063,8 +1063,10 @@ Security:
     pythonThere: (v: string | null, bundled: boolean) => `${v ?? "Python"} is there${bundled ? " (bundled)" : ""}`,
     pythonMissing: "Python is missing",
     diagnostics: (facts: string, missing: string) => `${facts}.${missing ? ` Not available: ${missing}.` : ""}`,
-    installing: (v: string | null) =>
-      `FORGE${v ? ` ${v}` : ""} is being installed now and restarts, this call ends in the process. Open sessions continue afterwards, running ones pick up on their own where they were.`,
+    installing: (v: string | null, now: boolean) =>
+      now
+        ? `Installing ${v ? `FORGE ${v}` : "the update"}. FORGE restarts now and the call ends. Running sessions continue on their own afterwards.`
+        : `${v ? `FORGE ${v}` : "The update"} is installed without interrupting running work: at the latest once this call and all sessions are done.`,
     donated: (euros: string, count: number) => ` So far ${euros} has been donated, in ${count} ${count === 1 ? "contribution" : "contributions"}, before fees.`,
     support: (donate: string, sum: string, feedback: string) =>
       `FORGE is an open-source product of Vanturis UG. A voluntary contribution can be made here: ${donate}, there is no donation receipt.${sum} Improvements and feature suggestions go in as an issue on GitHub: ${feedback}. FORGE shows both links behind the red heart next to the search at the top left.`,

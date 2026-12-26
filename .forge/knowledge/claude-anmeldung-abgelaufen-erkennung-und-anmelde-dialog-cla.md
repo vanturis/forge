@@ -2,7 +2,7 @@
 title: "Claude-Konto: Anmeldung ohne Code, Pflicht-Anmeldung, Abmelden, Konto wechseln (claude.authRequired, claude.logout)"
 summary: "Wie FORGE Claude Code ohne Code-Eingabe anmeldet (BROWSER-Relay), ohne Anmeldung blockiert, abgelaufene Anmeldungen erkennt und Abmelden/Kontowechsel anbietet; wichtig bei Änderungen an Login, Fehlertexten, Session-Stream oder Nutzungsanzeige."
 tags: ["sessions","sidecar","ui","telefon","stolperfalle"]
-updated: "2026-10-15T06:27:43.271Z"
+updated: "2026-12-26T16:23:05.793Z"
 ---
 
 ## Anmeldung ohne Code (BROWSER-Relay, `claude/setup.ts`)
@@ -13,7 +13,7 @@ updated: "2026-10-15T06:27:43.271Z"
 - UI (`ClaudeLoginForm` in `ClaudeSetupCard.tsx`): mit `codeUrl` „Warte auf die Anmeldung im Browser …“, Knöpfe „Anmeldeseite erneut öffnen“, „Mit Code anmelden“ (öffnet `codeUrl`, zeigt das Code-Feld; `claude.submitLoginCode` geht weiter an stdin), „Abbrechen“.
 
 ## Pflicht-Anmeldung
-- `useLoginRequired()` (`ClaudeLoginDialog.tsx`): Claude Code gefunden, `auth.checked` und nicht `loggedIn`. Dann zeigt `ClaudeLoginDialog` (Hauptfenster) den Dialog „Bei Claude anmelden“ mit `dismissable={false}` (neue Option von `components/ui/dialog.tsx`: kein X, Escape und Klick daneben wirkungslos). Er verschwindet erst, wenn die Diagnose die Anmeldung zeigt (nach `claude.setup` done lädt `server-events.ts` sie neu; Knopf „Weiter“ prüft erneut, falls das hängt). Ein offener angefragter Dialog (`claudeLogin`) wird dabei geschlossen, sonst käme er nach der Anmeldung wieder.
+- `useLoginRequired()` (`ClaudeLoginDialog.tsx`): Claude als Agent aktiviert (`enabledAgents`), Claude Code gefunden, `auth.checked` und nicht `loggedIn`, und kein anderer Agent bereit (`useOtherAgentReady`; solange die Anbieter noch laden, greift die Pflicht nicht). Dann zeigt `ClaudeLoginDialog` (Hauptfenster) den Dialog „Bei Claude anmelden“ mit `dismissable={false}` (neue Option von `components/ui/dialog.tsx`: kein X, Escape und Klick daneben wirkungslos). Er verschwindet erst, wenn die Diagnose die Anmeldung zeigt (nach `claude.setup` done lädt `server-events.ts` sie neu; Knopf „Weiter“ prüft erneut, falls das hängt). Ein offener angefragter Dialog (`claudeLogin`) wird dabei geschlossen, sonst käme er nach der Anmeldung wieder.
 - Nicht über dem Einrichtungsassistenten (eigener Anmeldeschritt) und nicht, wenn Claude Code fehlt (dann ginge kein Pfad mehr einzustellen).
 - Chat-Fenster: `ClaudeLoginRequiredNotice` (nicht schließbar, „Melde dich im FORGE-Hauptfenster an“), damit nicht jedes Fenster die Anmeldeseite öffnet.
 - Nach einem Abmelden (auch vom Telefon) sendet der Sidecar `claude.setup` mit `task: null, phase: idle`; `server-events.ts` lädt daraufhin in allen Fenstern die Diagnose neu, der Pflicht-Dialog erscheint.

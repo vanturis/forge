@@ -2,7 +2,7 @@
 title: "Dialoge auf macOS: zentrieren ohne translate, kein flex-1 im Inhalt, Test im echten WKWebView (WebKit)"
 summary: "WebKit-Fallen in Dialogen (translate plus Einblend-Animation, flex-1 im h-fit-Dialog), wie man das unter Windows mit altem WebKit nachstellt und wie man auf dem Mac im echten WKWebView klickt und Fensterbilder misst."
 tags: ["ui","stolperfalle","tauri","konvention","tests"]
-updated: "2026-11-02T13:40:14.184Z"
+updated: "2026-12-26T15:33:35.443Z"
 ---
 
 # Dialoge auf macOS: zentrieren ohne translate, kein flex-1 im Inhalt (WebKit, zusammengezogene Dialoge)
@@ -15,7 +15,7 @@ Ursache (Annahme, nicht in WebKit nachgestellt): Tailwind v4 setzt `-translate-x
 Regel: Ein Element mit transform-Animation wird nicht über `translate` zentriert.
 - Dialoge (`components/ui/dialog.tsx`): `fixed inset-0 m-auto h-fit` plus Breite und `max-h`. Eigene Höhen (`h-[80vh]`, `h-150`) überschreiben `h-fit` über twMerge.
 - Nur horizontal (CommandPalette, JumpToEnd in `FollowScroll.tsx`): `inset-x-0 mx-auto` plus Breite bzw. `w-fit`.
-- Ist die Position berechnet (Screenshot-Leiste in `ScreenshotOverlay.tsx`): außen ein Element mit `-translate-x-1/2`, innen ein eigenes für die Animation.
+- Ist die Position berechnet (früheres Beispiel: die Screenshot-Leiste, ihre Datei gibt es nicht mehr): außen ein Element mit `-translate-x-1/2`, innen ein eigenes für die Animation.
 Unproblematisch sind Radix-Popper (Menüs, Tooltips): Der Wrapper positioniert, der Inhalt animiert.
 
 ## Zusammengezogene Dialoge: kein flex-1 im h-fit-Dialog

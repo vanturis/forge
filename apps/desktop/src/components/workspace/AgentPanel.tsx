@@ -9,11 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Collapse } from "@/components/ui/collapse";
 import { PixelFire } from "@/components/ui/pixels";
 import { t } from "@/i18n";
-import { agentRuns, pickStage, type AgentRun } from "./agent-runs";
+import { agentRunFold, agentRuns, pickStage, type AgentRun } from "./agent-runs";
 import { IncrementalItems } from "./chat-items";
 import { workLabel, type ToolItem } from "./focus-items";
 import { Markdown } from "./Markdown";
-import { agentCall } from "./TaskThread";
+import { agentCall, agentCallFold } from "./TaskThread";
 import { taskMenu } from "./WorkingIndicator";
 import { formatElapsed } from "./working";
 
@@ -44,7 +44,8 @@ function Runs({ first, sessionId, session, events, projectDir }: { first: string
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const runs = useMemo(() => agentRuns(events, session, now), [events, session, now]);
+  const [fold] = useState(agentRunFold);
+  const runs = useMemo(() => agentRuns(events, session, now, fold), [events, session, now, fold]);
   // The order stays as they started; only the finished ones go below the others.
   const rows = [...runs.filter((r) => r.state === "running"), ...runs.filter((r) => r.state !== "running")];
   const working = runs.filter((r) => r.state === "running").length;
@@ -142,7 +143,8 @@ function RunRow({ run, now, open, onToggle, events, sessionId, projectDir }: { r
 function Words({ run, events, onHistory }: { run: AgentRun; events: SessionEvent[]; onHistory: () => void }) {
   const [builder] = useState(() => new IncrementalItems(run.toolUseId));
   const items = useMemo(() => builder.build(events), [builder, events]);
-  const { result } = useMemo(() => agentCall(events, run.toolUseId), [events, run.toolUseId]);
+  const [callFold] = useState(() => agentCallFold(run.toolUseId));
+  const { result } = useMemo(() => agentCall(events, run.toolUseId, callFold), [events, run.toolUseId, callFold]);
   const said = items.findLast((x) => x.kind === "assistant" && !!x.text.trim());
   const text = (run.state !== "running" && result?.text) || (said?.kind === "assistant" ? said.text : "");
   return (

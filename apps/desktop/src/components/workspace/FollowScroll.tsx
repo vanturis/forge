@@ -2,10 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { ArrowDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FollowState, SCROLL_KEYS } from "./follow";
+import { glide } from "./glide";
 import { t } from "@/i18n";
 
 /** "new": content grew while scrolled up; "end": far from the end. */
 export type JumpKind = "new" | "end";
+
+/** What still grows right after opening is the history finding its size, not something new. */
+export const SETTLE_MS = 800;
 
 /** The scrollbar can be released outside the scroll area, even outside the window. */
 export function useDragRelease(follow: FollowState) {
@@ -41,6 +45,7 @@ export function JumpToEnd({ kind, onClick, newLabel = t.chat.follow.newMessages 
 export function FollowScroll({ children, className }: { children: ReactNode; className?: string }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const rowsRef = useRef<HTMLDivElement>(null);
   const [follow] = useState(() => new FollowState());
   const [jump, setJump] = useState<JumpKind | null>(null);
   useDragRelease(follow);
@@ -52,12 +57,16 @@ export function FollowScroll({ children, className }: { children: ReactNode; cla
     const content = contentRef.current;
     if (!el || !content) return;
     let lastHeight = 0;
+    const openedAt = performance.now();
     let lastViewport = 0;
     const onResize = () => {
       const h = content.offsetHeight;
       const viewport = el.clientHeight;
       const grew = h > lastHeight;
-      if (follow.pinned && (grew || viewport < lastViewport)) el.scrollTop = el.scrollHeight;
+      if (follow.pinned && (grew || viewport < lastViewport)) {
+        el.scrollTop = el.scrollHeight;
+        if (lastHeight > viewport && performance.now() - openedAt > SETTLE_MS) glide(rowsRef.current, h - lastHeight);
+      }
       else if (!follow.pinned && lastHeight > 0 && grew) setJump("new");
       lastHeight = h;
       lastViewport = viewport;
@@ -98,7 +107,10 @@ export function FollowScroll({ children, className }: { children: ReactNode; cla
           else if (hint === "far") setJump((j) => j ?? "end");
         }}
       >
-        <div ref={contentRef}>{children}</div>
+        {/* Clipped: rows on their way up must not count as more to scroll. */}
+        <div ref={contentRef} className="overflow-y-clip">
+          <div ref={rowsRef}>{children}</div>
+        </div>
       </div>
       {jump && <JumpToEnd kind={jump} onClick={jumpToEnd} newLabel={t.chat.follow.newEntries} />}
     </div>

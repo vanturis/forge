@@ -570,8 +570,11 @@ export function createHandlers(s: Services): Handlers {
     },
     "app.checkUpdate": () => s.updates.check(),
     "app.downloadUpdate": () => s.updates.download(),
-    "app.prepareInstall": ({ cancel }) => s.sessions.prepareUpdateRestart(!cancel),
-    "app.installUpdate": () => s.updates.requestInstall(),
+    "app.prepareInstall": ({ cancel, onlyIfIdle }) => {
+      const working = onlyIfIdle ? s.sessions.workingCount() + (s.phone.inCall ? 1 : 0) : 0;
+      return working ? { sessions: working, working } : s.sessions.prepareUpdateRestart(!cancel);
+    },
+    "app.installUpdate": ({ now }) => s.updates.requestInstall(now),
     "app.changelog": () => s.updates.changelog(),
     "app.donations": () => s.donations.get(),
     "app.installState": () => s.installs.get(),

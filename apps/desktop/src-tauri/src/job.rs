@@ -1,7 +1,8 @@
 //! Ends a process together with everything it started (`pnpm dev`, Claude, test runners).
 //!
 //! Windows: job objects with KILL_ON_JOB_CLOSE: every process in the job, including everything it
-//! starts later, ends when the job is terminated or closed, even if FORGE crashes.
+//! starts later, ends when the job is terminated or closed, even if FORGE crashes. The sidecar holds the
+//! handle of its own job (`hand_over`): it outlives a crashed window, and what it started ends with it.
 //!
 //! macOS and Linux: the process leads its own process group (see `own_group`; the shells of the
 //! terminals lead their own session). Terminating sends SIGTERM to the group, SIGKILL to what is
@@ -18,12 +19,12 @@ mod win {
     use std::os::windows::io::AsRawHandle;
     use std::process::Child;
 
-    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::Foundation::{CloseHandle, DuplicateHandle, DUPLICATE_SAME_ACCESS, HANDLE};
     use windows_sys::Win32::System::JobObjects::{
         AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject, TerminateJobObject,
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
     };
-    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_SET_QUOTA, PROCESS_TERMINATE};
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcess, PROCESS_SET_QUOTA, PROCESS_TERMINATE};
 
     pub struct Job(HANDLE);
 
@@ -68,6 +69,15 @@ mod win {
             let job = Job::new()?;
             job.assign(child.as_raw_handle() as HANDLE)?;
             Ok(job)
+        }
+
+        /// Gives the only handle of the job to the child itself, so the job closes when the child ends and
+        /// not when FORGE does. Returns the job if that fails; the child then ends with FORGE as well.
+        pub fn hand_over(self, child: &Child) -> Option<Job> {
+            let mut theirs: HANDLE = std::ptr::null_mut();
+            // SAFETY: all handles are valid; the copy belongs to the child and is closed when it ends.
+            let ok = unsafe { DuplicateHandle(GetCurrentProcess(), self.0, child.as_raw_handle() as HANDLE, &mut theirs, 0, 0, DUPLICATE_SAME_ACCESS) };
+            (ok == 0).then_some(self)
         }
 
         /// For processes FORGE only knows by id, like the shell a pseudoconsole started.
@@ -126,38 +136,9 @@ mod unix {
     }
 
     /// Starts the command as the leader of a new process group, so `Job::for_child` can end it with
-    /// everything it starts. On Linux, `die_with_forge` also ends it when FORGE dies without cleaning
-    /// up (macOS has no such signal; the sidecar ends when its stdin closes).
-    pub fn own_group(cmd: &mut Command, die_with_forge: bool) {
+    /// everything it starts.
+    pub fn own_group(cmd: &mut Command) {
         cmd.process_group(0);
-        #[cfg(target_os = "linux")]
-        if die_with_forge && on_main_thread() {
-            let parent = unsafe { libc::getpid() };
-            // SAFETY: only async-signal-safe calls between fork and exec.
-            unsafe {
-                cmd.pre_exec(move || {
-                    if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM) == -1 {
-                        return Err(std::io::Error::last_os_error());
-                    }
-                    // FORGE died before the signal was armed.
-                    if libc::getppid() != parent {
-                        return Err(std::io::Error::from_raw_os_error(libc::ESRCH));
-                    }
-                    Ok(())
-                });
-            }
-        }
-        #[cfg(not(target_os = "linux"))]
-        let _ = die_with_forge;
-    }
-
-    /// PR_SET_PDEATHSIG fires when the forking thread ends, not the process. A restart of the sidecar
-    /// runs on a pool thread that may end long before FORGE, so the signal is only armed from the
-    /// main thread.
-    #[cfg(target_os = "linux")]
-    fn on_main_thread() -> bool {
-        // SAFETY: plain syscalls without arguments.
-        unsafe { libc::syscall(libc::SYS_gettid) as pid_t == libc::getpid() }
     }
 
     impl Job {
@@ -287,7 +268,7 @@ mod tests {
         // sh starts sleep as its own child (the trailing command keeps sh from exec'ing it).
         let mut cmd = Command::new("/bin/sh");
         cmd.args(["-c", "sleep 30; true"]);
-        super::own_group(&mut cmd, false);
+        super::own_group(&mut cmd);
         cmd
     }
 
@@ -300,6 +281,22 @@ mod tests {
         std::thread::sleep(Duration::from_millis(500));
         let started = Instant::now();
         job.terminate();
+        let mut out = Vec::new();
+        child.stdout.take().expect("piped").read_to_end(&mut out).expect("pipe closes");
+        child.wait().expect("parent ends");
+        assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_handed_over_job_closes_with_the_child_and_not_before() {
+        let mut child = parent_with_child().stdout(Stdio::piped()).stderr(Stdio::null()).spawn().expect("parent starts");
+        assert!(Job::for_child(&child).expect("job created").hand_over(&child).is_none());
+        std::thread::sleep(Duration::from_millis(500));
+        // Our own handle is gone and the child still runs; ending only the child takes ping along.
+        assert!(matches!(child.try_wait(), Ok(None)));
+        let started = Instant::now();
+        child.kill().expect("parent ends");
         let mut out = Vec::new();
         child.stdout.take().expect("piped").read_to_end(&mut out).expect("pipe closes");
         child.wait().expect("parent ends");

@@ -41,6 +41,11 @@ export const layout = {
     dialogDescription: (installed: string, published: string | null, size: string) =>
       `Installiert ist ${installed}${published ? `. Veröffentlicht ${published}` : ""}. ${size}.`,
     installedOnly: "Aktualisieren geht nur in der installierten App.",
+    waiting: "Wartet auf Sessions",
+    waitingNote: "Das Update installiert sich, sobald keine Session mehr arbeitet.",
+    restartNow: "Jetzt neu starten",
+    cancelWaiting: "Doch nicht installieren",
+    oldSidecar: "FORGE ist aktualisiert. Der Hintergrunddienst wechselt, sobald keine Session mehr arbeitet.",
     later: "Später",
     downloading: "Wird geladen …",
     installing: "Wird installiert …",

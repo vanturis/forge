@@ -15,6 +15,8 @@ export interface TurnHost {
   userMessage(sessionId: string, text: string, source?: MessageSource): void;
   /** stores what is too large for a message (long texts, big attachments) for Claude to read */
   spill: Spill;
+  /** keeps the images of a message for the chat, by its uuid */
+  keepImages?: (sessionId: string, uuid: string, images: Array<{ data: string; mimeType: string }>) => Promise<unknown>;
   /** a further note for Claude with the next message (returned agents); null: none */
   note?: (sessionId: string) => string | null;
   /** what the program does not know of the chat, before the message `uuid`; null: nothing */
@@ -103,8 +105,12 @@ export class TurnDispatch {
     // A long text is shortened for the timeline: only what still stands there can be marked.
     const plain = (task?.plain ?? []).filter((p) => p.end <= fitted.length);
     const notes = [task?.note, mentions, named?.note].filter((n): n is string => !!n).map((n) => ({ type: "text" as const, text: n }));
+    const uuid = randomUUID();
+    const images = blocks.flatMap((b) => (b.type === "image" && b.source.type === "base64" ? [{ data: b.source.data, mimeType: b.source.media_type }] : []));
+    // The chat shows them right away and later on; a full disk must not keep the message from going out.
+    if (images.length) await this.host.keepImages?.(sessionId, uuid, images).catch(() => null);
     return {
-      msg: { text: fitted, blocks: [...notes, ...blocks], uuid: randomUUID(), ...(source === "auto" ? { synthetic: true } : {}) },
+      msg: { text: fitted, blocks: [...notes, ...blocks], uuid, ...(source === "auto" ? { synthetic: true } : {}) },
       meta,
       ...(source ? { source } : {}),
       ...(task?.ref ? { task: task.ref } : {}),

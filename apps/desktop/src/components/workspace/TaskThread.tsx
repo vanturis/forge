@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownToLine, ArrowUp, Bot, History, Paperclip, Square } from "lucide-react";
 import { withoutImageMarks, type SessionEvent, type SessionEventBody } from "@forge/protocol";
 import { call, keys, useOlderHistory, useSession, useSessionHistory, useSettings } from "@/lib/queries";
+import { EventFold } from "@/lib/event-fold";
 import { errorMessage } from "@/lib/rpc";
 import { toast } from "@/stores/toast";
 import { useUi, type TaskView } from "@/stores/ui";
@@ -21,6 +22,7 @@ import { IncrementalItems } from "./chat-items";
 import { ItemView } from "./ChatItemView";
 import { Markdown } from "./Markdown";
 import { FollowScroll } from "./FollowScroll";
+import { LatestRows } from "./LatestRows";
 import { TaskWorking } from "./WorkingIndicator";
 import { t } from "@/i18n";
 
@@ -67,7 +69,8 @@ function AgentThread({ task, projectDir }: { task: Extract<TaskView, { kind: "ag
   const events = buffer?.events ?? NO_EVENTS;
   const [builder] = useState(() => new IncrementalItems(task.toolUseId));
   const ownItems = useMemo(() => builder.build(events), [builder, events]);
-  const { use, result } = useMemo(() => agentCall(events, task.toolUseId), [events, task.toolUseId]);
+  const [callFold] = useState(() => agentCallFold(task.toolUseId));
+  const { use, result } = useMemo(() => agentCall(events, task.toolUseId, callFold), [events, task.toolUseId, callFold]);
   const { hasOlder, loading, loadOlder } = useOlderHistory(task.sessionId);
   const live = session?.subagents.find((a) => a.toolUseId === task.toolUseId) ?? session?.background.find((b) => b.toolUseId === task.toolUseId) ?? null;
   const [openedAt] = useState(() => new Date().toISOString());
@@ -118,11 +121,9 @@ function AgentThread({ task, projectDir }: { task: Extract<TaskView, { kind: "ag
         {transcript.error && <p className="mb-2 text-small text-danger">{t.chat.task.transcriptUnreadable(errorMessage(transcript.error))}</p>}
         {fromTranscript && <p className="mb-2 text-small text-subtle">{t.chat.task.fromTranscript}</p>}
         {items.length > 0 && (
-          <div className="space-y-2">
-            {items.map((item) => (
-              <ItemView key={item.key} item={item} sessionId={task.sessionId} live={!!session?.live} projectDir={projectDir} />
-            ))}
-          </div>
+          <LatestRows items={items} className="space-y-2">
+            {(item) => <ItemView key={item.key} item={item} sessionId={task.sessionId} live={!!session?.live} projectDir={projectDir} />}
+          </LatestRows>
         )}
         {!items.length && !running && !(needsTranscript && transcript.isPending) && <p className="text-body text-subtle">{t.chat.task.noSteps}</p>}
         {running && (
@@ -274,26 +275,35 @@ interface AgentResult {
   text: string;
 }
 
+interface CallState {
+  use: Body<"tool.use"> | null;
+  direct: Body<"tool.result"> | null;
+  finished: Body<"background.task"> | null;
+  /** the subagent ran as a task: in the background, or resumed by SendMessage after a run in the foreground */
+  asTask: boolean;
+}
+
+/** What the events say about one Agent call, kept from call to call (EventFold). */
+export const agentCallFold = (toolUseId: string) =>
+  new EventFold<CallState>(
+    () => ({ use: null, direct: null, finished: null, asTask: false }),
+    (s, { body: b }) => {
+      if (b.type === "tool.use" && b.toolUseId === toolUseId) s.use = b;
+      else if (b.type === "tool.result" && b.toolUseId === toolUseId) s.direct = b;
+      // A subagent resumed by SendMessage starts again under its first call: its earlier answer is no longer the last one.
+      else if (b.type === "background.task" && b.toolUseId === toolUseId) {
+        s.asTask = true;
+        s.finished = b.state === "started" ? null : b;
+      }
+    },
+  );
+
 /**
  * The Agent call and its outcome. A subagent in the background answers its call at once with a
  * launch notice; its real answer comes with the end of the background task.
  */
-export function agentCall(events: readonly SessionEvent[], toolUseId: string): { use: Body<"tool.use"> | null; result: AgentResult | null } {
-  let use: Body<"tool.use"> | null = null;
-  let direct: Body<"tool.result"> | null = null;
-  let finished: Body<"background.task"> | null = null;
-  /** the subagent ran as a task: in the background, or resumed by SendMessage after a run in the foreground */
-  let asTask = false;
-  for (const e of events) {
-    const b = e.body;
-    if (b.type === "tool.use" && b.toolUseId === toolUseId) use = b;
-    else if (b.type === "tool.result" && b.toolUseId === toolUseId) direct = b;
-    // A subagent resumed by SendMessage starts again under its first call: its earlier answer is no longer the last one.
-    else if (b.type === "background.task" && b.toolUseId === toolUseId) {
-      asTask = true;
-      finished = b.state === "started" ? null : b;
-    }
-  }
+export function agentCall(events: readonly SessionEvent[], toolUseId: string, fold = agentCallFold(toolUseId)): { use: Body<"tool.use"> | null; result: AgentResult | null } {
+  const { use, direct, finished, asTask } = fold.over(events);
   // The call itself may sit on an older page that is not loaded; the launch notice tells it too.
   const background = asTask || use?.input.run_in_background === true || !!direct?.content.text.startsWith("Async agent launched");
   if (background && !direct?.isError) {

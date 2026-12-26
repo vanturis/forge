@@ -63,7 +63,7 @@ describe("incomplete installation", () => {
     expect(screen.getByText("Git fehlt, GitHub CLI fehlt.")).toBeTruthy();
     expect(screen.getByText("Installer 0.1.56 · 96 MB, danach Update auf 0.1.60")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Vollständig installieren/ }));
-    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith("install_update", { path: "C:/tmp/forge-update/full/v0.1.56/FORGE_0.1.56_x64-setup.exe" }));
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith("install_update", { path: "C:/tmp/forge-update/full/v0.1.56/FORGE_0.1.56_x64-setup.exe", keepSessions: false }));
     const order = callMock.mock.calls.map(([m]) => m as string).filter((m) => m.startsWith("app."));
     expect(order).toEqual(["app.installState", "app.downloadFullInstaller", "app.prepareInstall"]);
   });

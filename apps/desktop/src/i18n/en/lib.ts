@@ -30,6 +30,10 @@ export const lib: typeof De = {
   install: {
     oneWorking: "One session is working right now. It pauses briefly for the restart and then continues on its own.",
     manyWorking: (n: number) => `${n} sessions are working right now. They pause briefly for the restart and then continue on their own.`,
+    oneKeeps: "One session is working right now. It keeps running during the update.",
+    manyKeep: (n: number) => `${n} sessions are working right now. They keep running during the update.`,
+    waitingTitle: "Update scheduled",
+    waiting: (n: number) => `FORGE installs it once ${n === 1 ? "the running work is" : `all ${n} running tasks are`} done. Nothing is interrupted.`,
     openStay: (n: number) => `${n === 1 ? "The open session stays" : "Open sessions stay"} open after the restart.`,
     installerNotReady: "The installer is not ready.",
     noInstaller: "There is no matching installer.",

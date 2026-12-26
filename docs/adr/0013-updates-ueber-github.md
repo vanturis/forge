@@ -118,3 +118,9 @@ wrong signature without checksum, unsigned assets, up to date, no release yet, c
 full installer, download of the small update. `update-signing.test.ts`: signing script against verification, anonymous
 fetch with token only on refusal, rate limit.
 The replacement script has been checked by hand (success and rollback with a locked file).
+
+## Addendum 2026-12-26: The background service outlives the window
+
+The sidecar no longer hangs on the window's stdio; it talks to it over 127.0.0.1, protected by a key in `run/sidecar.json`. When the window dies or hangs, sessions, agents and builds go on, and a new window connects again. Closing FORGE normally still ends everything.
+
+The earlier limit now only applies to the service itself: a new sidecar still cannot take over running CLI processes. A small Windows update with an unchanged protocol fingerprint therefore restarts only the window; the old service is replaced once nothing is working any more. Every other update waits until the work rests, or is installed at once on request and resumes the sessions afterwards.

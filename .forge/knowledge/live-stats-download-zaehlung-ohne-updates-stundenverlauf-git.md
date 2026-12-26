@@ -2,7 +2,8 @@
 title: "Live Stats: Download-Zählung ohne Updates, Stundenverlauf, GitHub-Fakten (download_assets, activity_hours)"
 summary: "Wie die Website Downloads zählt (nur neue Installationen, keine Updates), woher Stunden- und Projektzahlen kommen und welche Fallen es bei GitHub-Zahlen und beim lokalen Prüfen gibt; nötig vor Änderungen an /stats, am Download-Badge oder an neuen Karten."
 tags: ["stats","stolperfalle","github","tests"]
-updated: "2026-11-15T08:37:46.539Z"
+updated: "2026-12-26T15:33:56.872Z"
+verified: ["scripts/hero-smithy.mjs"]
 ---
 
 # Live Stats: Downloads, Stundenverlauf, GitHub-Fakten (Stand 2026-11-15)
@@ -32,7 +33,7 @@ Die alte Zahl ist bewusst nicht übernommen (nicht in Erstinstallationen und Upd
 - Neue App-Zähler `toolCalls`, `commits`, `phoneMs` (App-Seite im Eintrag zur anonymen Nutzungsstatistik). Bis App-Versionen sie senden, stehen sie auf 0; die Karte „Funktionen“ nennt sie „neuer Zähler“.
 
 ## Seite
-9 Kacheln, 14 Diagrammkarten in `charts.tsx`: Verlauf pro Tag mit Messwert-Auswahl (`DAY_METRICS`), Installationen (aktiv oder gesamt, darunter aktiv in 24 Std./7/30 Tagen), Uhrzeit, Wochentag, Modelle, Token-Arten, Plattformen, Versionen, Abos, Sprachen, Downloads, Projekt, Funktionen, Durchschnitt. `MenuSelect` ist die allgemeine Form des früheren `RangeSelect`. `ChartsSkeleton` muss jede neue Karte in derselben Reihenfolge nachbilden. Achsen ab einer Milliarde über `compact` („40 Mrd.“), sonst läuft „40.000M“ aus der Achse.
+Seit 0dfdadd4 neu geordnet: Hauptzahlen mit ihrem Verlauf, vier Gruppen von Panels und die Angaben zur Datensammlung (`stats-page.tsx`). Als Verlauf zeichenbar sind die Hauptzahlen `MAIN` in `charts.tsx` (tokens, sessions, turns, agents, workTime, cost). `StatsSkeleton` (`charts.tsx`) muss jede neue Karte in derselben Reihenfolge nachbilden. Achsen ab einer Milliarde über `compact` („40 Mrd.“), sonst läuft „40.000M“ aus der Achse.
 
 ## Lokal prüfen
 - **`next dev` lädt im Vorschau-Browser in einer Schleife neu**, sobald mehrere Vorschau-Seiten offen waren (jeder Screenshot öffnet eine). Die Seite bleibt im Skeleton, die Konsole zeigt endlos „Fast Refresh rebuilding“. Dabei wird auch der Modul-Cache jedes Mal verworfen, also GitHub bei jedem Laden neu gefragt (Limit!). Abhilfe: `DATABASE_URL=… pnpm exec next build`, dann `pnpm exec next start -p 4100` (Warnung zu standalone ist harmlos) und dort prüfen. Vorher und nachher den Prozess auf Port 4100 beenden.
@@ -43,7 +44,7 @@ Die alte Zahl ist bewusst nicht übernommen (nicht in Erstinstallationen und Upd
 - Bash-Heredocs scheitern in dieser Shell an Apostrophen im Text („unexpected EOF“): Dateien mit Write oder Edit ändern.
 
 ## Hero-Bild
-Am 2026-11-15 wollte der Besitzer das Hero-Bild so unscharf wie das Bild im Schlussblock. `node scripts/hero-smithy.mjs` rendert `smithy-1536.webp` und `smithy-960.webp` aus `src/assets/smithy-source.webp` (Original, wird nicht eingebunden) mit `SIGMA = 3.8`.
+Veraltet seit 0dfdadd4 (`scripts/hero-smithy.mjs` wurde gelöscht): Am 2026-11-15 wollte der Besitzer das Hero-Bild so unscharf wie das Bild im Schlussblock. Das Skript renderte damals `smithy-1536.webp` und `smithy-960.webp` aus `src/assets/smithy-source.webp` (Original, wird nicht eingebunden) mit `SIGMA = 3.8`.
 
 ## Fenster ziehen über Kopfzeilen (App)
 Gleicher Tag: In der Projektleiste ließ sich Text markieren. Kopfzeilen tragen jetzt `{...windowDrag}` aus `apps/desktop/src/lib/title-bar.ts` (`data-tauri-drag-region="deep"`, ab Tauri 2.12) plus `select-none`: Ziehen verschiebt das Fenster, Buttons und Links nimmt Tauri selbst aus. Der Aktionsbereich von `Page` ist mit `data-tauri-drag-region="false"` ausgenommen. Im echten Fenster nicht getestet (nur Typen und Tests).

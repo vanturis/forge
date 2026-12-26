@@ -4,6 +4,8 @@ import { Copy, ImageIcon, ImagePlus, Maximize2, Minimize2 } from "lucide-react";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { call, useSettings } from "@/lib/queries";
 import { contextItems } from "@/lib/context-menu";
+import { useNearView } from "@/lib/near-view";
+import { imageBlob, imageUrl } from "@/lib/image-url";
 import { errorMessage } from "@/lib/rpc";
 import { cn } from "@/lib/utils";
 import { toast } from "@/stores/toast";
@@ -37,7 +39,7 @@ function useToolImages({ sessionId, toolUseId, agentToolUseId }: ToolCall, enabl
 /** Copies an image to the clipboard as PNG (the clipboard of the WebView takes no other type). */
 export async function copyImage(img: { mediaType: string; base64: string }) {
   try {
-    const blob = await fetch(`data:${img.mediaType};base64,${img.base64}`).then((r) => r.blob());
+    const blob = imageBlob(img);
     const png =
       img.mediaType === "image/png"
         ? blob
@@ -51,7 +53,7 @@ export async function copyImage(img: { mediaType: string; base64: string }) {
               c.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob"))), "image/png");
             };
             el.onerror = () => reject(new Error("decode"));
-            el.src = URL.createObjectURL(blob);
+            el.src = imageUrl(img);
           });
     await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
     toast.success(t.chat.toolImages.copied);
@@ -61,9 +63,9 @@ export async function copyImage(img: { mediaType: string; base64: string }) {
 }
 
 /** Opens the image dialog with this image to build on. */
-async function asReference(img: { mediaType: string; base64: string }) {
+export async function asReference(img: { mediaType: string; base64: string }) {
   try {
-    const blob = await fetch(`data:${img.mediaType};base64,${img.base64}`).then((r) => r.blob());
+    const blob = imageBlob(img);
     const up = await uploadPasted(new File([blob], "", { type: img.mediaType }), pastedName(new File([], "", { type: img.mediaType }), "reference"));
     if (up.attachment.kind === "path") useImageDialog.getState().show({ references: [{ ref: { kind: "upload", path: up.attachment.path }, name: up.name }] });
   } catch (e) {
@@ -82,11 +84,15 @@ export function ToolImages({ call: tc, size, alt, thumb = false }: { call: ToolC
   const [asked, setAsked] = useState(false);
   const show = inline || asked;
   const [wide, setWide] = useCardState(cardKey(tc.sessionId, `img${tc.toolUseId}`, "wide"), false);
-  const q = useToolImages(tc, show);
+  // Rows are also built out of sight to measure them; their pictures wait until somebody comes near.
+  const { ref, near } = useNearView<HTMLDivElement>();
+  const q = useToolImages(tc, show && near);
   const images = q.data ?? [];
   const tile = thumb && !wide;
   const box = cn("overflow-hidden rounded-md border border-border", tile ? "h-36 w-56 max-w-full" : "w-full", !thumb && "mt-2", !tile && (wide ? "max-w-none" : "max-w-md"));
   const ratio = tile ? undefined : { aspectRatio: size ? `${size.width} / ${size.height}` : DEFAULT_RATIO };
+  /** One picture of unknown size stays in the box it was loading in: the rows around it must not move. */
+  const boxed = !tile && !wide && !size && images.length === 1;
   const label = alt ?? t.chat.toolImages.alt;
 
   if (!show)
@@ -97,14 +103,17 @@ export function ToolImages({ call: tc, size, alt, thumb = false }: { call: ToolC
     );
   if (q.isPending)
     return (
-      <SkeletonRegion label={t.chat.toolImages.loading} className={box} style={ratio}>
-        <Skeleton className="h-full w-full rounded-none" />
-      </SkeletonRegion>
+      <div ref={ref}>
+        <SkeletonRegion label={t.chat.toolImages.loading} className={box} style={ratio}>
+          <Skeleton className="h-full w-full rounded-none" />
+        </SkeletonRegion>
+      </div>
     );
   if (!images.length) return <p className="mt-1.5 text-small text-subtle">{t.chat.toolImages.notFound}</p>;
   return (
     <button
       type="button"
+      style={boxed ? ratio : undefined}
       className={cn(box, "relative z-10 flex cursor-zoom-in flex-col bg-surface-2", wide && "cursor-zoom-out")}
       onClick={() => setWide(!wide)}
       title={wide ? t.chat.toolImages.zoomOut : t.chat.toolImages.zoomIn}
@@ -121,9 +130,10 @@ export function ToolImages({ call: tc, size, alt, thumb = false }: { call: ToolC
       {(tile ? images.slice(0, 1) : images).map((img, i) => (
         <img
           key={i}
-          src={`data:${img.mediaType};base64,${img.base64}`}
+          src={imageUrl(img)}
+          decoding="async"
           alt={images.length > 1 ? t.chat.toolImages.altPart(label, i + 1, images.length) : label}
-          className={tile ? "block h-full w-full object-cover object-top" : cn("block h-auto w-full object-contain", !wide && !size && "max-h-96")}
+          className={tile ? "block h-full w-full object-cover object-top" : boxed ? "block h-full w-full object-contain" : cn("block h-auto w-full object-contain", !wide && !size && "max-h-96")}
           style={i === 0 && size ? ratio : undefined}
         />
       ))}

@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { protocolHash } from "../../scripts/protocol-hash.mjs";
 
 await build({
   entryPoints: ["src/index.ts"],
@@ -9,6 +10,7 @@ await build({
   format: "esm",
   sourcemap: "linked",
   legalComments: "external",
+  define: { __FORGE_PROTOCOL__: JSON.stringify(protocolHash()) },
   // The SDK and some deps use require(); give ESM bundles a working require.
   banner: {
     js: "import { createRequire as __forgeCreateRequire } from 'node:module'; const require = __forgeCreateRequire(import.meta.url);",

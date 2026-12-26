@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowUpCircle, Download, FlaskConical, RefreshCw, ShieldCheck, Sparkles, Workflow } from "lucide-react";
+import { ArrowUpCircle, Download, FlaskConical, RefreshCw, ShieldCheck, Sparkles, Workflow, X } from "lucide-react";
 import type { AppUpdateState } from "@forge/protocol";
-import { installUpdate, isWorkingSession, sessionsNote, useInstall } from "@/lib/app-install";
+import { cancelWaiting, installUpdate, isWorkingSession, sessionsNote, useInstall } from "@/lib/app-install";
 import { call, keys, useAppChangelog, useAppUpdate, useLiveSessions, useSettings } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { cn, relativeTime } from "@/lib/utils";
@@ -13,6 +13,7 @@ import { Spinner, Tooltip } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Markdown } from "@/components/workspace/Markdown";
 import { useDictationQuiet } from "@/stores/dictation";
+import { contextItems } from "@/lib/context-menu";
 import { useUi } from "@/stores/ui";
 import { Logo } from "./Logo";
 import { useDevChannelOn } from "./DevChannelBadge";
@@ -28,14 +29,20 @@ export function sizeLabel(latest: NonNullable<AppUpdateState["latest"]>): string
 /** Downloads the installer if needed, then lets the desktop shell run it; FORGE restarts on its own. */
 export function useInstallAction() {
   const qc = useQueryClient();
-  const installing = useInstall((s) => s.installing);
-  return { install: () => installUpdate(qc), installing };
+  const { installing, waiting, oldSidecar } = useInstall();
+  // While it waits for the sessions, the same button restarts right away.
+  return { install: () => installUpdate(qc, { now: waiting }), installing, waiting, oldSidecar };
+}
+
+/** An update that waits for the sessions: what it waits for and the way out, in the tooltips of card and badge. */
+export function WaitingNote() {
+  return <span>{t.layout.update.waitingNote}</span>;
 }
 
 /** What the restart means for the open sessions; nothing without any. */
 export function RestartNote({ className }: { className?: string }) {
   const live = useLiveSessions().data ?? [];
-  const note = sessionsNote(live.length, live.filter(isWorkingSession).length);
+  const note = sessionsNote(live.length, live.filter(isWorkingSession).length, true);
   if (!note) return null;
   return (
     <div className={cn("flex items-start gap-2 text-caption text-muted", className)}>
@@ -48,9 +55,10 @@ export function RestartNote({ className }: { className?: string }) {
 /** "Update available" above the Claude Code card in the sidebar; nothing when FORGE is up to date. */
 export function AppUpdateCard() {
   const s = useAppUpdate().data;
-  const { install, installing } = useInstallAction();
+  const { install, installing, waiting, oldSidecar } = useInstallAction();
   const devBadge = useDevChannelOn();
-  if (!s?.latest || !["available", "downloading", "ready"].includes(s.phase)) return null;
+  // The old background service still offers the update this window already has.
+  if (oldSidecar || !s?.latest || !["available", "downloading", "ready"].includes(s.phase)) return null;
   const busy = installing || s.phase === "downloading";
   const dev = s.channel === "dev";
   // A dev build is offered inside the dev badge below the Claude card instead: one red element, not two.
@@ -60,11 +68,12 @@ export function AppUpdateCard() {
     <div className="flex max-w-64 flex-col gap-1.5 text-small">
       {dev && <span>{t.layout.update.devNoticeTitle}</span>}
       <span>{t.layout.update.installedLine(s.currentVersion, sizeLabel(s.latest))}</span>
-      {s.installable ? <RestartNote /> : <span>{t.layout.update.devOnly}</span>}
+      {waiting ? <WaitingNote /> : s.installable ? <RestartNote /> : <span>{t.layout.update.devOnly}</span>}
     </div>
   );
   return (
     <div
+      onContextMenu={waiting ? contextItems(waitingItems) : undefined}
       className={cn(
         "mx-3 mt-3 flex h-11 items-center gap-2.5 rounded-xl border pl-2 pr-2 animate-slide-up-in",
         dev ? "border-dev-border/50 bg-dev/40 text-dev-fg" : "border-accent/25 bg-accent-soft",
@@ -74,16 +83,19 @@ export function AppUpdateCard() {
         {dev ? <FlaskConical className="h-3.5 w-3.5" /> : <ArrowUpCircle className="h-3.5 w-3.5" />}
       </span>
       <Tooltip content={details}>
-        <span className="min-w-0 flex-1 cursor-default truncate text-caption">{dev ? t.layout.update.devAvailable(s.latest.version) : toStable ? t.layout.update.stableAvailable(s.latest.version) : t.layout.update.available(s.latest.version)}</span>
+        <span className="min-w-0 flex-1 cursor-default truncate text-caption">{waiting ? t.layout.update.waiting : dev ? t.layout.update.devAvailable(s.latest.version) : toStable ? t.layout.update.stableAvailable(s.latest.version) : t.layout.update.available(s.latest.version)}</span>
       </Tooltip>
       {s.installable && (
         <Button size="sm" variant="primary" className="h-7 px-3" loading={busy} onClick={() => void install()}>
-          {busy ? (s.phase === "downloading" ? t.layout.update.loadingShort : t.layout.update.installingShort) : t.layout.update.install}
+          {busy ? (s.phase === "downloading" ? t.layout.update.loadingShort : t.layout.update.installingShort) : waiting ? t.layout.update.restartNow : t.layout.update.install}
         </Button>
       )}
     </div>
   );
 }
+
+/** Right click on a waiting update. */
+export const waitingItems = () => [{ label: t.layout.update.cancelWaiting, icon: <X className="h-3.5 w-3.5" />, onSelect: cancelWaiting }];
 
 const OFFERED = ["available", "downloading", "ready"];
 
@@ -97,22 +109,22 @@ export function AppUpdateDialog() {
   const reopened = useUi((u) => u.setupWizard);
   const setupOpen = settings?.setupDone === false || reopened;
   const [dismissed, setDismissed] = useState<string | null>(null);
-  const { install, installing } = useInstallAction();
+  const { install, installing, waiting, oldSidecar } = useInstallAction();
   // The dialog takes the focus and the install restarts FORGE: both would cut a dictation off mid-sentence.
   const quiet = useDictationQuiet();
   // Second step of an update the user started before the restart: no second click.
   const autoStarted = useRef(false);
   const autoInstall = !!s?.autoInstall && s.installable && OFFERED.includes(s.phase);
   useEffect(() => {
-    if (!autoInstall || !quiet || autoStarted.current) return;
+    if (!autoInstall || oldSidecar || !quiet || autoStarted.current) return;
     autoStarted.current = true;
     void install();
-  }, [autoInstall, quiet, install]);
+  }, [autoInstall, oldSidecar, quiet, install]);
   const openSettings = useUi((u) => u.openSettings);
   const tag = s?.latest && OFFERED.includes(s.phase) ? s.latest.tag : null;
   // Not on top of the setup assistant; the offer comes once it is done. An install already asked for still runs.
   // Not during a dictation either; it comes two seconds after the last one.
-  if (!s?.latest || !tag || dismissed === tag || (setupOpen && !autoInstall) || !quiet) return null;
+  if (waiting || oldSidecar || !s?.latest || !tag || dismissed === tag || (setupOpen && !autoInstall) || !quiet) return null;
   const busy = installing || s.phase === "downloading";
   const dev = s.channel === "dev";
   // Back to main: its notes list what main got, not what the installed dev build loses.
@@ -239,7 +251,7 @@ export function AppUpdateSettings() {
   const s = update.data;
   const qc = useQueryClient();
   const [checking, setChecking] = useState(false);
-  const { install, installing } = useInstallAction();
+  const { install, installing, waiting, oldSidecar } = useInstallAction();
   const check = async () => {
     setChecking(true);
     try {
@@ -264,8 +276,11 @@ export function AppUpdateSettings() {
       </SkeletonRegion>
     );
   if (!s) return null;
-  const status =
-    s.phase === "available" || s.phase === "ready"
+  const status = oldSidecar
+    ? t.layout.update.oldSidecar
+    : waiting
+      ? t.layout.update.waitingNote
+      : s.phase === "available" || s.phase === "ready"
       ? (s.channel === "dev" ? t.layout.update.devVersionAvailable : s.latest?.channelSwitch ? t.layout.update.stableVersionAvailable : t.layout.update.versionAvailable)(s.latest?.version ?? "")
       : s.phase === "downloading"
         ? t.layout.update.downloadingUpdate
@@ -280,10 +295,17 @@ export function AppUpdateSettings() {
         <div className="text-body">FORGE {s.currentVersion}</div>
         <div className={s.phase === "error" ? "text-small text-danger" : "text-small text-muted"}>{status}</div>
       </div>
-      {(s.phase === "available" || s.phase === "ready") && s.installable ? (
-        <Button size="sm" variant="primary" loading={installing} onClick={() => void install()}>
-          <Download className="h-3.5 w-3.5" /> {t.layout.update.update}
-        </Button>
+      {(s.phase === "available" || s.phase === "ready") && s.installable && !oldSidecar ? (
+        <>
+          {waiting && (
+            <Button size="sm" variant="ghost" onClick={cancelWaiting}>
+              {t.layout.update.cancelWaiting}
+            </Button>
+          )}
+          <Button size="sm" variant="primary" loading={installing} onClick={() => void install()}>
+            <Download className="h-3.5 w-3.5" /> {waiting ? t.layout.update.restartNow : t.layout.update.update}
+          </Button>
+        </>
       ) : (
         <Button size="sm" variant="outline" loading={checking || s.phase === "checking"} onClick={() => void check()}>
           <RefreshCw className="h-3.5 w-3.5" /> {t.layout.update.checkNow}

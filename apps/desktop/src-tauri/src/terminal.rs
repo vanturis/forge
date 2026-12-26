@@ -25,6 +25,8 @@ struct Term {
     master: Mutex<Box<dyn MasterPty + Send>>,
     /// Keystrokes go to a writer thread: a full input pipe must not block the command.
     input: Sender<Vec<u8>>,
+    /// The size asked for last. Resizes run off the main thread and may overtake each other; each applies this one.
+    size: Mutex<(u16, u16)>,
     killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
     /// Holds the shell and everything started in it. Killing only the shell would leave e.g. `pnpm dev`
     /// running and keep the folder locked; dropping the Term (also when the shell exits) ends them too.
@@ -201,7 +203,7 @@ impl Terminals {
         });
 
         let id = self.next.fetch_add(1, Ordering::SeqCst) + 1;
-        let term = Arc::new(Term { master: Mutex::new(pair.master), input, killer: Mutex::new(killer), job });
+        let term = Arc::new(Term { master: Mutex::new(pair.master), input, size: Mutex::new((req.cols, req.rows)), killer: Mutex::new(killer), job });
         self.terms.lock().unwrap().insert(id, term);
 
         let (drained_tx, drained_rx) = mpsc::channel::<()>();
@@ -251,16 +253,26 @@ impl Terminals {
         self.get(id)?.input.send(data.as_bytes().to_vec()).map_err(|_| tr!("Terminal has ended", "Terminal ist beendet"))
     }
 
+    /// Notes the size and applies it on a thread: the pseudoconsole can make the caller wait.
     pub fn resize(&self, id: u32, cols: u16, rows: u16) -> Result<(), String> {
         let term = self.get(id)?;
-        let master = term.master.lock().unwrap();
-        master.resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 }).map_err(|e| e.to_string())
+        *term.size.lock().unwrap() = (cols, rows);
+        thread::spawn(move || {
+            let master = term.master.lock().unwrap();
+            let (cols, rows) = *term.size.lock().unwrap();
+            let _ = master.resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 });
+        });
+        Ok(())
     }
 
+    /// Off the calling thread: closing a pseudoconsole waits until its output is read.
     pub fn close(&self, id: u32) {
         let removed = self.terms.lock().unwrap().remove(&id);
         if let Some(t) = removed {
-            t.kill();
+            thread::spawn(move || {
+                t.kill();
+                drop(t);
+            });
         }
     }
 

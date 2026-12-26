@@ -2,7 +2,7 @@
 title: "Anbieter in laufender Session wechseln (sessions.setAgent, switchAgent, agent.switched, left_conversations)"
 summary: "Wie eine Session von Claude zu Codex oder Antigravity und zurück wechselt, wie der Verlauf mitgeht und was über den Wechsel hinweg nicht geht. Vor Änderungen an lifecycle.ts, history.ts, Verzweigen, Bearbeiten oder Zurücksetzen lesen."
 tags: ["agenten","sessions","sidecar","chat","telefon","stolperfalle"]
-updated: "2026-12-24T13:53:37.761Z"
+updated: "2026-12-26T15:33:06.342Z"
 ---
 
 # Anbieter in laufender Session wechseln
@@ -10,7 +10,7 @@ updated: "2026-12-24T13:53:37.761Z"
 Wunsch des Besitzers, 2026-12-24: Das Modell-Menü wechselt auch in einer begonnenen Session zwischen Claude Code und den anderen Anbietern.
 
 ## Einstiege
-- **Nur die Modellauswahl unten rechts** (`ModelMenu.tsx`), dazu Befehlspalette und Telefon (`session_settings` mit `led_by`). Einträge „Weiter mit …“ in Session-Menüs und Rechtsklick hat der Besitzer ausdrücklich abgelehnt.
+- **Nur die Modellauswahl unten rechts**, dazu Befehlspalette und Telefon (`session_settings` mit `led_by`). Einträge „Weiter mit …“ in Session-Menüs und Rechtsklick hat der Besitzer ausdrücklich abgelehnt.
 - Effort ist dort ein Untermenü wie „Ältere Modelle“, mit der aktuellen Stufe als Hinweis (ebenfalls sein Wunsch).
 
 ## Ablauf

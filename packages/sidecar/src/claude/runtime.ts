@@ -31,6 +31,8 @@ import type { z } from "zod";
 import type { ContentBlock } from "./attachments.js";
 import { readRateLimitTier } from "./diagnostics.js";
 import { toPlanUsage } from "./usage.js";
+import { mainTranscript, subagentId, subagentTranscripts } from "./transcripts.js";
+import { claudeHome } from "../config/claude-config.js";
 import { AsyncQueue } from "./async-queue.js";
 import { meterKey, tokenMeter } from "./token-meter.js";
 import { GROUP_SPAWN, killTree, PIPE_GRACE_MS } from "../util/proc.js";
@@ -775,6 +777,10 @@ export class AgentSdkRuntime implements ClaudeRuntime {
   }
 
   async subagentHistory(claudeSessionId: string, dir: string, toolUseId: string): Promise<unknown[] | null> {
+    // Its meta file names the call; without one the transcripts are asked one by one, which takes long with many.
+    const main = await mainTranscript(claudeHome(), claudeSessionId, dir);
+    const known = main ? (await subagentTranscripts(main, toolUseId)).own[0] : undefined;
+    if (known) return getSubagentMessages(claudeSessionId, subagentId(known), { dir });
     // Every message of a subagent's transcript names the Agent call that started it (checked with 2.1.337).
     for (const agentId of await listSubagents(claudeSessionId, { dir })) {
       const first = await getSubagentMessages(claudeSessionId, agentId, { dir, limit: 1 });

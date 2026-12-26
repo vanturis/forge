@@ -21,6 +21,7 @@ import { isSlashCommand, type ChatItem } from "./chat-items";
 import { ChatRow, HoverTime } from "./ChatRow";
 import { withUltrathink } from "./ultrathink";
 import { MentionedText } from "./project-mentions";
+import { SentImages, useSentImages } from "./SentImages";
 import { ProviderRefs } from "./provider-mentions";
 import { useChatSlot } from "./chat-slot";
 import { useFocusLayout } from "./focus-layout";
@@ -78,11 +79,12 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
   // Editing would send the text again without the note that names the task.
   const canEdit = !!item.uuid && !item.auto && !item.task;
   const taskView = item.task ? taskViewFor(item.task, sessionId) : null;
-  // Images show as name chips: loading them back from the transcript was slow or failed.
-  const chips = item.attachments;
-  const images = chips.filter((a) => a.mediaType.startsWith("image/"));
+  const images = item.attachments.filter((a) => a.mediaType.startsWith("image/"));
+  const sent = useSentImages(sessionId, item.seq, images.length);
+  // Images that cannot be shown stay as chips with their name, like files.
+  const chips = sent ? item.attachments.filter((a) => !images.includes(a)) : item.attachments;
   const hasMeta = chips.length > 0 || item.auto || item.edited;
-  if (!chips.length && isSlashCommand(item.text) && !editing) return <CommandMessage item={item} />;
+  if (!item.attachments.length && isSlashCommand(item.text) && !editing) return <CommandMessage item={item} />;
   if (item.agents) return <AgentReturnMessage item={item} agents={item.agents} />;
   const actions = (
     <div className="ml-auto flex h-[1lh] shrink-0 items-center gap-1">
@@ -161,6 +163,7 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
               <div data-morph-text className="whitespace-pre-wrap break-words">{item.text.includes("@") || item.providers || images.length ? <MentionedText text={item.text} projectId={projectId} providers={item.providers} plain={item.plain} images={images.length} hot={hotImage} onHot={setHotImage} /> : withUltrathink(item.text)}</div>
             )}
             {item.providers && !editing && <ProviderRefs refs={item.providers} />}
+            {sent && <SentImages names={images.map((a) => a.name)} images={sent.images} hot={hotImage} onHot={setHotImage} />}
             {hasMeta && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-caption leading-normal text-subtle">
                 {chips.map((a, i) => {

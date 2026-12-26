@@ -442,6 +442,7 @@ export const chat = {
     prompt: "Auftrag",
     steps: "Schritte",
     noSteps: "Für diesen Subagenten sind keine Schritte gespeichert.",
+    earlierSteps: (n: number) => (n === 1 ? "1 früherer Schritt" : `${n} frühere Schritte`),
     fromTranscript: "Schritte aus dem Transkript nachgeladen.",
     transcriptUnreadable: (message: string) => `Transkript des Subagenten nicht lesbar: ${message}`,
     error: "Fehler",

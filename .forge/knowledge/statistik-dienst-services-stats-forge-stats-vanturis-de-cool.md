@@ -1,8 +1,8 @@
 ---
-title: "Website und Statistik-Dienst services/stats (forge.vanturis.de: Landingpage auf /, Live Stats auf /stats, Coolify)"
+title: "Website und Statistik-Dienst services/stats (forge.vanturis.de: Landingpage, Live Stats, Coolify)"
 summary: "Next.js-Website in services/stats: Formensprache im Cento-Stil, neutrale Grautöne, sparsames Orange, Hero mit geneigtem App-Fenster (Vorgabe des Besitzers), Live Stats, Spenden-Dialog, Englisch/Deutsch, mobile Ansicht, Coolify, Stolperfallen."
 tags: ["stats","coolify","release","stolperfalle","i18n","ui"]
-updated: "2026-12-14T14:23:12.867Z"
+updated: "2026-12-26T16:22:33.182Z"
 ---
 
 # Website und Statistik-Dienst services/stats
@@ -24,7 +24,7 @@ Drei Schritte am 2026-11-14, alle auf Wunsch des Besitzers:
 3. **Hero zurück in die alte Anordnung.** Der Zwischenstand (Titel links, Text und Buttons rechts daneben, darunter ein großes flaches App-Fenster auf einer „Bühne“) wurde klar abgelehnt: „Der Text über dem Download-Button sieht extrem fehlplatziert aus, mach die Platzierung wieder so ähnlich wie vorher, aber belass oben die Leiste. Das Bild ist viel zu groß, das soll auch wieder so ähnlich wie vorher und Parallaxe.“ Die schwebende Kopfzeile bleibt.
 
 ### Farben: neutrale Grautöne (dieselben Werte wie in der App)
-Tokens in `src/app/globals.css`: `--color-bg #111112`, `--color-surface #19191a`, `-surface-2 #202022`, `-surface-3 #29292b`, `--color-border #2c2c2f`, `-border-strong #3f3f43`, `--color-fg #ececee`, `-fg-soft #adadb2`, `--color-muted #a3a3a8`, `--color-subtle #73737a`. Orange, Rot und Grün unverändert. Das frühere blaustichige Anthrazit (`#111418`, `#1a1e25`, `#e5e7eb` usw.) darf nirgends mehr auftauchen; `themeColor` in `layout.tsx`, `manifest.ts` und `scripts/og-images.mjs` tragen die Werte als Literal.
+Tokens in `src/app/globals.css`: `--color-bg #111112`, `--color-surface #19191a`, `-surface-2 #202022`, `-surface-3 #29292b`, `--color-border #2c2c2f`, `-border-strong #3f3f43`, `--color-fg #ececee`, `-fg-soft #adadb2`, `--color-muted #a3a3a8`, `--color-subtle #73737a`. Orange, Rot und Grün unverändert. Das frühere blaustichige Anthrazit (`#111418`, `#1a1e25`, `#e5e7eb` usw.) darf nirgends mehr auftauchen; `themeColor` in `layout.tsx` und `manifest.ts` tragen die Werte als Literal.
 
 ### Orange sparsam
 Orange nur für: die Primäraktion (Download, `.btn-primary`), das eine Akzentwort im Titel, kleine Icons und Daten (Sparklines, Diagramme, Balken). Keine orangefarbenen Flächen, Verläufe oder Glows als Dekoration.
@@ -35,9 +35,8 @@ Orange nur für: die Primäraktion (Download, `.btn-primary`), das eine Akzentwo
 
 ### Hintergrundbild
 - Hinter der Seite liegt **kein Bild**: flache Fläche `--color-bg`.
-- `src/assets/background.webp` ist die Vorlage des Besitzers (blaustichig) und wird nicht mehr geladen. `node scripts/background-neutral.mjs` erzeugt daraus `background-neutral.webp` (Blaustich herausgerechnet, orange Kanten erhalten).
+- `src/assets/background.webp` ist die Vorlage des Besitzers (blaustichig) und wird nicht mehr geladen. `background-neutral.webp` ist die graue Fassung davon (Blaustich herausgerechnet, orange Kanten erhalten); das Skript, das sie erzeugt hat, gibt es nicht mehr.
 - Das graue Bild liegt nur noch im Schlussblock (`.closing`), stark abgeblendet. Heller stellen macht es wieder zum Wallpaper.
-- `scripts/og-images.mjs` nutzt das graue Bild mit dunklem Verlauf. Nach neuen Screenshots ausführen (überschreibt `og-{de,en}.png`).
 
 ### Bausteine und Typografie
 - Gemeinsame Formensprache mit der Desktop-App (Tokens in `globals.css`): Radien 4/6/10/14/18/24/9999 px, `--shadow-solid`, `--shadow-raised`, `--shadow-overlay`, Bewegung 120/200/300 ms, nur opacity und transform.
@@ -46,10 +45,11 @@ Orange nur für: die Primäraktion (Download, `.btn-primary`), das eine Akzentwo
 - Kopfzeile: schwebende Pill, sticky mit 12px Abstand. Bis 900px zeigen Live Stats, GitHub und Unterstützen nur Icons, bis 560px auch Download. Fußzeile: runde Fläche mit Sprachumschalter.
 
 ## Landingpage (`landing.tsx`, `pages.css`)
+> Teilweise veraltet: Mit 0dfdadd4 kam eine neue Startseite (lebende Pixel-Schmiede, `src/app/landing.css`); die Beschreibung hier stammt vom Stand davor.
+
 - **Hero zweispaltig** (`.hero-inner`, 0.88fr/1.12fr, vertikal mittig): links `.hero-text` mit Titel, Lead (max. 29rem), zwei Buttons und drei Fakten-Badges; rechts `.hero-shot` mit dem App-Fenster. Die Spalten sind an „Entwicklungszentrale“ gemessen (ein Wort, bricht nicht um): bei Textänderung bei 1100 und 1440 px prüfen. Bei 1440x900 sollen die Funktionskarten im ersten Bildschirm anfangen.
 - **App-Fenster:** nur der Screenshot im feinen Rahmen (er zeigt die eigene Titelleiste der App, deshalb keine nachgebaute Fensterleiste), geneigt mit `perspective(2000px) rotateY(-10deg) rotateX(2deg)` und folgt dem Mauszeiger (nur `pointer: fine`, nicht bei reduced motion). Dahinter ein kaum sichtbares neutrales Licht (`.hero-shot::before`). Keine Bühne, kein Bild dahinter.
 - Unter 1080px einspaltig, Fenster unter dem Text und flach (`transform: none`); bis 560px Titel `clamp(28px, 9vw, 42px)`.
-- Screenshot in vier Breiten (`app-{de,en}-{800,1200,1600,2400}.webp`), `sizes="(max-width: 1080px) 92vw, 660px"`. Neue Screenshots: alle vier Breiten und danach die OG-Bilder neu erzeugen (siehe Eintrag zum Branding).
 - Danach vier Funktionskarten (`Feature`), FAQ einspaltig (`.faq-item`, details/summary) und der Schlussblock mit Download und Live Stats (nutzt `download.title`, `download.lead`).
 
 ## Mobile Ansicht (bis 560px)
@@ -61,9 +61,12 @@ Breakpoints: 1320, 1080, 900, 560 px. Bis 560px: Hero-Buttons gleich breit unter
 Herz im Icon-Kreis + Titel, ein Satz, Fläche „Bisher gespendet“, Buttons „Beitrag über Stripe“ (primär) und „Idee oder Fehler melden“ (sekundär), eine Zeile Hinweis. Betrag aus Stripe (`STRIPE_SECRET_KEY` nur auf dem Live-Server); `next dev` ohne Schlüssel holt ihn von `https://forge.vanturis.de/api/v1/donations`.
 
 ## Live Stats (/stats)
-`stats-page.tsx`, `live-stats.tsx`, `charts.tsx`, `tiles.ts`.
+`stats-page.tsx`, `live-stats.tsx`, `charts.tsx`.
+
+> Mit 0dfdadd4 wurde Live Stats neu geordnet; Anordnung und Bausteine unten können veraltet sein.
+
 - Sechs Karten im 3er-Raster (Tokens, Sessions, Durchläufe, Arbeitszeit, Kosten, Gerade online), rechts 7 Mini-Balken (`Spark`).
-- Acht Diagrammkarten im 2er-Raster: Tokens pro Tag, Aktive Installationen (je `RangeSelect`, kein `<select>`), Top Modelle, Plattformen (Ring), Versionen (Marke „neueste“ über `newestVersion`), Claude-Abos (`planName`, null = „Unbekannt“ als letzte Zeile), Sprachen (`Intl.DisplayNames`), Funktionen. Gemeinsame Bausteine: `ShareList`, `topRows`, `withUnknown`.
+- Acht Diagrammkarten im 2er-Raster: Tokens pro Tag, Aktive Installationen (je mit Zeitraum-Auswahl, kein `<select>`), Top Modelle, Plattformen (Ring), Versionen (Marke „neueste“ über `newestVersion`), Claude-Abos (`planName`, null = „Unbekannt“ als letzte Zeile), Sprachen (`Intl.DisplayNames`), Funktionen. Gemeinsame Bausteine: `ShareList`, `topRows`, `withUnknown`.
 - Skeletons: `StatsPage` mit `state: loading` nutzt dieselben Bausteine, dadurch gleiche Höhen. Platzhalter-Balken brauchen `.col-bar.skeleton-bar`/`.share-fill.skeleton-bar`, sonst gewinnt das Orange der Balken.
 - Daten: `history` (30 Tage); `versions`, `plans`, `platforms`, `languages` über aktive Installationen der letzten 30 Tage.
 

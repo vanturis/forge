@@ -43,6 +43,8 @@ export function useDictationQuiet(ms = 2000): boolean {
   return quiet && !active;
 }
 
+export const isDictating = () => useDictationActivity.getState().active > 0;
+
 /** Sent to a composer's input to switch dictation on or off, as Ctrl+Space there does. */
 export const DICTATION_TOGGLE_EVENT = "forge:dictation-toggle";
 

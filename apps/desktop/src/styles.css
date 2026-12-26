@@ -128,26 +128,32 @@
    */
   --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
-  --animate-fade-in: forge-fade-in 180ms var(--ease-snappy) both;
+  /*
+   * Enter animations end where the element is anyway, so they are not held ("both"): a held opacity or transform keeps
+   * a layer of its own for good, and behind the composer the chat then showed sharp through its own blur.
+   */
+  --animate-fade-in: forge-fade-in 180ms var(--ease-snappy) backwards;
   --animate-fade-out: forge-fade-out 120ms var(--ease-exit) both;
-  --animate-pop-in: forge-pop-in 180ms var(--ease-snappy) both;
+  --animate-pop-in: forge-pop-in 180ms var(--ease-snappy) backwards;
   --animate-pop-out: forge-pop-out 120ms var(--ease-exit) both;
-  --animate-palette-in: forge-palette-in 180ms var(--ease-snappy) both;
+  --animate-palette-in: forge-palette-in 180ms var(--ease-snappy) backwards;
   /* menus: from the side of the trigger */
-  --animate-drop-in: forge-drop-in 140ms var(--ease-snappy) both;
-  --animate-rise-in: forge-rise-in 140ms var(--ease-snappy) both;
+  --animate-drop-in: forge-drop-in 140ms var(--ease-snappy) backwards;
+  --animate-rise-in: forge-rise-in 140ms var(--ease-snappy) backwards;
   --animate-menu-out: forge-fade-out 100ms var(--ease-exit) both;
-  --animate-slide-up-in: forge-rise-in 200ms var(--ease-snappy) both;
+  --animate-slide-up-in: forge-rise-in 200ms var(--ease-snappy) backwards;
+  /* a row that arrives in the chat, in step with the glide of the rows above it (glide.ts) */
+  --animate-row-in: forge-row-in 360ms var(--ease-morph) backwards;
   --animate-toast-out: forge-toast-out 150ms var(--ease-exit) both;
   --ease-morph: cubic-bezier(0.22, 1, 0.36, 1);
   /* view, tab and session switches: enter only, so a switch never waits */
-  --animate-view-in: forge-view-in 240ms var(--ease-snappy) both;
+  --animate-view-in: forge-view-in 240ms var(--ease-snappy) backwards;
   --animate-shimmer: forge-shimmer 1.4s ease-in-out infinite;
   /* side and bottom panels: in from their edge */
-  --animate-panel-in: forge-panel-in 200ms var(--ease-snappy) both;
+  --animate-panel-in: forge-panel-in 200ms var(--ease-snappy) backwards;
   /* the send arrow flies up and comes back */
   --animate-send: forge-send 320ms var(--ease-snappy);
-  --animate-panel-up: forge-panel-up 200ms var(--ease-snappy) both;
+  --animate-panel-up: forge-panel-up 200ms var(--ease-snappy) backwards;
   --animate-panel-out: forge-panel-out 140ms var(--ease-exit) both;
   @keyframes forge-fade-in {
     from {
@@ -187,6 +193,11 @@
     from {
       opacity: 0;
       transform: translateY(4px);
+    }
+  }
+  @keyframes forge-row-in {
+    from {
+      opacity: 0;
     }
   }
   @keyframes forge-toast-out {
@@ -896,7 +907,7 @@ body[style*="pointer-events: none"]::after {
   z-index: -1;
   pointer-events: none;
   background-color: color-mix(in srgb, var(--color-bg) 62%, transparent);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(16px);
   mask-image: linear-gradient(to top, #000 calc(100% - 44px), transparent);
 }
 

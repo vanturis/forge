@@ -20,7 +20,6 @@ import type {
   TextSpan,
 } from "@forge/protocol";
 import { AGENT_NAMES, EffortLevel, ForgeError, hasFastMode, idleClosedDetail, isTmpChat, providerOf, shiftSpans } from "@forge/protocol";
-import { transcriptImages, transcriptToolImages } from "../claude/attachments.js";
 import type { ClaudeRuntime } from "../claude/runtime.js";
 import { UploadStore } from "../claude/uploads.js";
 import { describeUsage, limitWarning } from "../claude/usage.js";
@@ -30,7 +29,7 @@ import { ContextRecovery } from "./context-recovery.js";
 import { findTask, TASK_EVENT_TYPES, taskNote, type TaskQuery } from "./task-message.js";
 import { QUESTION_EVENT_TYPES, sessionQuestions } from "./session-questions.js";
 import { subagentEvents } from "./subagent-history.js";
-import { transcriptImagesOf } from "./transcript-images.js";
+import { messageImagesOf, transcriptImagesOf } from "./transcript-images.js";
 import { claudeHome } from "../config/claude-config.js";
 import { IdleClose, memoryIsLow } from "./idle-close.js";
 import { HISTORY_PAGE_LIMIT, type Db, type SessionRecord } from "../persistence/db.js";
@@ -179,6 +178,7 @@ export class SessionService {
         this.messageSeen(source);
       },
       spill: (name, data) => uploads.write(name, data),
+      keepImages: async (sessionId, uuid, images) => this.lifecycle.agents?.images?.keep(sessionId, messageImages(uuid), images),
       note: (id) => this.agentReturn.takeNote(id),
       unread: (id, uuid) => this.lifecycle.takeUnread(id, uuid),
       mentions: (id, text) => {
@@ -847,6 +847,11 @@ export class SessionService {
     return this.updateResume.prepare(on);
   }
 
+  /** Sessions in a turn, waiting for the user in one, or with background work. */
+  workingCount(): number {
+    return this.updateResume.working();
+  }
+
   /** Opens the sessions noted at the restart for an update; `holds` keeps them back while another step follows. */
   resumeAfterUpdate(holds?: () => boolean) {
     this.updateResume.start(holds);
@@ -882,8 +887,8 @@ export class SessionService {
   }
 
   /**
-   * FORGE keeps only name and size of attachments; the image data lives in the Claude Code transcript.
-   * NOT_FOUND right after sending is normal: the CLI writes the message a moment later.
+   * FORGE keeps the images of a message for 30 days (ToolImageStore); those of older ones are in the
+   * transcript of Claude Code.
    */
   async images(sessionId: string, seq: number) {
     const rec = this.db.getSession(sessionId);
@@ -895,10 +900,7 @@ export class SessionService {
     if (!tool && !message) throw new ForgeError(rec.agent ? "NOT_FOUND" : "VALIDATION", rec.agent ? tr().core.sessions.imageMissing : tr().core.sessions.noAttachments);
     const kept = await this.lifecycle.agents?.images?.read(sessionId, tool || messageImages(message!));
     if (kept) return kept;
-    return this.fromTranscripts(rec, async (id) => {
-      const history = await this.runtime.sessionHistory(id, rec.cwd);
-      return tool ? transcriptToolImages(history, tool) : transcriptImages(history, message!);
-    });
+    return this.fromTranscripts(rec, (id) => (tool ? transcriptImagesOf(claudeHome(), id, rec.cwd, tool, null) : messageImagesOf(claudeHome(), id, rec.cwd, message!)));
   }
 
   /** The conversations the session had with Claude Code, the present one first. */
@@ -926,7 +928,7 @@ export class SessionService {
     if (!rec) throw new ForgeError("SESSION_NOT_FOUND", tr().core.sessions.notFound);
     const kept = await this.lifecycle.agents?.images?.read(sessionId, toolUseId);
     // The result reaches the transcript a moment after the event; the frontend asks again.
-    return kept ?? this.fromTranscripts(rec, (id) => transcriptImagesOf(claudeHome(), id, rec.cwd, toolUseId, !!agentToolUseId));
+    return kept ?? this.fromTranscripts(rec, (id) => transcriptImagesOf(claudeHome(), id, rec.cwd, toolUseId, agentToolUseId));
   }
 
   /** Stops one background task or subagent of a running session. */
