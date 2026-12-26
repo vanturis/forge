@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronRight, Search, X } from "lucide-react";
-import { goTo, navTargetAt } from "@/components/layout/nav";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { FormSkeleton, Skeleton } from "@/components/ui/skeleton";
@@ -28,7 +27,7 @@ export function MenuDialogSkeleton({ title, onClose }: { title: string; onClose:
     return () => void skeletons--;
   }, []);
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title={title} hideHeader className={SIZE}>
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={title} hideHeader closeOnPressOutside={false} className={SIZE}>
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-bg px-4 pt-5">
           <h2 className="px-1 text-title font-semibold tracking-tight">{title}</h2>
@@ -39,7 +38,10 @@ export function MenuDialogSkeleton({ title, onClose }: { title: string; onClose:
           </div>
         </aside>
         <main className="min-w-0 flex-1 px-8 pt-5">
-          <Skeleton className="mb-9 h-5 w-40" />
+          <div className="mb-4 flex items-start justify-between gap-4">
+            <Skeleton className="h-5 w-40" />
+            <CloseButton onClose={onClose} />
+          </div>
           <FormSkeleton groups={2} label={title} />
         </main>
       </div>
@@ -49,7 +51,8 @@ export function MenuDialogSkeleton({ title, onClose }: { title: string; onClose:
 
 /**
  * The frame of the settings and the extensions: a large window over whatever is open, a menu on the
- * left, the chosen page on the right. Closing it leads back to the work.
+ * left, the chosen page on the right. Closing it leads back to the work. A press beside it does nothing,
+ * also on the sidebar: it closes only with its X or Escape.
  */
 export function MenuDialog<Id extends string>({
   open,
@@ -97,14 +100,7 @@ export function MenuDialog<Id extends string>({
       hideHeader
       className={cn(SIZE, replaces && NO_ENTRY)}
       overlayClassName={replaces ? NO_ENTRY : undefined}
-      // The window lies over the sidebar, but it is one of its entries: a click on another one leads straight there.
-      onPressOutside={(e) => {
-        const press = e.detail.originalEvent;
-        const target = press instanceof MouseEvent && press.button === 0 ? navTargetAt(press.clientX, press.clientY) : null;
-        if (!target) return;
-        e.preventDefault();
-        goTo(target);
-      }}
+      closeOnPressOutside={false}
     >
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-bg">
@@ -120,15 +116,7 @@ export function MenuDialog<Id extends string>({
               <h3 className="truncate text-title font-semibold tracking-tight">{heading}</h3>
               {hint && <p className="mt-0.5 truncate text-small text-muted">{hint}</p>}
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={t.ui.close}
-              title={t.ui.close}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-2 text-muted transition-[color,background-color,transform] duration-120 hover:bg-surface-3 hover:text-fg active:scale-90"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <CloseButton onClose={onClose} />
           </header>
           {/* Keyed per page: each starts at its top, its cards rise in one after the other. */}
           <div key={current ?? ""} className="min-h-0 flex-1 overflow-y-auto px-8 pb-8">
@@ -137,6 +125,20 @@ export function MenuDialog<Id extends string>({
         </main>
       </div>
     </Dialog>
+  );
+}
+
+function CloseButton({ onClose }: { onClose: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClose}
+      aria-label={t.ui.close}
+      title={t.ui.close}
+      className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-2 text-muted transition-[color,background-color,transform] duration-120 hover:bg-surface-3 hover:text-fg active:scale-90"
+    >
+      <X className="h-4 w-4" />
+    </button>
   );
 }
 

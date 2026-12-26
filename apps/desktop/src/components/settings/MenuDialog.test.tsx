@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Info } from "lucide-react";
 import { afterEach, expect, it, vi } from "vitest";
-import { useUi } from "@/stores/ui";
+import { t } from "@/i18n";
 import { MenuDialog, MenuDialogSkeleton } from "./MenuDialog";
 
 const groups = [{ label: null, sections: (["a", "b"] as const).map((id) => ({ id, label: id, hint: id, Icon: Info })) }];
@@ -33,28 +33,24 @@ it("opens with its page in place; only a page chosen afterwards rises in", () =>
   expect(rises()).toBe(true);
 });
 
-it("leads from the open window straight to the entry of the sidebar that was clicked", async () => {
-  useUi.setState({ view: "home", settingsOpen: true });
+it.each(["window", "skeleton"])("stays open on a press beside it, closes with X and Escape (%s)", async (kind) => {
   const onClose = vi.fn();
   render(
-    <>
-      <button data-nav="sessions" />
+    kind === "skeleton" ? (
+      <MenuDialogSkeleton title="Fenster" onClose={onClose} />
+    ) : (
       <MenuDialog open onClose={onClose} title="Fenster" menuLabel="Menü" groups={groups} current="a" onSelect={() => {}} heading="a">
         <p>Inhalt</p>
       </MenuDialog>
-    </>,
+    ),
   );
-  document.querySelector<HTMLElement>("[data-nav]")!.getBoundingClientRect = () => new DOMRect(10, 10, 100, 30);
   // Radix listens for presses outside from the next task on.
   await new Promise((r) => setTimeout(r, 10));
-  // Radix waits for the whole click before it reports the press.
-  const press = (x: number) => {
-    for (const type of ["pointerdown", "pointerup", "click"]) fireEvent(document.body, Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: 20, button: 0 }), { pointerType: "mouse" }));
-  };
-  press(50);
-  await waitFor(() => expect(useUi.getState()).toMatchObject({ view: "sessions", settingsOpen: false }));
+  for (const type of ["pointerdown", "pointerup", "click"]) fireEvent(document.body, Object.assign(new MouseEvent(type, { bubbles: true, button: 0 }), { pointerType: "mouse" }));
+  await new Promise((r) => setTimeout(r, 10));
   expect(onClose).not.toHaveBeenCalled();
-  // next to the sidebar the window only closes
-  press(500);
-  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  fireEvent.click(screen.getByRole("button", { name: t.ui.close }));
+  expect(onClose).toHaveBeenCalledTimes(1);
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  expect(onClose).toHaveBeenCalledTimes(2);
 });

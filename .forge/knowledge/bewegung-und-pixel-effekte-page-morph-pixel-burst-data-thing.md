@@ -2,7 +2,7 @@
 title: "Bewegung und Pixel-Effekte (page-morph, page-scenes, pixel-burst, PixelPick, pixel-frame, iron-up, data-see-through)"
 summary: "Wie Seitenwechsel ruckelfrei morphen, wie die Pixel-Bilder im Kopf der Seiten gebaut sind, Gelöschtes zerspringt, Auswahl und Diagramme in Pixeln aussehen; lesen, bevor man Löschen, Auswahl, Seitenwechsel, Karten, Diagramme oder Pixel-Bilder baut."
 tags: ["ui","konvention","stolperfalle","preview","performance"]
-updated: "2026-12-26T10:25:08.523Z"
+updated: "2026-12-26T12:35:15.443Z"
 ---
 
 Auftrag des Besitzers (2026-12-25): kein bloßes Einblenden, sondern Morphs; Pixel-Art auch im Programm, aber „nicht zu viel und nicht übertrieben, professionell und clean“; Gelöschtes verschwindet mit Pixel-Splash. Die Oberfläche muss dabei ohne Ruckeln laufen, jeder Klick zählt sofort.
@@ -39,11 +39,11 @@ Hinter Seitenleiste, Titelleiste und Bars liegt der Desktop. Flächen direkt dar
 - Marken: `data-shell`, `data-view="<ansicht>"`, `data-page-body`, `data-tile="<id>"` mit `data-tile-icon`/`-name`, im Kopf `data-open-icon`/`-name`. `getComputedStyle` ist live: Werte vor dem Wechsel auslesen.
 - **Doppeltes Aufpoppen:** Einblend-Animationen nie per CSS für die Dauer abschalten, das startet sie neu. `skipEntrances` beendet sie mit `finish()`. Neue Einblend-Keyframes in `ENTRANCES` eintragen.
 - `glide(bereich, änderung, settleMs)`: alles mit `data-glide` gleitet. `settleMs` nur für Änderungen, die nicht sofort rendern.
-- Einstellungen und Erweiterungen liegen über dem Menü: ein Klick auf einen Menüpunkt (`data-nav`, `navTargetAt`) führt direkt dorthin (`MenuDialog`, `onPressOutside`).
+- Einstellungen und Erweiterungen sperren alles dahinter: Klicks daneben, auch auf die Seitenleiste, tun nichts (`closeOnPressOutside={false}` in `MenuDialog`). Zu geht es nur mit X oder Escape. Wunsch des Besitzers (2026-12-26); das frühere Durchklicken auf einen Menüpunkt lehnte er ab, nicht wieder einbauen.
 
 ## Splash und Funken (`lib/pixel-burst.ts`)
 - Löschbares trägt `data-thing="<art>:<id>"`, `ConfirmDialog` mit `shatters="<art>:<id>"`. Das Bild wird **vor** dem Aufruf genommen (`prepareShatter`).
 - `toast.celebrate` wirft Funken: nur für endgültig Erledigtes.
 
 ## Prüfen
-Vorschau (Eintrag Shell-Redesign), `?glass` zeigt den Transparenzmodus. In `node_modules/.cache/forge-preview` (nur lokal): `go.sh` startet neu, `look.mjs <query> <BxH> <schritte.mjs>` fährt Chrome, `heads.mjs` nimmt die Seitenköpfe in drei Breiten auf, `night.mjs` bei Nacht. Seiten in Skripten über `[data-nav=…]` wechseln: Nach einer Änderung liefert Vite den Store unter einer anderen Adresse, ein eigener `import` trifft dann eine zweite Instanz. **Tempo nur am Produktions-Build messen**: `pnpm exec vite build --minify false --outDir node_modules/.cache/forge-preview/dist-new`, dann `prod.sh dist-new nav.mjs` oder `moves.mjs`.
+Vorschau (Eintrag Shell-Redesign), `?glass` zeigt den Transparenzmodus. In `node_modules/.cache/forge-preview` (nur lokal): `go.sh` startet neu, `look.mjs <query> <BxH> <schritte.mjs>` fährt Chrome, `heads.mjs` nimmt die Seitenköpfe in drei Breiten auf, `night.mjs` bei Nacht. Seiten in Skripten über `[data-nav=…]` wechseln (das Attribut in `Sidebar.tsx` ist nur dafür da): Nach einer Änderung liefert Vite den Store unter einer anderen Adresse, ein eigener `import` trifft dann eine zweite Instanz. **Tempo nur am Produktions-Build messen**: `pnpm exec vite build --minify false --outDir node_modules/.cache/forge-preview/dist-new`, dann `prod.sh dist-new nav.mjs` oder `moves.mjs`.

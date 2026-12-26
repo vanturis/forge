@@ -24,12 +24,12 @@ interface DialogProps {
   dismissable?: boolean;
   /** Title and description only for screen readers; the children bring their own layout without body padding (the setup assistant). */
   hideHeader?: boolean;
-  /** A press outside, before the dialog closes for it; `preventDefault` keeps it from closing. */
-  onPressOutside?: (e: Event & { detail: { originalEvent: Event } }) => void;
+  /** false: a press beside the dialog does nothing; Escape and the close button still close it */
+  closeOnPressOutside?: boolean;
 }
 
-export function Dialog({ open, onOpenChange, title, description, children, footer, className, bodyClassName, overlayClassName, container, dismissable = true, hideHeader = false, onPressOutside }: DialogProps) {
-  const keep = dismissable ? undefined : (e: Event) => e.preventDefault();
+export function Dialog({ open, onOpenChange, title, description, children, footer, className, bodyClassName, overlayClassName, container, dismissable = true, hideHeader = false, closeOnPressOutside = true }: DialogProps) {
+  const prevent = (e: Event) => e.preventDefault();
   const hasBody = children !== undefined && children !== null && children !== false;
   const local = !!container;
   return (
@@ -37,9 +37,8 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
       <D.Portal container={container ?? undefined}>
         <D.Overlay className={cn("fixed inset-0 z-40 bg-overlay backdrop-blur-sm", local && "absolute", OVERLAY_MOTION, overlayClassName)} />
         <D.Content
-          onEscapeKeyDown={keep}
-          onInteractOutside={keep}
-          onPointerDownOutside={onPressOutside}
+          onEscapeKeyDown={dismissable ? undefined : prevent}
+          onInteractOutside={dismissable && closeOnPressOutside ? undefined : prevent}
           // Radix only asks when nothing inside took focus itself (autoFocus). Its default would focus the first
           // button, the close X, and show the focus ring on a dialog nobody reached by keyboard.
           onOpenAutoFocus={(e) => {
