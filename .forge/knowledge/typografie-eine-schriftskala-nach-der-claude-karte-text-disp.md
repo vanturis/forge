@@ -1,12 +1,13 @@
 ---
-title: "Design nach der Claude-Karte: Schriftskala, IconTile, Meter, Reiter-Schale, cn mit tailwind-merge"
-summary: "Schriftgrößen, Gewichte und gemeinsame Bausteine der Desktop-App seit 2026-12-14 nach der Claude-Karte in der Seitenleiste, Projektkopf ohne Trennlinien; warum cn() die eigenen Größen kennen muss. Vor jeder neuen Oberfläche lesen."
-tags: ["ui","konvention","stolperfalle"]
-updated: "2026-12-14T11:55:33.932Z"
+title: "Design nach Claude-Karte: Schriftskala, IconTile, Meter, Reiter, cn() und tailwind-merge"
+summary: "Schriftgrößen, Gewichte und Bausteine der Desktop-App nach der Claude-Karte sowie die cn()-Falle mit eigenen Größen; vor jeder neuen Oberfläche lesen oder wenn eine Schriftgröße nicht greift."
+tags: ["ui","konvention","stolperfalle","tailwind","css"]
+updated: "2026-12-26T12:45:16.381Z"
 ---
 
-# Design nach der Claude-Karte
+# Design nach Claude-Karte: Schriftskala, IconTile, Meter, Reiter, cn() und tailwind-merge
 
+## Anlass
 Wunsch des Besitzers (2026-12-14): Typografie und Design der ganzen App sollen einheitlich sein und der Claude-/Nutzungskarte unten links in der Seitenleiste entsprechen (`ClaudeStatusCard` in `components/layout/Sidebar.tsx`). Nachgeschoben: Die große Prozentzahl war mit 22px zu groß („nichts anderes ist so groß“), seitdem sind große Zahlen 17px. In der Karte steht „Woche“ (`seven_day`) immer oben groß, die Modellfenster darunter (`primaryWindow`).
 
 ## Skala (Tokens in `apps/desktop/src/styles.css`, Kommentar dort)
@@ -43,7 +44,14 @@ Wunsch des Besitzers (2026-12-14): Typografie und Design der ganzen App sollen e
 - Sync-Symbol (`SyncButton`): kein Blau (`graph-blue`), beim Sync Icon `text-fg` und Punkt orange; die Drehung läuft per `useSpin` bis zum Ende der Umdrehung aus (auch `animationend` wegen reduced motion). Punkt ohne Ring.
 
 ## Stolperfalle: cn() und tailwind-merge
-tailwind-merge kennt nur T-Shirt-Größen. Ohne Konfiguration hielt es `text-caption`, `text-small`, `text-body`, `text-ui`, `text-title`, `text-display` für Farben und warf die Größe weg, sobald im selben `cn()` eine Farbe wie `text-muted` folgte. Seit 2026-12-14 nutzt `cn` in `lib/utils.ts` `extendTailwindMerge` mit `theme.text` = diese Namen (Test in `lib/utils.test.ts`). **Neue Größen-Token dort mit eintragen.** Gleiches Problem bei eigenen `shadow-*`-Namen.
+tailwind-merge kennt nur T-Shirt-Größen. Ohne Konfiguration (`cn` war nur `twMerge(clsx(...))`) hielt es die eigenen Größen aus `@theme` in `src/styles.css` (`text-caption`, `text-small`, `text-body`, `text-ui`, `text-title`, `text-display`) für Textfarben und warf die Größe weg, sobald im selben `cn()` eine Farbe wie `text-fg` oder `text-muted` folgte: `cn("text-ui", "text-fg")` ließ nur `text-fg` übrig, die Schrift fiel auf die geerbte Größe zurück (body: 13px).
+
+**Seit 2026-12-14** nutzt `cn` in `apps/desktop/src/lib/utils.ts` `extendTailwindMerge` mit `theme.text` = diese Namen (Test in `lib/utils.test.ts`). **Neue Größen-Token dort mit eintragen.** Gleiches Problem bei eigenen `shadow-*`-Namen.
+
+### Vorgeschichte (Stand 2026-10-13, vor der Konfiguration)
+- Aufgefallen am 2026-10-13: Die ultrathink-Kopie hinter dem Composer-Textfeld hatte 14px, das Feld nach `cn(..., "text-fg")` nur noch 13px, der Cursor stand vor dem „k“. Damals behoben, indem die Klassen des Textfelds nicht durch `cn` laufen (Kommentar in `Composer.tsx`).
+- Nachgestellt mit der echten Composer-Komponente in headless Chrome (Tauri-Stub `window.__TAURI_INTERNALS__`, CDP-Tastendruck). Das Chrome-Profil gehört dabei nicht in den Projektordner, sonst lädt Vite die Seite neu.
+- Laut Prüfskript fehlte damals die gewollte Größe auch an diesen Stellen: `OpenSessions.tsx` (Zeilen ~227, ~280), `Sidebar.tsx` (~56, ~67), `ui/dropdown.tsx` (~27), `FileTree.tsx` (~125), `RemoteControl.tsx` (~36), `ToolCard.tsx` (~275, ~319), `github/DeviceCode.tsx` (~17), `ChatItemView.tsx` (Hinweiszeile `cn("text-body", NOTICE_TONE[…])`).
 
 ## Vorschau ohne Tauri
 Siehe Eintrag UI-Design („Desktop-UI ohne Tauri ansehen“). `pnpm dev` im Repo startet Tauri mit `%APPDATA%\forge`, also denselben Daten wie die installierte FORGE: für Vorschauen die Brücke mit Demodaten nehmen.
