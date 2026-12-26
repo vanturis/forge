@@ -1763,25 +1763,22 @@ describe("PhoneService end to end with a test PBX", () => {
     let python = tool("Python 3.14.8");
     rpcResults = {
       "system.diagnostics": () => ({
-        claude: tool("2.1.300 (Claude Code)", false),
-        auth: { checked: true, loggedIn: true, subscriptionType: "max", error: null },
-        apiKeyEnvPresent: false,
         agents: [
-          { agent: "codex", enabled: true, check: tool("0.180.0", false), loggedIn: true, capabilities: [] },
-          { agent: "antigravity", enabled: false, check: tool(null, false), loggedIn: null, capabilities: [] },
+          { agent: "claude", enabled: true, check: tool("2.1.300", false), signIn: { loggedIn: true, method: "account", plan: "Max", error: null }, keysStripped: ["ANTHROPIC_API_KEY"], capabilities: [] },
+          { agent: "antigravity", enabled: false, check: tool(null, false), signIn: { loggedIn: null, method: null, plan: null, error: null }, keysStripped: [], capabilities: [] },
+          { agent: "codex", enabled: true, check: tool("0.180.0", false), signIn: { loggedIn: true, method: "account", plan: "Plus", error: null }, keysStripped: [], capabilities: [{ key: "background", label: "Hintergrundbefehle", state: "unavailable", note: "" }] },
         ],
         git: tool("git version 2.56.0.windows.2"),
         gh: { ...tool("gh version 2.102.0"), authenticated: true },
         python,
-        capabilities: [],
       }),
     };
     const { conv, end } = await openCall("c-diag");
     expect(await conv.tools.forgeSystem("diagnostics")).toBe(
-      "Claude Code 2.1.300 (Claude Code) ist da, angemeldet mit Abo Max, Codex ist angemeldet und eingeschaltet, Git git version 2.56.0.windows.2 ist da, die GitHub-CLI ist da, Python 3.14.8 ist da (mitgeliefert).",
+      "Claude Code 2.1.300 ist da, angemeldet mit Abo Max und eingeschaltet, ein API-Key in der Umgebung wird ausgeblendet, Codex 0.180.0 ist da, angemeldet mit Abo Plus und eingeschaltet, Git git version 2.56.0.windows.2 ist da, die GitHub-CLI ist da, Python 3.14.8 ist da (mitgeliefert). Nicht verfügbar: Codex: Hintergrundbefehle.",
     );
     python = tool(null, false);
-    expect(await conv.tools.forgeSystem("diagnostics")).toMatch(/, Python fehlt\.$/);
+    expect(await conv.tools.forgeSystem("diagnostics")).toMatch(/, Python fehlt\. Nicht/);
     await end();
   }, 30_000);
 
@@ -2213,8 +2210,10 @@ describe("PhoneService end to end with a test PBX", () => {
     expect(db.getSettings().colorScheme).toBe("tokyo-night");
 
     expect(await conv.tools.forgeSystem("update_check")).toBe("FORGE 1.3.0 ist verfügbar, installiert ist 1.2.0.");
-    expect(await conv.tools.forgeSystem("update_install")).toMatch(/^FORGE 1\.3\.0 wird jetzt installiert und startet neu, dieses Gespräch endet dabei\. Offene Sessions gehen danach weiter/);
-    expect(rpcCalls.at(-1)?.[0]).toBe("app.installUpdate");
+    expect(await conv.tools.forgeSystem("update_install")).toMatch(/^FORGE 1\.3\.0 wird installiert, ohne laufende Arbeit zu unterbrechen/);
+    expect(rpcCalls.at(-1)).toEqual(["app.installUpdate", { now: false }]);
+    expect(await conv.tools.forgeSystem("update_install_now")).toMatch(/^Ich installiere FORGE 1\.3\.0\. FORGE startet jetzt neu und das Gespräch endet/);
+    expect(rpcCalls.at(-1)).toEqual(["app.installUpdate", { now: true }]);
     // An incomplete installation: reported, and installed fully only after the keypad code (the restart ends the call).
     const installState = (complete: boolean) => ({
       checkable: true,

@@ -1,6 +1,7 @@
 import type { SDKControlInitializeResponse } from "@anthropic-ai/claude-agent-sdk";
 import type { PlanUsage, RuntimeInfo, SlashCommand } from "@forge/protocol";
 import type { ClaudeRuntime, McpLogin } from "../claude/runtime.js";
+import { agentCapabilities } from "../agents/capabilities.js";
 import { locateClaude, sessionEnv } from "../claude/environment.js";
 import { resetSince, settleUsage } from "../claude/usage.js";
 import { SAMPLE_MAX_AGE_MS, samplesOf, withForecasts } from "../claude/usage-forecast.js";
@@ -40,8 +41,9 @@ export class RuntimeCatalog {
     private readonly now: () => number = Date.now,
   ) {}
 
+  /** What the diagnostics say about Claude Code, with what the last session reported. */
   capabilities() {
-    return this.runtime.capabilities(this.initCache, this.cliCapabilities);
+    return agentCapabilities("claude", { commands: this.initCache ? (this.initCache.commands?.length ?? 0) : null, interruptReceipt: this.cliCapabilities.includes("interrupt_receipt_v1") });
   }
 
   /** The initialize response of a started session. */

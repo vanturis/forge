@@ -1,8 +1,9 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { AGENT_FEATURES, PROVIDER_IDS } from "@forge/protocol";
+import { AGENT_FEATURES, AGENT_IDS, PROVIDER_IDS } from "@forge/protocol";
 import type { DriverHost, DriverOptions } from "../src/agents/driver.js";
 import { agentCapabilities } from "../src/agents/capabilities.js";
+import { signInOf } from "../src/claude/diagnostics.js";
 import { CannotGoBack, CONVERSATIONS } from "../src/agents/conversations.js";
 import { DRIVERS } from "../src/agents/index.js";
 import { PROGRAM_HOOKS } from "../src/agents/program-hooks.js";
@@ -45,5 +46,24 @@ describe.each(PROVIDER_IDS)("what AGENT_FEATURES says about %s", (id) => {
 
   it("comes with FORGE's check in front of every call", () => {
     expect(PROGRAM_HOOKS[id].args).toBeTypeOf("function");
+  });
+});
+
+describe("the diagnostics", () => {
+  it("list the same abilities for every program, each with a note", () => {
+    const keysOf = (id: (typeof AGENT_IDS)[number]) => agentCapabilities(id).map((c) => c.key);
+    for (const id of AGENT_IDS) {
+      expect(keysOf(id)).toEqual(keysOf("claude"));
+      expect(agentCapabilities(id).filter((c) => !c.note || !c.label)).toEqual([]);
+      expect(agentCapabilities(id).at(-1)!.label).toContain(AGENT_FEATURES[id].remote.app);
+    }
+  });
+
+  it("tell the sign-in of Claude Code like that of the others", () => {
+    const auth = { checked: true, loggedIn: true, authMethod: "claude.ai", subscriptionType: "max", rateLimitTier: "default_claude_max_20x", apiProvider: null, error: null };
+    expect(signInOf(auth)).toEqual({ loggedIn: true, method: "account", plan: "Ultra", error: null });
+    expect(signInOf({ ...auth, authMethod: "api_key", subscriptionType: null })).toMatchObject({ method: "apiKey", plan: null });
+    expect(signInOf({ ...auth, loggedIn: false })).toEqual({ loggedIn: false, method: null, plan: null, error: null });
+    expect(signInOf({ ...auth, checked: false, loggedIn: false }).loggedIn).toBeNull();
   });
 });

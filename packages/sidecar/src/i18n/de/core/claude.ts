@@ -90,10 +90,8 @@ export const claude = {
     fork: { label: "Verzweigen", note: "forkSession() bis vor eine Nachricht" },
     questions: { label: "Rückfragen und Plan-Freigabe", note: "AskUserQuestion-Antworten und ExitPlanMode über canUseTool" },
     context: { label: "Kontextauslastung", note: "getContextUsage() nach jedem Durchlauf, /compact" },
-    remote: { label: "Remote Control (Claude-App)", note: "Bridge der laufenden Session; im SDK nicht dokumentiert" },
+    remote: { note: "Bridge der laufenden Session; im SDK nicht dokumentiert" },
     usage: { label: "Token-Usage", note: "aus result.usage" },
-    cost: { label: "Kosten", note: "Bei Abo nur API-Äquivalent, wird nicht angezeigt" },
-    terminal: { label: "Eingebettetes Terminal", note: "xterm.js + PTY in der Tauri-Hülle" },
   },
 
   // usage.ts

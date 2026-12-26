@@ -143,6 +143,8 @@ export const ProviderState = z.object({
   version: z.string().nullable(),
   /** null: not installed, or the tool did not answer */
   loggedIn: z.boolean().nullable(),
+  /** signed in with an API key instead of the vendor's account */
+  apiKey: z.boolean().optional(),
   model: z.string().nullable(),
   effort: z.string().nullable(),
   subagentEffort: z.string().nullable(),

@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
 import os from "node:os";
-import { planName, type Capability, type Diagnostics, type ToolCheck } from "@forge/protocol";
+import { planName, type Diagnostics, type ToolCheck } from "@forge/protocol";
 import { run } from "../util/proc.js";
 import { tr } from "../i18n/index.js";
 import { resolveTool } from "../util/tools.js";
 import { claudeJsonPath } from "../util/paths.js";
-import { apiKeyEnvPresent, locateClaude, sessionEnv } from "./environment.js";
+import { locateClaude, sessionEnv } from "./environment.js";
 
 async function versionOf(bin: string | null, args: string[], env?: NodeJS.ProcessEnv, bundled = false): Promise<ToolCheck> {
   if (!bin) return { found: false, bundled, version: null, path: null, error: tr().core.claude.notFound };
@@ -92,10 +92,16 @@ export async function readAuth(claudeBin: string, env: Record<string, string>): 
   return auth;
 }
 
+/** The sign-in in the form the diagnostics have for every program. */
+export function signInOf(auth: Diagnostics["auth"]): Diagnostics["agents"][number]["signIn"] {
+  const loggedIn = auth.checked && !auth.error ? auth.loggedIn : null;
+  const method = auth.authMethod === "claude.ai" ? "account" : /api.?key/i.test(auth.authMethod ?? "") ? "apiKey" : auth.authMethod;
+  return { loggedIn, method: loggedIn ? method : null, plan: loggedIn && auth.subscriptionType ? planName(auth.subscriptionType, auth.rateLimitTier) : null, error: auth.error };
+}
+
 export async function collectDiagnostics(opts: {
   claudePathSetting: string | null;
   dataDir: string;
-  capabilities: Capability[];
 }): Promise<Omit<Diagnostics, "agents">> {
   const env = sessionEnv();
   const claudeBin = locateClaude(opts.claudePathSetting);
@@ -125,10 +131,8 @@ export async function collectDiagnostics(opts: {
     dataDir: opts.dataDir,
     claude,
     auth,
-    apiKeyEnvPresent: apiKeyEnvPresent(),
     git,
     gh: { ...gh, authenticated: ghAuth },
     python,
-    capabilities: opts.capabilities,
   };
 }

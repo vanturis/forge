@@ -1,30 +1,40 @@
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, CircleDashed, CircleSlash, RefreshCw, XCircle } from "lucide-react";
-import { AGENT_NAMES, type AgentId, type Capability, type Diagnostics, type ToolCheck } from "@forge/protocol";
+import { AGENT_IDS, AGENT_NAMES, leadAgent, providerOf, type AgentId, type Diagnostics, type ToolCheck } from "@forge/protocol";
 import { AgentMark } from "@/lib/agents";
 import { AgentTabs } from "../AgentTabs";
 import { Button } from "@/components/ui/button";
 import { LoadError } from "@/components/ui/load-error";
 import { Badge } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
-import { call, keys, useDiagnostics } from "@/lib/queries";
+import { useProviderUsage } from "@/components/usage/ProviderUsage";
+import { call, keys, useDiagnostics, useSettings } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
-import { cn, planLabel } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { toast } from "@/stores/toast";
 import { Group } from "../layout";
 import { t } from "@/i18n";
 
 const sv = t.views.settings;
 
+type AgentState = Diagnostics["agents"][number];
+
 export function DiagnosticsPage() {
   const diag = useDiagnostics();
   const qc = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
-  const [shown, setShown] = useState<AgentId>("claude");
+  const lead = leadAgent(useSettings().data);
+  const [chosen, setShown] = useState<AgentId | null>(null);
+  const shown = chosen ?? lead;
+  // The programs name the plan only together with the limits; the diagnostics know it from the last reading.
+  const usage = useProviderUsage(true).data;
   const refresh = async () => {
     setRefreshing(true);
     try {
+      // First the plans: the diagnostics take them from this reading. Without limits everything else still counts.
+      const plans = await call("providers.usage", { refresh: true }).catch(() => null);
+      if (plans) qc.setQueryData(keys.providerUsage, plans);
       qc.setQueryData(keys.diagnostics, await call("system.diagnostics", { refresh: true }));
     } catch (e) {
       toast.error(sv.diagnosticsFailed, errorMessage(e));
@@ -57,27 +67,16 @@ export function DiagnosticsPage() {
             <ToolRow label="GitHub CLI" check={d.gh} extra={d.gh.found ? (d.gh.authenticated ? <Badge tone="success">{sv.signedIn}</Badge> : <Badge tone="warning">{sv.notSignedIn}</Badge>) : null} />
             <ToolRow label="Python" check={d.python} />
           </div>
-          <Agent agent="claude">
-            <ToolRow label={sv.program} check={d.claude} />
-            <AuthRow d={d} />
-            <InfoRow label="ANTHROPIC_API_KEY" value={d.apiKeyEnvPresent ? <Badge>{sv.keyStripped}</Badge> : <Badge tone="success">{sv.notSet}</Badge>} />
-          </Agent>
           {d.agents.map((a) => (
-            <Agent key={a.agent} agent={a.agent} off={!a.enabled}>
-              {a.check.found ? <ToolRow label={sv.program} check={a.check} /> : <InfoRow label={sv.program} value={<span className="text-subtle">{sv.notFound}</span>} />}
-              {a.check.found && <InfoRow label={sv.signInLabel} value={a.loggedIn === null ? <span className="text-subtle">{sv.notChecked}</span> : a.loggedIn ? <Badge tone="success">{sv.signedIn}</Badge> : <Badge tone="warning">{sv.notSignedIn}</Badge>} />}
-              {a.keysStripped.map((k) => (
-                <InfoRow key={k} label={k} value={<Badge>{sv.keyStripped}</Badge>} />
-              ))}
-            </Agent>
+            <Agent key={a.agent} a={a} plan={usage?.find((u) => u.provider === providerOf(a.agent))?.plan ?? a.signIn.plan} />
           ))}
           <div className="px-4 py-3.5">
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-3">
               <span className="text-small text-muted">{sv.capabilities}</span>
-              <AgentTabs agents={["claude", ...d.agents.map((a) => a.agent)]} value={shown} onChange={setShown} label={sv.capabilities} />
+              <AgentTabs agents={d.agents.map((a) => a.agent)} value={shown} onChange={setShown} label={sv.capabilities} />
             </div>
             <div className="divide-y divide-border rounded-lg border border-border">
-              {capabilitiesOf(d, shown).map((c) => (
+              {d.agents.find((a) => a.agent === shown)?.capabilities.map((c) => (
                 <div key={c.key} className="flex items-start gap-2 px-3 py-1.5 text-body">
                   {c.state === "supported" ? (
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />
@@ -98,21 +97,41 @@ export function DiagnosticsPage() {
   );
 }
 
-const capabilitiesOf = (d: Diagnostics, agent: AgentId): Capability[] => (agent === "claude" ? d.capabilities : (d.agents.find((a) => a.agent === agent)?.capabilities ?? []));
-
-/** One program FORGE works with, under its mark. */
-function Agent({ agent, off = false, children }: { agent: AgentId; off?: boolean; children: ReactNode }) {
+/** One program FORGE works with, under its mark: the same rows for each. */
+function Agent({ a, plan }: { a: AgentState; plan: string | null }) {
   return (
-    <div className="flex flex-col gap-1.5 px-4 py-3.5 text-body">
+    <div role="group" aria-label={AGENT_NAMES[a.agent]} className="flex flex-col gap-1.5 px-4 py-3.5 text-body">
       <div className="mb-0.5 flex items-center gap-2 font-semibold">
-        <AgentMark agent={agent} size={16} /> {AGENT_NAMES[agent]} {off && <Badge>{sv.agentOff}</Badge>}
+        <AgentMark agent={a.agent} size={16} /> {AGENT_NAMES[a.agent]} {!a.enabled && <Badge>{sv.agentOff}</Badge>}
       </div>
-      {children}
+      <ToolRow label={sv.program} check={a.check} optional={!a.enabled} />
+      <InfoRow label={sv.signInLabel} value={<SignIn a={a} plan={plan} />} />
+      <InfoRow label={sv.apiKeys} value={a.keysStripped.length ? <span className="flex flex-wrap items-center gap-2">{a.keysStripped.map((k) => <Badge key={k}>{sv.keyStripped(k)}</Badge>)}</span> : <span className="text-muted">{sv.noKeys}</span>} />
     </div>
   );
 }
 
-/** Same rows and boxes as the loaded diagnostics: six info rows, three programs, then the capability list. */
+function SignIn({ a, plan }: { a: AgentState; plan: string | null }) {
+  const { loggedIn, method, error } = a.signIn;
+  if (error) return <span className="text-danger">{error}</span>;
+  if (loggedIn === null) return <span className="text-subtle">{sv.notChecked}</span>;
+  if (!loggedIn)
+    return (
+      <span className="flex flex-wrap items-center gap-2">
+        <Badge tone="warning">{sv.notSignedIn}</Badge>
+        <span className="text-muted">{sv.signInWhere}</span>
+      </span>
+    );
+  const account = method === "account" ? sv.account[a.agent] : method === "apiKey" ? sv.apiKey : method;
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <Badge tone="success">{sv.signedIn}</Badge>
+      <span className="text-muted">{[account, plan && t.lib.plan(plan)].filter(Boolean).join(", ")}</span>
+    </span>
+  );
+}
+
+/** Same rows and boxes as the loaded diagnostics: six info rows, every program, then the capability list. */
 function DiagnosticsSkeleton() {
   return (
     <SkeletonRegion label={sv.loadingDiagnostics} className="divide-y divide-border">
@@ -121,11 +140,12 @@ function DiagnosticsSkeleton() {
           <SkeletonRow key={i} w={w} />
         ))}
       </div>
-      {[0, 1, 2].map((a) => (
+      {AGENT_IDS.map((a) => (
         <div key={a} className="flex flex-col gap-1.5 px-4 py-3.5">
           <Skeleton className="mb-1.5 h-4 w-32" />
           <SkeletonRow w={40} />
-          <SkeletonRow w={25} />
+          <SkeletonRow w={35} />
+          <SkeletonRow w={20} />
         </div>
       ))}
       <div className="px-4 py-3.5">
@@ -166,7 +186,7 @@ function InfoRow({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
-function ToolRow({ label, check, extra }: { label: string; check: ToolCheck; extra?: ReactNode }) {
+function ToolRow({ label, check, extra, optional = false }: { label: string; check: ToolCheck; extra?: ReactNode; /** missing is no fault */ optional?: boolean }) {
   return (
     <InfoRow
       label={label}
@@ -174,37 +194,14 @@ function ToolRow({ label, check, extra }: { label: string; check: ToolCheck; ext
         check.found ? (
           <span className="flex flex-wrap items-center gap-2">
             <CheckCircle2 className="h-3.5 w-3.5 text-success" />
-            {check.version ?? sv.found}
+            {check.version ?? check.error ?? sv.found}
             {check.bundled ? <Badge tone="accent">{sv.bundled}</Badge> : <Badge>System</Badge>}
             {extra}
           </span>
         ) : (
-          <span className="flex items-center gap-2 text-danger">
+          <span className={cn("flex items-center gap-2", optional ? "text-subtle" : "text-danger")}>
             <XCircle className="h-3.5 w-3.5" /> {sv.notFound}
           </span>
-        )
-      }
-    />
-  );
-}
-
-function AuthRow({ d }: { d: Diagnostics }) {
-  if (!d.auth.checked) return <InfoRow label={sv.signInLabel} value={<span className="text-subtle">{sv.notChecked}</span>} />;
-  if (d.auth.error) return <InfoRow label={sv.signInLabel} value={<span className="text-danger">{d.auth.error}</span>} />;
-  return (
-    <InfoRow
-      label={sv.signInLabel}
-      value={
-        d.auth.loggedIn ? (
-          <span className="flex flex-wrap items-center gap-2">
-            <Badge tone="success">{sv.signedIn}</Badge>
-            <span className="text-muted">
-              {d.auth.authMethod === "claude.ai" ? sv.claudeAccount : d.auth.authMethod}
-              {d.auth.subscriptionType ? `, ${planLabel(d.auth)}` : ""}
-            </span>
-          </span>
-        ) : (
-          <span className="text-danger">{sv.notSignedInHint}</span>
         )
       }
     />

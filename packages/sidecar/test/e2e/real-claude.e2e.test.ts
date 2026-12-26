@@ -49,7 +49,7 @@ describe.skipIf(!enabled)("E2E: sidecar with real Claude Code", () => {
       expect(u.windows.some((w) => w.key === "five_hour")).toBe(true);
     }
     console.log("[e2e] usage", u.windows.map((w) => `${w.label} ${w.utilization}%`).join(", "));
-    console.log("[e2e] claude", d.claude.version, "auth", d.auth.authMethod, d.auth.subscriptionType, "apiKeyEnv", d.apiKeyEnvPresent);
+    console.log("[e2e] claude", d.claude.version, "auth", d.auth.authMethod, d.auth.subscriptionType, "apiKeyEnv", d.agents[0]!.keysStripped.length > 0);
   }, 60_000);
 
   it("imports the project (path with spaces/umlauts)", async () => {

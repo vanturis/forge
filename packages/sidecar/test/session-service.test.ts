@@ -6,7 +6,7 @@ import type { ExternalSession, PlanUsage, ServerEvent, SessionEventBody } from "
 import { idleClosedDetail, TMP_CHAT_TAG } from "@forge/protocol";
 import { IDLE_CHECK_MS } from "../src/sessions/idle-close.js";
 import type { ClaudeRuntime, RuntimeSession, SessionSink, StartOptions } from "../src/claude/runtime.js";
-import { AgentSdkRuntime, REMOTE_UNAVAILABLE } from "../src/claude/runtime.js";
+import { REMOTE_UNAVAILABLE } from "../src/claude/runtime.js";
 import type { AgentRuntime } from "../src/agents/index.js";
 import { GitEngine } from "../src/git/git.js";
 import { Db } from "../src/persistence/db.js";
@@ -68,7 +68,6 @@ class FakeRuntime implements ClaudeRuntime {
   /** close() does not end the process right away; the test calls onEnd itself */
   deferEnd = false;
   remoteError: Error | null = null;
-  capabilities = new AgentSdkRuntime().capabilities;
   /** what the transcript scan finds: sessions from the terminal */
   external: ExternalSession[] = [];
   async listSessions() {

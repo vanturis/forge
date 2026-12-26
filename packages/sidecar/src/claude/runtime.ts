@@ -26,7 +26,7 @@ import {
   type SpawnedProcess,
   type SpawnOptions,
 } from "@anthropic-ai/claude-agent-sdk";
-import type { Capability, ContextUsage, EffortLevel, ExternalSession, ForgeUsagePurpose, PermissionMode, PlanUsage, RewindResult, SlashCommand } from "@forge/protocol";
+import type { ContextUsage, EffortLevel, ExternalSession, ForgeUsagePurpose, PermissionMode, PlanUsage, RewindResult, SlashCommand } from "@forge/protocol";
 import type { z } from "zod";
 import type { ContentBlock } from "./attachments.js";
 import { readRateLimitTier } from "./diagnostics.js";
@@ -238,7 +238,6 @@ export interface McpLogin {
 
 export interface ClaudeRuntime {
   readonly id: string;
-  capabilities(init?: SDKControlInitializeResponse | null, cliCapabilities?: string[]): Capability[];
   /** starts a CLI process; with opts.resume it continues that Claude session */
   startSession(opts: StartOptions, sink: SessionSink): RuntimeSession;
   listSessions(dir: string): Promise<ExternalSession[]>;
@@ -379,44 +378,6 @@ export class AgentSdkRuntime implements ClaudeRuntime {
         /* already closed */
       }
     }
-  }
-
-  capabilities(init?: SDKControlInitializeResponse | null, cliCapabilities: string[] = []): Capability[] {
-    const commands = init?.commands?.length ?? 0;
-    const c = tr().core.claude.capabilities;
-    return [
-      { key: "session.start", state: "supported", ...c.sessionStart },
-      { key: "session.send", state: "supported", ...c.sessionSend },
-      { key: "stream.tokens", state: "supported", ...c.streamTokens },
-      { key: "stream.tools", state: "supported", ...c.streamTools },
-      { key: "approvals", state: "supported", ...c.approvals },
-      {
-        key: "interrupt",
-        label: c.interrupt,
-        state: "supported",
-        note: cliCapabilities.includes("interrupt_receipt_v1") ? c.interruptReceipt : "interrupt()",
-      },
-      { key: "resume", state: "supported", ...c.resume },
-      { key: "sessions.list", state: "supported", ...c.sessionsList },
-      { key: "model.switch", state: "supported", ...c.modelSwitch },
-      { key: "permission.modes", state: "supported", ...c.permissionModes },
-      { key: "policy.hook", state: "supported", ...c.policyHook },
-      {
-        key: "slash.commands",
-        label: c.slashCommands,
-        state: "partial",
-        note: init ? c.slashReported(commands) : c.slashUnknown,
-      },
-      { key: "attachments", state: "supported", ...c.attachments },
-      { key: "rewind", state: "supported", ...c.rewind },
-      { key: "fork", state: "supported", ...c.fork },
-      { key: "questions", state: "supported", ...c.questions },
-      { key: "context", state: "supported", ...c.context },
-      { key: "remote", state: "supported", ...c.remote },
-      { key: "usage", state: "supported", ...c.usage },
-      { key: "cost", state: "partial", ...c.cost },
-      { key: "terminal", state: "supported", ...c.terminal },
-    ];
   }
 
   startSession(opts: StartOptions, sink: SessionSink): RuntimeSession {

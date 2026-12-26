@@ -100,6 +100,8 @@ export interface ProviderAdapter extends RunAdapter {
   logoutArgs: string[];
   /** exits with 0 when signed in */
   statusArgs: string[];
+  /** whether that answer names an API key instead of the vendor's account; without it the program only knows accounts */
+  signedInByKey?(answer: string): boolean;
   /** lists the models, and how to read the answer */
   modelArgs: string[];
   parseModels(stdout: string): ProviderModel[];

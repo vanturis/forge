@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { ForgeError, PROVIDER_IDS, PROVIDER_NAMES, type AgentId, type ProviderId, type ProviderSettings, type ProviderSetup, type ProvidersSettings, type ProviderState, type ProviderUsage } from "@forge/protocol";
-import { sessionEnv } from "../claude/environment.js";
+import { API_KEY_VARS, sessionEnv } from "../claude/environment.js";
 import { stripAnsi } from "../claude/setup.js";
 import { compareVersions, parseVersion } from "../claude/update.js";
 import { forecastWindow, SAMPLE_MAX_AGE_MS, samplesOf, tuningOf, type UsageSample } from "../claude/usage-forecast.js";
@@ -17,7 +17,8 @@ import type { ProviderAdapter, RunAdapter } from "./types.js";
  * Keys that would bill the vendor's API instead of the user's plan. The key for phone calls (phone settings)
  * never gets here either: other providers work with the sign-in of their own tool only.
  */
-const API_KEYS: Record<ProviderId, readonly string[]> = {
+const API_KEYS: Record<AgentId, readonly string[]> = {
+  claude: API_KEY_VARS,
   codex: ["OPENAI_API_KEY", "CODEX_API_KEY"],
   antigravity: ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "ANTIGRAVITY_API_KEY"],
 };
@@ -67,7 +68,7 @@ const sampleKey = (id: ProviderId, key: string) => `${id} ${key}`;
 const UPDATE_TIMEOUT_MS = 5 * 60_000;
 
 type StoredModels = Partial<Record<ProviderId, { at: number; models: ProviderState["models"] }>>;
-type Facts = Pick<ProviderState, "version" | "loggedIn" | "models">;
+type Facts = Pick<ProviderState, "version" | "loggedIn" | "models" | "apiKey">;
 const UNKNOWN: Facts = { version: null, loggedIn: null, models: [] };
 
 /** Length and scope of a window, from its key ("Gemini:300"). */
@@ -114,7 +115,7 @@ export class ProviderService {
   }
 
   /** API keys of the vendor in the environment that its program does not get to see. */
-  strippedKeys(id: ProviderId): string[] {
+  strippedKeys(id: AgentId): string[] {
     return API_KEYS[id].filter((k) => !!process.env[k]);
   }
 
@@ -274,7 +275,7 @@ export class ProviderService {
       const models = loggedIn ? await this.ask(path, a.modelArgs) : null;
       const known = models?.code === 0 ? a.parseModels(models.stdout) : [];
       if (known.length) this.storeModels(id, known);
-      return { version: /\d+\.\d+\.\d+\S*/.exec(version.stdout)?.[0] ?? null, loggedIn, models: known };
+      return { version: /\d+\.\d+\.\d+\S*/.exec(version.stdout)?.[0] ?? null, loggedIn, models: known, ...(loggedIn && a.signedInByKey?.(`${status.stdout}\n${status.stderr}`) ? { apiKey: true } : {}) };
     })();
     this.facts.set(id, { at: this.now(), path, facts });
     return facts;
@@ -304,6 +305,11 @@ export class ProviderService {
     await this.hold(id);
     if (!this.locate(id)) return { provider: id, plan: null, account: null, windows: [], fetchedAt: new Date(this.now()).toISOString(), error: tr().core.providers.notInstalled(PROVIDER_NAMES[id]) };
     return this.usageOf(id, refresh);
+  }
+
+  /** The plan of the last reading; starts nothing. */
+  knownPlan(id: ProviderId): string | null {
+    return this.storedUsage()[id]?.plan ?? null;
   }
 
   /** The last reading of the providers in use, also one from before a restart. */

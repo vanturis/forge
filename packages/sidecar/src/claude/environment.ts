@@ -23,10 +23,6 @@ const INHERITED_SESSION_VARS = [
 
 export const API_KEY_VARS = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"];
 
-export function apiKeyEnvPresent(env: NodeJS.ProcessEnv = process.env): boolean {
-  return API_KEY_VARS.some((k) => !!env[k]);
-}
-
 /** The environment of everything FORGE starts. Keys for the Anthropic API stay out: only the sign-in counts, and with a key Claude Code would bill the API. */
 export function sessionEnv(base: NodeJS.ProcessEnv = process.env): Record<string, string> {
   const out: Record<string, string> = {};

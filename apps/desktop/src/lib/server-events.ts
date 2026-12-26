@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { DevServerState } from "@forge/protocol";
-import { providerOf, type ResultOf, type ServerEvent, type Session, type StartUpdate } from "@forge/protocol";
+import { providerOf, type Diagnostics, type ResultOf, type ServerEvent, type Session, type Settings, type StartUpdate } from "@forge/protocol";
 import { useMcpLogin } from "@/stores/mcp-login";
 import { useSessionEvents } from "@/stores/session-events";
 import { useImageDialog } from "@/stores/image-dialog";
@@ -197,6 +197,7 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
       qc.setQueryData(keys.remote, e.payload);
       break;
     case "settings.updated":
+      if (qc.getQueryData<Settings>(keys.settings)?.claudeEnabled !== e.payload.claudeEnabled) void qc.invalidateQueries({ queryKey: keys.diagnostics });
       qc.setQueryData(keys.settings, e.payload);
       break;
     case "ratelimit.updated":
@@ -303,6 +304,8 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
       const before = qc.getQueryData<ResultOf<"providers.list">>(keys.providers)?.find((p) => p.id === e.payload.id);
       if (before && (before.loggedIn !== e.payload.loggedIn || before.enabled !== e.payload.enabled)) void qc.invalidateQueries({ queryKey: keys.providerUsage });
       qc.setQueryData<ResultOf<"providers.list">>(keys.providers, (cur) => cur?.map((p) => (p.id === e.payload.id ? e.payload : p)));
+      const shown = qc.getQueryData<Diagnostics>(keys.diagnostics)?.agents?.find((a) => a.agent === e.payload.id);
+      if (shown && (shown.signIn.loggedIn !== e.payload.loggedIn || shown.enabled !== e.payload.enabled || shown.check.path !== e.payload.path || shown.check.version !== e.payload.version)) void qc.invalidateQueries({ queryKey: keys.diagnostics });
       break;
     }
     case "provider.run": {

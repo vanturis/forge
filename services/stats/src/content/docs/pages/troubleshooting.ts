@@ -18,7 +18,7 @@ export default definePage({
         title: "Zuerst: die Diagnose",
         keywords: "diagnose prüfen was findet forge versionen status programme",
         body: [
-          "**Einstellungen > Diagnose** zeigt, was FORGE auf deinem Rechner findet: Git, GitHub CLI, Python, die Programme der Anbieter, ihre Versionen und Anmeldungen. **Neu prüfen** liest alles neu ein.",
+          "**Einstellungen > Diagnose** zeigt, was FORGE auf deinem Rechner findet: Git, GitHub CLI, Python, dazu für jeden Anbieter Programm, Version, Anmeldung mit Konto und Abo und was FORGE mit ihm kann. **Neu prüfen** liest alles neu ein.",
           "Steht dort **nicht gefunden** oder **nicht angemeldet**, hilft der passende Abschnitt unten.",
         ],
       },
@@ -26,7 +26,7 @@ export default definePage({
         title: "First: the diagnostics",
         keywords: "diagnostics check what does forge find versions status programs",
         body: [
-          "**Settings > Diagnostics** shows what FORGE finds on your computer: Git, GitHub CLI, Python, the programs of the providers, their versions and sign-ins. **Check again** reads everything again.",
+          "**Settings > Diagnostics** shows what FORGE finds on your computer: Git, GitHub CLI, Python, and for each provider the program, version, sign-in with account and plan, and what FORGE can do with it. **Check again** reads everything again.",
           "If it says **not found** or **not signed in**, the matching section below helps.",
         ],
       },

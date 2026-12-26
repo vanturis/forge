@@ -89,10 +89,8 @@ export const claude: typeof De = {
     fork: { label: "Fork", note: "forkSession() up to a message" },
     questions: { label: "Questions and plan approval", note: "AskUserQuestion answers and ExitPlanMode via canUseTool" },
     context: { label: "Context usage", note: "getContextUsage() after every turn, /compact" },
-    remote: { label: "Remote Control (Claude app)", note: "Bridge of the running session; not documented in the SDK" },
+    remote: { note: "Bridge of the running session; not documented in the SDK" },
     usage: { label: "Token usage", note: "from result.usage" },
-    cost: { label: "Cost", note: "With a subscription only the API equivalent, not shown" },
-    terminal: { label: "Embedded terminal", note: "xterm.js + PTY in the Tauri shell" },
   },
 
   // usage.ts

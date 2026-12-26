@@ -926,18 +926,24 @@ export const Diagnostics = z.object({
     apiProvider: z.string().nullable(),
     error: z.string().nullable(),
   }),
-  apiKeyEnvPresent: z.boolean(),
   git: ToolCheck,
   gh: ToolCheck.extend({ authenticated: z.boolean().nullable() }),
   python: ToolCheck,
-  capabilities: z.array(Capability),
-  /** the other providers' programs, also those switched off */
+  /** every program FORGE works with, Claude Code like the others and also those switched off */
   agents: z.array(
     z.object({
       agent: AgentId,
       enabled: z.boolean(),
       check: ToolCheck,
-      loggedIn: z.boolean().nullable(),
+      signIn: z.object({
+        /** null: not installed, or the program did not answer */
+        loggedIn: z.boolean().nullable(),
+        /** the vendor's account, an API key, or how the program itself calls it; no address or name */
+        method: z.string().nullable(),
+        /** "Ultra", "Plus"; null when the program does not say */
+        plan: z.string().nullable(),
+        error: z.string().nullable(),
+      }),
       /** API keys in the environment, which FORGE keeps from the program */
       keysStripped: z.array(z.string()),
       capabilities: z.array(Capability),

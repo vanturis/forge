@@ -73,7 +73,7 @@ export const SETTING_OPTIONS: ReadonlyArray<{ id: string; label: string; section
   { id: "publisher", label: t.layout.actions.options.publisher, section: "about", keywords: "herausgeber vanturis firma impressum lizenz agpl open source quellcode datenschutz publisher company legal notice license source code privacy" },
   { id: "updates", label: t.layout.actions.options.updates, section: "updates", keywords: "updates version release" },
   { id: "privacy", label: t.layout.actions.options.privacy, section: "about", keywords: "datenschutz telemetrie nutzungsstatistik anonym privacy telemetry usage statistics anonymous" },
-  { id: "diagnostics", label: t.layout.actions.options.diagnostics, section: "diagnostics", keywords: "diagnose system node git gh api key fehler diagnostics error" },
+  { id: "diagnostics", label: t.layout.actions.options.diagnostics, section: "diagnostics", keywords: "diagnose system node git gh api key fehler anbieter anmeldung abo konto claude codex antigravity diagnostics error provider sign-in plan account" },
 ];
 
 /** What switching saves: some switches also answer the question FORGE would otherwise ask later. */

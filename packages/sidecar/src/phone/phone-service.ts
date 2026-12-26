@@ -14,7 +14,6 @@ import { AGENT_FEATURES, AGENT_IDS, AGENT_NAMES, EffortLevel, leadAgent, PROVIDE
   redactRemoteUrl,
   remoteKind,
   isUsageLimitText,
-  planName,
   type DeskPhoneConfig,
   type MethodName,
   type ParamsOf,
@@ -3554,17 +3553,18 @@ export class PhoneService {
           const sy = tr().phone.system;
           if (action === "diagnostics") {
             const d = await call("system.diagnostics", { refresh: true });
+            const shown = d.agents.filter((a) => a.enabled || a.check.found);
             const facts = [
-              d.claude.found ? sy.claudeThere(d.claude.version || null) : sy.claudeMissing(d.claude.error || null),
-              !d.auth.checked ? "" : d.auth.loggedIn ? sy.signedIn(d.auth.subscriptionType ? planName(d.auth.subscriptionType, d.auth.rateLimitTier) : null) : sy.notSignedIn(d.auth.error || null),
-              d.apiKeyEnvPresent ? sy.apiKeyHidden : "",
-              ...d.agents.filter((a) => a.enabled || a.check.found).map((a) => tr().phone.providers.state(AGENT_NAMES[a.agent], a.check.found, a.loggedIn, a.enabled)),
+              ...shown.map((a) => sy.agent({ name: AGENT_NAMES[a.agent], found: a.check.found, version: a.check.version, ...a.signIn, enabled: a.enabled, keys: a.keysStripped.length > 0 })),
               d.git.found ? sy.gitThere(d.git.version || null) : sy.gitMissing,
               d.gh.found ? (d.gh.authenticated === false ? sy.ghNotSignedIn : sy.ghThere) : sy.ghMissing,
               d.python.found ? sy.pythonThere(d.python.version ?? null, !!d.python.bundled) : sy.pythonMissing,
             ].filter(Boolean);
-            const missing = d.capabilities.filter((c) => c.state === "unavailable").map((c) => c.label);
-            return sy.diagnostics(facts.join(", "), missing.join(", "));
+            const missing = shown.flatMap((a) => {
+              const labels = a.capabilities.filter((c) => c.state === "unavailable").map((c) => c.label);
+              return labels.length ? [`${AGENT_NAMES[a.agent]}: ${labels.join(", ")}`] : [];
+            });
+            return sy.diagnostics(facts.join(", "), missing.join("; "));
           }
           if (action === "update_check") return updateText(await call("app.checkUpdate", {}));
           if (action === "update_download") return updateText(await call("app.downloadUpdate", {}));

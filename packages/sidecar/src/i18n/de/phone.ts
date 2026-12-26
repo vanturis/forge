@@ -1052,11 +1052,10 @@ Sicherheit:
     installerThen: (v: string) => `, danach holt FORGE von selbst das Update auf ${v}`,
     installRepairHint: (what: string, from: string, then: string) =>
       `${what} Mit install_repair installiert sich FORGE vollständig mit ${from}${then}. Dabei startet FORGE neu und das Gespräch endet.`,
-    claudeThere: (v: string | null) => `Claude Code${v ? ` ${v}` : ""} ist da`,
-    claudeMissing: (e: string | null) => `Claude Code fehlt${e ? `: ${e}` : ""}`,
-    signedIn: (sub: string | null) => `angemeldet${sub ? ` mit Abo ${sub}` : ""}`,
-    notSignedIn: (e: string | null) => `nicht angemeldet${e ? `: ${e}` : ""}`,
-    apiKeyHidden: "ein API-Key in der Umgebung wird ausgeblendet",
+    agent: (a: { name: string; found: boolean; version: string | null; loggedIn: boolean | null; plan: string | null; enabled: boolean; error: string | null; keys: boolean }) =>
+      !a.found
+        ? `${a.name} ist nicht installiert`
+        : `${a.name}${a.version ? ` ${a.version}` : ""} ist da, ${a.loggedIn === null ? `Anmeldung nicht geprüft${a.error ? ` (${a.error})` : ""}` : a.loggedIn ? `angemeldet${a.plan ? ` mit Abo ${a.plan}` : ""}` : "nicht angemeldet"} und ${a.enabled ? "eingeschaltet" : "ausgeschaltet"}${a.keys ? ", ein API-Key in der Umgebung wird ausgeblendet" : ""}`,
     gitThere: (v: string | null) => `Git${v ? ` ${v}` : ""} ist da`,
     gitMissing: "Git fehlt",
     ghNotSignedIn: "die GitHub-CLI ist nicht angemeldet",

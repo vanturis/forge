@@ -1,9 +1,9 @@
-import { ForgeError, methods, PROVIDER_IDS, providerOf, type AgentId, type MethodName, type ParamsOf, type ParsedParamsOf, type ProviderId, type ResultOf, type ServerEvent, type Settings } from "@forge/protocol";
+import { enabledAgents, ForgeError, methods, PROVIDER_IDS, providerOf, type AgentId, type MethodName, type ParamsOf, type ParsedParamsOf, type ProviderId, type ResultOf, type ServerEvent, type Settings } from "@forge/protocol";
 import { agentCapabilities } from "../agents/capabilities.js";
 import type { ProviderConfig } from "../config/providers/types.js";
 import { startIntegrationSession } from "../git/integration-prompt.js";
 import { PushAll } from "../git/push-all.js";
-import { collectDiagnostics } from "../claude/diagnostics.js";
+import { collectDiagnostics, signInOf } from "../claude/diagnostics.js";
 import type { Db } from "../persistence/db.js";
 import type { GitEngine } from "../git/git.js";
 import type { ProjectManager } from "../projects/project-manager.js";
@@ -163,23 +163,34 @@ export function createHandlers(s: Services): Handlers {
 
   return {
     "system.diagnostics": async ({ refresh }) => {
+      const settings = s.db.getSettings();
       if (!diagCache || refresh) {
-        const settings = s.db.getSettings();
         diagCache = await collectDiagnostics({
           claudePathSetting: settings.claudePath,
           dataDir: s.dataDir,
-          capabilities: s.sessions.capabilities(),
         });
       }
-      const agents = (await s.providers.list(refresh)).map((p) => ({
-        agent: p.id,
-        enabled: p.enabled,
-        check: { found: !!p.path, bundled: false, version: p.version, path: p.path, error: null },
-        loggedIn: p.loggedIn,
-        keysStripped: s.providers.strippedKeys(p.id),
-        capabilities: agentCapabilities(p.id),
-      }));
-      return { ...diagCache, capabilities: s.sessions.capabilities(), agents };
+      const { claude, auth } = diagCache;
+      const agents: ResultOf<"system.diagnostics">["agents"] = [
+        {
+          agent: "claude",
+          enabled: enabledAgents(settings).includes("claude"),
+          // "2.1.355 (Claude Code)": the name stands next to it already.
+          check: { ...claude, version: claude.version?.replace(/\s*\(.*\)$/, "") ?? null },
+          signIn: signInOf(auth),
+          keysStripped: s.providers.strippedKeys("claude"),
+          capabilities: s.sessions.capabilities(),
+        },
+        ...(await s.providers.list(refresh)).map((p) => ({
+          agent: p.id,
+          enabled: p.enabled,
+          check: { found: !!p.path, bundled: false, version: p.version, path: p.path, error: null },
+          signIn: { loggedIn: p.loggedIn, method: p.loggedIn ? (p.apiKey ? "apiKey" : "account") : null, plan: p.loggedIn ? s.providers.knownPlan(p.id) : null, error: null },
+          keysStripped: s.providers.strippedKeys(p.id),
+          capabilities: agentCapabilities(p.id),
+        })),
+      ];
+      return { ...diagCache, agents };
     },
     "system.runtimeInfo": () => s.sessions.runtimeInfo(),
     "system.usage": ({ refresh }) => s.sessions.planUsage(refresh === true),

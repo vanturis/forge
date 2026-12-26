@@ -117,6 +117,7 @@ export const codex: ProviderAdapter = {
   loginArgs: ["login"],
   logoutArgs: ["logout"],
   statusArgs: ["login", "status"],
+  signedInByKey: (answer) => /api key/i.test(answer),
   modelArgs: ["debug", "models"],
   updateArgs: ["update"],
   latest: {
