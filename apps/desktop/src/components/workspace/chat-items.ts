@@ -6,10 +6,10 @@ import { t } from "@/i18n";
 
 type Body<T extends SessionEventBody["type"]> = Extract<SessionEventBody, { type: T }>;
 
-export type NoticeIcon = "commit" | "push" | "merge" | "skip" | "rewind" | "compact" | "background" | "limit" | "notify" | "update" | "cli" | "refusal" | "disk" | "memory" | "goal" | "interrupt" | "agent";
+export type NoticeIcon = "commit" | "push" | "merge" | "skip" | "rewind" | "compact" | "background" | "limit" | "notify" | "update" | "cli" | "refusal" | "disk" | "memory" | "goal" | "interrupt" | "agent" | "knowledge";
 
 /** What a button on a notice card does. */
-export type NoticeAction = "settings";
+export type NoticeAction = "settings" | "knowledge";
 
 export interface TodoEntry {
   content: string;
@@ -44,7 +44,7 @@ export type ChatItem =
       text: string;
       tone: "info" | "warning" | "success" | "danger";
       /** shown as an event card when set: title, a highlighted reference (hash, branch) and a detail line */
-      card?: { title: string; ref: string | null; detail: string; icon: NoticeIcon; action?: NoticeAction };
+      card?: { title: string; ref: string | null; detail: string; icon: NoticeIcon; action?: NoticeAction; /** what it did, one by one; shown below the title */ lines?: string[] };
       /** another provider leads from here on */
       switched?: { from: AgentId; to: AgentId };
     }
@@ -348,7 +348,9 @@ function itemFolder(thread: string | null = null) {
                 : b.message,
           // A merge that is not ok hit conflicts the agent now resolves: a warning, not a failure.
           tone: b.action === "merge" ? (b.ok ? "success" : "warning") : b.action === "wait" || (testSkip && b.ok) ? "info" : !b.ok ? "danger" : b.action === "skip" ? "warning" : "success",
-          card: testSkip
+          card: b.action === "knowledge"
+            ? { title: t.chat.events.knowledgeCare, ref: null, detail: t.chat.events.knowledgeCareCount(b.files.length), icon: "knowledge", action: "knowledge", lines: b.message.split("\n") }
+            : testSkip
             ? { title: testSkip[1]!, ref: null, detail: b.message.slice(testSkip[0].length), icon: "skip" }
             : b.action === "commit"
               ? { title: b.ok ? t.chat.events.autoCommit : t.chat.events.autoCommitFailed, ref: b.ok ? (b.hash?.slice(0, 7) ?? null) : null, detail: b.ok ? t.chat.events.commitDetail(b.message, b.files.length) : b.message, icon: "commit" }

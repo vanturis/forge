@@ -116,7 +116,7 @@ export default definePage({
       id: "outdated",
       de: {
         title: "Veraltete Einträge",
-        keywords: "verweis fehlt verweise fehlen veraltet stale prüfen korrigieren datei gibt es nicht mehr als geprüft markieren falscher eintrag",
+        keywords: "automatisch korrigieren selbst reparieren verweis fehlt verweise fehlen veraltet stale prüfen korrigieren datei gibt es nicht mehr als geprüft markieren falscher eintrag",
         body: [
           "FORGE prüft, ob die Dateien und Bezeichner, die ein Eintrag nennt, noch im Projekt sind. Fehlt etwas, steht dort **1 Verweis fehlt**. Die KI sieht den Hinweis beim Lesen auch.",
           {
@@ -128,11 +128,12 @@ export default definePage({
             ],
           },
           "Der Filter über der Liste zeigt nur Einträge mit fehlenden Verweisen.",
+          "FORGE kümmert sich auch von selbst darum: Nach einem Durchlauf sieht es höchstens alle 20 Minuten nach und lässt die KI betroffene Einträge korrigieren. Der Chat zeigt, was sich geändert hat. Abschalten kannst du das unter **Einstellungen > Sessions** mit **Projektwissen selbst korrigieren**.",
         ],
       },
       en: {
         title: "Outdated entries",
-        keywords: "reference missing references outdated stale check correct file no longer exists mark as checked wrong entry",
+        keywords: "automatic correct itself reference missing references outdated stale check correct file no longer exists mark as checked wrong entry",
         body: [
           "FORGE checks whether the files and identifiers an entry names are still in the project. If something is missing, it says **1 reference missing**. The AI sees the notice when reading, too.",
           {
@@ -144,6 +145,7 @@ export default definePage({
             ],
           },
           "The filter above the list shows only entries with missing references.",
+          "FORGE also takes care of it on its own: after a turn it checks, at most every 20 minutes, and has the AI correct the affected entries. The chat shows what changed. You can switch this off under **Settings > Sessions** with **Correct project knowledge automatically**.",
         ],
       },
     },

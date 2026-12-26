@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, CheckCircle2, CircleDashed, CloudDownload, ExternalLink, GitPullRequest, RefreshCw, Sparkles, UploadCloud, XCircle } from "lucide-react";
-import type { GitIntegrated, Project, Session } from "@forge/protocol";
+import { ArrowDown, ArrowUp, CheckCircle2, CircleDashed, CloudDownload, GitPullRequest, RefreshCw, Sparkles, UploadCloud, XCircle } from "lucide-react";
+import type { GitIntegrated, GitSummary, Project, Session } from "@forge/protocol";
 import { call, keys, useGitHubAccount, useGitStatus } from "@/lib/queries";
 import { useUi } from "@/stores/ui";
 import { errorMessage } from "@/lib/rpc";
@@ -11,9 +11,11 @@ import { useActivity } from "@/stores/activity";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
-import { Badge, Checkbox } from "@/components/ui/misc";
+import type { MenuItem } from "@/components/ui/dropdown";
+import { Checkbox } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { GitHubOwnerSelect } from "@/components/github/GitHubOwnerSelect";
+import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 
 function useRefreshGit(projectId: string) {
@@ -62,192 +64,165 @@ export async function runGitSync(qc: QueryClient, projectId: string, label: stri
   }
 }
 
-/**
- * Fetch, pull and push; "Veröffentlichen" without a remote. As icon buttons for a section header, or
- * `labeled` as framed buttons with text for a toolbar.
- */
-export function SyncActions({ project, labeled = false }: { project: Project; labeled?: boolean }) {
+/** Fetch, pull, push and publish of a project, one at a time, for the head of the Git tab: its button and its menu share it. */
+export function useSync(project: Project) {
   const status = useGitStatus(project.id, project.exists);
   const account = useGitHubAccount();
   const refresh = useRefreshGit(project.id);
   const qc = useQueryClient();
-  const summary = status.data?.summary;
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"fetch" | "pull" | "push" | null>(null);
   const [publishing, setPublishing] = useState(false);
 
   // One at a time: a pull or push rebases, a second git command meanwhile fails on the lock or races it.
-  const run = async (label: string, fn: () => Promise<SyncResult | unknown>, success: string) => {
+  const run = async (what: "fetch" | "pull" | "push", fn: () => Promise<SyncResult | unknown>, success: string) => {
     if (busy) return;
-    setBusy(label);
+    setBusy(what);
     try {
-      await runGitSync(qc, project.id, label, fn, success);
+      await runGitSync(qc, project.id, t.git.sync[what], fn, success);
     } finally {
       setBusy(null);
     }
   };
+  return {
+    summary: status.data?.summary,
+    loading: status.isLoading,
+    signedIn: !!account.data,
+    busy,
+    fetch: () => void run("fetch", () => call("git.fetch", { projectId: project.id }), t.git.sync.fetched),
+    pull: () => void run("pull", () => call("git.pull", { projectId: project.id }), t.git.sync.pulled),
+    // A click on push is the consent, also for main; only automatic pushes stay off protected branches.
+    push: () => void run("push", () => call("git.push", { projectId: project.id, allowProtected: true }), t.git.sync.pushed),
+    publish: () => setPublishing(true),
+    dialog: <PublishDialog open={publishing} onOpenChange={setPublishing} project={project} onDone={refresh} />,
+  };
+}
+export type Sync = ReturnType<typeof useSync>;
 
-  if (!summary)
-    return status.isLoading ? (
-      <SkeletonRegion label={t.git.sync.loadingSync} className={labeled ? "flex items-center gap-2" : "flex items-center gap-0.5"}>
-        <Skeleton className={labeled ? "h-8 w-22" : "h-6 w-6"} />
-        <Skeleton className={labeled ? "h-8 w-16" : "h-6 w-6.5"} />
-        <Skeleton className={labeled ? "h-8 w-16" : "h-6 w-6.5"} />
+/** What to do with origin next: a push takes over new commits by itself, so it goes before a pull. */
+function nextStep(s: GitSummary): "publish" | "push" | "pull" | "fetch" {
+  if (!s.remoteUrl) return "publish";
+  if (s.ahead > 0 || (s.branch && !s.upstream)) return "push";
+  return s.behind > 0 ? "pull" : "fetch";
+}
+
+/** Where the branch stands compared with origin, in words. */
+export function syncState(s: GitSummary): { text: string; tone: string } {
+  const m = t.git.sync;
+  if (!s.branch) return { text: "", tone: "" };
+  if (!s.remoteUrl) return { text: m.onlyLocal, tone: "text-subtle" };
+  if (!s.upstream) return { text: m.notOnOrigin, tone: "text-muted" };
+  if (!s.ahead && !s.behind) return { text: m.upToDate, tone: "text-subtle" };
+  return { text: [s.ahead > 0 && m.toPush(s.ahead), s.behind > 0 && m.toPull(s.behind)].filter(Boolean).join(", "), tone: s.behind > 0 ? "text-warning" : "text-muted" };
+}
+
+/** One button for the next step with origin; the other ones are in the menu beside it. `quiet`: something else comes first (open changes). */
+export function SyncButton({ sync, quiet }: { sync: Sync; quiet: boolean }) {
+  const { summary: s, busy } = sync;
+  const m = t.git.sync;
+  if (!s)
+    return sync.loading ? (
+      <SkeletonRegion label={m.loadingSync}>
+        <Skeleton className="h-8 w-24" />
       </SkeletonRegion>
     ) : null;
-
-  const btn = labeled ? { size: "sm" as const, variant: "outline" as const, className: "h-8 gap-1.5 px-3" } : { size: "sm" as const, variant: "ghost" as const, className: "h-6 gap-1 px-1.5" };
-
+  // What runs keeps its button until it is through, also when the numbers change meanwhile.
+  const step = busy ?? nextStep(s);
+  const Icon = { publish: UploadCloud, push: ArrowUp, pull: ArrowDown, fetch: CloudDownload }[step];
+  const count = step === "push" ? s.ahead : step === "pull" ? s.behind : 0;
+  const title = {
+    publish: sync.signedIn ? m.publishOnGitHub : m.signInFirst,
+    push: m.pushTitle(s.ahead),
+    pull: m.pullTitle(s.behind),
+    fetch: m.fetchTitle(s.upstream ?? null),
+  }[step];
   return (
-    <>
-      {!summary.remoteUrl ? (
-        <Button
-          {...btn}
-          disabled={!account.data}
-          onClick={() => setPublishing(true)}
-          title={account.data ? t.git.sync.publishOnGitHub : t.git.sync.signInFirst}
-        >
-          <UploadCloud className="h-3.5 w-3.5" /> {t.git.common.publish}
-        </Button>
-      ) : (
-        <>
-          <Button
-            {...(labeled ? btn : { size: "icon-sm" as const, variant: "ghost" as const, className: "h-6 w-6" })}
-            onClick={() => void run(t.git.sync.fetch, () => call("git.fetch", { projectId: project.id }), t.git.sync.fetched)}
-            loading={busy === t.git.sync.fetch}
-            disabled={busy !== null}
-            aria-label={t.git.sync.fetch}
-            title={t.git.sync.fetchTitle(summary.upstream ?? null)}
-          >
-            <CloudDownload className="h-3.5 w-3.5" />
-            {labeled && t.git.sync.fetch}
-          </Button>
-          <Button
-            {...btn}
-            onClick={() => void run(t.git.sync.pull, () => call("git.pull", { projectId: project.id }), t.git.sync.pulled)}
-            loading={busy === t.git.sync.pull}
-            disabled={busy !== null}
-            aria-label={t.git.sync.pull}
-            title={t.git.sync.pullTitle(summary.behind)}
-          >
-            <ArrowDown className="h-3.5 w-3.5" />
-            {labeled && t.git.sync.pull}
-            {summary.behind > 0 && <span className="text-warning">{summary.behind}</span>}
-          </Button>
-          <Button
-            {...btn}
-            // A click on push is the consent, also for main; only automatic pushes stay off protected branches.
-            onClick={() => void run(t.git.sync.push, () => call("git.push", { projectId: project.id, allowProtected: true }), t.git.sync.pushed)}
-            loading={busy === t.git.sync.push}
-            disabled={busy !== null}
-            aria-label={t.git.sync.push}
-            title={t.git.sync.pushTitle(summary.ahead)}
-          >
-            <ArrowUp className="h-3.5 w-3.5" />
-            {labeled && t.git.sync.push}
-            {summary.ahead > 0 && <span className="text-fg">{summary.ahead}</span>}
-          </Button>
-        </>
-      )}
-
-      <PublishDialog open={publishing} onOpenChange={setPublishing} project={project} onDone={refresh} />
-    </>
+    <Button variant={quiet || step === "fetch" ? "outline" : "primary"} onClick={sync[step]} loading={busy !== null} disabled={step === "publish" && !sync.signedIn} title={title}>
+      <Icon className="h-3.5 w-3.5" />
+      {step === "publish" ? t.git.common.publish : m[step]}
+      {count > 0 && <span className="tabular-nums">{count}</span>}
+    </Button>
   );
 }
 
-/** The pull request of the current branch (or a button to create one), for GitHub remotes only. */
-export function PullRequestBar({ project }: { project: Project }) {
+export function syncItems(sync: Sync): MenuItem[] {
+  const { summary: s } = sync;
+  if (!s?.remoteUrl) return [];
+  const m = t.git.sync;
+  const disabled = sync.busy !== null;
+  const icon = "h-3.5 w-3.5";
+  return [
+    { label: m.fetch, icon: <CloudDownload className={icon} />, onSelect: sync.fetch, disabled },
+    { label: m.pull, icon: <ArrowDown className={icon} />, hint: s.behind ? String(s.behind) : undefined, onSelect: sync.pull, disabled },
+    { label: m.push, icon: <ArrowUp className={icon} />, hint: s.ahead ? String(s.ahead) : undefined, onSelect: sync.push, disabled },
+  ];
+}
+
+/** The pull request of the current branch, for GitHub remotes with an account signed in. */
+export function usePullRequest(project: Project) {
   const status = useGitStatus(project.id, project.exists);
   const account = useGitHubAccount();
   const refresh = useRefreshGit(project.id);
   const summary = status.data?.summary;
-  const onGitHub = !!summary?.remoteUrl?.includes("github.com");
+  const offered = !!summary?.remoteUrl?.includes("github.com") && !!summary.branch && !!account.data;
   const pr = useQuery({
     queryKey: ["pr", project.id, summary?.branch],
     queryFn: () => call("github.pr", { projectId: project.id }),
-    enabled: onGitHub && !!account.data,
+    enabled: offered,
     staleTime: 30_000,
   });
-  const [creatingPr, setCreatingPr] = useState(false);
+  const [creating, setCreating] = useState(false);
+  return {
+    offered,
+    pr,
+    onMain: summary?.branch === "main" || summary?.branch === "master",
+    create: () => setCreating(true),
+    dialog: <CreatePrDialog open={creating} onOpenChange={setCreating} project={project} onDone={refresh} />,
+  };
+}
+export type PullRequest = ReturnType<typeof usePullRequest>;
 
-  // Until status and account are known the bar may still appear; its height is kept so the graph does not jump.
-  if (status.isLoading || (onGitHub && account.isLoading))
-    return (
-      <SkeletonRegion label={t.git.sync.loadingPr} className="flex h-10 shrink-0 items-center gap-2 rule-b px-3">
-        <Skeleton className="h-3.5 w-3.5 shrink-0 rounded-sm" />
-        <PrStatusSkeleton />
+/** The branch's pull request as one chip: number, state and checks; a click opens it on GitHub. Without one a feature branch offers to create it. */
+export function PullRequestChip({ request: { offered, pr, onMain, create } }: { request: PullRequest }) {
+  const m = t.git.sync;
+  if (!offered) return null;
+  if (pr.isLoading)
+    return onMain ? null : (
+      <SkeletonRegion label={m.loadingPr}>
+        <Skeleton className="h-7 w-24" />
       </SkeletonRegion>
     );
-  if (!summary || !onGitHub || !account.data) return null;
-  const onMain = summary.branch === "main" || summary.branch === "master";
-
+  if (pr.isError)
+    return (
+      <Button size="sm" variant="ghost" onClick={() => void pr.refetch()} loading={pr.isFetching} title={`${m.prNotQueried}\n${errorMessage(pr.error)}`}>
+        <RefreshCw className="h-3.5 w-3.5 text-danger" /> {m.retry}
+      </Button>
+    );
+  const p = pr.data;
+  if (!p)
+    return onMain ? null : (
+      <Button size="sm" variant="ghost" onClick={create}>
+        <GitPullRequest className="h-3.5 w-3.5" /> {m.createPr}
+      </Button>
+    );
+  const state = p.draft ? m.draft : p.state === "OPEN" ? m.open : p.state === "MERGED" ? m.merged : m.closed;
+  const review = p.reviewDecision === "APPROVED" ? m.approved : p.reviewDecision === "CHANGES_REQUESTED" ? m.changesRequested : null;
   return (
-    <div className="flex h-10 shrink-0 items-center gap-2 rule-b px-3 text-small">
-      <GitPullRequest className="h-3.5 w-3.5 shrink-0 text-muted" />
-      {pr.isLoading ? (
-        <SkeletonRegion label={t.git.sync.loadingPr} className="flex min-w-0 flex-1 items-center gap-2">
-          <PrStatusSkeleton />
-        </SkeletonRegion>
-      ) : pr.isError ? (
-        <>
-          <span className="min-w-0 flex-1 truncate text-danger" title={errorMessage(pr.error)}>
-            {t.git.sync.prNotQueried}
-          </span>
-          <Button size="icon-sm" variant="ghost" className="h-6 w-6" onClick={() => void pr.refetch()} loading={pr.isFetching} aria-label={t.git.sync.retry} title={t.git.sync.retry}>
-            <RefreshCw className="h-3.5 w-3.5" />
-          </Button>
-        </>
-      ) : pr.data ? (
-        <>
-          <button className="min-w-0 flex-1 truncate text-left hover:underline" onClick={() => void openExternal(pr.data!.url)} title={t.git.sync.openOnGitHub}>
-            #{pr.data.number} {pr.data.title}
-          </button>
-          <Badge tone={pr.data.state === "OPEN" ? (pr.data.draft ? "neutral" : "success") : pr.data.state === "MERGED" ? "accent" : "neutral"}>
-            {pr.data.draft ? t.git.sync.draft : pr.data.state === "OPEN" ? t.git.sync.open : pr.data.state === "MERGED" ? t.git.sync.merged : t.git.sync.closed}
-          </Badge>
-          {pr.data.checks.total > 0 &&
-            (pr.data.checks.failed > 0 ? (
-              <XCircle className="h-3.5 w-3.5 shrink-0 text-danger" aria-label={t.git.sync.checksFailed(pr.data.checks.failed)} />
-            ) : pr.data.checks.pending > 0 ? (
-              <CircleDashed className="h-3.5 w-3.5 shrink-0 text-warning" aria-label={t.git.sync.checksRunning} />
-            ) : (
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" aria-label={t.git.sync.checksPassed} />
-            ))}
-          {pr.data.reviewDecision === "APPROVED" && <Badge tone="success">{t.git.sync.approved}</Badge>}
-          {pr.data.reviewDecision === "CHANGES_REQUESTED" && <Badge tone="warning">{t.git.sync.changesRequested}</Badge>}
-          <Button size="icon-sm" variant="ghost" className="h-6 w-6" aria-label={t.git.sync.openPr} onClick={() => void openExternal(pr.data!.url)}>
-            <ExternalLink className="h-3.5 w-3.5" />
-          </Button>
-        </>
-      ) : (
-        <>
-          <span className="min-w-0 flex-1 truncate text-muted">{t.git.sync.noPr(summary.branch)}</span>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-6 px-1.5"
-            onClick={() => setCreatingPr(true)}
-            disabled={onMain}
-            title={onMain ? t.git.sync.featureBranchFirst : undefined}
-          >
-            {t.git.common.create}
-          </Button>
-        </>
-      )}
-      <CreatePrDialog open={creatingPr} onOpenChange={setCreatingPr} project={project} onDone={refresh} />
-    </div>
-  );
-}
-
-/** Title, state badge and open button of a pull request, as placeholders. */
-function PrStatusSkeleton() {
-  return (
-    <>
-      <div className="flex min-w-0 flex-1 items-center">
-        <Skeleton className="h-3 w-1/2 rounded-sm" />
-      </div>
-      <Skeleton className="h-5 w-12 shrink-0 rounded-full" />
-      <Skeleton className="h-6 w-6 shrink-0" />
-    </>
+    <button
+      onClick={() => void openExternal(p.url)}
+      title={[`#${p.number} ${p.title}`, review, m.openOnGitHub].filter(Boolean).join("\n")}
+      className="flex h-7 shrink-0 items-center gap-1.5 rounded-sm px-2 text-small text-muted transition-colors duration-120 hover:bg-surface-3 hover:text-fg"
+    >
+      <GitPullRequest className={cn("h-3.5 w-3.5", p.draft || p.state === "CLOSED" ? "text-subtle" : p.state === "MERGED" ? "text-accent" : "text-success")} />
+      #{p.number} {review && p.state === "OPEN" ? review : state}
+      {p.checks.total > 0 &&
+        (p.checks.failed > 0 ? (
+          <XCircle className="h-3.5 w-3.5 shrink-0 text-danger" aria-label={m.checksFailed(p.checks.failed)} />
+        ) : p.checks.pending > 0 ? (
+          <CircleDashed className="h-3.5 w-3.5 shrink-0 text-warning" aria-label={m.checksRunning} />
+        ) : (
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" aria-label={m.checksPassed} />
+        ))}
+    </button>
   );
 }
 

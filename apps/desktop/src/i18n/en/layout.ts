@@ -430,6 +430,7 @@ export const layout: typeof De = {
       autoContinueAfterLimit: "Continue after usage limit",
       claudeEnabled: "Claude Code",
       learnTemplates: "Learn templates automatically",
+      knowledgeCare: "Correct project knowledge automatically",
       limitWarnings: "Warn before the usage limit",
       idleCompaction: "Compact long idle sessions",
       fullContextWindow: "Full context window for 1M models",

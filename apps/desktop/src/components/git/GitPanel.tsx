@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, GitBranch, RefreshCw, ShieldAlert, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, Copy, FileText, GitBranch, RefreshCw, ShieldAlert, Sparkles } from "lucide-react";
 import type { FileStatus, Project } from "@forge/protocol";
 import { call, keys, useGitStatus } from "@/lib/queries";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
+import { contextItems, copyText } from "@/lib/context-menu";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { cardKey, useCardState } from "@/stores/card-state";
 import { toast } from "@/stores/toast";
+import { useUi } from "@/stores/ui";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { LoadError } from "@/components/ui/load-error";
@@ -28,7 +30,7 @@ export const KIND: Record<FileStatus["kind"], { letter: string; tone: string; la
 
 /**
  * Changed files, real diffs and a reviewed commit for one project. With `onFocus` the panel is a section
- * of the Git tab: no status header, and the diff of the clicked file is shown by the parent.
+ * of the Git tab: no status header, the commit form stays below the files, and the parent shows the diff.
  */
 export function GitPanel({
   project,
@@ -139,18 +141,54 @@ export function GitPanel({
   const canCommit = selected.size > 0 && !!message.trim() && !st.summary.conflicted;
   const branch = st.summary.branch;
 
+  const form = files.length > 0 && (
+    <div className={cn("flex shrink-0 flex-col gap-2", embedded && "rule-t px-3 pb-3 pt-3")}>
+      <div className="relative">
+        <Textarea
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && canCommit) {
+              e.preventDefault();
+              setReview(true);
+            }
+          }}
+          rows={Math.max(embedded ? 2 : 1, Math.min(6, message.split("\n").length + (message.length > 60 ? 1 : 0)))}
+          placeholder={t.git.panel.messagePlaceholder(branch ?? "HEAD")}
+          aria-label={t.git.panel.commitMessage}
+          className="min-h-8 py-1.5 pr-9"
+          disabled={generating}
+        />
+        <Tooltip content={selected.size ? t.git.panel.generateFromSelected(selected.size) : t.git.panel.generateFromAll}>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            className="absolute right-0.5 top-0.5 h-7 w-7 text-accent"
+            onClick={() => void generate()}
+            loading={generating}
+            aria-label={t.git.panel.generateWithClaude}
+          >
+            {!generating && <Sparkles className="h-3.5 w-3.5" />}
+          </Button>
+        </Tooltip>
+      </div>
+      <Button variant="primary" className="w-full" disabled={!canCommit} onClick={() => setReview(true)}>
+        <Check className="h-4 w-4" /> {t.git.panel.createCommit(selected.size)}
+      </Button>
+    </div>
+  );
+
   return (
-    <div className={cn("flex min-h-0 flex-col", embedded ? "gap-2 px-3 pb-3 pt-0.5" : "h-full gap-3 p-3")}>
+    <div className={cn("flex h-full min-h-0 flex-col", !embedded && "gap-3 p-3")}>
       {!embedded && (
-        <div className={cn("flex items-center gap-3 rounded-lg border px-3 py-2.5", files.length ? "border-accent/30 bg-accent-soft" : "border-border bg-surface")}>
+        <div className="flex items-center gap-2 pl-1">
           <div className="min-w-0 flex-1">
-            <div className="text-body font-semibold">{files.length ? t.git.panel.changesFound : t.git.panel.noChanges}</div>
-            <div className="text-small text-muted">
+            <div className="text-body font-semibold">{files.length ? t.git.panel.files(files.length) : t.git.panel.noChanges}</div>
+            <div className="truncate text-small text-muted">
               <GitBranch className="mr-1 inline h-3 w-3" />
               {branch ?? t.git.common.noBranch}
               {st.summary.ahead > 0 && t.git.panel.ahead(st.summary.ahead)}
               {st.summary.behind > 0 && t.git.panel.behind(st.summary.behind)}
-              {files.length > 0 && t.git.panel.files(files.length)}
             </div>
           </div>
           <Button size="icon-sm" variant="ghost" onClick={() => void status.refetch()} aria-label={t.git.panel.refreshStatus} title={t.git.panel.refreshStatus}>
@@ -160,67 +198,44 @@ export function GitPanel({
       )}
 
       {st.summary.conflicted && (
-        <ErrorBanner title={t.git.panel.mergeConflict}>{t.git.panel.mergeConflictHint}</ErrorBanner>
-      )}
-
-      {files.length > 0 && (
-        <div className="flex shrink-0 flex-col gap-2">
-          <div className="relative">
-            <Textarea
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && canCommit) {
-                  e.preventDefault();
-                  setReview(true);
-                }
-              }}
-              rows={Math.min(6, message.split("\n").length + (message.length > 60 ? 1 : 0))}
-              placeholder={t.git.panel.messagePlaceholder(branch ?? "HEAD")}
-              aria-label={t.git.panel.commitMessage}
-              className="min-h-8 py-1.5 pr-9"
-              disabled={generating}
-            />
-            <Tooltip content={selected.size ? t.git.panel.generateFromSelected(selected.size) : t.git.panel.generateFromAll}>
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                className="absolute right-0.5 top-0.5 h-7 w-7 text-accent"
-                onClick={() => void generate()}
-                loading={generating}
-                aria-label={t.git.panel.generateWithClaude}
-              >
-                {!generating && <Sparkles className="h-3.5 w-3.5" />}
-              </Button>
-            </Tooltip>
-          </div>
-          <Button variant="primary" className="w-full" disabled={!canCommit} onClick={() => setReview(true)}>
-            <Check className="h-4 w-4" /> {t.git.panel.createCommit(selected.size)}
-          </Button>
+        <div className={cn(embedded && "px-3 pb-2")}>
+          <ErrorBanner title={t.git.panel.mergeConflict}>{t.git.panel.mergeConflictHint}</ErrorBanner>
         </div>
       )}
 
-      {files.length === 0 && embedded && <p className="px-1 py-1 text-small text-subtle">{t.git.panel.allCommitted}</p>}
+      {!embedded && form}
+
+      {files.length === 0 && embedded && (
+        <p className="flex items-center gap-2 px-5 py-2 text-small text-muted">
+          <Check className="h-3.5 w-3.5 text-success" /> {t.git.panel.allCommitted}
+        </p>
+      )}
 
       {files.length > 0 && (
-        <div className={cn("flex min-h-0 flex-col", !embedded && (compact ? "max-h-56" : "max-h-[40%]"))}>
-          <div className="flex h-6 shrink-0 items-center gap-2 px-1 text-small text-muted">
+        <div className={cn("flex min-h-0 flex-col", embedded ? "flex-1 px-2" : compact ? "max-h-56" : "max-h-[40%]")}>
+          <label className="flex h-8 shrink-0 items-center gap-2.5 px-2.5 text-small text-muted">
             <Checkbox checked={allSelected} onChange={(v) => setSelected(v ? new Set(files.map((f) => f.path)) : new Set())} label={t.git.panel.selectAll} />
-            <span className="flex-1">{t.git.panel.selectForCommit(selected.size, files.length)}</span>
-          </div>
-          <div className={cn("min-h-0", !embedded && "overflow-y-auto")}>
+            {selected.size ? t.git.panel.selected(selected.size, files.length) : t.git.panel.selectAll}
+          </label>
+          <div className="min-h-0 overflow-y-auto">
             {files.map((f) => {
               const k = KIND[f.kind];
               const slash = f.path.lastIndexOf("/");
               return (
                 <div
                   key={f.path}
-                  className={cn("flex h-6 items-center gap-2 rounded px-1 text-small", focus?.path === f.path ? "bg-surface-3" : "hover:bg-surface-2")}
+                  onContextMenu={contextItems(() => [
+                    { label: selected.has(f.path) ? t.git.panel.deselect : t.git.panel.select, icon: <Check className="h-3.5 w-3.5" />, onSelect: () => toggle(f.path, !selected.has(f.path)) },
+                    { label: t.git.commit.copyPath, icon: <Copy className="h-3.5 w-3.5" />, onSelect: () => copyText(f.path) },
+                    ...(f.kind === "deleted" ? [] : [{ label: t.git.commit.openInFiles, icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => useUi.getState().openFile(project.id, f.path) }]),
+                  ])}
+                  className={cn("flex items-center gap-2.5 rounded-md px-2.5 text-small", embedded ? "h-8" : "h-7", focus?.path === f.path ? "bg-surface-3" : "hover:bg-surface-2")}
                 >
                   <Checkbox checked={selected.has(f.path)} onChange={(v) => toggle(f.path, v)} label={t.git.panel.selectFile(f.path)} />
                   <button
-                    className={cn("flex min-w-0 flex-1 items-baseline gap-1.5 text-left", f.kind === "deleted" && "line-through decoration-subtle")}
+                    className={cn("flex h-full min-w-0 flex-1 items-center gap-1.5 text-left", f.kind === "deleted" && "line-through decoration-subtle")}
                     onClick={() => setFocusPath(f.path)}
+                    aria-current={focus?.path === f.path ? "true" : undefined}
                     title={`${f.path} (${k.label})`}
                   >
                     <span className="shrink-0 truncate">{f.path.slice(slash + 1)}</span>
@@ -233,7 +248,7 @@ export function GitPanel({
                       </span>
                     )}
                   </button>
-                  {f.staged && <span className="text-2xs text-subtle">{t.git.common.staged}</span>}
+                  {f.staged && <span className="text-caption text-subtle">{t.git.common.staged}</span>}
                   <span className={cn("w-3 text-center font-mono text-caption font-semibold", k.tone)} title={k.label}>
                     {k.letter}
                   </span>
@@ -244,11 +259,13 @@ export function GitPanel({
         </div>
       )}
 
+      {embedded && form}
+
       {!embedded &&
         (focus ? (
           <DiffView projectId={project.id} path={focus.path} staged={focus.staged && !focus.unstaged} onClose={() => setFocusPath(null)} />
         ) : (
-          files.length > 0 && <div className="flex-1 rounded-lg border border-dashed border-border p-4 text-center text-small text-subtle">{t.git.panel.clickForDiff}</div>
+          files.length > 0 && <p className="px-2.5 text-small text-subtle">{t.git.panel.clickForDiff}</p>
         ))}
 
       <ConfirmDialog

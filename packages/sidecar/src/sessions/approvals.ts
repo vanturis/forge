@@ -35,6 +35,8 @@ export interface ApprovalHost {
   cliSupports(capability: string): boolean;
   /** current tags of the session's project */
   projectTags(sessionId: string): readonly string[];
+  /** what to answer a session that starts the project's dev server in its own shell, which FORGE runs; null for any other command */
+  ownServerHint?(sessionId: string, command: string): Promise<string | null>;
   /** folders of the other projects the user mentioned in the session ("@Name") */
   mentionedDirs?(sessionId: string): string[];
 }
@@ -107,7 +109,22 @@ export class ApprovalGate {
         /* the deny stands even if it could not be logged */
       }
     }
-    return v;
+    return v ?? this.ownServer(id, toolName, input);
+  }
+
+  /** Commands a session was already pointed to FORGE's dev server for. */
+  private readonly pointed = new Map<string, Set<string>>();
+
+  /** Said once per command: whoever runs it again has a reason of its own. No rule of the blocklist, so it is not logged as one. */
+  private async ownServer(id: string, toolName: string, input: Record<string, unknown>): Promise<GuardViolation | null> {
+    if ((toolName !== "Bash" && toolName !== "PowerShell") || typeof input.command !== "string") return null;
+    const command = input.command.trim();
+    const pointed = this.pointed.get(id) ?? new Set();
+    if (pointed.has(command)) return null;
+    const message = await this.host.ownServerHint?.(id, command).catch(() => null);
+    if (!message) return null;
+    this.pointed.set(id, pointed.add(command));
+    return { rule: "dev-server", message };
   }
 
   /** A prompt of the CLI: answered here where the user already decided, otherwise shown as a card. */

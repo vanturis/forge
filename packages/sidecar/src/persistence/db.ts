@@ -589,6 +589,7 @@ export const DEFAULT_SETTINGS: Settings = {
   alwaysOnTop: false,
   uiCompare: true,
   learnTemplates: true,
+  knowledgeCare: true,
   askPushOnClose: true,
   disabledPolicyRules: [...DEFAULT_DISABLED_POLICY_RULES],
   setupDone: false,

@@ -333,6 +333,7 @@ export const phoneTools: typeof De = {
       ui_compare: "Before and after images of the web app when Claude changes UI files and a dev server is running",
       claude_enabled: "switches Claude Code on or off. Off, it leads no sessions and gets no work. The other providers are switched with the tool providers. One always stays on",
       learn_templates: "FORGE turns tasks the caller sends again and again into prompt templates on its own",
+      knowledge_care: "FORGE corrects entries of the project knowledge that refer to deleted files or names on its own",
       ask_push_on_close: "when FORGE closes, ask whether everything not pushed yet should be committed and pushed",
       usage_stats:
         "Anonymous usage statistics: every 5 minutes totals like tokens, projects and agents, without content, to FORGE's statistics service; off deletes the data sent there",

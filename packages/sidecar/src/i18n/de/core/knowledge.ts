@@ -4,6 +4,10 @@ export const knowledge = {
   notFound: (id: string) => `Kein Eintrag „${id}“.`,
   mergeNeedsTwo: "Zum Zusammenführen braucht es mindestens zwei verschiedene Einträge.",
   nothingToFix: "Alle Verweise des Eintrags gibt es im Projekt. Da ist nichts zu korrigieren.",
+  careFixed: (title: string, refs: string) => `${title}: nicht mehr vorhanden war ${refs}`,
+  careChecked: (title: string, refs: string) => `${title}: geprüft, ${refs} bleibt stehen`,
+  careNote: (lines: string) =>
+    `[FORGE-Hinweis, nicht vom Nutzer geschrieben] FORGE hat nach deinem letzten Durchlauf Einträge des Projektwissens korrigiert, die auf Dateien oder Namen verwiesen, die es nicht mehr gibt. Geänderte Dateien in .forge/knowledge stammen daher von FORGE:\n${lines}`,
 
   schemaTitle: "kurzer Titel mit den Suchbegriffen, höchstens 100 Zeichen",
   schemaSummary: "ein Satz, höchstens 250 Zeichen",

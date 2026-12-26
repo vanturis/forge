@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import type { Project } from "@forge/protocol";
@@ -22,7 +22,7 @@ const callMock = vi.fn(async (method: string) => {
   }
 });
 vi.mock("@/lib/rpc", async (orig) => ({ ...(await orig<RpcModule>()), rpc: { call: (...a: [string]) => callMock(...a), subscribe: () => () => {} } }));
-vi.mock("@/components/workspace/DevServer", () => ({ DevServerPanel: () => <div>Ausgabe des Dev-Servers</div>, DevServerControls: () => null }));
+vi.mock("@/components/workspace/DevServer", () => ({ DevServerPanel: () => <div>Ausgabe des Dev-Servers</div>, hostOf: (url: string) => url, useDevActions: () => ({ start: async () => {}, stop: async () => {} }) }));
 
 const { DevToolsTab } = await import("./DevToolsTab");
 const { useUi } = await import("@/stores/ui");
@@ -42,13 +42,14 @@ function show() {
 afterEach(cleanup);
 
 describe("DevToolsTab", () => {
-  it("shows one section at a time, chosen in the menu like the settings", async () => {
+  it("shows the state of all three tools and one of them below", async () => {
     act(() => useUi.getState().setDevToolsSection("server"));
     show();
     const nav = screen.getByRole("navigation", { name: "Bereiche der Dev-Tools" });
-    // Dev-Server first, its .env and database as branches below it, the .env above the database.
-    const labels = [...nav.querySelectorAll("button")].map((b) => b.textContent);
-    expect(labels).toEqual(["Dev-Server", "Test-.env", "Test-Datenbank"]);
+    expect(["Dev-Server", "Test-.env", "Test-Datenbank"].map((name) => within(nav).getByRole("button", { name }).getAttribute("aria-current"))).toEqual(["page", null, null]);
+    expect(await within(nav).findByText("1 Variable")).toBeTruthy();
+    expect(within(nav).getByRole("switch", { name: "Test-.env verwenden" }).getAttribute("aria-checked")).toBe("true");
+    expect(within(nav).getAllByRole("button", { name: "Starten" })).toHaveLength(2);
     expect(screen.getByText("Ausgabe des Dev-Servers")).toBeTruthy();
     expect(screen.queryByLabelText("Port der Test-Datenbank")).toBeNull();
 
@@ -57,7 +58,7 @@ describe("DevToolsTab", () => {
     expect(screen.queryByText("Ausgabe des Dev-Servers")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Test-\.env/ }));
-    expect(await screen.findByText(/1 Variable: API_URL/)).toBeTruthy();
+    expect(await screen.findByText("API_URL")).toBeTruthy();
     expect(screen.queryByLabelText("Port der Test-Datenbank")).toBeNull();
   });
 

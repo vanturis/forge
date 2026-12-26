@@ -1,6 +1,7 @@
 import type { WorktreeSetup } from "../automation/worktree-setup.js";
 import type { DevServerPrep, DevServerService } from "../devserver/dev-server.js";
-import type { DevToolsService } from "./dev-tools.js";
+import type { DevToolsService, DevSettingsChange } from "./dev-tools.js";
+import { startsDevServer } from "./own-server.js";
 import type { TestDbService } from "./test-db.js";
 import { tr } from "../i18n/index.js";
 
@@ -9,6 +10,9 @@ export type DevAction = "start" | "stop" | "restart" | "reset";
 
 /** Output lines Claude gets from the dev server. */
 const CLAUDE_OUTPUT_LINES = 40;
+/** So long a start is watched for the address; after that the server goes on by itself. */
+const ADDRESS_WAIT_MS = 45_000;
+const ADDRESS_POLL_MS = 250;
 
 function lastLines(text: string, n: number): string {
   return text.trimEnd().split(/\r?\n/).slice(-n).join("\n");
@@ -25,6 +29,7 @@ export class DevEnvironment {
     private readonly devServers: () => DevServerService,
     /** preparation of agents' worktrees: their own dev server port and what is still being set up */
     private readonly setup: () => WorktreeSetup | null = () => null,
+    private readonly addressWaitMs = ADDRESS_WAIT_MS,
   ) {}
 
   /** Before the dev server starts: test environment, the database if it starts along, its URL, an agent's own port. */
@@ -117,6 +122,45 @@ export class DevEnvironment {
     if (action === "stop") return (await dev.stop(projectId), t.devStopped);
     if (action === "restart") await dev.stop(projectId);
     const s = await dev.start(projectId);
-    return t.devStarted(action === "restart", s.command ?? "");
+    return this.started(projectId, t.devStarted(action === "restart", s.command ?? ""));
+  }
+
+  /** The start with its address, or why there is none: without it an agent would go and start a server of its own. */
+  private async started(projectId: string, head: string): Promise<string> {
+    const t = tr().system.environment;
+    const dev = this.devServers();
+    const until = Date.now() + this.addressWaitMs;
+    let s = await dev.state(projectId);
+    while (s.status === "running" && !s.url && Date.now() < until) {
+      await new Promise((r) => setTimeout(r, ADDRESS_POLL_MS));
+      s = await dev.state(projectId);
+    }
+    if (s.url) return `${head}\n${t.devAddress(s.url)}`;
+    const out = dev.output(projectId).trim();
+    const tail = out ? `\n${t.lastOutput(lastLines(out, CLAUDE_OUTPUT_LINES))}` : "";
+    return s.status === "running" ? `${head}\n${t.devNoAddress}${tail}` : `${t.devFailed(s.error ?? (s.exitCode !== null ? t.exitCode(s.exitCode).trim() : ""))}${tail}`;
+  }
+
+  /** Test environment, test database and commands, changed by whoever works in a session. Values are never told, only names. */
+  async configure(projectId: string, change: DevSettingsChange): Promise<string> {
+    const t = tr().system.environment;
+    const { config, changed, project } = await this.devTools.change(projectId, change);
+    const lines = [
+      changed ? t.settingsSaved : t.settingsNow,
+      t.testEnvState(config.useEnv, Object.keys(this.devTools.testVariables(projectId))),
+      t.withDevServer(config.database.withDevServer, config.database.envVar || null),
+      t.command(project.devCommand ?? (await this.devServers().state(projectId)).effectiveCommand ?? null),
+      t.testCommand(project.testCommand),
+      changed && this.devServers().isRunning(projectId) ? t.settingsRestart : "",
+    ];
+    return lines.filter(Boolean).join("\n");
+  }
+
+  /** What to say to a session about to start the project's dev server in its own shell; null when it does not. */
+  async ownServerHint(projectId: string, command: string, dir: string): Promise<string | null> {
+    const dev = await this.devServers().state(projectId);
+    if (!dev.effectiveCommand) return null;
+    const line = startsDevServer(command, dev.effectiveCommand, dir);
+    return line && tr().system.environment.ownServer(line, dev.status === "running" ? dev.url : null);
   }
 }

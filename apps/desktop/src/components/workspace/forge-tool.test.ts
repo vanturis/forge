@@ -36,6 +36,20 @@ describe("list_projects", () => {
   });
 });
 
+describe("dev_settings, forge_info and forge_control", () => {
+  it("names the variables, never their values", () => {
+    const v = forgeToolView("dev_settings", { env_set: ["API_KEY=geheim", "URL=x"], env_remove: ["ALT"] }, done("Dev-Einstellungen gespeichert.\nTest-Umgebung: aktiv"));
+    expect(v).toMatchObject({ title: "Dev-Einstellungen geändert", ref: "API_KEY, URL, ALT", tone: "accent", target: { kind: "devtools", section: "env" } });
+    expect(forgeToolView("dev_settings", {}, done("Dev settings:\n…")).title).toBe("Dev-Einstellungen gelesen");
+  });
+
+  it("says which part of FORGE was used and when the user declined", () => {
+    expect(forgeToolView("forge_info", { area: "git", args: "{}" }, done("main, sauber"))).toMatchObject({ title: "In FORGE nachgesehen", ref: "Git" });
+    expect(forgeToolView("forge_control", { area: "forge_settings", args: "{}" }, null)).toMatchObject({ title: "Bedient FORGE", ref: "Einstellungen" });
+    for (const text of ["Abgelehnt: Der Nutzer hat das nicht erlaubt.", "Declined: The user did not allow this."]) expect(forgeToolView("forge_control", { area: "project" }, done(text))).toMatchObject({ title: "Von dir abgelehnt", tone: "warning" });
+  });
+});
+
 describe("manage_projects and remove_project", () => {
   it("leads to the created project by the id in the result, in both languages", () => {
     for (const text of ["Projekt haproxy angelegt in Gruppe LDI.\nOrdner: D:\\Coding\\LDI\\haproxy\nProjekt-ID: p1", "Project haproxy created in group LDI.\nFolder: D:\\Coding\\LDI\\haproxy\nProject ID: p1"]) {

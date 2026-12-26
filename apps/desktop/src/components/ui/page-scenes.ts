@@ -1,4 +1,5 @@
-import { blend, css, drawCat, heat, inks, layer, lightUp, paintBricks, play, rand, rect, robotBody, sprite, type Light, type RGB } from "@scenes/pixel-stage";
+import { blend, css, drawCat, heat, inks, layer, lightUp, paintBricks, rand, rect, robotBody, sprite, type Light, type RGB } from "@scenes/pixel-stage";
+import { picture, type Picture } from "./picture";
 import { armchair, bench, bookcase, cabinet, calendar, cart, chart, coffee, cordLamp, crate, dial, disc, door, goods, GOODS, grindstone, plankWall, plant, plasterWall, quench, rolls, scales, stairs, stoneWall, table, telescope } from "./page-props";
 
 /**
@@ -855,7 +856,7 @@ function glowGone(s: Stage, x: number, y: number, w: number, h: number) {
 
 const ROOMS: Record<PageRoom, () => PageScene> = { start, store, desks, chronicle };
 
-export function pageScene(canvas: HTMLCanvasElement, name: PageRoom, still: boolean, zoom: number): () => void {
+export function pageScene(canvas: HTMLCanvasElement, name: PageRoom, zoom: number): Picture {
   const screen = canvas.getContext("2d")!;
   const body = layer();
   const glow = layer();
@@ -906,5 +907,5 @@ export function pageScene(canvas: HTMLCanvasElement, name: PageRoom, still: bool
   size();
   for (let i = 0; i < 40; i++) step(1 / 24);
   draw();
-  return play(canvas, { size, step, draw, scale: () => zoom, pointer }, still);
+  return picture(canvas, { size, step, draw, scale: () => zoom, pointer });
 }

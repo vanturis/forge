@@ -1,4 +1,5 @@
-import { blend, css, drawCat, heat, inks, layer, lightUp, play, rand, rect, robotBody, type Light, type RGB } from "@scenes/pixel-stage";
+import { blend, css, drawCat, heat, inks, layer, lightUp, rand, rect, robotBody, type Light, type RGB } from "@scenes/pixel-stage";
+import { picture, type Picture } from "./picture";
 
 /** Height in pixels of the picture: a robot and the iron it stands on. */
 const H = 28;
@@ -23,7 +24,7 @@ export interface UsageState {
  * session works the robot forges right there; otherwise it strolls along the bar, and the cat sleeps where there
  * is room. Nothing is painted behind them, so the card shows through.
  */
-export function usageScene(canvas: HTMLCanvasElement, still: boolean, zoom: number, state: () => UsageState): () => void {
+export function usageScene(canvas: HTMLCanvasElement, zoom: number, state: () => UsageState): Picture {
   const screen = canvas.getContext("2d")!;
   const body = layer();
   const glow = layer();
@@ -143,5 +144,5 @@ export function usageScene(canvas: HTMLCanvasElement, still: boolean, zoom: numb
 
   size();
   draw();
-  return play(canvas, { size, step, draw, scale: () => zoom, pointer }, still);
+  return picture(canvas, { size, step, draw, scale: () => zoom, pointer });
 }

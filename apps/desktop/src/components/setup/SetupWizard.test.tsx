@@ -67,6 +67,7 @@ beforeEach(() => {
     alwaysOnTop: false,
     uiCompare: true,
     learnTemplates: true,
+    knowledgeCare: true,
     askPushOnClose: true,
     limitWarnings: true,
     subagentEffort: null,

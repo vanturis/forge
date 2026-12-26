@@ -378,8 +378,8 @@ export const SessionEventBody = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("automation"),
-    /** wait: a finished agent waits until the project is ready to take its work */
-    action: z.enum(["commit", "push", "merge", "skip", "wait"]),
+    /** wait: a finished agent waits until the project is ready to take its work; knowledge: entries corrected, `files` are their ids */
+    action: z.enum(["commit", "push", "merge", "skip", "wait", "knowledge"]),
     ok: z.boolean(),
     message: z.string(),
     hash: z.string().nullable(),
@@ -785,6 +785,8 @@ export const Settings = z.object({
   uiCompare: z.boolean(),
   /** FORGE turns requests the user sends again and again into prompt templates (marked as learned) */
   learnTemplates: z.boolean(),
+  /** FORGE corrects entries of the project knowledge that name files or code which are gone, now and then after a turn */
+  knowledgeCare: z.boolean(),
   /** closing the main window asks to commit and push what is not on GitHub yet (git.unpushed) */
   askPushOnClose: z.boolean(),
   /** blocklist rules the user switched off; every other rule applies */

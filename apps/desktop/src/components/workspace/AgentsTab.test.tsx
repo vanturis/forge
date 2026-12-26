@@ -85,8 +85,10 @@ function devState(projectId: string, running: boolean): DevServerState {
 }
 
 async function openRemoval(branch: string) {
-  const card = (await screen.findByText(branch)).closest("div.rounded-xl") as HTMLElement;
-  fireEvent.click(within(card).getByRole("button", { name: "Entfernen" }));
+  const card = (await screen.findByText(branch)).closest("[data-agent]") as HTMLElement;
+  const ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+  card.dispatchEvent(ev);
+  act(() => offeredGroups(ev)[0]!.find((i) => i.label === "Entfernen")!.onSelect());
 }
 
 afterEach(cleanup);
@@ -129,10 +131,10 @@ describe("AgentsTab", () => {
 
   it("shows how far each worktree is prepared and its own dev server, and repeats a failed preparation", async () => {
     setup(app);
-    const card = (await screen.findByText("agent/login")).closest("div.rounded-xl") as HTMLElement;
+    const card = (await screen.findByText("agent/login")).closest("[data-agent]") as HTMLElement;
     expect((await within(card).findByText("Fehlgeschlagen: Abhängigkeiten")).getAttribute("title")).toMatch(/Lokale Konfiguration: fertig. 1 Datei kopiert: .env/);
     expect(within(card).getByRole("button", { name: ":4100" }).getAttribute("title")).toBe("Dev-Server öffnen: http://localhost:4100/");
-    const quiet = (await screen.findByText("agent/dirty")).closest("div.rounded-xl") as HTMLElement;
+    const quiet = (await screen.findByText("agent/dirty")).closest("[data-agent]") as HTMLElement;
     expect((await within(quiet).findByRole("button", { name: "Dev-Server" })).getAttribute("title")).toMatch(/starten und öffnen/);
     await act(async () => {
       fireEvent.click(within(card).getByRole("button", { name: "Vorbereitung wiederholen" }));
@@ -144,7 +146,7 @@ describe("AgentsTab", () => {
 
   it("offers the card's actions on right click, with the agent's dev server", async () => {
     setup(app);
-    const card = (await screen.findByText("agent/login")).closest("div.rounded-xl") as HTMLElement;
+    const card = (await screen.findByText("agent/login")).closest("[data-agent]") as HTMLElement;
     await within(card).findByText(":4100");
     const ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
     card.dispatchEvent(ev);
@@ -156,6 +158,29 @@ describe("AgentsTab", () => {
       "Abschließen",
       "Entfernen",
     ]);
+  });
+
+  it("says in one line that no agent runs, with the button to start one", async () => {
+    callMock.mockImplementation(async (method: string) => {
+      if (method === "projects.list") return [app];
+      if (method === "config.docs") return [];
+      throw new Error("unexpected " + method);
+    });
+    setup(app);
+    expect(await screen.findByText("Momentan läuft kein Agent")).toBeTruthy();
+    expect((screen.getByRole("button", { name: /Paralleler Agent/ }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByText("Parallele Agenten")).toBeNull();
+  });
+
+  it("offers to finish an agent that came to rest and to open one at work", async () => {
+    const at = (p: ProjectWithStatus, status: string): ProjectWithStatus => ({ ...p, lastSession: { id: `s-${p.id}`, title: `Aufgabe ${p.id}`, status, updatedAt: "2026-10-17T10:00:00Z" } as ProjectWithStatus["lastSession"] });
+    const base = callMock.getMockImplementation()!;
+    callMock.mockImplementation(async (method: string, params: object) => (method === "projects.list" ? [app, at(login, "running"), at(dirty, "idle")] : base(method, params)));
+    setup(app);
+    const row = (text: string) => within(screen.getByText(text).closest("[data-agent]") as HTMLElement);
+    await screen.findByText("Aufgabe wt-login");
+    expect(row("Aufgabe wt-login").queryByRole("button", { name: "Abschließen" })).toBeNull();
+    expect(row("Aufgabe wt-dirty").getByRole("button", { name: "Abschließen" })).toBeTruthy();
   });
 
   it("shows only the worktrees of the open project", async () => {

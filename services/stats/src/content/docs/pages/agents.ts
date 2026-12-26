@@ -25,7 +25,7 @@ export default definePage({
             rows: [
               ["Wo er arbeitet", "Eigener Ordner, eigener Branch", "Im Ordner der Session"],
               ["Wer ihn startet", "Du oder die KI", "Das Programm des Anbieters innerhalb einer Session"],
-              ["Wo du ihn siehst", "Reiter **Agenten** und Navigation, mit eigenem Chat", "Im Chat der Session"],
+              ["Wo du ihn siehst", "Bereich **Agenten** und Navigation, mit eigenem Chat", "Im Chat der Session"],
             ],
           },
         ],
@@ -57,7 +57,7 @@ export default definePage({
           "**Selbst:**",
           {
             steps: [
-              "Öffne im Projekt den Reiter **Agenten** und klick auf **Paralleler Agent**.",
+              "Öffne im Projekt den Bereich **Agenten** und klick auf **Paralleler Agent**.",
               "Gib dem Branch einen Namen, zum Beispiel `agent/csv-export`.",
               "Beschreib unter **Erste Aufgabe (optional)**, was er tun soll. Er kennt deinen Chat nicht, der Auftrag muss also für sich allein verständlich sein.",
               "Klick auf **Starten**.",
@@ -92,7 +92,7 @@ export default definePage({
         body: [
           "Ein Agent beginnt beim letzten Commit. Was du noch nicht committet hast, sieht er nicht.",
           "Startet ihn die KI, kannst du ihr sagen, dass er den aktuellen Stand mitbekommen soll. Sein Branch beginnt dann mit einem Commit dieses Stands, ohne `.env`, Schlüssel und Build-Ausgaben. Dein Ordner bleibt unverändert.",
-          "Startest du ihn selbst im Reiter **Agenten**, committe vorher.",
+          "Startest du ihn selbst im Bereich **Agenten**, committe vorher.",
         ],
       },
       en: {
@@ -121,7 +121,7 @@ export default definePage({
               "Einen eigenen [Dev-Server](dev-tools) auf eigenem Port. Er startet von selbst, wenn der des Hauptprojekts läuft.",
             ],
           },
-          "Schlägt ein Schritt fehl, zeigt ihn die Karte im Reiter **Agenten**. Per Rechtsklick geht **Vorbereitung wiederholen**.",
+          "Schlägt ein Schritt fehl, zeigt ihn die Karte im Bereich **Agenten**. Per Rechtsklick geht **Vorbereitung wiederholen**.",
         ],
       },
       en: {
@@ -148,7 +148,7 @@ export default definePage({
         title: "Zusammenführen oder verwerfen",
         keywords: "merge mergen agent abschließen übernehmen verwerfen löschen branch zurückführen agent fertig discard",
         body: [
-          "Ist ein Agent fertig, zeigt FORGE **Agent fertig** mit Zusammenfassung, Commits und geänderten Dateien. Später erreichst du das über **Abschließen** im Reiter **Agenten**.",
+          "Ist ein Agent fertig, zeigt FORGE **Agent fertig** mit Zusammenfassung, Commits und geänderten Dateien. Später erreichst du das über **Abschließen** im Bereich **Agenten**.",
           {
             head: ["Wahl", "Was passiert"],
             rows: [

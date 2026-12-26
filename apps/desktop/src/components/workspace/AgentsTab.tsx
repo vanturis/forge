@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Blocks, Bot, FolderOpen, GitBranch, GitMerge, Globe, Plus, RotateCcw, Square, Trash2, Users } from "lucide-react";
+import { Bot, FolderOpen, GitBranch, GitMerge, Globe, MoreHorizontal, Plus, RotateCcw, Square, Trash2 } from "lucide-react";
 import type { DevServerState, Project, ProjectWithStatus, SessionStatus } from "@forge/protocol";
 import { SessionMark } from "@/lib/agents";
 import { call, keys, useProjects } from "@/lib/queries";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
 import { chatWindowsOfProject, closeChatWindows } from "@/lib/chat-windows";
 import { closeProjectTerminals } from "@/lib/terminal-registry";
-import { relativeTime } from "@/lib/utils";
+import { cn, relativeTime } from "@/lib/utils";
 import { contextItems } from "@/lib/context-menu";
 import { openDevServer, prepareWorktree, stopDevServer } from "@/lib/dev-server-actions";
 import { useUi } from "@/stores/ui";
@@ -18,9 +18,10 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { LoadError } from "@/components/ui/load-error";
-import { Badge, Checkbox, EmptyState, InfoTip, SectionTitle } from "@/components/ui/misc";
+import { DropdownMenu } from "@/components/ui/dropdown";
+import { Checkbox, InfoTip, SectionTitle } from "@/components/ui/misc";
 import { LimitForecastWarning } from "@/components/usage/UsageWindows";
-import { SessionStatusBadge } from "./SessionStatusBadge";
+import { SessionStatusText } from "./SessionStatusBadge";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
 import { AgentEnvironment } from "./AgentEnvironment";
@@ -87,112 +88,148 @@ export function AgentsTab({ project }: { project: ProjectWithStatus }) {
     }
   };
 
+  const none = projects.isSuccess && !worktrees.length;
+  const newAgent = (
+    <Button size={none ? "md" : "sm"} variant="primary" onClick={() => setCreating(true)} disabled={!!blocker || findingRoot} title={blocker ?? undefined}>
+      <Plus className="h-3.5 w-3.5" /> {t.workspace.agents.newAgent}
+    </Button>
+  );
+  // Why no agent can start, with the way to the switch where that is the reason.
+  const reason = blocker && (
+    <span className="text-small text-warning">
+      {blocker}
+      {root && !root.agentsEnabled && root.git && (
+        <>
+          {" "}
+          <button className="text-accent underline" onClick={openAgentsSetting}>
+            {t.workspace.agents.agentsOffLink}
+          </button>
+        </>
+      )}
+    </span>
+  );
+  /** The long explanation sits behind the "i": the page leads with the agents themselves. */
+  const info = <InfoTip>{t.workspace.agents.intro(root?.name ?? null)}</InfoTip>;
+
   return (
-    <div className="h-full overflow-y-auto px-6 pb-6 pt-3">
-      <div className="stagger mx-auto flex max-w-6xl flex-col gap-8">
-        <section>
-          <SectionTitle
-            action={
-              <div className="flex items-center gap-2">
-                {project.parentId && root && (
-                  <Button size="sm" variant="ghost" onClick={() => openProject(root.id)}>
-                    {t.workspace.agents.openRoot}
-                  </Button>
-                )}
-                <Button size="sm" variant="primary" onClick={() => setCreating(true)} disabled={!!blocker || findingRoot} title={blocker ?? undefined}>
-                  <Plus className="h-3.5 w-3.5" /> {t.workspace.agents.newAgent}
-                </Button>
-              </div>
-            }
-          >
-            {/* The long explanation sits behind the "i": the page leads with the agents themselves. */}
-            <span className="inline-flex items-center gap-1.5">
-              {t.workspace.agents.title}
-              <InfoTip>{t.workspace.agents.intro(root?.name ?? null)}</InfoTip>
-            </span>
-          </SectionTitle>
-          {blocker && (
-            <p className="mb-3 text-small text-warning">
-              {blocker}
-              {root && !root.agentsEnabled && root.git && (
-                <>
-                  {" "}
-                  <button className="text-accent underline" onClick={openAgentsSetting}>
-                    {t.workspace.agents.agentsOffLink}
-                  </button>
-                </>
-              )}
-            </p>
-          )}
-          {projects.isLoading && <WorktreeGridSkeleton />}
-          {projects.isError && <LoadError query={projects} title={t.workspace.agents.notLoaded} />}
-          {projects.isSuccess && worktrees.length === 0 && (
-            <EmptyState icon={<Users className="h-9 w-9" />} title={t.workspace.agents.emptyTitle}>
-              {t.workspace.agents.emptyText}
-            </EmptyState>
-          )}
-          <div className="stagger grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-3">
-            {worktrees.map((w) => {
-              const current = w.id === project.id;
-              const startRemove = () => {
-                setForce(w.exists && !!w.git?.changedCount);
-                setDeleteBranch(false);
-                setRemoving(w);
-              };
-              const menu = () => {
-                const dev = qc.getQueryData<DevServerState>(keys.devServer(w.id));
-                return [
-                  { label: t.workspace.agents.open, icon: <FolderOpen className="h-3.5 w-3.5" />, onSelect: () => openProject(w.id), disabled: current },
-                  { label: t.workspace.agents.openDev, icon: <Globe className="h-3.5 w-3.5" />, onSelect: () => void openDevServer(qc, w.id), disabled: !w.exists },
-                  ...(dev?.status === "running" ? [{ label: t.workspace.agents.stopDev, icon: <Square className="h-3.5 w-3.5" />, onSelect: () => void stopDevServer(qc, w.id) }] : []),
-                  { label: t.workspace.agents.retrySetup, icon: <RotateCcw className="h-3.5 w-3.5" />, onSelect: () => void prepareWorktree(qc, w.id), disabled: !w.exists, hint: t.workspace.agents.retrySetupHint },
-                  { label: t.workspace.agents.finish, icon: <GitMerge className="h-3.5 w-3.5" />, onSelect: () => useAgentReview.getState().request(w.id), disabled: !w.exists },
-                  { label: t.workspace.agents.remove, icon: <Trash2 className="h-3.5 w-3.5" />, onSelect: startRemove, danger: true },
-                ];
-              };
-              return (
-                <div key={w.id} data-thing={`project:${w.id}`} className="flex flex-col gap-2 rounded-xl border border-border bg-surface shadow-sm p-4" onContextMenu={contextItems(menu)}>
-                  <div className="flex items-center gap-2">
-                    <GitBranch className="h-4 w-4 shrink-0 text-accent" />
-                    <span className="min-w-0 flex-1 truncate font-mono text-body" title={w.path}>
-                      {w.git?.branch ?? w.name}
-                    </span>
-                    {!w.exists ? (
-                      <Badge tone="danger">{t.workspace.agents.folderMissingBadge}</Badge>
-                    ) : (
-                      w.git && (w.git.changedCount > 0 ? <Badge tone="warning">{t.workspace.agents.changed(w.git.changedCount)}</Badge> : <Badge tone="success">{t.workspace.agents.clean}</Badge>)
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 text-small">
-                    {w.lastSession ? (
-                      <>
-                        <SessionStatusBadge status={w.lastSession.status as SessionStatus} />
-                        <SessionMark agent={w.lastSession.agent} />
-                        <span className="min-w-0 flex-1 truncate text-muted">{w.lastSession.title ?? t.workspace.agents.untitled}</span>
-                        <span className="shrink-0 text-subtle">{relativeTime(w.lastSession.updatedAt)}</span>
-                      </>
-                    ) : (
-                      <span className="text-subtle">{t.workspace.agents.noSession}</span>
-                    )}
-                  </div>
-                  {w.exists && <AgentEnvironment projectId={w.id} />}
-                  <div className="mt-1 flex gap-2">
-                    <Button size="sm" variant="primary" onClick={() => openProject(w.id)} disabled={current} title={current ? t.workspace.agents.currentlyOpen : undefined}>
-                      {current ? t.workspace.agents.opened : t.workspace.agents.open}
+    <div className="h-full overflow-y-auto px-6 pb-6 pt-4">
+      <div className="mx-auto flex max-w-6xl flex-col gap-8">
+        {none ? (
+          <section className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-border bg-surface px-4 py-3.5">
+            <Bot className="h-5 w-5 shrink-0 text-subtle" />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <h2 className="flex items-center gap-1.5 text-body font-semibold">
+                {t.workspace.agents.emptyTitle} {info}
+              </h2>
+              {reason ?? <p className="text-small text-muted">{t.workspace.agents.emptyText}</p>}
+            </div>
+            {newAgent}
+          </section>
+        ) : (
+          <section>
+            <SectionTitle
+              action={
+                <div className="flex items-center gap-2">
+                  {project.parentId && root && (
+                    <Button size="sm" variant="ghost" onClick={() => openProject(root.id)}>
+                      {t.workspace.agents.openRoot}
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => useAgentReview.getState().request(w.id)} disabled={!w.exists} title={t.workspace.agents.finishTitle}>
-                      <GitMerge className="h-3.5 w-3.5" /> {t.workspace.agents.finish}
-                    </Button>
-                    <div className="flex-1" />
-                    <Button size="sm" variant="danger-ghost" onClick={startRemove}>
-                      <Trash2 className="h-3.5 w-3.5" /> {t.workspace.agents.remove}
-                    </Button>
-                  </div>
+                  )}
+                  {newAgent}
                 </div>
-              );
-            })}
-          </div>
-        </section>
+              }
+            >
+              <span className="inline-flex items-center gap-1.5">
+                {t.workspace.agents.title} {info}
+              </span>
+            </SectionTitle>
+            {reason && <p className="mb-3">{reason}</p>}
+            {projects.isLoading && <AgentListSkeleton />}
+            {projects.isError && <LoadError query={projects} title={t.workspace.agents.notLoaded} />}
+            <ul className="stagger flex flex-col gap-2">
+              {worktrees.map((w) => {
+                const current = w.id === project.id;
+                const last = w.lastSession;
+                const status = last?.status as SessionStatus | undefined;
+                const working = status === "running" || status === "starting" || status === "waiting_approval" || status === "stopping";
+                // An agent that came to rest wants a decision; one at work, or without a task yet, is opened.
+                const done = w.exists && !!last && !working && status !== "error";
+                const startRemove = () => {
+                  setForce(w.exists && !!w.git?.changedCount);
+                  setDeleteBranch(false);
+                  setRemoving(w);
+                };
+                const finish = () => useAgentReview.getState().request(w.id);
+                const menu = () => {
+                  const dev = qc.getQueryData<DevServerState>(keys.devServer(w.id));
+                  return [
+                    { label: t.workspace.agents.open, icon: <FolderOpen className="h-3.5 w-3.5" />, onSelect: () => openProject(w.id), disabled: current },
+                    { label: t.workspace.agents.openDev, icon: <Globe className="h-3.5 w-3.5" />, onSelect: () => void openDevServer(qc, w.id), disabled: !w.exists },
+                    ...(dev?.status === "running" ? [{ label: t.workspace.agents.stopDev, icon: <Square className="h-3.5 w-3.5" />, onSelect: () => void stopDevServer(qc, w.id) }] : []),
+                    { label: t.workspace.agents.retrySetup, icon: <RotateCcw className="h-3.5 w-3.5" />, onSelect: () => void prepareWorktree(qc, w.id), disabled: !w.exists, hint: t.workspace.agents.retrySetupHint },
+                    { label: t.workspace.agents.finish, icon: <GitMerge className="h-3.5 w-3.5" />, onSelect: finish, disabled: !w.exists },
+                    { label: t.workspace.agents.remove, icon: <Trash2 className="h-3.5 w-3.5" />, onSelect: startRemove, danger: true },
+                  ];
+                };
+                const branch = w.git?.branch ?? w.name;
+                return (
+                  <li
+                    key={w.id}
+                    data-thing={`project:${w.id}`}
+                    data-agent={w.id}
+                    className={cn("flex items-center gap-4 rounded-xl border bg-surface py-3 pl-4 pr-3", status === "waiting_approval" ? "border-warning/40" : "border-border")}
+                    onContextMenu={contextItems(menu)}
+                  >
+                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                      <div className="flex min-w-0 items-center gap-2">
+                        {last && <SessionMark agent={last.agent} />}
+                        <span className={cn("min-w-0 truncate text-body font-medium", !last && "text-muted")}>{last ? (last.title ?? t.workspace.agents.untitled) : t.workspace.agents.noSession}</span>
+                      </div>
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">
+                        {status && <SessionStatusText status={status} />}
+                        <span className="flex min-w-0 items-center gap-1.5" title={w.path}>
+                          <GitBranch className="h-3.5 w-3.5 shrink-0 text-subtle" />
+                          <span className="truncate font-mono text-caption">{branch}</span>
+                        </span>
+                        {!w.exists ? (
+                          <span className="text-danger">{t.workspace.agents.folderMissingBadge}</span>
+                        ) : (
+                          !!w.git?.changedCount && <span>{t.workspace.agents.changed(w.git.changedCount)}</span>
+                        )}
+                        {last && <span className="text-subtle">{relativeTime(last.updatedAt)}</span>}
+                        {w.exists && <AgentEnvironment projectId={w.id} />}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {done && !current && (
+                        <Button size="sm" variant="ghost" onClick={() => openProject(w.id)}>
+                          {t.workspace.agents.open}
+                        </Button>
+                      )}
+                      {done ? (
+                        <Button size="sm" variant="outline" onClick={finish} title={t.workspace.agents.finishTitle}>
+                          <GitMerge className="h-3.5 w-3.5" /> {t.workspace.agents.finish}
+                        </Button>
+                      ) : (
+                        <Button size="sm" variant={status === "waiting_approval" ? "primary" : "outline"} onClick={() => openProject(w.id)} disabled={current} title={current ? t.workspace.agents.currentlyOpen : undefined}>
+                          {current ? t.workspace.agents.opened : t.workspace.agents.open}
+                        </Button>
+                      )}
+                      <DropdownMenu
+                        items={menu()}
+                        trigger={
+                          <Button size="icon-sm" variant="ghost" aria-label={t.workspace.agents.actionsOf(branch)} title={t.workspace.agents.actions}>
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        }
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
 
         <Subagents projectId={project.id} />
       </div>
@@ -225,98 +262,80 @@ export function AgentsTab({ project }: { project: ProjectWithStatus }) {
   );
 }
 
+/** The user's own subagents, one line each; without any a single line says where to make them. */
 function Subagents({ projectId }: { projectId: string }) {
   const openExtensions = useUi((s) => s.openExtensions);
   const docs = useQuery({ queryKey: ["docs", "agent", projectId], queryFn: () => call("config.docs", { kind: "agent", projectId }) });
+  const link = (
+    <button className="text-fg underline decoration-border-strong underline-offset-2 hover:decoration-fg" onClick={() => openExtensions(useUi.getState().extensionsTab)}>
+      {t.workspace.agents.subagentsLink}
+    </button>
+  );
+  const info = (
+    <InfoTip>
+      {t.workspace.agents.subagentsIntro} {t.workspace.agents.subagentsLink}.
+    </InfoTip>
+  );
+  if (docs.data?.length === 0)
+    return (
+      <p className="flex items-center gap-1.5 px-1 text-small text-subtle">
+        {t.workspace.agents.noSubagents} {link} {info}
+      </p>
+    );
   return (
     <section>
-      <SectionTitle
-        action={
-          <Button size="sm" variant="ghost" onClick={() => openExtensions(useUi.getState().extensionsTab)}>
-            <Blocks className="h-3.5 w-3.5" /> {t.workspace.agents.subagentsLink}
-          </Button>
-        }
-      >
+      <SectionTitle action={<span className="text-small text-muted">{link}</span>}>
         <span className="inline-flex items-center gap-1.5">
-          {t.workspace.agents.subagents}
-          <InfoTip>
-            {t.workspace.agents.subagentsIntro} {t.workspace.agents.subagentsLink}.
-          </InfoTip>
+          {t.workspace.agents.subagents} {info}
         </span>
       </SectionTitle>
-      {docs.isLoading && <SubagentGridSkeleton />}
+      {docs.isLoading && <SubagentListSkeleton />}
       {docs.isError && <LoadError query={docs} title={t.workspace.agents.subagentsNotLoaded} />}
-      {docs.data?.length === 0 && <p className="text-small text-subtle">{t.workspace.agents.noSubagents}</p>}
-      <div className="stagger grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
+      <ul className="flex flex-col">
         {docs.data?.map((a) => (
-          <div key={`${a.scope}:${a.name}`} className="rounded-xl border border-border bg-surface p-3.5 shadow-sm">
-            <div className="flex items-center gap-2 text-body">
-              <Bot className="h-4 w-4 shrink-0 text-accent" />
-              <span className="min-w-0 flex-1 truncate">{a.name}</span>
-              <Badge>{a.scope === "user" ? t.workspace.agents.scopeGlobal : t.workspace.agents.scopeProject}</Badge>
-            </div>
-            {a.description && <p className="mt-1 line-clamp-3 text-small text-muted">{a.description}</p>}
-          </div>
+          <li key={`${a.scope}:${a.name}`} className="flex h-9 items-center gap-2.5 text-body" title={a.description || undefined}>
+            <Bot className="h-4 w-4 shrink-0 text-subtle" />
+            <span className="max-w-[40%] shrink-0 truncate">{a.name}</span>
+            <span className="min-w-0 flex-1 truncate text-small text-muted">{a.description}</span>
+            <span className="shrink-0 text-small text-subtle">{a.scope === "user" ? t.workspace.agents.scopeGlobal : t.workspace.agents.scopeProject}</span>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }
 
-/** Worktree cards as AgentsTab renders them: branch row, session row, buttons. */
-function WorktreeGridSkeleton() {
+/** Rows as AgentsTab renders them: task, then status and branch, the action on the right. */
+function AgentListSkeleton() {
   return (
-    <SkeletonRegion label={t.workspace.agents.loadingWorktrees} className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-3">
+    <SkeletonRegion label={t.workspace.agents.loadingWorktrees} className="flex flex-col gap-2">
       {[45, 60].map((w) => (
-        <div key={w} className="flex flex-col gap-2 rounded-xl border border-border bg-surface shadow-sm p-4">
-          <div className="flex h-5 items-center gap-2">
-            <Skeleton className="h-4 w-4 shrink-0 rounded-sm" />
-            <Skeleton className="h-3" style={{ width: `${w}%` }} />
-            <div className="flex-1" />
-            <Skeleton className="h-5 w-16 rounded-full" />
+        <div key={w} className="flex items-center gap-4 rounded-xl border border-border bg-surface py-3 pl-4 pr-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <div className="flex h-5 items-center">
+              <Skeleton className="h-3" style={{ width: `${w}%` }} />
+            </div>
+            <div className="flex h-5 items-center gap-3">
+              <Skeleton className="h-2.5 w-16" />
+              <Skeleton className="h-2.5 w-32" />
+            </div>
           </div>
-          <div className="flex h-5 items-center gap-2">
-            <Skeleton className="h-5 w-16 rounded-full" />
-            <Skeleton className="h-2.5 flex-1" />
-            <Skeleton className="h-2.5 w-12" />
-          </div>
-          <div className="flex h-5 items-center gap-2">
-            <Skeleton className="h-2.5 w-2/5" />
-            <div className="flex-1" />
-            <Skeleton className="h-2.5 w-20" />
-          </div>
-          <div className="mt-1 flex gap-2">
-            <Skeleton className="h-7 w-16" />
-            <Skeleton className="h-7 w-28" />
-            <div className="flex-1" />
-            <Skeleton className="h-7 w-24" />
-          </div>
+          <Skeleton className="h-7 w-24" />
+          <Skeleton className="h-7 w-7" />
         </div>
       ))}
     </SkeletonRegion>
   );
 }
 
-/** Subagent cards: name row with scope badge, then a two-line description. */
-function SubagentGridSkeleton() {
+function SubagentListSkeleton() {
   return (
-    <SkeletonRegion label={t.workspace.agents.loadingSubagents} className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2">
-      {[50, 35, 60].map((w) => (
-        <div key={w} className="rounded-lg border border-border bg-surface p-3">
-          <div className="flex h-5 items-center gap-2">
-            <Skeleton className="h-4 w-4 shrink-0 rounded-sm" />
-            <Skeleton className="h-3" style={{ width: `${w}%` }} />
-            <div className="flex-1" />
-            <Skeleton className="h-5 w-12 rounded-full" />
-          </div>
-          <div className="mt-1 flex flex-col">
-            <div className="flex h-4 items-center">
-              <Skeleton className="h-2.5 w-[90%]" />
-            </div>
-            <div className="flex h-4 items-center">
-              <Skeleton className="h-2.5 w-3/5" />
-            </div>
-          </div>
+    <SkeletonRegion label={t.workspace.agents.loadingSubagents}>
+      {[50, 35].map((w) => (
+        <div key={w} className="flex h-9 items-center gap-2.5">
+          <Skeleton className="h-4 w-4 shrink-0 rounded-sm" />
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-2.5" style={{ width: `${w}%` }} />
         </div>
       ))}
     </SkeletonRegion>

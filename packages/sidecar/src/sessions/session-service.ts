@@ -19,7 +19,7 @@ import type {
   PendingRequest,
   TextSpan,
 } from "@forge/protocol";
-import { AGENT_NAMES, EffortLevel, ForgeError, hasFastMode, idleClosedDetail, providerOf, shiftSpans } from "@forge/protocol";
+import { AGENT_NAMES, EffortLevel, ForgeError, hasFastMode, idleClosedDetail, isTmpChat, providerOf, shiftSpans } from "@forge/protocol";
 import { transcriptImages, transcriptToolImages } from "../claude/attachments.js";
 import type { ClaudeRuntime } from "../claude/runtime.js";
 import { UploadStore } from "../claude/uploads.js";
@@ -42,6 +42,8 @@ import { AutoContinue } from "./auto-continue.js";
 import { ClaudeAssist } from "./claude-assist.js";
 import { SessionLifecycle, type StartParams } from "./lifecycle.js";
 import { BUSY } from "./live-session.js";
+import type { ControlToolset } from "./forge-control.js";
+import { KnowledgeCare } from "../knowledge/care.js";
 import { AgentRegistry, forgeSessionTools, type DailyReportText, type ProjectToolDeps } from "./forge-tools.js";
 import type { ConfirmRequest, ProjectAdminDeps, ProjectRpc } from "./project-admin.js";
 import { mentionedDirs, mentionNote } from "./project-refs.js";
@@ -150,6 +152,7 @@ export class SessionService {
         // Agents done while this session worked come in now, after its own commit and the merges it made room for.
         this.agentReturn.turnDone(id);
         await this.pruneSubagents(git, id);
+        await this.care?.turnDone(id);
       },
       turnStarted: (id) => this.uiCompare?.turnStarted(id),
     });
@@ -221,6 +224,11 @@ export class SessionService {
         return (rec && db.getProject(rec.projectId)?.tags) ?? [];
       },
       mentionedDirs: (id) => mentionedDirs(db, projects, id),
+      ownServerHint: async (id, command) => {
+        const rec = db.getSession(id);
+        if (!rec || !this.projectDeps || isTmpChat(projects.get(rec.projectId))) return null;
+        return this.projectDeps.dev.ownServerHint(rec.projectId, command, rec.cwd);
+      },
     });
     this.autoContinue = new AutoContinue(
       db,
@@ -303,6 +311,7 @@ export class SessionService {
           finisher: this.agentFinisher,
           report: this.dailyReport,
           admin: this.projectAdmin,
+          control: this.control && { toolset: this.control, confirm: (sessionId, req) => this.confirmInChat(sessionId, req) },
           providers: this.providers,
           usage: async () => describeUsage(await this.planUsageOf(rec.agent, false), rec.agent ? { status: "ok", limitType: null, resetsAt: null, utilization: null, updatedAt: null } : this.limits.state()),
           limitWarning: async () => limitWarning(await this.planUsageOf(rec.agent, false)),
@@ -328,6 +337,21 @@ export class SessionService {
   /** Knowledge and dev tools for sessions started from now on. */
   useProjectTools(deps: ProjectToolDeps) {
     this.projectDeps = deps;
+    this.care = new KnowledgeCare({
+      store: deps.knowledge,
+      enabled: () => this.db.getSettings().knowledgeCare,
+      project: (sessionId) => {
+        const rec = this.db.getSession(sessionId);
+        return (rec && this.projects.all().find((p) => p.id === rec.projectId)) ?? null;
+      },
+      busy: (projectId) => this.projectBusy(projectId),
+      fix: (projectId, ctx) => this.assist.fixKnowledge(projectId, ctx),
+      report: (sessionId, message, ids) => {
+        if (!this.db.getSession(sessionId)) return;
+        this.core.record(sessionId, { type: "automation", action: "knowledge", ok: true, message, hash: null, files: ids });
+        this.automation.noteWork(sessionId, tr().core.knowledge.careNote(message));
+      },
+    });
   }
 
   /** Agents started from sessions (start_agent) get their worktree prepared like the main folder. */
@@ -364,6 +388,14 @@ export class SessionService {
       const projectId = this.db.getSession(id)?.projectId;
       return !!projectId && this.projects.all().find((p) => p.id === projectId)?.gitEnabled === true;
     });
+  }
+
+  private care: KnowledgeCare | null = null;
+  private control: ControlToolset | null = null;
+
+  /** forge_info and forge_control for sessions started from now on. */
+  useControl(toolset: ControlToolset) {
+    this.control = toolset;
   }
 
   /** manage_projects and remove_project for sessions started from now on. */

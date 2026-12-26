@@ -5,6 +5,10 @@ export const knowledge: typeof De = {
   notFound: (id) => `No entry "${id}".`,
   mergeNeedsTwo: "Merging needs at least two different entries.",
   nothingToFix: "Every reference of this entry exists in the project. There is nothing to fix.",
+  careFixed: (title, refs) => `${title}: no longer there was ${refs}`,
+  careChecked: (title, refs) => `${title}: checked, ${refs} stays`,
+  careNote: (lines) =>
+    `[FORGE note, not written by the user] After your last turn FORGE corrected entries of the project knowledge that referred to files or names which no longer exist. Changed files in .forge/knowledge therefore come from FORGE:\n${lines}`,
 
   schemaTitle: "short title with the search terms, at most 100 characters",
   schemaSummary: "one sentence, at most 250 characters",

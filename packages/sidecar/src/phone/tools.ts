@@ -289,6 +289,7 @@ export interface ForgeSettingsPatch {
   uiCompare?: boolean;
   /** FORGE turns repeated messages into templates on its own */
   learnTemplates?: boolean;
+  knowledgeCare?: boolean;
   /** closing FORGE asks to commit and push what is not on GitHub */
   askPushOnClose?: boolean;
   /** anonymous usage totals every 5 minutes */
@@ -1013,6 +1014,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
       debug_logs: { type: "boolean", optional: true },
       ui_compare: { type: "boolean", optional: true },
       learn_templates: { type: "boolean", optional: true },
+      knowledge_care: { type: "boolean", optional: true },
       ask_push_on_close: { type: "boolean", optional: true },
       usage_stats: { type: "boolean", optional: true },
       language: { type: "string", optional: true, enum: Language.options },
@@ -1051,6 +1053,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
         debugLogs: optBool(a.debug_logs),
         uiCompare: optBool(a.ui_compare),
         learnTemplates: optBool(a.learn_templates),
+        knowledgeCare: optBool(a.knowledge_care),
         askPushOnClose: optBool(a.ask_push_on_close),
         usageStats: optBool(a.usage_stats),
         language: Language.options.find((x) => x === a.language),

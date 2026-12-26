@@ -28,7 +28,7 @@ import { t } from "@/i18n";
 const STREAM_RENDER_MS = 50;
 
 /** Notices of what FORGE did itself; they get the highlighted box like the FORGE tool cards. */
-const FORGE_NOTICES = new Set<NoticeIcon>(["commit", "push", "merge", "skip", "notify", "update"]);
+const FORGE_NOTICES = new Set<NoticeIcon>(["commit", "push", "merge", "skip", "notify", "update", "knowledge"]);
 
 const NOTICE_TONE ={ info: "text-muted", warning: "text-warning", danger: "text-danger", success: "text-success" } as const;
 
@@ -116,7 +116,14 @@ export const ItemView = memo(function ItemView({ item, sessionId, live, projectD
             ts={item.ts}
             highlight={FORGE_NOTICES.has(item.card.icon)}
             action={item.card.action && <NoticeActionButton action={item.card.action} />}
-          />
+            defaultOpen
+          >
+            {item.card.lines?.map((line) => (
+              <div key={line} className="break-words text-small text-muted">
+                {line}
+              </div>
+            ))}
+          </EventCard>
         );
       return (
         <ChatRow className={cn("text-body", NOTICE_TONE[item.tone])} marker={<Info className={EVENT_ICON} />}>
@@ -144,7 +151,14 @@ export const ItemView = memo(function ItemView({ item, sessionId, live, projectD
 
 function NoticeActionButton({ action }: { action: NoticeAction }) {
   const openExtensions = useUi((s) => s.openExtensions);
+  const openKnowledge = useUi((s) => s.openKnowledge);
   switch (action) {
+    case "knowledge":
+      return (
+        <Button size="sm" variant="ghost" className="h-6 px-2" onClick={() => openKnowledge(null)}>
+          {t.chat.forgeTools.openKnowledge}
+        </Button>
+      );
     case "settings":
       return (
         <Button size="sm" variant="outline" onClick={() => openExtensions("hooks")}>

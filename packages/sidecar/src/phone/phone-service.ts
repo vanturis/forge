@@ -64,6 +64,7 @@ import { LiveCallController, type LiveControllerDeps } from "./live-controller.j
 import type { ChatWindowState } from "../util/chat-windows.js";
 import { asData, PhoneAgent, type PhoneToolset } from "./phone-agent.js";
 import { bestByName, excerptData, nameScore, lastAnswer, openRequest, pendingText, questionTexts, timelineNotes } from "./session-info.js";
+import { envNames, mergeEnv, removeEnvLine, setEnvLine } from "../devtools/env-text.js";
 import { DEFAULT_PIN_LIMITS, hashPin, PinGuard, verifyPin, type PinGuardState, type PinLimits } from "./pin-guard.js";
 import { RtpSession } from "./rtp.js";
 import { answerDirection, buildSdp, chooseCodec, parseSdp, PT_PCMA } from "./sdp.js";
@@ -308,6 +309,21 @@ interface PendingConfirm {
 
 const CONFIRM_TTL_MS = 2 * 60_000;
 
+/** Whoever uses the tools: the caller, or the AI of a session that steers FORGE from the chat. */
+interface ToolUser {
+  /** S1, S2 ... -> session id, as told so far */
+  refs: Map<string, string>;
+  /** the session it is about right now */
+  focus: string | null;
+  /** the session the tools run in; it cannot stop, close or write to itself */
+  self: string | null;
+  remoteNumber: string;
+  /** why nothing may be steered yet (PIN); null when it may */
+  locked(): string | null;
+  /** Irreversible things: `act` runs only after a person said yes to `what`. */
+  confirm(what: string, act: () => Promise<string>, nothingYet?: string): string | Promise<string>;
+}
+
 
 /**
  * A phone number in one canonical form, so different notations compare equal: "+49 30 1234567",
@@ -447,34 +463,6 @@ async function resolveOwner(call: PhoneRpc, spoken: string | undefined): Promise
   return pickOne(orgs, q, (o) => [o.login, plain(o.login)], { none: what.githubOrgNone, many: what.githubOrgMany }).login;
 }
 
-const ENV_LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/;
-
-function envNames(text: string): string[] {
-  return text.split(/\r?\n/).flatMap((l) => {
-    const m = ENV_LINE.exec(l);
-    return m ? [m[1]!] : [];
-  });
-}
-
-/** Sets a variable in .env text: replaces its line or appends one. */
-function setEnvLine(text: string, name: string, line: string): string {
-  const lines = text.split(/\r?\n/);
-  const i = lines.findIndex((l) => ENV_LINE.exec(l)?.[1] === name);
-  if (i >= 0) lines[i] = line;
-  else {
-    while (lines.length && !lines.at(-1)!.trim()) lines.pop();
-    lines.push(line);
-  }
-  return `${lines.join("\n")}\n`;
-}
-
-function removeEnvLine(text: string, name: string): string {
-  return text
-    .split(/\r?\n/)
-    .filter((l) => ENV_LINE.exec(l)?.[1] !== name)
-    .join("\n");
-}
-
 type SessionsArgs = Parameters<PhoneToolset["sessions"]>;
 
 /** A global setting as said on the phone. */
@@ -535,6 +523,8 @@ function settingText(s: Settings, key: keyof ForgeSettingsPatch | "alwaysOnTop")
       return m.settings.claudeEnabled(s.claudeEnabled);
     case "learnTemplates":
       return m.settings.learnTemplates(s.learnTemplates);
+    case "knowledgeCare":
+      return m.settings.knowledgeCare(s.knowledgeCare);
     case "askPushOnClose":
       return m.settings.askPushOnClose(s.askPushOnClose);
     case "usageStats":
@@ -939,7 +929,7 @@ export class PhoneService {
   }
 
   /** The short name (S1, S2 ...) of a session in this call. */
-  private refFor(a: ActiveCall, id: string): string {
+  private refFor(a: Pick<ToolUser, "refs">, id: string): string {
     for (const [r, sid] of a.refs) if (sid === id) return r;
     const r = `S${a.refs.size + 1}`;
     a.refs.set(r, id);
@@ -1665,12 +1655,49 @@ export class PhoneService {
   // ---------- tools for Claude on the phone
 
   private toolsFor(a: ActiveCall): PhoneToolset {
+    return this.toolset({
+      refs: a.refs,
+      get focus() {
+        return a.focus;
+      },
+      set focus(id) {
+        a.focus = id;
+      },
+      self: null,
+      get remoteNumber() {
+        return a.call.remoteNumber;
+      },
+      locked: () => {
+        if (!this.cfg.requirePin || a.info.unlocked) return null;
+        return this.cfg.pinHash ? tr().phone.common.locked : tr().phone.common.lockedNoPin;
+      },
+      // The caller types a code on the keypad; see PendingConfirm. A pending code is never replaced silently.
+      confirm: (what, act, nothingYet) => {
+        const m = tr().phone.common;
+        if (a.confirm && Date.now() <= a.confirm.expiresAt) return m.keypadBusy;
+        const code = String(randomInt(0, 1000)).padStart(3, "0");
+        a.confirm = { code, entered: "", expiresAt: Date.now() + CONFIRM_TTL_MS, run: act };
+        return m.keypad(nothingYet ?? m.nothingDeleted, what, code.split("").join(" "));
+      },
+    });
+  }
+
+  /** The same tools for the AI of a session: what the phone can do, a chat can do. `ask` shows the user a card. */
+  chatToolset(o: { sessionId: string; ask(what: string): Promise<boolean> }): PhoneToolset {
+    return this.toolset({
+      refs: new Map(),
+      focus: null,
+      self: o.sessionId,
+      remoteNumber: "",
+      locked: () => null,
+      confirm: async (what, act) => ((await o.ask(what)) ? act() : tr().core.forgeTools.controlDeclined),
+    });
+  }
+
+  private toolset(a: ToolUser): PhoneToolset {
     const sessions = this.d.sessions;
     const db = this.d.db;
-    const locked = (): string | null => {
-      if (!this.cfg.requirePin || a.info.unlocked) return null;
-      return this.cfg.pinHash ? tr().phone.common.locked : tr().phone.common.lockedNoPin;
-    };
+    const locked = () => a.locked();
     const refFor = (id: string) => this.refFor(a, id);
     const resolve = (ref: string) => {
       const m = tr().phone;
@@ -1698,6 +1725,12 @@ export class PhoneService {
         throw new Error(m.common.manySessions(raw, names.join(", ")));
       }
       return hits[0]!;
+    };
+    /** Like resolve, for what a session cannot do to itself in the middle of its own turn. */
+    const another = (ref: string) => {
+      const s = resolve(ref);
+      if (s.id === a.self) throw new Error(tr().core.forgeTools.controlSelf);
+      return s;
     };
     /** What a subagent did: from the timeline, or from its transcript when the timeline lacks its steps. */
     const subagentSteps = async (sessionId: string, r: string, task: string | undefined): Promise<string> => {
@@ -1779,16 +1812,9 @@ export class PhoneService {
     };
     /**
      * Irreversible actions (deleting folders, repositories, sessions, branches with commits, removing
-     * from FORGE) run only after the caller typed a code on the keypad; see PendingConfirm. `what` is
-     * what the model tells the caller. A pending code is never replaced silently.
+     * from FORGE) run only after a person confirmed them. `what` is what they are told.
      */
-    const askKeypad = (what: string, act: () => Promise<string>, nothingYet?: string): string => {
-      const m = tr().phone.common;
-      if (a.confirm && Date.now() <= a.confirm.expiresAt) return m.keypadBusy;
-      const code = String(randomInt(0, 1000)).padStart(3, "0");
-      a.confirm = { code, entered: "", expiresAt: Date.now() + CONFIRM_TTL_MS, run: act };
-      return m.keypad(nothingYet ?? m.nothingDeleted, what, code.split("").join(" "));
-    };
+    const askKeypad = (what: string, act: () => Promise<string>, nothingYet?: string) => a.confirm(what, act, nothingYet);
     const projectChanged = (projectId: string) => this.d.emit({ event: "project.updated", payload: { projectId } });
     const call: PhoneRpc = (method, params) => {
       if (!this.d.rpc) throw new Error(tr().phone.common.unavailable);
@@ -2003,7 +2029,7 @@ export class PhoneService {
         }),
       sendMessage: (ref, text, onlyWords) =>
         run(true, async () => {
-          const s = resolve(ref);
+          const s = another(ref);
           if (!text.trim()) return tr().phone.session.emptyMessage;
           await sessions.send(s.id, text, [], undefined, onlyWords ? wholeText(text) : undefined);
           return tr().phone.session.sent(refFor(s.id));
@@ -2099,14 +2125,14 @@ export class PhoneService {
         }),
       stop: (ref) =>
         run(true, async () => {
-          const s = resolve(ref);
+          const s = another(ref);
           if (!["starting", "running", "waiting_approval", "stopping"].includes(s.status)) return tr().phone.session.notRunning(refFor(s.id));
           await sessions.stop(s.id);
           return tr().phone.session.stopped(refFor(s.id));
         }),
       close: (ref) =>
         run(true, async () => {
-          const s = resolve(ref);
+          const s = another(ref);
           sessions.close(s.id);
           return tr().phone.session.closed(refFor(s.id));
         }),
@@ -2342,10 +2368,7 @@ export class PhoneService {
             if (fromFile) {
               const files = await tools.envFiles(p.id);
               const file = pickOne(files, fromFile, (f) => [f, f.replace(/^\.env\.?/, "")], { none: tr().phone.common.what.envNone, many: tr().phone.common.what.envMany });
-              for (const line of (await tools.readEnvFile(p.id, file)).split(/\r?\n/)) {
-                const name = ENV_LINE.exec(line)?.[1];
-                if (name) env = setEnvLine(env, name, line.trim());
-              }
+              env = mergeEnv(env, await tools.readEnvFile(p.id, file));
             }
             const set = patch.envSet?.trim();
             if (set) {
@@ -3121,13 +3144,14 @@ export class PhoneService {
           if (action === "delete_all") {
             const all = await call("sessions.listAll", {});
             if (!all.length) return sm.none;
+            if (a.self) throw new Error(tr().core.forgeTools.controlSelf);
             return askKeypad(sm.confirmDeleteAll(all.length, transcripts), async () => {
               const r = await call("sessions.deleteAll", { deleteTranscript: o?.keepTranscript !== true });
               a.focus = null;
               return r.failed ? sm.deletedSome(r.deleted.length, r.failed, r.error ?? null) : sm.deletedAll(r.deleted.length);
             });
           }
-          const s = resolve(o?.session ?? "");
+          const s = action === "delete" || action === "rewind" || action === "edit" ? another(o?.session ?? "") : resolve(o?.session ?? "");
           const r = refFor(s.id);
           if (action === "delete") {
             return askKeypad(sm.confirmDelete(r, asData(s.title ?? tr().phone.untitled), transcripts), async () => {
@@ -3374,7 +3398,7 @@ export class PhoneService {
           const cur = await call("settings.get", {});
           const update: Partial<Settings> = {};
           const changed: Array<keyof ForgeSettingsPatch> = [];
-          const flags = ["claudeEnabled", "sounds", "uiSounds", "desktopNotifications", "enterToSend", "inlineImages", "focusChat", "autoContinueAfterLimit", "limitWarnings", "idleCompaction", "fullContextWindow", "promptSuggestions", "autoBackgroundTasks", "updateChecks", "debugLogs", "uiCompare", "learnTemplates", "askPushOnClose", "usageStats"] as const;
+          const flags = ["claudeEnabled", "sounds", "uiSounds", "desktopNotifications", "enterToSend", "inlineImages", "focusChat", "autoContinueAfterLimit", "limitWarnings", "idleCompaction", "fullContextWindow", "promptSuggestions", "autoBackgroundTasks", "updateChecks", "debugLogs", "uiCompare", "learnTemplates", "knowledgeCare", "askPushOnClose", "usageStats"] as const;
           for (const k of flags) {
             const v = patch[k];
             if (v === undefined) continue;
@@ -3808,7 +3832,7 @@ export class PhoneService {
         run(false, async () => {
           if (!about.trim()) return tr().phone.callBack.what;
           // Back to the number of this call; only numbers FORGE may talk to anyway.
-          const number = a.call.remoteNumber;
+          const number = a.remoteNumber;
           const known = [...activeNumbers(this.cfg.allowedCallers), ...this.notifyTargets()].some((n) => sameNumber(n, number));
           // Otherwise the numbers for notifications ring, stored as "".
           if (!known && !this.notifyTargets().length) return tr().phone.callBack.notForNumber;

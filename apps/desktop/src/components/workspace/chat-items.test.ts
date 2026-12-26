@@ -499,6 +499,12 @@ describe("what newer Claude Code versions report", () => {
     expect(inc.build([...events, ...retry])).toEqual(items);
   });
 
+  it("lists what FORGE corrected in the project knowledge", () => {
+    seq = 0;
+    const [item] = buildEventItems([ev({ type: "automation", action: "knowledge", ok: true, message: "App: nicht mehr vorhanden war stopApp\nDeploy: geprüft, alt.ts bleibt stehen", hash: null, files: ["app", "deploy"] })]);
+    expect(item).toMatchObject({ kind: "notice", tone: "success", card: { title: "Projektwissen geprüft und korrigiert", detail: "2 Einträge", icon: "knowledge", action: "knowledge", lines: [expect.stringContaining("stopApp"), expect.stringContaining("alt.ts")] } });
+  });
+
   it("shows notices of the CLI, a refusal without another model, lost writes, recalled memories and goals as cards", () => {
     seq = 0;
     const items = buildEventItems([

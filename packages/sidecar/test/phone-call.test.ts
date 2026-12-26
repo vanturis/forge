@@ -2428,6 +2428,24 @@ describe("PhoneService end to end with a test PBX", () => {
     await byeFromPbx("c-pin3", third.inv, third.ok);
   }, 40_000);
 
+  it("lends its functions to a session, which confirms by card and cannot turn them on itself", async () => {
+    sessionList.push(fakeSession({ id: "s2", projectId, title: "Checkout", status: "running", live: true, projectName: "shop" }));
+    const cards: string[] = [];
+    let yes = false;
+    const tools = svc.chatToolset({ sessionId: "s1", ask: async (what) => (cards.push(what), yes) });
+    // No PIN and no call: the user sits at the computer.
+    expect(await tools.stop("Checkout")).toBe("S1 gestoppt.");
+    expect(steered).toEqual(["stop:s2"]);
+    for (const self of [tools.stop("Warenkorb"), tools.close("Warenkorb"), tools.sendMessage("Warenkorb", "hallo"), tools.sessions("delete", { session: "Warenkorb" })]) expect(await self).toMatch(/^Fehler: Das geht nicht mit der Session/);
+    rpcResults["sessions.delete"] = () => ({ deleted: true, transcriptDeleted: false });
+    expect(await tools.sessions("delete", { session: "Checkout" })).toMatch(/^Abgelehnt/);
+    expect(rpcCalls).toEqual([]);
+    yes = true;
+    expect(await tools.sessions("delete", { session: "Checkout" })).toBe("S1 gelöscht.");
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toContain("Checkout");
+  });
+
   it("answers hold with recvonly and repeats the 200 OK until the ACK", async () => {
     await svc.setEnabled(true);
     await until(() => svc.state().registration === "registered", 5000, "registered");

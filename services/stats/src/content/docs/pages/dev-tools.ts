@@ -20,8 +20,8 @@ export default definePage({
         body: [
           {
             steps: [
-              "Öffne im Projekt den Reiter **Dev-Tools**, Bereich **Dev-Server**.",
-              "Prüfe den **Startbefehl**. Bleibt das Feld leer, nimmt FORGE aus der `package.json` das Skript `dev`, sonst `start`, mit dem Paketmanager des Projekts.",
+              "Öffne im Projekt den Bereich **Dev-Tools**. Oben stehen Dev-Server, Test-.env und Test-Datenbank mit ihrem Stand. Wähle **Dev-Server**.",
+              "Prüfe den Startbefehl über der Ausgabe, hinter dem `$`. Bleibt das Feld leer, nimmt FORGE aus der `package.json` das Skript `dev`, sonst `start`, mit dem Paketmanager des Projekts.",
               "Klicke auf **Starten**. Sobald der Server seine Adresse ausgibt, steht sie über der Ausgabe. Ein Klick öffnet sie im Browser.",
             ],
           },
@@ -36,8 +36,8 @@ export default definePage({
         body: [
           {
             steps: [
-              "Open the **Dev tools** tab in the project, section **Dev server**.",
-              "Check the **Start command**. If the field stays empty, FORGE takes the `dev` script from `package.json`, otherwise `start`, with the project's package manager.",
+              "Open the **Dev tools** area in the project. At the top are dev server, test .env and test database with their state. Choose **Dev server**.",
+              "Check the start command above the output, after the `$`. If the field stays empty, FORGE takes the `dev` script from `package.json`, otherwise `start`, with the project's package manager.",
               "Click **Start**. As soon as the server prints its address, it is shown above the output. A click opens it in the browser.",
             ],
           },
@@ -63,7 +63,7 @@ export default definePage({
               "Next.js, Vite und dotenv lassen diese Werte vor gleichnamigen Einträgen aus den `.env`-Dateien des Projekts gelten.",
             ],
           },
-          "Der Schalter **Test-.env verwenden** stellt alles ab, ohne die Variablen zu löschen. Änderungen gelten ab dem nächsten Start des Dev-Servers.",
+          "Der Schalter an der Kachel **Test-.env** stellt alles ab, ohne die Variablen zu löschen. Änderungen gelten ab dem nächsten Start des Dev-Servers.",
         ],
       },
       en: {
@@ -80,7 +80,7 @@ export default definePage({
               "Next.js, Vite and dotenv give these values precedence over entries of the same name in the project's `.env` files.",
             ],
           },
-          "The switch **Use test .env** turns everything off without deleting the variables. Changes apply from the next start of the dev server.",
+          "The switch on the **Test .env** tile turns everything off without deleting the variables. Changes apply from the next start of the dev server.",
         ],
       },
     },
@@ -166,18 +166,22 @@ export default definePage({
       id: "ai",
       de: {
         title: "Was die KI damit macht",
-        keywords: "ki startet dev server selbst claude dev_environment dev_control datenbank zurücksetzen ki test produktionsdatenbank",
+        keywords: "ki startet dev server selbst claude dev_environment dev_control dev_settings variablen eintragen datenbank zurücksetzen ki test produktionsdatenbank",
         body: [
           "Jede Session kann den Stand abfragen: Dev-Server, Adresse, letzte Ausgabe, Verbindung zur Test-Datenbank und die Namen der Variablen. Sie kann Dev-Server und Datenbank auch starten, stoppen und neu starten und die Datenbank leeren. Das geht mit Claude Code, Codex und Antigravity.",
+          "Fehlen Variablen, trägt die KI Testwerte in die Test-.env ein oder übernimmt eine `.env`-Datei des Projekts. Auch Start- und Testbefehl kann sie ändern.",
+          "Will die KI den Dev-Server selbst im Terminal starten, hält FORGE sie einmal an und verweist auf den eigenen. So läuft nichts doppelt, und du siehst die Ausgabe. Braucht sie wirklich einen zweiten Server, geht das beim nächsten Versuch.",
           { code: "Starte den Dev-Server, führ die Migrationen auf der Test-Datenbank aus und prüf die Startseite." },
           "Läuft der Dev-Server, kann die KI die Seite ansehen. Siehe [Vorschau](preview).",
         ],
       },
       en: {
         title: "What the AI does with it",
-        keywords: "ai starts dev server itself claude dev_environment dev_control reset database ai test production database",
+        keywords: "ai starts dev server itself claude dev_environment dev_control dev_settings enter variables reset database ai test production database",
         body: [
           "Every session can ask for the state: dev server, address, latest output, connection to the test database and the names of the variables. It can also start, stop and restart dev server and database, and empty the database. This works with Claude Code, Codex and Antigravity.",
+          "If variables are missing, the AI enters test values into the test .env or takes over a `.env` file of the project. It can also change the start and test command.",
+          "If the AI is about to start the dev server itself in the shell, FORGE stops it once and points to its own. Nothing runs twice that way, and you see the output. If it really needs a second server, the next attempt goes through.",
           { code: "Start the dev server, run the migrations on the test database and check the start page." },
           "While the dev server runs, the AI can look at the page. See [Preview](preview).",
         ],

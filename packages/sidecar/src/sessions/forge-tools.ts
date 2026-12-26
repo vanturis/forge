@@ -12,8 +12,9 @@ import type { StartParams } from "./lifecycle.js";
 import { KNOWLEDGE_DIR, type KnowledgeStore } from "../knowledge/knowledge.js";
 import type { DevAction, DevEnvironment, DevTarget } from "../devtools/environment.js";
 import { MAX_STEP_MS, type PreviewService, type PreviewStep } from "../preview/preview.js";
-import { PROJECT_FILES_ONLY_TAG } from "../policy/profiles.js";
+import { NO_NETWORK_TAG, PROJECT_FILES_ONLY_TAG } from "../policy/profiles.js";
 import { listProjectsTool } from "./project-refs.js";
+import { controlTools, type ControlDeps } from "./forge-control.js";
 import { projectAdminTools, type ProjectAdminDeps } from "./project-admin.js";
 import { providerTools, type ProviderToolDeps } from "./provider-tools.js";
 import { tr } from "../i18n/index.js";
@@ -82,6 +83,8 @@ export interface ForgeToolDeps {
   report?: DailyReportText | null;
   /** manage_projects and remove_project; without it sessions only look projects up */
   admin?: ProjectAdminDeps | null;
+  /** forge_info and forge_control: nearly everything the user can do in FORGE */
+  control?: ControlDeps | null;
   /** ask_provider, delegate_task and generate_image; offered only with a provider switched on */
   providers?: ProviderToolDeps | null;
 }
@@ -90,7 +93,7 @@ export interface ForgeToolDeps {
 export type DailyReportText = (projectId: string | null, date?: string) => Promise<string>;
 
 /** Knowledge and dev tools of the session's project, with the lines of start context that explain them. */
-export function projectTools(rec: SessionRecord, p: ProjectToolDeps): { tools: SessionTool[]; context: string[] } {
+export function projectTools(rec: SessionRecord, p: ProjectToolDeps, changed: (projectId: string) => void = () => {}): { tools: SessionTool[]; context: string[] } {
   const projectId = rec.projectId;
   const m = tr().core.forgeTools;
   const inWorktree = p.knowledge.owner(projectId) !== projectId;
@@ -244,6 +247,38 @@ export function projectTools(rec: SessionRecord, p: ProjectToolDeps): { tools: S
     run: (a) => p.dev.control(projectId, a.target as DevTarget, a.action as DevAction),
   };
 
+  const devSettings: SessionTool = {
+    name: "dev_settings",
+    description: m.devSettingsDescription,
+    shape: {
+      env_set: z.array(z.string().min(2).max(10_000)).max(100).optional().describe(m.devSettingsSet),
+      env_remove: z.array(z.string().min(1).max(200)).max(100).optional().describe(m.devSettingsRemove),
+      env_from_file: z.string().max(200).optional().describe(m.devSettingsFile),
+      use_env: z.boolean().optional().describe(m.devSettingsUse),
+      database_with_dev_server: z.boolean().optional().describe(m.devSettingsDatabase),
+      database_env_var: z.string().max(200).optional().describe(m.devSettingsDatabaseVar),
+      dev_command: z.string().max(500).optional().describe(m.devSettingsCommand),
+      test_command: z.string().max(500).optional().describe(m.devSettingsTest),
+    },
+    autoAllow: false,
+    run: async (a) => {
+      const flag = (v: unknown) => (typeof v === "boolean" ? v : undefined);
+      const text = await p.dev.configure(projectId, {
+        set: Array.isArray(a.env_set) ? a.env_set.map(String) : undefined,
+        remove: Array.isArray(a.env_remove) ? a.env_remove.map((x) => String(x).trim()) : undefined,
+        fromFile: str(a.env_from_file)?.trim() || undefined,
+        useEnv: flag(a.use_env),
+        withDevServer: flag(a.database_with_dev_server),
+        dbEnvVar: str(a.database_env_var) ?? undefined,
+        devCommand: str(a.dev_command) ?? undefined,
+        testCommand: str(a.test_command) ?? undefined,
+      });
+      // The settings belong to the main project; the interface keeps them under its id.
+      changed(p.knowledge.owner(projectId));
+      return text;
+    },
+  };
+
   const preview = p.preview ? previewTools(projectId, p.preview, rec.id) : [];
 
   const { lines, total, summaries } = p.knowledge.index(projectId);
@@ -276,7 +311,7 @@ export function projectTools(rec: SessionRecord, p: ProjectToolDeps): { tools: S
     inWorktree ? p.dev.setupContext(projectId) : "",
     preview.length ? m.previewIntro : "",
   ].filter(Boolean);
-  return { tools: [knowledgeSearch, knowledgeRead, knowledgeSave, knowledgeMerge, knowledgeDelete, knowledgeCheck, knowledgeMarkChecked, devEnvironment, devControl, ...preview], context };
+  return { tools: [knowledgeSearch, knowledgeRead, knowledgeSave, knowledgeMerge, knowledgeDelete, knowledgeCheck, knowledgeMarkChecked, devEnvironment, devControl, devSettings, ...preview], context };
 }
 
 type ForgeToolTexts = ReturnType<typeof tr>["core"]["forgeTools"];
@@ -377,7 +412,7 @@ function toolsFor(rec: SessionRecord, d: ForgeToolDeps): { tools: SessionTool[];
   let own: { tools: SessionTool[]; context: string[] } = { tools: [], context: [] };
   try {
     // A temporary chat has no project to know about: knowledge saved by one would reach every later one.
-    if (d.project && project.exists && !isTmpChat(project)) own = projectTools(rec, d.project);
+    if (d.project && project.exists && !isTmpChat(project)) own = projectTools(rec, d.project, (projectId) => d.emit({ event: "project.updated", payload: { projectId } }));
   } catch (e) {
     // Without knowledge and dev tools the session still gets the other FORGE tools; the timeline says why.
     d.record(sessionId, { type: "status", status: "starting", detail: m.projectToolsUnavailable(e instanceof Error ? e.message : String(e)) });
@@ -426,15 +461,18 @@ function toolsFor(rec: SessionRecord, d: ForgeToolDeps): { tools: SessionTool[];
   const listProjects = project.tags.includes(PROJECT_FILES_ONLY_TAG) ? null : listProjectsTool(d.projects, rec.projectId, d.project?.knowledge ?? null);
   // Agents work on a task in a worktree; adding or removing the user's projects is no part of that.
   const admin = d.admin && listProjects && !parent ? projectAdminTools(sessionId, project.parentId ?? project.id, { projects: d.projects, emit: d.emit }, d.admin) : [];
+  // Not for a project held back on purpose: over FORGE a session would reach past what its tags allow.
+  const control = d.control && listProjects && !parent && !project.tags.includes(NO_NETWORK_TAG) ? controlTools(sessionId, d.control) : [];
   const providers = d.providers
     ? providerTools(rec, () => d.projects.all().find((p) => p.id === rec.projectId)?.tags ?? [], () => d.db.getSession(rec.id)?.permissionMode === "plan", d.providers)
     : null;
-  const common = [notify, ...(usageStatus ? [usageStatus] : []), ...(dailyReport ? [dailyReport] : []), ...(listProjects ? [listProjects] : []), ...admin, ...(providers?.tools ?? [])];
+  const common = [notify, ...(usageStatus ? [usageStatus] : []), ...(dailyReport ? [dailyReport] : []), ...(listProjects ? [listProjects] : []), ...admin, ...control, ...(providers?.tools ?? [])];
   const commonLines = [
     usageStatus ? (limitWarnings ? m.usageLine : m.usageLineQuiet) : "",
     dailyReport ? m.dailyReportLine : "",
     listProjects ? m.projectsLine : "",
     admin.length ? m.manageProjectsLine : "",
+    control.length ? m.controlLine : "",
     providers?.context ?? "",
   ]
     .filter(Boolean)

@@ -114,7 +114,7 @@ function mayModify(segment: string): boolean {
 }
 
 /** Directory a `cd` part switches to, or null when the part is no cd. */
-function cdTarget(segment: string, from: string): string | null {
+export function cdTarget(segment: string, from: string): string | null {
   const m = /^(cd|pushd|set-location|sl)\s+(.+)$/i.exec(stripNoise(segment));
   if (!m) return null;
   let target = unquote(m[2]!.trim().replace(/^-LiteralPath\s+|^-Path\s+/i, ""));
@@ -123,7 +123,7 @@ function cdTarget(segment: string, from: string): string | null {
   return path.resolve(from, target);
 }
 
-function sameDir(a: string, b: string): boolean {
+export function sameDir(a: string, b: string): boolean {
   const norm = (p: string) => {
     const r = path.resolve(p).replace(/\\/g, "/").replace(/\/+$/, "");
     return process.platform === "win32" || process.platform === "darwin" ? r.toLowerCase() : r;

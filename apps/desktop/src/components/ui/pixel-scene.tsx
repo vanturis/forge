@@ -1,7 +1,8 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { pageScene, type PageRoom } from "./page-scenes";
+import type { Picture } from "./picture";
 import { usageScene, type UsageState } from "./usage-scene";
 
 /** Screen pixels per pixel of the picture. */
@@ -11,26 +12,31 @@ const PAGE_ZOOM = 3;
 /** A page that wakes up or is uncovered still shows its last picture; it moves on once the page itself has come to rest. */
 const WAKE_MS = 450;
 
-/** Runs a picture on the canvas; `start` gets whether it has to stand still. */
-function useScene(canvas: RefObject<HTMLCanvasElement | null>, start: (el: HTMLCanvasElement, still: boolean) => () => void, name: string) {
-  const run = useRef(start);
-  const drawn = useRef<string | null>(null);
+/** Runs a picture on the canvas. It is kept while the page sleeps, so it goes on where it stopped. */
+function useScene(canvas: RefObject<HTMLCanvasElement | null>, paint: (el: HTMLCanvasElement) => Picture, name: string) {
+  const make = useRef(paint);
+  const kept = useRef<{ name: string; picture: Picture } | null>(null);
   // Settings and extensions blur everything behind them: a picture moving there would have the whole window blurred anew in every frame.
   const covered = useUi((s) => s.settingsOpen || s.extensionsOpen);
   useEffect(() => {
-    run.current = start;
+    make.current = paint;
   });
+  // Before the page is painted: the window or the sidebar may have changed the width while it slept, and the old
+  // picture would stand there stretched until it moves on.
+  useLayoutEffect(() => kept.current?.picture.fit(), []);
   useEffect(() => {
     const el = canvas.current;
-    if (covered && drawn.current === name) return;
+    const known = kept.current?.name === name ? kept.current.picture : null;
+    if (covered && known) return;
     // Without a drawing surface (tests, a blocked canvas) the place stays empty.
     if (!el || typeof IntersectionObserver === "undefined" || typeof ResizeObserver === "undefined" || !el.getContext("2d")) return;
     let stop: (() => void) | undefined;
+    const picture = known ?? make.current(el);
+    kept.current = { name, picture };
     const begin = () => {
-      stop = run.current(el, window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-      drawn.current = name;
+      stop = picture.play(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     };
-    const timer = drawn.current === name ? setTimeout(begin, WAKE_MS) : begin();
+    const timer = known ? setTimeout(begin, WAKE_MS) : begin();
     return () => {
       clearTimeout(timer ?? undefined);
       stop?.();
@@ -46,7 +52,7 @@ function useScene(canvas: RefObject<HTMLCanvasElement | null>, start: (el: HTMLC
  */
 export function PixelScene({ name, className }: { name: PageRoom; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  useScene(canvas, (el, still) => pageScene(el, name, still, PAGE_ZOOM), name);
+  useScene(canvas, (el) => pageScene(el, name, PAGE_ZOOM), name);
   return (
     <div aria-hidden className={cn("pixel-scene pointer-events-none select-none overflow-hidden", className)}>
       <canvas ref={canvas} className="block w-full shrink-0 bg-bg text-accent" />
@@ -62,7 +68,7 @@ export function PixelUsage({ value, working, className }: UsageState & { classNa
   useEffect(() => {
     state.current = { value, working };
   }, [value, working]);
-  useScene(canvas, (el, still) => usageScene(el, still, ZOOM, () => state.current), "usage");
+  useScene(canvas, (el) => usageScene(el, ZOOM, () => state.current), "usage");
   return (
     <div aria-hidden className={cn("pixel-scene pointer-events-none h-14 select-none overflow-hidden", className)}>
       <canvas ref={canvas} className="block w-full" />

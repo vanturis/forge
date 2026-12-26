@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Play, RotateCw, SendHorizontal, Square } from "lucide-react";
 import type { DevServerState, Project } from "@forge/protocol";
@@ -53,45 +53,12 @@ function statusBadge(state: DevServerState) {
   }
 }
 
-/** Status and start/stop/restart as prominent buttons, for the header of the Dev-Tools card. */
-export function DevServerControls({ project }: { project: Project }) {
-  const query = useDevServer(project.id);
-  const state = query.data;
-  const { start, stop } = useDevActions(project.id);
-  if (query.isLoading)
-    return (
-      <SkeletonRegion label={t.workspace.devServer.loading} className="flex shrink-0 items-center gap-2">
-        <Skeleton className="h-5 w-14 rounded-full" />
-        <Skeleton className="h-7 w-22" />
-      </SkeletonRegion>
-    );
-  if (!state) return null;
-  return (
-    <div className="flex shrink-0 items-center gap-2">
-      {statusBadge(state)}
-      {state.status === "running" ? (
-        <>
-          <Button size="sm" variant="ghost" onClick={() => void stop().then(start)} title={t.workspace.devServer.restartTitle}>
-            <RotateCw className="h-3.5 w-3.5" /> {t.workspace.devServer.restart}
-          </Button>
-          <Button size="sm" onClick={() => void stop()}>
-            <Square className="h-3 w-3 fill-current" /> {t.workspace.devServer.stop}
-          </Button>
-        </>
-      ) : (
-        <Button size="sm" variant="primary" onClick={() => void start()} disabled={!state.effectiveCommand}>
-          <Play className="h-3.5 w-3.5" /> {t.workspace.devServer.start}
-        </Button>
-      )}
-    </div>
-  );
-}
-
 /**
  * Output of the dev server (bottom panel and Dev-Tools tab), with a shortcut to hand the last lines to Claude.
- * `controls={false}` leaves status and start/stop to {@link DevServerControls} elsewhere.
+ * `controls={false}` leaves status and start/stop to the tile of the Dev-Tools tab, which also puts its
+ * field for the start command in place of the command (`command`).
  */
-export function DevServerPanel({ project, controls = true }: { project: Project; controls?: boolean }) {
+export function DevServerPanel({ project, controls = true, command }: { project: Project; controls?: boolean; command?: ReactNode }) {
   const query = useDevServer(project.id);
   const state = query.data;
   const text = useDevOutput((s) => s.text[project.id]);
@@ -144,13 +111,18 @@ export function DevServerPanel({ project, controls = true }: { project: Project;
     <div className="flex h-full flex-col">
       <div className="flex h-10 shrink-0 items-center gap-2 rule-b px-3 text-small">
         {controls && statusBadge(state)}
-        <span className="min-w-0 truncate font-mono text-subtle">{state.command ?? state.effectiveCommand ?? t.workspace.devServer.noCommand}</span>
+        {command ?? <span className="min-w-0 truncate font-mono text-subtle">{state.command ?? state.effectiveCommand ?? t.workspace.devServer.noCommand}</span>}
         {running && state.url && (
-          <button onClick={() => void openExternal(state.url!)} className="flex items-center gap-1 font-mono text-accent hover:underline">
+          <button onClick={() => void openExternal(state.url!)} className="flex shrink-0 items-center gap-1 font-mono text-accent hover:underline">
             {hostOf(state.url)} <ExternalLink className="h-3 w-3" />
           </button>
         )}
-        <div className="flex-1" />
+        {!command && <div className="flex-1" />}
+        {!controls && running && (
+          <Button size="sm" variant="ghost" onClick={() => void stop().then(start)} title={t.workspace.devServer.restartTitle}>
+            <RotateCw className="h-3.5 w-3.5" /> {t.workspace.devServer.restart}
+          </Button>
+        )}
         <Button size="sm" variant="ghost" onClick={sendToClaude} disabled={!text?.trim()} title={t.workspace.devServer.sendTitle}>
           <SendHorizontal className="h-3.5 w-3.5" /> {t.workspace.devServer.send}
         </Button>

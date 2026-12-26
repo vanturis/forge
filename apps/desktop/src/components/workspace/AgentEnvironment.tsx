@@ -40,7 +40,7 @@ function devLabel(dev: DevServerState | undefined): { text: string; tone: string
 }
 
 /**
- * Third row of an agent card: how far FORGE has prepared the worktree (dependencies, local
+ * Rest of an agent's meta line: how far FORGE has prepared the worktree (dependencies, local
  * configuration, build output, own test database), and the agent's own dev server with its port.
  */
 export function AgentEnvironment({ projectId }: { projectId: string }) {
@@ -49,9 +49,8 @@ export function AgentEnvironment({ projectId }: { projectId: string }) {
   const dev = useDevServer(projectId);
   if (setup.isLoading || dev.isLoading) {
     return (
-      <SkeletonRegion label={t.workspace.agentEnv.loading} className="flex h-5 items-center gap-2">
-        <Skeleton className="h-2.5 w-2/5" />
-        <div className="flex-1" />
+      <SkeletonRegion label={t.workspace.agentEnv.loading} className="flex h-5 items-center gap-3">
+        <Skeleton className="h-2.5 w-20" />
         <Skeleton className="h-2.5 w-16" />
       </SkeletonRegion>
     );
@@ -59,20 +58,25 @@ export function AgentEnvironment({ projectId }: { projectId: string }) {
   const s = setup.data ?? null;
   const label = devLabel(dev.data);
   return (
-    <div className="flex h-5 items-center gap-2 text-small">
-      {s && <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", s.status === "running" ? "animate-soft-pulse bg-warning" : s.status === "failed" ? "bg-danger" : "bg-success")} />}
-      <span className={cn("min-w-0 flex-1 truncate", s?.status === "failed" ? "text-danger" : "text-muted")} title={s ? setupSummary(s) : undefined}>
-        {s ? setupLine(s) : ""}
-      </span>
+    <span className="flex h-5 min-w-0 items-center gap-3">
+      {/* Prepared and done is the normal case and says nothing; its steps stay in the tooltip of the dev server. */}
+      {s && s.status !== "done" && (
+        <span className={cn("flex min-w-0 items-center gap-1.5", s.status === "failed" ? "text-danger" : "text-muted")}>
+          <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", s.status === "running" ? "animate-soft-pulse bg-warning" : "bg-danger")} />
+          <span className="truncate" title={setupSummary(s)}>
+            {setupLine(s)}
+          </span>
+        </span>
+      )}
       {s?.status === "failed" && (
         <Button size="icon-sm" variant="ghost" className="h-5 w-5" onClick={() => void prepareWorktree(qc, projectId)} title={t.workspace.agentEnv.retrySetup} aria-label={t.workspace.agentEnv.retrySetup}>
           <RotateCcw className="h-3 w-3" />
         </Button>
       )}
-      <button onClick={() => void openDevServer(qc, projectId)} className={cn("flex shrink-0 items-center gap-1 hover:underline", label.tone)} title={label.title}>
+      <button onClick={() => void openDevServer(qc, projectId)} className={cn("flex shrink-0 items-center gap-1 hover:underline", label.tone)} title={s?.status === "done" ? `${label.title}\n${setupLine(s)}\n${setupSummary(s)}` : label.title}>
         <Globe className="h-3 w-3" />
         {label.text}
       </button>
-    </div>
+    </span>
   );
 }

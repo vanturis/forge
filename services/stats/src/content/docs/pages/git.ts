@@ -18,9 +18,9 @@ export default definePage({
         title: "Der Bereich Git",
         keywords: "git reiter öffnen kein git-repository repository initialisieren git init einrichten übersicht",
         body: [
-          "Öffne im Projekt den Reiter **Git**. Oben stehen der Branch und die Knöpfe **Abrufen**, **Pull** und **Push**. Links wechselst du zwischen **Verlauf**, **Änderungen**, **Branches** und **Tags**. Rechts steht der gewählte Commit oder der Diff einer Datei.",
+          "Öffne im Projekt den Bereich **Git**. Oben stehen der Branch, sein Abstand zum Server und ein Knopf für den nächsten Schritt: **Push**, **Pull**, **Abrufen** oder **Veröffentlichen**. Alles andere liegt im Menü mit den drei Punkten. Links wechselst du zwischen **Änderungen**, **Verlauf** und **Branches**. Rechts steht der Diff einer Datei oder der gewählte Commit.",
           { shot: "git", caption: "Links der Verlauf, rechts ein Commit mit seinen Dateien und dem Diff." },
-          "Steht dort **Kein Git-Repository**, legt **Repository initialisieren** eines an. Fehlt der Reiter ganz, arbeitet das Projekt [ohne Git](projects#without-git).",
+          "Steht dort **Kein Git-Repository**, legt **Repository initialisieren** eines an. Fehlt der Bereich ganz, arbeitet das Projekt [ohne Git](projects#without-git).",
           "Neben dem Chat zeigt die rechte Seitenleiste unter **Änderungen** dieselben Dateien und das Feld zum Committen.",
           { note: "Git gehört unter Windows zum Installer von FORGE. Unter macOS und Linux nimmt FORGE das Git deines Systems." },
         ],
@@ -29,9 +29,9 @@ export default definePage({
         title: "The Git area",
         keywords: "open git tab not a git repository initialize repository git init set up overview",
         body: [
-          "Open the **Git** tab in the project. At the top are the branch and the buttons **Fetch**, **Pull** and **Push**. On the left you switch between **History**, **Changes**, **Branches** and **Tags**. The right side shows the chosen commit or the diff of a file.",
+          "Open the **Git** area in the project. At the top are the branch, how far it is from the server, and one button for the next step: **Push**, **Pull**, **Fetch** or **Publish**. Everything else is in the three-dot menu. On the left you switch between **Changes**, **History** and **Branches**. The right side shows the diff of a file or the chosen commit.",
           { shot: "git", caption: "The history on the left, a commit with its files and diff on the right." },
-          "If it says **Not a Git repository**, **Initialize repository** creates one. If the tab is missing entirely, the project works [without Git](projects#without-git).",
+          "If it says **Not a Git repository**, **Initialize repository** creates one. If the area is missing entirely, the project works [without Git](projects#without-git).",
           "Next to the chat, the right sidebar shows the same files and the commit field under **Changes**.",
           { note: "On Windows, Git comes with the FORGE installer. On macOS and Linux FORGE uses the Git of your system." },
         ],
@@ -43,7 +43,7 @@ export default definePage({
         title: "Änderungen und Diffs ansehen",
         keywords: "was hat die ki geändert diff anzeigen geänderte dateien vergleichen untracked neu gelöscht umbenannt buchstabe m a u d r",
         body: [
-          "Unter **Änderungen** stehen alle Dateien, die vom letzten Commit abweichen. Ein Klick zeigt den Diff.",
+          "Unter **Änderungen** stehen alle Dateien, die vom letzten Commit abweichen. Ein Klick zeigt den Diff. Ein Rechtsklick kopiert den Pfad oder öffnet die Datei.",
           {
             head: ["Zeichen", "Bedeutung"],
             rows: [
@@ -63,7 +63,7 @@ export default definePage({
         title: "View changes and diffs",
         keywords: "what did the ai change show diff changed files compare untracked new deleted renamed letter m a u d r",
         body: [
-          "**Changes** lists all files that differ from the last commit. A click shows the diff.",
+          "**Changes** lists all files that differ from the last commit. A click shows the diff. A right-click copies the path or opens the file.",
           {
             head: ["Letter", "Meaning"],
             rows: [
@@ -177,7 +177,7 @@ export default definePage({
         body: [
           "**Verlauf** zeigt die letzten 200 Commits mit dem Graphen der Branches. Klicke auf einen Commit, um rechts seine Beschreibung, Dateien und Diffs zu sehen.",
           "**Commits durchsuchen** findet Titel, Autor, Hash, Branch und Tag. Haben mehrere Personen committet, filterst du daneben nach Autor. Beim Suchen und Filtern ist der Graph ausgeblendet.",
-          "Ein Rechtsklick auf einen Commit bietet **Hash kopieren**, **Nachricht kopieren** und **Wiederherstellen**. Der Reiter **Tags** listet die Tags dieser Commits.",
+          "Ein Rechtsklick auf einen Commit bietet **Hash kopieren**, **Nachricht kopieren** und **Wiederherstellen**. Die Tags dieser Commits stehen unter **Branches**.",
         ],
       },
       en: {
@@ -186,7 +186,7 @@ export default definePage({
         body: [
           "**History** shows the last 200 commits with the graph of the branches. Click a commit to see its description, files and diffs on the right.",
           "**Search commits** finds title, author, hash, branch and tag. If several people committed, you filter by author next to it. The graph is hidden while you search or filter.",
-          "A right-click on a commit offers **Copy hash**, **Copy message** and **Restore**. The **Tags** tab lists the tags of these commits.",
+          "A right-click on a commit offers **Copy hash**, **Copy message** and **Restore**. The tags of these commits are listed under **Branches**.",
         ],
       },
     },
@@ -197,7 +197,7 @@ export default definePage({
         keywords: "neuer branch erstellen checkout wechseln branch löschen feature branch lokaler branch origin branch nicht gelöscht nicht gemergt",
         body: [
           "Klicke oben auf den Namen des Branches, um zu wechseln oder mit **Neuer Branch …** einen anzulegen. Er beginnt beim aktuellen Stand, offene Änderungen kommen mit.",
-          "Der Reiter **Branches** listet lokale Branches und die, die es nur auf `origin` gibt. Dort löschst du auch.",
+          "**Branches** listet lokale Branches und die, die es nur auf `origin` gibt. Dort löschst du auch.",
           {
             list: [
               "FORGE löscht nur den lokalen Branch. Auf GitHub bleibt er.",
@@ -213,7 +213,7 @@ export default definePage({
         keywords: "new branch create checkout switch delete branch feature branch local branch origin branch not deleted not merged",
         body: [
           "Click the name of the branch at the top to switch, or create one with **New branch …**. It starts from the current state, open changes come along.",
-          "The **Branches** tab lists local branches and those that exist only on `origin`. You also delete there.",
+          "**Branches** lists local branches and those that exist only on `origin`. You also delete there.",
           {
             list: [
               "FORGE deletes the local branch only. It stays on GitHub.",
@@ -232,7 +232,7 @@ export default definePage({
         keywords: "pushen pullen fetch hochladen herunterladen github aktualisieren push fehlgeschlagen rejected non-fast-forward rebase kein remote origin alles pushen ungepusht",
         body: [
           {
-            head: ["Knopf", "Wirkung"],
+            head: ["Schritt", "Wirkung"],
             rows: [
               ["**Abrufen**", "Holt den Stand des Servers, ohne deine Dateien zu ändern."],
               ["**Pull**", "Übernimmt neue Commits. Eigene Commits setzt FORGE per Rebase obendrauf."],
@@ -240,6 +240,7 @@ export default definePage({
               ["**Veröffentlichen**", "Steht dort, solange es kein Remote gibt, und legt ein Repository auf [GitHub](github) an."],
             ],
           },
+          "Der Knopf oben zeigt immer den Schritt, der gerade ansteht. Die anderen findest du im Menü mit den drei Punkten, dort auch **Pull Request erstellen …**.",
           "Offene Änderungen legt FORGE bei Pull und Push kurz beiseite und holt sie danach zurück.",
           "**Alles auf GitHub pushen** in der [Suche](search) committet und pusht die offene Arbeit aller Projekte auf einmal.",
           "Die Adresse des Remotes änderst du im Menü mit den drei Punkten unter **Remote-Adresse …**, auch zwischen HTTPS und SSH. Für SSH braucht dein Rechner einen Schlüssel, der beim Anbieter hinterlegt ist.",
@@ -250,7 +251,7 @@ export default definePage({
         keywords: "upload download github update push failed rejected non-fast-forward rebase no remote origin push everything unpushed",
         body: [
           {
-            head: ["Button", "Effect"],
+            head: ["Step", "Effect"],
             rows: [
               ["**Fetch**", "Gets the state of the server without changing your files."],
               ["**Pull**", "Takes over new commits. FORGE puts your own commits on top by rebase."],
@@ -258,6 +259,7 @@ export default definePage({
               ["**Publish**", "Shown as long as there is no remote. Creates a repository on [GitHub](github)."],
             ],
           },
+          "The button at the top always shows the step that is due. The others are in the three-dot menu, along with **Create pull request …**.",
           "During pull and push FORGE puts open changes aside for a moment and brings them back afterwards.",
           "**Push everything to GitHub** in the [search](search) commits and pushes the open work of all projects at once.",
           "You change the address of the remote in the three-dot menu under **Remote address …**, also between HTTPS and SSH. SSH needs a key on your computer that is added at the provider.",

@@ -119,7 +119,7 @@ export function CommitGraph({
                 title={`${c.subject}\n${c.shortHash} · ${c.author} · ${relativeTime(c.date)}`}
                 className={cn(
                   "flex w-full items-center gap-1 rounded-md pr-3 text-left transition-colors duration-120 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent",
-                  isSelected ? "bg-surface-3 ring-1 ring-inset ring-border-strong" : "hover:bg-surface-2",
+                  isSelected ? "bg-surface-3" : "hover:bg-surface-2",
                 )}
                 style={{ height: ROW_H }}
               >
@@ -141,8 +141,8 @@ export function CommitGraph({
                 </svg>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5 pl-1">
                   <span className="flex min-w-0 items-center gap-2">
-                    <span className={cn("min-w-0 truncate text-body", head || isSelected ? "font-semibold" : "font-semibold")}>{c.subject}</span>
-                    <RefBadges refs={c.refs} localBranches={localBranches} />
+                    <span className={"min-w-0 truncate text-body font-medium"}>{c.subject}</span>
+                    <RefBadges refs={c.refs} localBranches={localBranches} max={2} />
                   </span>
                   <span className="flex min-w-0 items-center gap-1.5 text-caption text-subtle">
                     <AuthorAvatar name={c.author} url={c.avatarUrl ?? avatars?.[c.authorEmail]} className="h-4 w-4" />
@@ -184,17 +184,19 @@ export function CommitListSkeleton({ rows = 9 }: { rows?: number }) {
   );
 }
 
-export function RefBadges({ refs, localBranches }: { refs: readonly string[]; localBranches: ReadonlySet<string> }) {
+/** Branches and tags on a commit. `max`: how many a row has room for, the others are a number with their names as tooltip. */
+export function RefBadges({ refs, localBranches, max = Infinity }: { refs: readonly string[]; localBranches: ReadonlySet<string>; max?: number }) {
   const parsed = parseRefs(refs, localBranches);
   if (!parsed.length) return null;
+  const hidden = parsed.slice(max);
   return (
-    <span className="flex shrink-0 items-center gap-1">
-      {parsed.map((r) => (
+    <span className={cn("flex items-center gap-1", Number.isFinite(max) ? "min-w-0" : "flex-wrap")}>
+      {parsed.slice(0, max).map((r) => (
         <span
           key={`${r.kind}:${r.name}`}
           className={cn(
-            "inline-flex h-4.5 max-w-40 items-center gap-1 rounded-full border px-1.5 text-2xs",
-            r.kind === "branch" && r.head ? "border-accent bg-accent text-accent-fg" : "border-border-strong text-muted",
+            "inline-flex h-4.5 min-w-6 max-w-40 items-center gap-1 rounded-sm px-1.5 text-caption",
+            r.kind === "branch" && r.head ? "shrink-0 bg-accent-soft text-accent" : "bg-surface-3 text-muted",
           )}
           title={r.kind === "branch" ? (r.remote ? t.git.graph.branchAlsoRemote(r.name) : r.name) : r.kind === "tag" ? t.git.graph.tag(r.name) : t.git.graph.remoteBranch(r.name)}
         >
@@ -203,6 +205,11 @@ export function RefBadges({ refs, localBranches }: { refs: readonly string[]; lo
           {r.kind === "branch" && r.remote && <Cloud className="h-2.5 w-2.5 shrink-0" />}
         </span>
       ))}
+      {hidden.length > 0 && (
+        <span className="shrink-0 text-caption text-subtle" title={hidden.map((r) => r.name).join("\n")}>
+          +{hidden.length}
+        </span>
+      )}
     </span>
   );
 }

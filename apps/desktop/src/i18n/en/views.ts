@@ -259,6 +259,8 @@ export const views: typeof De = {
     limitWarningsLabel: "Warn before the usage limit",
     limitWarningsDescription:
       "\"Limit almost reached\" in the composer, forecast notices and hints telling the AI to check the limit before big efforts. Off: The AI no longer checks the limit on its own, FORGE only shows a reached limit.",
+    knowledgeCareLabel: "Correct project knowledge automatically",
+    knowledgeCareDescription: "After a turn FORGE checks, at most every 20 minutes, whether entries refer to deleted files or names. The AI corrects the affected entries and the chat shows what changed. Checking costs no tokens, a correction does.",
     uiCompareLabel: "Before and after images for UI changes",
     uiCompareDescription:
       "If the AI changes files like .tsx or .css while the dev server is running, the chat shows screenshots of the web app from before and after the run. The images are not sent to the AI and are deleted after 14 days.",

@@ -10,7 +10,6 @@ import { useUi } from "@/stores/ui";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, type MenuItem } from "@/components/ui/dropdown";
 import { LoadError } from "@/components/ui/load-error";
-import { Badge } from "@/components/ui/misc";
 import { CodeSkeleton, Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { AuthorAvatar } from "./AuthorAvatar";
 import { RefBadges } from "./CommitGraph";
@@ -55,7 +54,6 @@ export function CommitView({
   const deletions = files.reduce((n, f) => n + f.deletions, 0);
   const canRestore = !current || openChanges > 0;
   const restoreLabel = current ? t.git.common.putAside : t.git.common.restore;
-  const restoreHint = current ? t.git.commit.putAsideHint : t.git.commit.restoreHint;
 
   const commitItems = (): MenuItem[] => [
     { label: t.git.common.copyHash, icon: <Copy className="h-3.5 w-3.5" />, onSelect: () => copyText(commit.hash) },
@@ -68,15 +66,9 @@ export function CommitView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <header className="flex shrink-0 flex-col gap-2.5" onContextMenu={contextItems(commitItems)}>
+      <header className="flex shrink-0 flex-col gap-2" onContextMenu={contextItems(commitItems)}>
         <div className="flex items-start gap-3">
           <h2 className="min-w-0 flex-1 text-title font-semibold leading-snug tracking-tight [overflow-wrap:anywhere]">{commit.subject}</h2>
-          <HashChip hash={commit.hash} short={commit.shortHash} />
-          {canRestore && (
-            <Button size="sm" variant="outline" onClick={onRestore} title={restoreHint}>
-              <RotateCcw className="h-3.5 w-3.5" /> {restoreLabel}
-            </Button>
-          )}
           <DropdownMenu
             items={commitItems()}
             trigger={
@@ -87,14 +79,13 @@ export function CommitView({
           />
         </div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-small text-muted">
-          <AuthorAvatar name={commit.author} url={avatarUrl} className="h-6 w-6" />
+          <AuthorAvatar name={commit.author} url={avatarUrl} className="h-5 w-5" />
           <span className="text-fg" title={commit.authorEmail}>
             {commit.author}
           </span>
-          <span aria-hidden>·</span>
           <span title={new Date(commit.date).toLocaleString(locale, { dateStyle: "full", timeStyle: "short" })}>{relativeTime(commit.date)}</span>
-          {current && <Badge tone="accent">{t.git.common.current}</Badge>}
-          {commit.parents.length > 1 && <Badge>{t.git.commit.merge}</Badge>}
+          <HashChip hash={commit.hash} short={commit.shortHash} />
+          {commit.parents.length > 1 && <span>{t.git.commit.merge}</span>}
           <RefBadges refs={commit.refs} localBranches={localBranches} />
         </div>
         {body ? (
@@ -111,31 +102,28 @@ export function CommitView({
       {details.isError ? (
         <LoadError query={details} title={t.git.commit.filesNotLoaded} instead />
       ) : (
-        <section className="flex max-h-[40%] min-h-24 shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-surface">
-          <div className="flex h-10 shrink-0 items-center gap-3 rule-b px-3">
+        <section className="flex max-h-[36%] min-h-16 shrink-0 flex-col">
+          <div className="flex h-7 shrink-0 items-center gap-2.5 text-small">
             {details.data ? (
               <>
-                <span className="min-w-0 flex-1 truncate text-body font-semibold">
-                  {t.git.commit.filesChanged(files.length, details.data.truncated)}
-                </span>
-                <span className="font-mono text-small text-success">+{additions}</span>
-                <span className="font-mono text-small text-danger">-{deletions}</span>
+                <span className="font-medium">{t.git.commit.filesChanged(files.length, details.data.truncated)}</span>
+                <span className="font-mono text-caption text-success">+{additions}</span>
+                <span className="font-mono text-caption text-danger">-{deletions}</span>
               </>
             ) : (
-              <SkeletonRegion label={t.git.common.loadingFiles} className="flex flex-1 items-center gap-3">
+              <SkeletonRegion label={t.git.common.loadingFiles} className="flex items-center gap-3">
                 <Skeleton className="h-3 w-32 rounded-sm" />
-                <span className="flex-1" />
-                <Skeleton className="h-3 w-16 rounded-sm" />
+                <Skeleton className="h-3 w-12 rounded-sm" />
               </SkeletonRegion>
             )}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto py-1">
+          <div className="min-h-0 flex-1 overflow-y-auto">
             {details.isLoading && <FileRowsSkeleton />}
-            {details.data && files.length === 0 && <p className="px-3 py-2 text-small text-subtle">{t.git.commit.noFilesHere}</p>}
+            {details.data && files.length === 0 && <p className="px-2 py-1 text-small text-subtle">{t.git.commit.noFilesHere}</p>}
             {files.map((f) => (
               <FileRow key={f.path} projectId={projectId} file={f} active={f.path === file?.path} onSelect={() => setFilePath(f.path)} />
             ))}
-            {details.data?.truncated && <p className="px-3 py-1.5 text-caption text-subtle">{t.git.commit.moreFilesHidden}</p>}
+            {details.data?.truncated && <p className="px-2 py-1.5 text-caption text-subtle">{t.git.commit.moreFilesHidden}</p>}
           </div>
         </section>
       )}
@@ -174,7 +162,7 @@ function HashChip({ hash, short }: { hash: string; short: string }) {
       }}
       title={`${hash}\n${t.git.commit.clickToCopy}`}
       aria-label={t.git.commit.copyCommitHash}
-      className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2 font-mono text-caption text-muted transition-colors duration-120 hover:border-border-strong hover:text-fg"
+      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-sm px-1 font-mono text-caption text-muted transition-colors duration-120 hover:bg-surface-3 hover:text-fg"
     >
       {copied ? <Check className="h-3 w-3 text-success" /> : <GitCommitHorizontal className="h-3 w-3" />}
       {short}
@@ -194,7 +182,7 @@ function FileRow({ projectId, file, active, onSelect }: { projectId: string; fil
       ])}
       aria-current={active ? "true" : undefined}
       title={file.origPath ? `${file.origPath} → ${file.path} (${k.label})` : `${file.path} (${k.label})`}
-      className={cn("flex h-8 w-full items-center gap-2.5 px-3 text-left", active ? "bg-surface-3" : "hover:bg-surface-2")}
+      className={cn("flex h-7 w-full items-center gap-2.5 rounded-md px-2 text-left", active ? "bg-surface-3" : "hover:bg-surface-2")}
     >
       <span className={`w-3 shrink-0 text-center font-mono text-caption font-semibold ${k.tone}`}>{k.letter}</span>
       <span className={cn("flex min-w-0 flex-1 items-baseline gap-1.5", file.kind === "deleted" && "line-through decoration-subtle")}>
@@ -217,7 +205,7 @@ function FileRowsSkeleton() {
   return (
     <SkeletonRegion label={t.git.common.loadingFiles}>
       {Array.from({ length: 4 }, (_, i) => (
-        <div key={i} className="flex h-8 items-center gap-2.5 px-3">
+        <div key={i} className="flex h-7 items-center gap-2.5 px-2">
           <Skeleton className="h-3 w-3 shrink-0 rounded-sm" />
           <Skeleton className="h-3 rounded-sm" style={{ width: `${30 + ((i * 23) % 35)}%` }} />
           <span className="flex-1" />
@@ -232,24 +220,20 @@ function FileRowsSkeleton() {
 export function CommitViewSkeleton() {
   return (
     <SkeletonRegion label={t.git.commit.loadingCommit} className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex shrink-0 flex-col gap-2.5">
-        <div className="flex items-center gap-3">
-          <Skeleton className="h-5 w-1/2 rounded-sm" />
-          <span className="flex-1" />
-          <Skeleton className="h-7 w-20" />
+      <div className="flex shrink-0 flex-col gap-2">
+        <div className="flex h-7 items-center">
+          <Skeleton className="h-4 w-1/2 rounded-sm" />
         </div>
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-6 w-6 rounded-full" />
+        <div className="flex h-5 items-center gap-2">
+          <Skeleton className="h-5 w-5 rounded-full" />
           <Skeleton className="h-3 w-40 rounded-sm" />
         </div>
       </div>
-      <div className="shrink-0 overflow-hidden rounded-lg border border-border bg-surface">
-        <div className="flex h-10 items-center rule-b px-3">
+      <div className="shrink-0">
+        <div className="flex h-7 items-center">
           <Skeleton className="h-3 w-32 rounded-sm" />
         </div>
-        <div className="py-1">
-          <FileRowsSkeleton />
-        </div>
+        <FileRowsSkeleton />
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-bg">
         <div className="h-10 shrink-0 rule-b bg-surface" />

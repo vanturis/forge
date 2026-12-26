@@ -431,6 +431,7 @@ export const layout = {
       autoContinueAfterLimit: "Nach Nutzungslimit weitermachen",
       claudeEnabled: "Claude Code",
       learnTemplates: "Vorlagen automatisch lernen",
+      knowledgeCare: "Projektwissen selbst korrigieren",
       limitWarnings: "Vor dem Nutzungslimit warnen",
       idleCompaction: "Lange Sessions im Leerlauf komprimieren",
       fullContextWindow: "Volles Kontextfenster bei 1M-Modellen",

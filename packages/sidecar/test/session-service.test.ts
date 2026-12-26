@@ -997,6 +997,17 @@ describe("SessionService", () => {
     expect(removed).toEqual([other.id]);
   });
 
+  it("points a session to FORGE's dev server once, and lets the same command through when it insists", async () => {
+    const asked: string[] = [];
+    svc.useProjectTools({ knowledge: { index: () => ({ lines: [], total: 0, summaries: true }), owner: (id: string) => id }, dev: { ownServerHint: async (_p: string, command: string) => (asked.push(command), command === "pnpm dev" ? "FORGE führt ihn" : null) } } as never);
+    await svc.start({ projectId, prompt: "x" });
+    const check = (command: string) => rt.sinks[0]!.preToolUse("Bash", { command }, "t1");
+    expect(await check("pnpm dev")).toEqual({ rule: "dev-server", message: "FORGE führt ihn" });
+    expect(await check("pnpm dev")).toBeNull();
+    expect(await check("ls")).toBeNull();
+    expect(asked).toEqual(["pnpm dev", "ls"]);
+  });
+
   it("offers no manage_projects without project admin", async () => {
     await svc.start({ projectId, prompt: "x" });
     expect(rt.started[0]!.tools!.map((x) => x.name)).not.toContain("manage_projects");

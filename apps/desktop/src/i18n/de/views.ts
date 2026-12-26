@@ -259,6 +259,8 @@ export const views = {
     limitWarningsLabel: "Vor dem Nutzungslimit warnen",
     limitWarningsDescription:
       "Hinweis „Limit fast erreicht“ im Eingabefeld, Prognose-Hinweise und Hinweise an die KI, das Limit vor großem Aufwand zu prüfen. Aus: Die KI prüft das Limit nicht mehr von sich aus, FORGE zeigt nur noch ein erreichtes Limit.",
+    knowledgeCareLabel: "Projektwissen selbst korrigieren",
+    knowledgeCareDescription: "Nach einem Durchlauf prüft FORGE höchstens alle 20 Minuten, ob Einträge auf gelöschte Dateien oder Namen verweisen. Betroffene Einträge korrigiert die KI, der Chat zeigt, was sich geändert hat. Das Prüfen kostet keine Tokens, eine Korrektur schon.",
     uiCompareLabel: "Vorher-Nachher-Bilder bei UI-Änderungen",
     uiCompareDescription:
       "Ändert die KI Dateien wie .tsx oder .css, während der Dev-Server läuft, zeigt der Chat Screenshots der Web-App von vor und nach dem Durchlauf. Die Bilder gehen nicht an die KI und werden nach 14 Tagen gelöscht.",

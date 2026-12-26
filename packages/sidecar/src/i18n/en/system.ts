@@ -299,6 +299,8 @@ export const system: typeof De = {
     envNotSet: (why) => `Test environment not set: ${why}`,
   },
   devTools: {
+    envFormat: (name) => `Give each variable as NAME=value${name ? ` (got "${name}")` : ""}.`,
+    envMissing: (name) => `${name} is not in the test environment.`,
     portTaken: (port) => `Port ${port} is already used by the test database of another project.`,
     noEnvFile: (name) => `No file ${name} in the project folder.`,
     envFileTooLarge: (name) => `${name} is too large (over 100 KB).`,
@@ -325,7 +327,16 @@ export const system: typeof De = {
     dbReset: "Test database cleared. The next start creates it empty.",
     resetOnlyDb: "Error: reset exists only for the database.",
     devStopped: "Dev server stopped.",
-    devStarted: (restart, cmd) => `Dev server ${restart ? "restarted" : "started"}: ${cmd}. The address shows up in dev_environment after a few seconds.`,
+    devStarted: (restart, cmd) => `Dev server ${restart ? "restarted" : "started"}: ${cmd}`,
+    devAddress: (url) => `Address: ${url}`,
+    devNoAddress: "It is running but has not printed an address yet. dev_environment shows where it stands.",
+    devFailed: (why) => `Error: The dev server did not start${why ? ` ${why}` : ""}.`,
+    testCommand: (cmd) => `  Test command: ${cmd ?? "none set up"}`,
+    settingsSaved: "Dev settings saved.",
+    settingsNow: "Dev settings:",
+    settingsRestart: "The running dev server still has the old values: restart it with dev_control.",
+    ownServer: (cmd, url) =>
+      `Not run: "${cmd}" starts this project's dev server, and FORGE runs that one. ${url ? `It is already up: ${url}. To restart it: dev_control (target dev-server, action restart).` : "Start it with dev_control (target dev-server, action start); you get the address back."} That way the user sees it too, it gets the test environment and the test database, and nothing runs twice. Change environment variables and the command with dev_settings. If you really need a second server of your own, run the same command again.`,
   },
   testDb: {
     closing: "FORGE is shutting down.",

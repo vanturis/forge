@@ -308,6 +308,7 @@ export const phoneTools = {
       ui_compare: "Vorher-Nachher-Bilder der Web-App, wenn Claude UI-Dateien ändert und ein Dev-Server läuft",
       claude_enabled: "Claude Code ein- oder ausschalten. Aus führt es keine Sessions und bekommt keine Aufträge. Die anderen Anbieter schaltet das Werkzeug providers. Einer bleibt immer an",
       learn_templates: "FORGE macht aus Aufträgen, die der Anrufer immer wieder schickt, von selbst Prompt-Vorlagen",
+      knowledge_care: "FORGE korrigiert von selbst Einträge des Projektwissens, die auf gelöschte Dateien oder Namen verweisen",
       ask_push_on_close: "beim Schließen von FORGE fragen, ob alles noch nicht Gepushte committet und gepusht werden soll",
       usage_stats: "anonyme Nutzungsstatistik: alle 5 Minuten Summen wie Tokens, Projekte und Agenten ohne Inhalte an den Statistik-Dienst von FORGE; aus löscht die gesendeten Daten dort",
       language: "Sprache von FORGE für Oberfläche, Meldungen und Telefon: en Englisch, de Deutsch. Danach sprichst du in der neuen Sprache",

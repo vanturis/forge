@@ -117,10 +117,42 @@ describe("GitCenter", () => {
     expect(useUi.getState().commitRequest).toBeNull();
   });
 
+  it("opens with the open changes, shows the first one's diff and does not jump away later", async () => {
+    const file = (path: string) => ({ path, origPath: null, kind: "modified" as const, staged: false, unstaged: true });
+    const base = callMock.getMockImplementation()!;
+    callMock.mockImplementation(async (method: string, params: { path?: string }) => {
+      if (method === "git.status") return { summary: { ...status.summary, changedCount: 2 }, files: [file("src/a.ts"), file("src/b.ts")] };
+      if (method === "git.diff") return { path: params.path, binary: false, additions: 1, deletions: 0, lines: [], truncated: false };
+      return base(method, params);
+    });
+    setup();
+    const tab = await screen.findByRole("tab", { name: /Änderungen/, selected: true });
+    expect(tab.textContent).toContain("2");
+    await vi.waitFor(() => expect(callMock).toHaveBeenCalledWith("git.diff", expect.objectContaining({ path: "src/a.ts" })));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Verlauf" }), { button: 0 });
+    expect(await screen.findByRole("heading", { name: "Screenshots: Druck-Taste" })).toBeTruthy();
+  });
+
+  it.each([
+    [{ remoteUrl: null }, "Veröffentlichen", "Nur auf diesem Rechner"],
+    [{ ahead: 2, behind: 1 }, "Push2", "2 Commits nicht gepusht, 1 neuer Commit auf origin"],
+    [{ behind: 1 }, "Pull1", "1 neuer Commit auf origin"],
+    [{ upstream: null }, "Push", "Branch noch nicht auf origin"],
+    [{}, "Abrufen", "Auf dem Stand von origin"],
+  ])("offers the next step with origin: %j", async (over, button, state) => {
+    const base = callMock.getMockImplementation()!;
+    callMock.mockImplementation(async (method: string, params: object) =>
+      method === "git.status" ? { ...status, summary: { ...status.summary, remoteUrl: "https://example.org/x.git", upstream: "origin/main", ...over } } : base(method, params),
+    );
+    setup();
+    expect(await screen.findByText(state)).toBeTruthy();
+    expect(screen.getAllByRole("button").some((b) => b.textContent?.replace(/\s/g, "") === button)).toBe(true);
+  });
+
   it("lists tags of the loaded history", async () => {
     setup();
     await screen.findByRole("heading", { name: "Screenshots: Druck-Taste" });
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /Tags/ }), { button: 0 });
-    expect(await screen.findByText("v0.1.68", { selector: "span.font-semibold" })).toBeTruthy();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Branches" }), { button: 0 });
+    expect(await screen.findByText("v0.1.68", { selector: "span.font-medium" })).toBeTruthy();
   });
 });

@@ -206,6 +206,33 @@ export function forgeToolView(tool: string, input: Record<string, unknown>, resu
         target: { kind: "devtools", section: input.target === "database" ? "database" : "server" },
       });
     }
+    case "dev_settings": {
+      const read = /^(?:Dev-Einstellungen|Dev settings):/.test(text);
+      // Names only: what a variable is set to stays in the details of the call.
+      const names = [...(Array.isArray(input.env_set) ? input.env_set.map((v) => String(v).split("=")[0]!) : []), ...(Array.isArray(input.env_remove) ? input.env_remove.map(String) : [])];
+      return view({
+        title: !result ? t.chat.forgeTools.devSettingsSaving : read ? t.chat.forgeTools.devSettingsRead : t.chat.forgeTools.devSettingsSaved,
+        failedTitle: t.chat.forgeTools.devSettingsFailed,
+        ref: names.length ? names.join(", ") : (str(input, "env_from_file") ?? str(input, "dev_command") ?? str(input, "test_command")),
+        icon: "dev",
+        target: { kind: "devtools", section: "env" },
+      });
+    }
+    case "forge_info":
+    case "forge_control": {
+      const ft = t.chat.forgeTools;
+      const info = tool === "forge_info";
+      const declined = done && /^(?:Abgelehnt|Declined):/.test(text);
+      const area = str(input, "area");
+      return view({
+        title: info ? (result ? ft.infoRead : ft.infoReading) : !result ? ft.controlRunning : declined ? ft.controlDeclined : ft.controlDone,
+        failedTitle: info ? ft.infoFailed : ft.controlFailed,
+        ref: area && (ft.controlAreas[area] ?? area),
+        icon: "forge",
+        tone: declined ? "warning" : "accent",
+        target: null,
+      });
+    }
     case "notify": {
       const urgent = input.urgent === true;
       return view({

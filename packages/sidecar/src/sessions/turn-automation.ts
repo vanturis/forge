@@ -66,6 +66,8 @@ export class TurnAutomation {
    * reports them as someone else's work; the next message it gets tells it they came from FORGE.
    */
   private notes = new Map<string, string[]>();
+  /** Other work FORGE did in the project meanwhile (knowledge corrected), for the session's next message. */
+  private readonly workNotes = new Map<string, string>();
   /** Project changes a running session must know about (git switched on or off), for its next message. */
   private hints = new Map<string, string>();
   /** Failed auto-test runs, for Claude's next message: Claude leaves the full suite to FORGE and must learn its result. */
@@ -160,6 +162,7 @@ export class TurnAutomation {
     this.held.delete(sessionId);
     this.notes.delete(sessionId);
     this.hints.delete(sessionId);
+    this.workNotes.delete(sessionId);
     this.testNotes.delete(sessionId);
     this.toolSeq.delete(sessionId);
     this.shellDirs.delete(sessionId);
@@ -174,14 +177,20 @@ export class TurnAutomation {
     this.hints.set(sessionId, text);
   }
 
+  noteWork(sessionId: string, text: string) {
+    this.workNotes.set(sessionId, text);
+  }
+
   /** The project hint and the notes about commits and pushes since Claude's last message, once; null when there are none. */
   takeNote(sessionId: string): string | null {
     const hint = this.hints.get(sessionId);
     this.hints.delete(sessionId);
     const tests = this.testNotes.get(sessionId);
     this.testNotes.delete(sessionId);
+    const work = this.workNotes.get(sessionId);
+    this.workNotes.delete(sessionId);
     const commits = this.commitNote(sessionId);
-    const parts = [hint ? tr().core.sessions.hint(hint) : "", tests ?? "", commits ?? ""].filter(Boolean);
+    const parts = [hint ? tr().core.sessions.hint(hint) : "", tests ?? "", work ?? "", commits ?? ""].filter(Boolean);
     return parts.length ? parts.join("\n\n") : null;
   }
 

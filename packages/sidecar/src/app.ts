@@ -340,6 +340,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
   });
   void phone.init();
   sessions.useCallFocus(() => phone?.callFocus() ?? null);
+  sessions.useControl((o) => phone!.chatToolset(o));
   const tmpChatCleanup = new TmpChatCleanup({
     projects: () => projects.all(),
     sessions: (projectId) => db.listSessions(projectId),

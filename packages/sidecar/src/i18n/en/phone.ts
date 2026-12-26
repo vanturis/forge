@@ -1005,6 +1005,7 @@ Security:
     updateChannel: (c) => (c === "dev" ? "development build on, the pre-releases from the branch dev" : "development build off, the releases of main"),
     claudeEnabled: (v: boolean) => `Claude Code ${on(v)}`,
     learnTemplates: (v: boolean) => `learning templates from recurring messages ${on(v)}`,
+    knowledgeCare: (v: boolean) => `correcting project knowledge on its own ${on(v)}`,
     askPushOnClose: (v: boolean) => `asking about unpushed work on closing ${on(v)}`,
     usageStats: (v: boolean) => `anonymous usage statistics ${on(v)}`,
     debugLogs: (v: boolean) => `debug logs ${on(v)}`,

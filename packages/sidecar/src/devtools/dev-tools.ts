@@ -1,10 +1,27 @@
 import { randomBytes } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { DevToolsConfig, ForgeError, TestDbConfig } from "@forge/protocol";
+import { DevToolsConfig, ForgeError, TestDbConfig, type Project } from "@forge/protocol";
 import type { Db } from "../persistence/db.js";
 import type { ProjectManager } from "../projects/project-manager.js";
+import { envLine, envNames, mergeEnv, removeEnvLine, setEnvLine } from "./env-text.js";
 import { tr } from "../i18n/index.js";
+
+/** What a session changes about the dev tools of its project; every field may be missing. */
+export interface DevSettingsChange {
+  useEnv?: boolean;
+  /** "NAME=value", taken literally */
+  set?: string[];
+  remove?: string[];
+  /** a .env file in the project's root whose variables are taken over */
+  fromFile?: string;
+  withDevServer?: boolean;
+  /** variable that carries the test database's address; "" passes none */
+  dbEnvVar?: string;
+  /** "" goes back to what FORGE finds by itself */
+  devCommand?: string;
+  testCommand?: string;
+}
 
 /** Away from 5432, where an installed PostgreSQL usually listens. */
 export const FIRST_DB_PORT = 54330;
@@ -125,6 +142,34 @@ export class DevToolsService {
     }
     this.db.setDevTools(owner, DevToolsConfig.parse(next));
     return next;
+  }
+
+  async change(projectId: string, c: DevSettingsChange): Promise<{ config: DevToolsConfig; changed: boolean; project: Project }> {
+    const m = tr().system.devTools;
+    let env = this.get(projectId).env;
+    const before = env;
+    if (c.fromFile) env = mergeEnv(env, await this.readEnvFile(projectId, c.fromFile));
+    for (const entry of c.set ?? []) {
+      const [, name, value] = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=([\s\S]*)$/.exec(entry) ?? [];
+      if (!name) throw new ForgeError("VALIDATION", m.envFormat(entry.split("=")[0]!.trim()));
+      env = setEnvLine(env, name, envLine(name, value!.trim()));
+    }
+    for (const name of c.remove ?? []) {
+      if (!envNames(env).includes(name)) throw new ForgeError("NOT_FOUND", m.envMissing(name));
+      env = removeEnvLine(env, name);
+    }
+    const database = {
+      ...(c.withDevServer !== undefined ? { withDevServer: c.withDevServer } : {}),
+      ...(c.dbEnvVar !== undefined ? { envVar: c.dbEnvVar.trim() || null } : {}),
+    };
+    const settings = env !== before || c.useEnv !== undefined || Object.keys(database).length > 0;
+    const commands = {
+      ...(c.devCommand !== undefined ? { devCommand: c.devCommand.trim() || null } : {}),
+      ...(c.testCommand !== undefined ? { testCommand: c.testCommand.trim() || null } : {}),
+    };
+    const config = settings ? this.update(projectId, { env, useEnv: c.useEnv, database }) : this.get(projectId);
+    const project = Object.keys(commands).length ? this.projects.update(projectId, commands) : this.projects.get(projectId);
+    return { config, changed: settings || Object.keys(commands).length > 0, project };
   }
 
   /** Test database ports of all projects. */

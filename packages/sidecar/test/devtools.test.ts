@@ -413,3 +413,48 @@ describe("services", () => {
     180_000,
   );
 });
+
+describe("the dev server as a session uses it", () => {
+  let t: ReturnType<typeof tempDir>;
+  let db: Db;
+  let env: DevEnvironment;
+  let servers: DevServerService;
+  let projectId: string;
+
+  beforeEach(async () => {
+    t = tempDir();
+    mkdirSync(t.dir, { recursive: true });
+    writeFileSync(path.join(t.dir, ".env.example"), "# Beispiel\nAPI_URL=http://localhost:4000\nTOKEN=\n");
+    db = new Db(path.join(t.dir, "forge.db"));
+    const projects = new ProjectManager(db, new GitEngine(), () => "balanced");
+    projectId = (await projects.import(t.dir)).id;
+    const tools = new DevToolsService(db, projects);
+    env = new DevEnvironment(tools, { runningUrl: () => null, isRunning: () => false } as unknown as TestDbService, () => servers, () => null, 8000);
+    servers = new DevServerService(projects, () => process.env as Record<string, string>, () => {}, (id, command) => env.devServerPrep(id, command));
+  });
+
+  afterEach(async () => {
+    await servers.stop(projectId);
+    db.close();
+    t.cleanup();
+  });
+
+  it("comes back with its address and with the variables the session set", async () => {
+    writeFileSync(path.join(t.dir, "server.mjs"), "setTimeout(() => console.log(`Local: http://localhost:4711/${process.env.TOKEN}/${process.env.API_URL.length}`), 300); setInterval(() => {}, 1000);");
+    const saved = await env.configure(projectId, { fromFile: ".env.example", set: ["TOKEN=geheim"], devCommand: "node server.mjs" });
+    expect(saved).toMatch(/^Dev-Einstellungen gespeichert\.\n/);
+    expect(saved).toContain("API_URL, TOKEN");
+    expect(saved).not.toContain("geheim");
+    const out = await env.control(projectId, "dev-server", "start");
+    expect(out).toBe("Dev-Server gestartet: node server.mjs\nAdresse: http://localhost:4711/geheim/21");
+    expect(await env.ownServerHint(projectId, "node server.mjs &", t.dir)).toMatch(/^Nicht ausgeführt: .*Er läuft schon: http:\/\/localhost:4711/);
+    expect(await env.ownServerHint(projectId, "node other.mjs", t.dir)).toBeNull();
+    expect(await env.configure(projectId, { remove: ["TOKEN"] })).toContain("starte ihn mit dev_control neu");
+    await expect(env.configure(projectId, { set: ["ohne gleich"] })).rejects.toThrow(/NAME=Wert/);
+  }, 20_000);
+
+  it("says why it did not start", async () => {
+    await env.configure(projectId, { devCommand: "node -e \"console.error('Port belegt'); process.exit(3)\"" });
+    expect(await env.control(projectId, "dev-server", "start")).toMatch(/^Fehler: Der Dev-Server ist nicht gestartet \(Exit-Code 3\)\.[\s\S]*Port belegt/);
+  }, 20_000);
+});

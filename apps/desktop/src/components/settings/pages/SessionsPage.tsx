@@ -49,6 +49,7 @@ export function SessionsPage({ s, save }: PageProps) {
           checked={s.uiCompare}
           onChange={(v) => void save({ uiCompare: v })}
         />
+        <SwitchRow label={sv.knowledgeCareLabel} description={sv.knowledgeCareDescription} checked={s.knowledgeCare} onChange={(v) => void save({ knowledgeCare: v })} />
       </Group>
       <Group title={sv.contextTitle} description={sv.contextDescription}>
         <SwitchRow

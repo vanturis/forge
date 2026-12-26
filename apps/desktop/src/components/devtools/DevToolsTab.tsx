@@ -1,22 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronRight, Copy, Database, FileInput, FileKey, Play, RotateCcw, RotateCw, Server, Square } from "lucide-react";
+import { Check, Copy, Database, FileInput, FileKey, Play, RotateCw, Server, Square } from "lucide-react";
 import type { DevToolsConfig, Project, TestDbState } from "@forge/protocol";
 import { call, keys, useDevServer, useDevTools, useTestDb } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { toast } from "@/stores/toast";
 import { useUi, type DevToolsSection } from "@/stores/ui";
+import { cn } from "@/lib/utils";
+import { PICK_FRAME } from "@/components/ui/bar";
 import { Button } from "@/components/ui/button";
 import { CodeEditor } from "@/components/ui/code-editor";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DropdownMenu } from "@/components/ui/dropdown";
 import { Input } from "@/components/ui/input";
 import { LoadError } from "@/components/ui/load-error";
-import { Badge, ErrorBanner, InfoTip } from "@/components/ui/misc";
+import { ErrorBanner, InfoTip } from "@/components/ui/misc";
 import { EditorSkeleton, Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { Group, Row, SettingsLayout, SwitchRow, type SettingsSectionDef } from "@/components/settings/layout";
-import { DevServerControls, DevServerPanel } from "@/components/workspace/DevServer";
+import { Row, SwitchRow, type SettingsSectionDef } from "@/components/settings/layout";
+import { DevServerPanel, hostOf, useDevActions } from "@/components/workspace/DevServer";
 import { t } from "@/i18n";
 
 const m = t.devtools;
@@ -32,9 +34,10 @@ export function envKeys(text: string): string[] {
 type DbPatch = Partial<Omit<DevToolsConfig["database"], "password">>;
 
 /**
- * Dev tools of a project, in sections like the settings: dev server with its start command and
- * output, a local PostgreSQL for tests and a test environment (.env) for both. Worktrees share the
- * settings with their project; dev server and test database (a copy, own port) are their own.
+ * Dev tools of a project: three tiles on top, each with its state and its one switch, below them the
+ * chosen one. Dev server with command and output, a test environment (.env) and a local PostgreSQL for
+ * it and the tests. Worktrees share the settings with their project; dev server and test database (a
+ * copy, own port) are their own.
  */
 export function DevToolsTab({ project }: { project: Project }) {
   const owner = project.parentId ?? project.id;
@@ -60,37 +63,148 @@ export function DevToolsTab({ project }: { project: Project }) {
     [owner, project.id, qc],
   );
 
+  const failed = config.isError || (!config.isLoading && !config.data);
   return (
-    <div className="h-full overflow-y-auto px-6 pb-6 pt-3">
-      <SettingsLayout sections={SECTIONS} current={section} onSelect={setSection} label={m.navLabel}>
-        {section === "server" ? (
-          <DevServerCard project={project} />
-        ) : config.isLoading ? (
-          section === "database" ? (
-            <TestDbSkeleton dbId={project.id} isWorktree={!!project.parentId} />
+    <div className="@container h-full overflow-y-auto px-6 pb-6 pt-4">
+      <div className="mx-auto flex h-full min-h-112 max-w-6xl flex-col gap-4">
+        <nav className="grid shrink-0 grid-cols-3 gap-3" aria-label={m.navLabel}>
+          <ServerTile project={project} active={section === "server"} onSelect={() => setSection("server")} />
+          <EnvTile config={config.data} loading={config.isLoading} active={section === "env"} onSelect={() => setSection("env")} onUse={(useEnv) => void update({ useEnv })} />
+          <DbTile dbId={project.id} active={section === "database"} onSelect={() => setSection("database")} />
+        </nav>
+        <div key={section} className="min-h-0 flex-1 animate-fade-in">
+          {section === "server" ? (
+            <DevServerSection project={project} />
+          ) : failed ? (
+            <LoadError query={config} instead />
+          ) : section === "database" ? (
+            config.data ? (
+              <TestDbSection dbId={project.id} config={config.data} update={update} isWorktree={!!project.parentId} />
+            ) : (
+              <TestDbSkeleton isWorktree={!!project.parentId} />
+            )
+          ) : config.data ? (
+            <TestEnvSection owner={owner} config={config.data} update={update} />
           ) : (
             <TestEnvSkeleton />
-          )
-        ) : config.isError || !config.data ? (
-          <LoadError query={config} instead />
-        ) : section === "database" ? (
-          <TestDbCard dbId={project.id} config={config.data} update={update} isWorktree={!!project.parentId} />
-        ) : (
-          <TestEnvCard owner={owner} config={config.data} update={update} />
-        )}
-      </SettingsLayout>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
 
 export const SECTIONS: ReadonlyArray<SettingsSectionDef<DevToolsSection>> = [
   { id: "server", ...m.sections.server, Icon: Server },
-  // Both belong to the dev server: it gets the variables and the database URL when it starts.
-  { id: "env", ...m.sections.env, Icon: FileKey, parent: "server" },
-  { id: "database", ...m.sections.database, Icon: Database, parent: "server" },
+  { id: "env", ...m.sections.env, Icon: FileKey },
+  { id: "database", ...m.sections.database, Icon: Database },
 ];
 
-function DevServerCard({ project }: { project: Project }) {
+const DOT = { on: "bg-success", busy: "bg-warning animate-soft-pulse", bad: "bg-danger", off: "bg-subtle" } as const;
+type Tone = keyof typeof DOT;
+
+/** One of the three tools: what it is, how it stands and its switch. A click anywhere else shows it below. */
+function Tile({ id, active, onSelect, tone, state, loading, children }: { id: DevToolsSection; active: boolean; onSelect: () => void; tone: Tone; state: string; loading: boolean; children?: ReactNode }) {
+  const { Icon, label, hint } = SECTIONS.find((x) => x.id === id)!;
+  return (
+    <div className={cn("relative flex h-15 min-w-0 items-center gap-3 px-3.5", active ? PICK_FRAME : "rounded-lg border border-border bg-surface transition-colors duration-120 hover:border-border-strong")}>
+      <button onClick={onSelect} aria-current={active ? "page" : undefined} aria-label={label} title={hint} className="absolute inset-0 rounded-lg" />
+      <Icon className={cn("pointer-events-none relative hidden h-4.5 w-4.5 shrink-0 @2xl:block", active ? "text-accent" : "text-muted")} />
+      <span className="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-body font-medium">{label}</span>
+        {loading ? (
+          <span className="flex h-4 items-center">
+            <Skeleton className="h-2.5 w-20 rounded-sm" />
+          </span>
+        ) : (
+          <span className="flex min-w-0 items-center gap-1.5 text-small text-muted">
+            <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", DOT[tone])} />
+            <span className="truncate">{state}</span>
+          </span>
+        )}
+      </span>
+      <span className="relative flex shrink-0 items-center">{!loading && children}</span>
+    </div>
+  );
+}
+
+/** Start or stop in a tile: a word where there is room, else the icon alone. */
+function RunButton({ running, busy, disabled, onStart, onStop, start, stop, primary }: { running: boolean; busy?: boolean; disabled?: boolean; onStart: () => void; onStop: () => void; start: string; stop: string; primary?: boolean }) {
+  const label = running ? stop : start;
+  return (
+    <Button size="sm" variant={running || !primary ? "outline" : "primary"} className="px-2 @4xl:px-3" onClick={running ? onStop : onStart} loading={busy} disabled={disabled || busy} aria-label={label} title={label}>
+      {running ? <Square className="h-3 w-3 fill-current" /> : <Play className="h-3.5 w-3.5" />}
+      <span className="hidden @4xl:inline">{label}</span>
+    </Button>
+  );
+}
+
+function ServerTile({ project, active, onSelect }: { project: Project; active: boolean; onSelect: () => void }) {
+  const query = useDevServer(project.id);
+  const s = query.data;
+  const { start, stop } = useDevActions(project.id);
+  const w = t.workspace.devServer;
+  const [tone, state]: [Tone, string] =
+    s?.status === "running"
+      ? s.url
+        ? ["on", hostOf(s.url)]
+        : ["busy", m.server.starting]
+      : s?.status === "failed" || (s?.status === "exited" && s.exitCode !== 0)
+        ? ["bad", s.status === "failed" ? w.startFailed : `${w.exited}${s.exitCode !== null ? w.exitCode(s.exitCode) : ""}`]
+        : ["off", s?.effectiveCommand ? w.stopped : w.noCommand];
+  return (
+    <Tile id="server" active={active} onSelect={onSelect} tone={tone} state={state} loading={query.isLoading}>
+      <RunButton primary running={s?.status === "running"} disabled={!s?.effectiveCommand && s?.status !== "running"} onStart={() => void start()} onStop={() => void stop()} start={w.start} stop={w.stop} />
+    </Tile>
+  );
+}
+
+function EnvTile({ config, loading, active, onSelect, onUse }: { config: DevToolsConfig | undefined; loading: boolean; active: boolean; onSelect: () => void; onUse: (on: boolean) => void }) {
+  const n = config ? envKeys(config.env).length : 0;
+  const on = !!config?.useEnv && n > 0;
+  return (
+    <Tile id="env" active={active} onSelect={onSelect} tone={on ? "on" : "off"} state={config && !config.useEnv ? m.env.switchedOff : n ? m.env.count(n) : m.env.none} loading={loading}>
+      {config && <Switch checked={config.useEnv} onChange={onUse} label={m.env.use} title={m.env.use} />}
+    </Tile>
+  );
+}
+
+const DB_TONE: Record<TestDbState["status"], Tone> = { running: "on", installing: "busy", starting: "busy", stopping: "busy", failed: "bad", stopped: "off" };
+
+/** Start, stop and restart of the test database, shared by its tile and its section. */
+function useDbActions(dbId: string) {
+  const qc = useQueryClient();
+  const query = useTestDb(dbId);
+  const [busy, setBusy] = useState(false);
+  const act = async (method: "testdb.start" | "testdb.stop", errorTitle: string) => {
+    setBusy(true);
+    try {
+      qc.setQueryData(keys.testDb(dbId), await call(method, { projectId: dbId }));
+    } catch (e) {
+      toast.error(errorTitle, errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const start = () => act("testdb.start", m.db.notStarted);
+  const stop = () => act("testdb.stop", m.db.notStopped);
+  const status = query.data?.status;
+  return { query, state: query.data, running: status === "running", working: busy || status === "installing" || status === "starting" || status === "stopping", start, stop, restart: () => stop().then(start) };
+}
+
+function DbTile({ dbId, active, onSelect }: { dbId: string; active: boolean; onSelect: () => void }) {
+  const { query, state, running, working, start, stop } = useDbActions(dbId);
+  const status = state?.status ?? "stopped";
+  const text = status === "running" && state ? `127.0.0.1:${/:(\d+)\//.exec(state.url)?.[1] ?? ""}` : m.db.status[status];
+  return (
+    <Tile id="database" active={active} onSelect={onSelect} tone={DB_TONE[status]} state={text} loading={query.isLoading}>
+      <RunButton running={running} busy={working} onStart={() => void start()} onStop={() => void stop()} start={m.db.start} stop={m.db.stop} />
+    </Tile>
+  );
+}
+
+/** Command and output in one box that fills the page, like a terminal. */
+function DevServerSection({ project }: { project: Project }) {
   const qc = useQueryClient();
   const dev = useDevServer(project.id).data;
   const saveCommand = async (devCommand: string | null) => {
@@ -104,72 +218,47 @@ function DevServerCard({ project }: { project: Project }) {
     }
   };
   return (
-    <Group
-      title={m.server.title}
-      description={m.server.description}
-      action={<DevServerControls project={project} />}
-    >
-      <Row label={m.server.command} description={m.server.commandDescription} stacked>
-        <Input
-          key={project.devCommand ?? ""}
-          defaultValue={project.devCommand ?? ""}
-          placeholder={dev?.effectiveCommand && !project.devCommand ? m.server.detected(dev.effectiveCommand) : m.server.commandPlaceholder}
-          className="font-mono text-small"
-          aria-label={m.server.commandAria}
-          onBlur={(e) => {
-            const v = e.target.value.trim() || null;
-            if (v !== project.devCommand) void saveCommand(v);
-          }}
-        />
-      </Row>
-      <div className="h-[28rem] xl:h-[34rem]">
-        <DevServerPanel project={project} controls={false} />
-      </div>
-    </Group>
+    <div className="h-full overflow-hidden rounded-xl border border-border bg-bg">
+      <DevServerPanel
+        project={project}
+        controls={false}
+        command={
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            <span aria-hidden className="select-none font-mono text-subtle">
+              $
+            </span>
+            <input
+              key={project.devCommand ?? ""}
+              defaultValue={project.devCommand ?? ""}
+              placeholder={dev?.effectiveCommand ?? m.server.commandPlaceholder}
+              className="h-7 min-w-0 flex-1 rounded-sm bg-transparent px-1.5 font-mono text-small text-fg outline-none transition-colors duration-120 placeholder:text-muted hover:bg-surface-2 focus:bg-surface-2"
+              aria-label={m.server.commandAria}
+              spellCheck={false}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              onBlur={(e) => {
+                const v = e.target.value.trim() || null;
+                if (v !== project.devCommand) void saveCommand(v);
+              }}
+            />
+            <InfoTip>
+              <div className="flex flex-col gap-1.5">
+                <p>{m.server.commandDescription}</p>
+                <p>{m.server.description}</p>
+              </div>
+            </InfoTip>
+          </span>
+        }
+      />
+    </div>
   );
-}
-
-function dbBadge(state: TestDbState | undefined) {
-  switch (state?.status) {
-    case "running":
-      return <Badge tone="success">{m.db.status.running}</Badge>;
-    case "installing":
-      return <Badge tone="warning">{m.db.status.installing}</Badge>;
-    case "starting":
-      return <Badge tone="warning">{m.db.status.starting}</Badge>;
-    case "stopping":
-      return <Badge tone="warning">{m.db.status.stopping}</Badge>;
-    case "failed":
-      return <Badge tone="danger">{m.db.status.failed}</Badge>;
-    default:
-      return <Badge>{m.db.status.stopped}</Badge>;
-  }
 }
 
 function dbDescription(version: string | undefined, isWorktree: boolean) {
-  return isWorktree
-    ? m.db.descriptionWorktree(version ?? "17")
-    : m.db.description(version ?? "17");
+  return isWorktree ? m.db.descriptionWorktree(version ?? "17") : m.db.description(version ?? "17");
 }
 
-function DbBadgeSkeleton() {
-  return (
-    <SkeletonRegion label={m.db.loadingStatus}>
-      <Skeleton className="h-5 w-16 rounded-full" />
-    </SkeletonRegion>
-  );
-}
-
-/** Start and reset buttons while the state is unknown, so no "gestoppt" and no start button show too early. */
-function DbActionsSkeleton() {
-  return (
-    <SkeletonRegion label={m.db.loadingControls} className="flex items-center gap-2">
-      <Skeleton className="h-7 w-22" />
-      <div className="flex-1" />
-      <Skeleton className="h-7 w-30" />
-    </SkeletonRegion>
-  );
-}
+const DB_GRID = "grid gap-4 @4xl:h-full @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]";
+const DB_CARD = "self-start divide-y divide-border rounded-xl border border-border bg-surface";
 
 /** A settings row with a placeholder for its control (input width or a switch). */
 function RowSkeleton({ control }: { control: string }) {
@@ -188,33 +277,21 @@ function RowSkeleton({ control }: { control: string }) {
   );
 }
 
-/** The test database card while the dev tools config loads: real header, placeholders for buttons, URL and settings. */
-function TestDbSkeleton({ dbId, isWorktree }: { dbId: string; isWorktree: boolean }) {
-  const version = useTestDb(dbId).data?.version;
+function TestDbSkeleton({ isWorktree }: { isWorktree: boolean }) {
   return (
-    <Group title={m.db.title} description={dbDescription(version, isWorktree)} action={<Skeleton className="h-5 w-16 rounded-full" />}>
-      <SkeletonRegion label={m.db.loading} className="divide-y divide-border">
-        <div className="flex flex-col gap-3 px-4 py-3.5">
-          <div className="flex items-center gap-2">
-            <Skeleton className="h-7 w-22" />
-            <div className="flex-1" />
-            <Skeleton className="h-7 w-30" />
-          </div>
-          <div className="flex items-center gap-2">
-            <Skeleton className="h-4 w-4 shrink-0 rounded-sm" />
-            <Skeleton className="h-8 min-w-0 flex-1" />
-            <Skeleton className="h-7 w-7 shrink-0" />
-          </div>
+    <div className={DB_GRID}>
+      <SkeletonRegion label={m.db.loading} className={DB_CARD}>
+        <div className="flex flex-col gap-2.5 px-4 py-3.5">
+          <Skeleton className="h-3 w-32 rounded-sm" />
+          <Skeleton className="h-8 w-full" />
         </div>
         {!isWorktree && <RowSkeleton control="h-8 w-28" />}
         <RowSkeleton control="h-8 w-44" />
         <RowSkeleton control="h-8 w-44" />
         <RowSkeleton control="h-5 w-9 rounded-full" />
-        <div className="flex h-9 items-center px-4">
-          <Skeleton className="h-2.5 w-20 rounded-sm" />
-        </div>
       </SkeletonRegion>
-    </Group>
+      <div className="h-64 rounded-xl border border-border bg-bg @4xl:h-full" />
+    </div>
   );
 }
 
@@ -225,23 +302,20 @@ const ENV_DESCRIPTION = (
   </div>
 );
 
-/** The test .env card while the dev tools config loads; the editor box has its final height. */
 function TestEnvSkeleton() {
   return (
-    <Group title={m.env.title} description={ENV_DESCRIPTION} action={<Skeleton className="h-5 w-9 rounded-full" />}>
-      <div className="flex flex-col gap-2 px-4 py-3.5">
-        <div className="flex h-4 items-center">
-          <Skeleton className="h-2.5 w-2/5 rounded-sm" />
-        </div>
-        <div className="h-64">
-          <EditorSkeleton className="rounded-lg" label={m.env.loading} />
-        </div>
+    <div className="flex h-full flex-col gap-2">
+      <div className="flex h-7 items-center">
+        <Skeleton className="h-2.5 w-2/5 rounded-sm" />
       </div>
-    </Group>
+      <div className="min-h-0 flex-1">
+        <EditorSkeleton className="rounded-lg" label={m.env.loading} />
+      </div>
+    </div>
   );
 }
 
-function TestDbCard({
+function TestDbSection({
   dbId,
   config,
   update,
@@ -253,151 +327,114 @@ function TestDbCard({
   isWorktree: boolean;
 }) {
   const qc = useQueryClient();
-  const stateQuery = useTestDb(dbId);
-  const state = stateQuery.data;
-  const [busy, setBusy] = useState(false);
+  const { state, running, working, restart } = useDbActions(dbId);
   const [resetting, setResetting] = useState(false);
-  const [logOpen, setLogOpen] = useState(false);
   const db = config.database;
-  const running = state?.status === "running";
-  const working = busy || state?.status === "installing" || state?.status === "starting" || state?.status === "stopping";
-
-  const act = async (method: "testdb.start" | "testdb.stop", errorTitle: string) => {
-    setBusy(true);
-    try {
-      qc.setQueryData(keys.testDb(dbId), await call(method, { projectId: dbId }));
-    } catch (e) {
-      toast.error(errorTitle, errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const restart = async () => {
-    await act("testdb.stop", m.db.notStopped);
-    await act("testdb.start", m.db.notStarted);
-  };
 
   /** Port and name apply from the next start; a running server keeps the old ones until then. */
   const saveDb = async (patch: DbPatch) => {
     const ok = await update({ database: patch }, running);
     if (ok && running && (patch.port !== undefined || patch.name !== undefined)) toast.info(m.db.saved, m.db.afterRestart);
   };
+  const percent = Math.round((state?.progress ?? 0) * 100);
 
   return (
-    <Group title={m.db.title} description={dbDescription(state?.version, isWorktree)} action={stateQuery.isLoading ? <DbBadgeSkeleton /> : dbBadge(state)}>
-      <div className="flex flex-col gap-3 px-4 py-3.5">
-        {stateQuery.isLoading ? (
-          <DbActionsSkeleton />
-        ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            {running ? (
-              <>
-                <Button size="sm" onClick={() => void act("testdb.stop", m.db.notStopped)} disabled={working}>
-                  <Square className="h-3 w-3 fill-current" /> {m.db.stop}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => void restart()} disabled={working}>
-                  <RotateCw className="h-3.5 w-3.5" /> {m.db.restart}
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button size="sm" variant="primary" onClick={() => void act("testdb.start", m.db.notStarted)} loading={working} disabled={working}>
-                  <Play className="h-3.5 w-3.5" /> {m.db.start}
-                </Button>
-                {state && !state.installed && state.status === "stopped" && (
-                  <InfoTip>{m.db.firstStartInfo}</InfoTip>
-                )}
-              </>
-            )}
-            <div className="flex-1" />
-            <Button size="sm" variant="danger-ghost" onClick={() => setResetting(true)} disabled={working || !state?.initialized}>
-              <RotateCcw className="h-3.5 w-3.5" /> {m.db.reset}
-            </Button>
-          </div>
-        )}
-
-        {state?.status === "installing" && (
-          <div className="flex flex-col gap-1.5" role="status">
-            <div className="text-small text-muted">{m.db.downloading(Math.round((state.progress ?? 0) * 100))}</div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-fg/[0.08]">
-              <div className="h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${Math.round((state.progress ?? 0) * 100)}%` }} />
+    <div className={DB_GRID}>
+      <div className={DB_CARD}>
+        <div className="flex flex-col gap-2.5 px-4 py-3.5">
+          <span className="flex items-center gap-1.5 text-body">
+            {m.db.url} <InfoTip>{dbDescription(state?.version, isWorktree)}</InfoTip>
+          </span>
+          <ConnectionUrl url={state?.url ?? ""} />
+          {state?.status === "installing" && (
+            <div className="flex flex-col gap-1.5" role="status">
+              <div className="text-small text-muted">{m.db.downloading(percent)}</div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-fg/[0.08]">
+                <div className="h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${percent}%` }} />
+              </div>
             </div>
-          </div>
+          )}
+          {state?.error && <ErrorBanner title={m.db.startFailed}>{state.error}</ErrorBanner>}
+        </div>
+        {!isWorktree && (
+          <Row label={m.db.port} description={m.db.portDescription}>
+          <Input
+            key={db.port}
+            type="number"
+            min={1024}
+            max={65535}
+            defaultValue={db.port}
+            className="w-28 font-mono text-small"
+            aria-label={m.db.portAria}
+            onBlur={(e) => {
+              const port = Number(e.target.value);
+              if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+                e.target.value = String(db.port);
+                return toast.error(m.db.invalidPort, m.db.invalidPortHint);
+              }
+              if (port !== db.port) void saveDb({ port });
+            }}
+          />
+        </Row>
         )}
-        {state?.error && <ErrorBanner title={m.db.startFailed}>{state.error}</ErrorBanner>}
-
-        <ConnectionUrl url={state?.url ?? ""} />
+        <Row label={m.db.name} description={m.db.nameDescription}>
+          <Input
+            key={db.name}
+            defaultValue={db.name}
+            className="w-44 font-mono text-small"
+            aria-label={m.db.nameAria}
+            onBlur={(e) => {
+              const name = e.target.value.trim();
+              if (name === db.name) return;
+              if (!/^[a-z_][a-z0-9_]{0,62}$/.test(name)) {
+                e.target.value = db.name;
+                return toast.error(m.db.invalidName, m.db.invalidNameHint);
+              }
+              void saveDb({ name });
+            }}
+          />
+        </Row>
+        <Row label={m.db.envVar} description={m.db.envVarDescription}>
+          <Input
+            key={db.envVar ?? ""}
+            defaultValue={db.envVar ?? ""}
+            placeholder="DATABASE_URL"
+            className="w-44 font-mono text-small"
+            aria-label={m.db.envVarAria}
+            onBlur={(e) => {
+              const v = e.target.value.trim() || null;
+              if (v === db.envVar) return;
+              if (v && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(v)) {
+                e.target.value = db.envVar ?? "";
+                return toast.error(m.db.invalidEnvVar, m.db.invalidEnvVarHint);
+              }
+              void saveDb({ envVar: v });
+            }}
+          />
+        </Row>
+        <SwitchRow
+          label={m.db.withDevServer}
+          description={m.db.withDevServerDescription}
+          checked={db.withDevServer}
+          onChange={(withDevServer) => void saveDb({ withDevServer })}
+        />
+        <Row label={m.db.resetLabel} description={m.db.resetHint}>
+          <Button size="sm" variant="danger-ghost" onClick={() => setResetting(true)} disabled={working || !state?.initialized}>
+            {m.db.reset}
+          </Button>
+        </Row>
       </div>
 
-      {!isWorktree && (
-      <Row label={m.db.port} description={m.db.portDescription}>
-        <Input
-          key={db.port}
-          type="number"
-          min={1024}
-          max={65535}
-          defaultValue={db.port}
-          className="w-28 font-mono text-small"
-          aria-label={m.db.portAria}
-          onBlur={(e) => {
-            const port = Number(e.target.value);
-            if (!Number.isInteger(port) || port < 1024 || port > 65535) {
-              e.target.value = String(db.port);
-              return toast.error(m.db.invalidPort, m.db.invalidPortHint);
-            }
-            if (port !== db.port) void saveDb({ port });
-          }}
-        />
-      </Row>
-      )}
-      <Row label={m.db.name} description={m.db.nameDescription}>
-        <Input
-          key={db.name}
-          defaultValue={db.name}
-          className="w-44 font-mono text-small"
-          aria-label={m.db.nameAria}
-          onBlur={(e) => {
-            const name = e.target.value.trim();
-            if (name === db.name) return;
-            if (!/^[a-z_][a-z0-9_]{0,62}$/.test(name)) {
-              e.target.value = db.name;
-              return toast.error(m.db.invalidName, m.db.invalidNameHint);
-            }
-            void saveDb({ name });
-          }}
-        />
-      </Row>
-      <Row label={m.db.envVar} description={m.db.envVarDescription}>
-        <Input
-          key={db.envVar ?? ""}
-          defaultValue={db.envVar ?? ""}
-          placeholder="DATABASE_URL"
-          className="w-44 font-mono text-small"
-          aria-label={m.db.envVarAria}
-          onBlur={(e) => {
-            const v = e.target.value.trim() || null;
-            if (v === db.envVar) return;
-            if (v && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(v)) {
-              e.target.value = db.envVar ?? "";
-              return toast.error(m.db.invalidEnvVar, m.db.invalidEnvVarHint);
-            }
-            void saveDb({ envVar: v });
-          }}
-        />
-      </Row>
-      <SwitchRow
-        label={m.db.withDevServer}
-        description={m.db.withDevServerDescription}
-        checked={db.withDevServer}
-        onChange={(withDevServer) => void saveDb({ withDevServer })}
-      />
-
-      <div className="px-4 py-2.5">
-        <button onClick={() => setLogOpen(!logOpen)} className="flex items-center gap-1 text-small text-muted hover:text-fg" aria-expanded={logOpen}>
-          {logOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />} {m.db.log}
-        </button>
-        {logOpen && <DbLog dbId={dbId} state={state} />}
+      <div className="flex h-64 min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-bg @4xl:h-full">
+        <div className="flex h-10 shrink-0 items-center gap-2 rule-b px-3 text-small">
+          <span className="flex-1 text-muted">{m.db.log}</span>
+          {running && (
+            <Button size="sm" variant="ghost" onClick={() => void restart()} disabled={working}>
+              <RotateCw className="h-3.5 w-3.5" /> {m.db.restart}
+            </Button>
+          )}
+        </div>
+        <DbLog dbId={dbId} state={state} />
       </div>
 
       <ConfirmDialog
@@ -428,7 +465,7 @@ function TestDbCard({
           }
         }}
       />
-    </Group>
+    </div>
   );
 }
 
@@ -448,7 +485,6 @@ function ConnectionUrl({ url }: { url: string }) {
   };
   return (
     <div className="flex items-center gap-2">
-      <Database className="h-4 w-4 shrink-0 text-subtle" />
       <Input readOnly value={url} className="min-w-0 flex-1 font-mono text-small" aria-label={m.db.url} onFocus={(e) => e.target.select()} />
       <Button size="icon-sm" variant="ghost" onClick={() => void copy()} aria-label={m.db.copyUrl} title={m.db.copyUrl}>
         {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
@@ -465,7 +501,7 @@ function DbLog({ dbId, state }: { dbId: string; state: TestDbState | undefined }
   }, [log.data]);
   if (log.isLoading)
     return (
-      <SkeletonRegion label={m.db.loadingLog} className="mt-2 flex flex-col gap-1.5 rounded-md border border-border bg-bg px-3 py-2">
+      <SkeletonRegion label={m.db.loadingLog} className="flex flex-col gap-1.5 px-3 py-2">
         {[80, 65, 90, 45].map((w, i) => (
           <div key={i} className="flex h-3.5 items-center">
             <Skeleton className="h-2.5 rounded-sm" style={{ width: `${w}%` }} />
@@ -473,14 +509,16 @@ function DbLog({ dbId, state }: { dbId: string; state: TestDbState | undefined }
         ))}
       </SkeletonRegion>
     );
+  const text = log.data?.text.trim();
+  if (!text) return <p className="px-3 py-2 text-small text-subtle">{state && !state.installed ? m.db.firstStartInfo : m.db.noLog}</p>;
   return (
-    <pre ref={ref} className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border bg-bg px-3 py-2 font-mono text-caption leading-[1.45] text-muted">
-      {log.data?.text.trim() || m.db.noLog}
+    <pre ref={ref} className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-all px-3 py-2 font-mono text-caption leading-[1.45] text-muted">
+      {text}
     </pre>
   );
 }
 
-function TestEnvCard({ owner, config, update }: { owner: string; config: DevToolsConfig; update: (patch: { env?: string; useEnv?: boolean }, quiet?: boolean) => Promise<boolean> }) {
+function TestEnvSection({ owner, config, update }: { owner: string; config: DevToolsConfig; update: (patch: { env?: string; useEnv?: boolean }, quiet?: boolean) => Promise<boolean> }) {
   const [draft, setDraft] = useState<string | null>(null);
   const files = useQuery({ queryKey: [...keys.devTools(owner), "envFiles"], queryFn: () => call("devtools.envFiles", { projectId: owner }), staleTime: 10_000 });
   const text = draft ?? config.env;
@@ -519,38 +557,28 @@ function TestEnvCard({ owner, config, update }: { owner: string; config: DevTool
   };
 
   return (
-    <Group
-      title={m.env.title}
-      description={ENV_DESCRIPTION}
-      action={<Switch checked={config.useEnv} onChange={(useEnv) => void update({ useEnv })} label={m.env.use} />}
-    >
-      <div className="flex flex-col gap-2 px-4 py-3.5">
-        <div className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-small text-muted" title={names.join(", ")}>
-            {!config.useEnv ? m.env.off : names.length ? m.env.variables(names.length, names.join(", ")) : m.env.none}
-          </span>
-          {(files.data?.length ?? 0) > 0 && (
-            <DropdownMenu
-              header={m.env.fromFileHeader}
-              trigger={
-                <Button size="sm" variant="ghost">
-                  <FileInput className="h-3.5 w-3.5" /> {m.env.fromFile}
-                </Button>
-              }
-              items={(files.data ?? []).map((f) => ({ label: f, onSelect: () => void importFile(f) }))}
-            />
-          )}
-        </div>
-        <div className="h-64">
-          <CodeEditor
-            value={text}
-            onChange={setDraft}
-            language="text"
-            ariaLabel={m.env.title}
-            onSave={() => draft !== null && saveDraft(draft)}
+    <div className="flex h-full flex-col gap-2">
+      <div className="flex h-7 shrink-0 items-center gap-2 text-small text-muted">
+        <span className="min-w-0 truncate" title={names.join(", ")}>
+          {!config.useEnv ? m.env.off : names.length ? names.join(", ") : m.env.empty}
+        </span>
+        <InfoTip>{ENV_DESCRIPTION}</InfoTip>
+        <span className="flex-1" />
+        {(files.data?.length ?? 0) > 0 && (
+          <DropdownMenu
+            header={m.env.fromFileHeader}
+            trigger={
+              <Button size="sm" variant="ghost">
+                <FileInput className="h-3.5 w-3.5" /> {m.env.fromFile}
+              </Button>
+            }
+            items={(files.data ?? []).map((f) => ({ label: f, onSelect: () => void importFile(f) }))}
           />
-        </div>
+        )}
       </div>
-    </Group>
+      <div className={cn("min-h-0 flex-1 transition-opacity duration-200", !config.useEnv && "opacity-60")}>
+        <CodeEditor value={text} onChange={setDraft} language="text" ariaLabel={m.env.title} onSave={() => draft !== null && saveDraft(draft)} />
+      </div>
+    </div>
   );
 }

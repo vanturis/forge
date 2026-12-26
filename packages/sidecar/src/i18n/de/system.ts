@@ -300,6 +300,8 @@ export const system = {
     envNotSet: (why: string) => `Test-Umgebung nicht gesetzt: ${why}`,
   },
   devTools: {
+    envFormat: (name: string) => `Gib jede Variable als NAME=Wert an${name ? ` (bekommen: „${name}“)` : ""}.`,
+    envMissing: (name: string) => `${name} steht nicht in der Test-Umgebung.`,
     portTaken: (port: number) => `Port ${port} nutzt schon die Test-Datenbank eines anderen Projekts.`,
     noEnvFile: (name: string) => `Keine Datei ${name} im Projektordner.`,
     envFileTooLarge: (name: string) => `${name} ist zu groß (über 100 KB).`,
@@ -327,7 +329,16 @@ export const system = {
     resetOnlyDb: "Fehler: reset gibt es nur für die Datenbank.",
     devStopped: "Dev-Server gestoppt.",
     devStarted: (restart: boolean, cmd: string) =>
-      `Dev-Server ${restart ? "neu gestartet" : "gestartet"}: ${cmd}. Die Adresse steht nach ein paar Sekunden in dev_environment.`,
+      `Dev-Server ${restart ? "neu gestartet" : "gestartet"}: ${cmd}`,
+    devAddress: (url: string) => `Adresse: ${url}`,
+    devNoAddress: "Er läuft, hat aber noch keine Adresse ausgegeben. dev_environment zeigt den Stand.",
+    devFailed: (why: string) => `Fehler: Der Dev-Server ist nicht gestartet${why ? ` ${why}` : ""}.`,
+    testCommand: (cmd: string | null) => `  Testbefehl: ${cmd ?? "keiner eingerichtet"}`,
+    settingsSaved: "Dev-Einstellungen gespeichert.",
+    settingsNow: "Dev-Einstellungen:",
+    settingsRestart: "Der laufende Dev-Server hat noch die alten Werte: starte ihn mit dev_control neu.",
+    ownServer: (cmd: string, url: string | null) =>
+      `Nicht ausgeführt: „${cmd}“ startet den Dev-Server dieses Projekts, und den führt FORGE. ${url ? `Er läuft schon: ${url}. Neu starten: dev_control (target dev-server, action restart).` : "Starte ihn mit dev_control (target dev-server, action start), du bekommst die Adresse zurück."} So sieht ihn auch der Nutzer, er bekommt die Test-Umgebung und die Testdatenbank, und nichts läuft doppelt. Umgebungsvariablen und Befehl änderst du mit dev_settings. Brauchst du wirklich einen zweiten, eigenen Server, führ denselben Befehl noch einmal aus.`,
   },
   testDb: {
     closing: "FORGE wird beendet.",
