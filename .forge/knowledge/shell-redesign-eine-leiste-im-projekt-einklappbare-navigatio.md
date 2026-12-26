@@ -1,15 +1,15 @@
 ---
 title: "Shell-Redesign: Projektleiste, Bereichsmenü, Entwürfe, Eingabeleiste, Maße, Fenstergrößen (Bar, narrow-window)"
-summary: "Aufbau der Desktop-Oberfläche, zuletzt neu gestaltet am 2026-12-26: was wo liegt, welche Höhen, Ecken, Trennlinien und Fenstergrößen gelten. Vor jeder Änderung an Shell, Startseite, Projektseite, Eingabeleiste, Seitenleiste oder Einstellungen lesen."
+summary: "Aufbau der Desktop-Oberfläche, zuletzt geändert am 2026-12-27: was wo liegt, welche Höhen, Ecken, Trennlinien und Fenstergrößen gelten. Vor jeder Änderung an Shell, Startseite, Projektseite, Eingabeleiste, Seitenleiste oder Einstellungen lesen."
 tags: ["ui","konvention","stolperfalle","einstellungen","preview"]
-updated: "2026-12-26T12:46:02.160Z"
+updated: "2026-12-26T23:18:14.057Z"
 ---
 
 Auftrag des Besitzers: modern und ruhig wie T3 Code, dazu Pixel-Art; der Chat bleibt groß. Dieser Eintrag geht älteren UI-Einträgen vor. Bewegung, Auswahl, Pixel-Effekte, Diagramme: eigener Eintrag (page-morph, pixel-burst, PICK_FRAME, iron-up).
 
 ## Projektleiste (`WorkspaceHeader.tsx`)
 - **Links nur, wo man ist**: Projekt, Session. Ein Statuswort steht nur da, wenn etwas läuft oder klemmt; sonst im Tooltip des Titels.
-- **Rechts der offene Bereich als ein Knopf mit Menü** (Chat, Agenten, Git, Dateien, Dev-Tools, Wissen), bei jeder Breite. Vorgabe des Besitzers (2026-12-26): „auf jeden Fall so“, **nie wieder alle Bereiche als Reihe**. Unter `@3xl` bleibt nur das Symbol. Die Punkte von Dev-Server und Testdatenbank stehen am Knopf, damit ein Absturz überall auffällt.
+- **Rechts der offene Bereich als ein Knopf mit Menü** (Chat, Agenten, Git, Dateien, Dev-Tools, Wissen), bei jeder Breite. Vorgabe des Besitzers (2026-12-26): „auf jeden Fall so“, **nie wieder alle Bereiche als Reihe**. Unter `@3xl` bleibt nur das Symbol. Die Punkte von Dev-Server und Testdatenbank stehen am Knopf, damit ein Absturz überall auffällt. **Immer da, nicht abschaltbar** (Vorgabe 2026-12-27): Der Schalter „Werkzeugleiste“ und `toolbarOpen` sind entfernt.
 - **Daneben höchstens drei Aktionen**: „⋯“, Fokus, „+“.
 - Die Projekteinstellungen stecken im Menü des Projektnamens; im Bereichsmenü nur, solange sie offen sind.
 - Das Rechteprofil sitzt an der Eingabe (`ProfileMenu.tsx`).
@@ -37,7 +37,7 @@ Zugeklappte Gruppen sind Kacheln mit den Mustern und Namen ihrer Projekte (direk
 ## Weiteres
 - **Offene Anfragen** (`PendingRequests.tsx`): oben auf der Startseite und weiterhin im Chat (ausdrücklicher Wunsch).
 - **Startseite nach Lage**: Anfragen, Laufendes, „Zuletzt bearbeitet“; Kacheln nie mit 0. Projekte listet sie bewusst nicht.
-- **Menü „Ansicht“** (`ViewMenu`): Werkzeugleiste, untere Leiste, rechte Seitenleiste, teilen.
+- **Menü „Ansicht“** (`ViewMenu`): untere Leiste, rechte Seitenleiste, teilen.
 - **Einstellungen**: neue Einträge in `components/settings/settings-index.ts` (Suche und Palette).
 - **Titelleiste** nur unter Windows (`TitleBar.tsx`); auf macOS und Linux sitzen Logo, Suche und Herz in der Seitenleiste, `AppButtons` in der Projektleiste.
 - **Session in der Leiste**: `SessionBar.tsx` rendert per Portal in `bar-slots.tsx`; nur im Chat-Fenster (`detached`) eine eigene `Bar`.

@@ -52,7 +52,7 @@ beforeEach(() => {
     if (!fn) throw new Error(`unexpected ${m}`);
     return fn(p);
   });
-  useImageDialog.setState({ open: true, projectId: "p1", draftKey: "s1", references: [], runId: null });
+  useImageDialog.setState({ open: true, projectId: "p1", draftKey: "s1", prompt: "", aspect: "1:1", references: [], runId: null });
 });
 afterEach(() => {
   cleanup();
@@ -85,6 +85,17 @@ describe("image dialog", () => {
     await waitFor(() => expect(callMock).toHaveBeenLastCalledWith("images.save", { imageId: "r1-1", projectId: "p1", path: "public/images/ein-amboss", overwrite: true }));
   });
 
+  it("shows only the field while the image is made, and the description again for the next one", async () => {
+    show();
+    await generate();
+    expect(screen.queryByPlaceholderText(/Motiv/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Generieren" })).toBeNull();
+    expect(screen.getByText("Ein Amboss")).toBeTruthy();
+    act(() => void qc.setQueryData(keys.providerRun("r1"), run({ status: "done", images: [image] })));
+    fireEvent.click(await screen.findByRole("button", { name: "Neues Bild" }));
+    expect(((await screen.findByPlaceholderText(/Motiv/)) as HTMLTextAreaElement).value).toBe("Ein Amboss");
+  });
+
   it("takes the result as reference for the next one", async () => {
     show();
     await generate();
@@ -98,6 +109,7 @@ describe("image dialog", () => {
     await generate();
     act(() => void qc.setQueryData(keys.providerRun("r1"), run({ status: "failed", error: "Limit erreicht" })));
     expect(await screen.findByText("Limit erreicht")).toBeTruthy();
+    expect((screen.getByPlaceholderText(/Motiv/) as HTMLTextAreaElement).value).toBe("Ein Amboss");
   });
 
   it("leads to the settings without a provider", async () => {

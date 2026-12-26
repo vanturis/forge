@@ -172,6 +172,7 @@ export const layout: typeof De = {
     gitRemoteCheck: "Compare with Server",
     newBranch: "New Branch…",
     createPr: "Create Pull Request…",
+    fixChecks: "Fix Failed Checks",
     gitRemote: "Remote Address…",
     terminal: "Open Terminal",
     revealProject: `Open Project Folder in ${fm}`,
@@ -416,6 +417,8 @@ export const layout: typeof De = {
   },
   toaster: {
     close: "Close message",
+    closeAll: "Close all messages",
+    copy: "Copy text",
   },
   tokenRate: {
     title: (name) => `${name}: output tokens per second, across all sessions, subagents, agents and the phone`,

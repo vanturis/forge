@@ -87,6 +87,7 @@ export const providers: typeof de = {
     notSaved: "Not saved",
     toChat: "To the chat",
     inChat: "Image attached to the next message",
+    again: "New image",
     edit: "Keep editing",
     enlarge: "Show large",
     copy: "Copy image",

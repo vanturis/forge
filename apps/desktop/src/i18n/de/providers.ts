@@ -88,6 +88,7 @@ export const providers = {
     notSaved: "Nicht gespeichert",
     toChat: "In den Chat",
     inChat: "Bild an die nächste Nachricht angehängt",
+    again: "Neues Bild",
     edit: "Weiter bearbeiten",
     enlarge: "Groß anzeigen",
     copy: "Bild kopieren",

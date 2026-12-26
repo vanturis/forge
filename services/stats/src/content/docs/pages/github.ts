@@ -101,7 +101,7 @@ export default definePage({
       id: "pull-requests",
       de: {
         title: "Pull Requests",
-        keywords: "pull request erstellen pr öffnen entwurf draft checks review status merge request knopf ausgegraut feature branch",
+        keywords: "pull request erstellen pr öffnen entwurf draft checks review status merge request ci rot fehlgeschlagen beheben logs knopf ausgegraut feature branch",
         body: [
           "Im Bereich **Git** steht über dem Verlauf der Pull Request des aktuellen Branches: Nummer, Titel, Status, ob die Checks laufen oder rot sind, und ob er freigegeben ist. Ein Klick öffnet ihn auf GitHub.",
           {
@@ -112,12 +112,13 @@ export default definePage({
               "Setze bei Bedarf **Als Entwurf** und bestätige. FORGE pusht den Branch vorher, ohne Force-Push.",
             ],
           },
+          "Sind Checks rot, steht daneben **Beheben**. Eine neue Session liest die Logs von GitHub Actions, behebt die Ursache und committet. Den Push machst du selbst, danach laufen die Checks neu.",
           "Die Zeile erscheint nur, wenn das Remote auf GitHub liegt und du angemeldet bist. Zusammenführen und kommentieren kannst du den Pull Request auf GitHub.",
         ],
       },
       en: {
         title: "Pull requests",
-        keywords: "create pull request open pr draft checks review status merge request button greyed out feature branch",
+        keywords: "create pull request open pr draft checks review status merge request ci red failed fix logs button greyed out feature branch",
         body: [
           "In the **Git** area, the pull request of the current branch is shown above the history: number, title, state, whether checks are running or failing, and whether it is approved. A click opens it on GitHub.",
           {
@@ -128,6 +129,7 @@ export default definePage({
               "Tick **As draft** if needed and confirm. FORGE pushes the branch first, without a force push.",
             ],
           },
+          "If checks fail, **Fix** appears next to it. A new session reads the logs from GitHub Actions, fixes the cause and commits. You push yourself, then the checks run again.",
           "The line only appears if the remote is on GitHub and you are signed in. You merge and comment on the pull request on GitHub.",
         ],
       },

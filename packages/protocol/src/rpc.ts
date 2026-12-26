@@ -969,6 +969,8 @@ export const methods = {
     result: z.array(PushAllResult),
   },
   "github.pr": { params: projectRef, result: PullRequest.nullable() },
+  /** Reads the logs of the failed checks of the branch's open pull request and starts a session that repairs them. It commits, but does not push. */
+  "github.fixChecks": { params: projectRef, result: z.object({ session: Session }) },
   "github.suggestPr": { params: projectRef, result: z.object({ title: z.string(), body: z.string(), base: z.string(), head: z.string() }) },
   "github.createPr": {
     params: projectRef.extend({ title: z.string().min(1).max(256), body: z.string().max(60_000), base: z.string().min(1).max(250), draft: z.boolean().default(false) }),

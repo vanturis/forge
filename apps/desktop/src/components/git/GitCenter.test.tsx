@@ -149,6 +149,21 @@ describe("GitCenter", () => {
     expect(screen.getAllByRole("button").some((b) => b.textContent?.replace(/\s/g, "") === button)).toBe(true);
   });
 
+  it("hands failed checks of the pull request to a session", async () => {
+    const base = callMock.getMockImplementation()!;
+    callMock.mockImplementation(async (method: string, params: object) => {
+      if (method === "git.status") return { ...status, summary: { ...status.summary, branch: "feature/csv", remoteUrl: "https://github.com/me/shop.git", upstream: "origin/feature/csv" } };
+      if (method === "github.account") return { login: "me", id: 1, name: null, avatarUrl: null, profileUrl: "" };
+      if (method === "github.pr") return { number: 12, title: "CSV", state: "OPEN", url: "https://github.com/me/shop/pull/12", draft: false, reviewDecision: null, base: "main", head: "feature/csv", checks: { total: 3, failed: 2, pending: 0 } };
+      if (method === "github.fixChecks") return { session: { id: "s9", projectId: "p1" } };
+      return base(method, params);
+    });
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Beheben" }));
+    await vi.waitFor(() => expect(callMock).toHaveBeenCalledWith("github.fixChecks", { projectId: "p1" }));
+    await vi.waitFor(() => expect(useUi.getState().activeSession.p1).toBe("s9"));
+  });
+
   it("lists tags of the loaded history", async () => {
     setup();
     await screen.findByRole("heading", { name: "Screenshots: Druck-Taste" });

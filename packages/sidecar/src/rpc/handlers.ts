@@ -2,6 +2,7 @@ import { enabledAgents, ForgeError, methods, PROVIDER_IDS, providerOf, type Agen
 import { agentCapabilities } from "../agents/capabilities.js";
 import type { ProviderConfig } from "../config/providers/types.js";
 import { startIntegrationSession } from "../git/integration-prompt.js";
+import { startFixChecksSession } from "../github/fix-checks.js";
 import { PushAll } from "../git/push-all.js";
 import { collectDiagnostics, signInOf } from "../claude/diagnostics.js";
 import type { Db } from "../persistence/db.js";
@@ -733,6 +734,11 @@ export function createHandlers(s: Services): Handlers {
     "git.unpushed": () => pushAll.unpushed(),
     "git.pushAll": ({ projectIds, allowProtected }) => pushAll.pushAll(projectIds, allowProtected),
     "github.pr": ({ projectId }) => s.github.prForBranch(gitDir(projectId)),
+    "github.fixChecks": async ({ projectId }) => {
+      const session = await startFixChecksSession(s, s.projects.requireGit(projectId));
+      s.notifyProject(projectId);
+      return { session };
+    },
     "github.suggestPr": ({ projectId }) => {
       s.projects.requireGit(projectId);
       return s.sessions.suggestPullRequest(projectId);

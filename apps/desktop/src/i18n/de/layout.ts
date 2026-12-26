@@ -172,6 +172,7 @@ export const layout = {
     gitRemoteCheck: "Mit Server abgleichen",
     newBranch: "Neuer Branch …",
     createPr: "Pull Request erstellen …",
+    fixChecks: "Fehlgeschlagene Checks beheben",
     gitRemote: "Remote-Adresse …",
     terminal: "Terminal öffnen",
     revealProject: `Projektordner im ${fm} öffnen`,
@@ -417,6 +418,8 @@ export const layout = {
   },
   toaster: {
     close: "Meldung schließen",
+    closeAll: "Alle Meldungen schließen",
+    copy: "Text kopieren",
   },
   tokenRate: {
     title: (name: string) => `${name}: ausgegebene Tokens pro Sekunde, über alle Sessions, Subagenten, Agenten und das Telefon`,

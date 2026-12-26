@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, CheckCircle2, CircleDashed, CloudDownload, GitPullRequest, RefreshCw, Sparkles, UploadCloud, XCircle } from "lucide-react";
+import { ArrowDown, ArrowUp, CheckCircle2, CircleDashed, CloudDownload, Copy, ExternalLink, GitPullRequest, RefreshCw, Sparkles, UploadCloud, Wrench, XCircle } from "lucide-react";
 import type { GitIntegrated, GitSummary, Project, Session } from "@forge/protocol";
 import { call, keys, useGitHubAccount, useGitStatus } from "@/lib/queries";
 import { useUi } from "@/stores/ui";
 import { errorMessage } from "@/lib/rpc";
 import { openExternal } from "@/lib/native";
+import { contextItems, copyText } from "@/lib/context-menu";
 import { toast } from "@/stores/toast";
 import { useActivity } from "@/stores/activity";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,19 @@ export async function runGitSync(qc: QueryClient, projectId: string, label: stri
   } catch (e) {
     toast.error(t.git.sync.failed(label), errorMessage(e));
     return false;
+  }
+}
+
+/** Hands the failed checks of the branch's pull request to a new session, which reads their logs and repairs the cause. */
+export async function runFixChecks(qc: QueryClient, projectId: string): Promise<void> {
+  try {
+    const { session } = await useActivity.getState().track(projectId, t.git.sync.readingChecks, () => call("github.fixChecks", { projectId }));
+    qc.setQueryData(keys.session(session.id), session);
+    void qc.invalidateQueries({ queryKey: keys.sessions(projectId) });
+    useUi.getState().openProject(projectId, session.id);
+    toast.info(t.git.sync.fixStarted, t.git.sync.fixStartedHint);
+  } catch (e) {
+    toast.error(t.git.sync.fixNotStarted, errorMessage(e));
   }
 }
 
@@ -162,6 +176,8 @@ export function usePullRequest(project: Project) {
   const status = useGitStatus(project.id, project.exists);
   const account = useGitHubAccount();
   const refresh = useRefreshGit(project.id);
+  const qc = useQueryClient();
+  const [fixing, setFixing] = useState(false);
   const summary = status.data?.summary;
   const offered = !!summary?.remoteUrl?.includes("github.com") && !!summary.branch && !!account.data;
   const pr = useQuery({
@@ -176,13 +192,19 @@ export function usePullRequest(project: Project) {
     pr,
     onMain: summary?.branch === "main" || summary?.branch === "master",
     create: () => setCreating(true),
+    fixing,
+    fix: () => {
+      if (fixing) return;
+      setFixing(true);
+      void runFixChecks(qc, project.id).finally(() => setFixing(false));
+    },
     dialog: <CreatePrDialog open={creating} onOpenChange={setCreating} project={project} onDone={refresh} />,
   };
 }
 export type PullRequest = ReturnType<typeof usePullRequest>;
 
-/** The branch's pull request as one chip: number, state and checks; a click opens it on GitHub. Without one a feature branch offers to create it. */
-export function PullRequestChip({ request: { offered, pr, onMain, create } }: { request: PullRequest }) {
+/** The branch's pull request as one chip: number, state and checks; a click opens it on GitHub. Failed checks bring a button that has them repaired. Without a pull request a feature branch offers to create it. */
+export function PullRequestChip({ request: { offered, pr, onMain, create, fix, fixing } }: { request: PullRequest }) {
   const m = t.git.sync;
   if (!offered) return null;
   if (pr.isLoading)
@@ -206,9 +228,16 @@ export function PullRequestChip({ request: { offered, pr, onMain, create } }: { 
     );
   const state = p.draft ? m.draft : p.state === "OPEN" ? m.open : p.state === "MERGED" ? m.merged : m.closed;
   const review = p.reviewDecision === "APPROVED" ? m.approved : p.reviewDecision === "CHANGES_REQUESTED" ? m.changesRequested : null;
-  return (
+  const broken = p.state === "OPEN" && p.checks.failed > 0;
+  const chip = (
     <button
       onClick={() => void openExternal(p.url)}
+      onContextMenu={contextItems(() => [
+        { label: m.openOnGitHub, icon: <ExternalLink className="h-3.5 w-3.5" />, onSelect: () => void openExternal(p.url) },
+        { label: m.copyPrLink, icon: <Copy className="h-3.5 w-3.5" />, onSelect: () => copyText(p.url) },
+        { label: m.retry, icon: <RefreshCw className="h-3.5 w-3.5" />, onSelect: () => void pr.refetch() },
+        ...(broken ? [{ label: m.fixChecks, icon: <Wrench className="h-3.5 w-3.5" />, onSelect: fix, disabled: fixing }] : []),
+      ])}
       title={[`#${p.number} ${p.title}`, review, m.openOnGitHub].filter(Boolean).join("\n")}
       className="flex h-7 shrink-0 items-center gap-1.5 rounded-sm px-2 text-small text-muted transition-colors duration-120 hover:bg-surface-3 hover:text-fg"
     >
@@ -223,6 +252,15 @@ export function PullRequestChip({ request: { offered, pr, onMain, create } }: { 
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" aria-label={m.checksPassed} />
         ))}
     </button>
+  );
+  if (!broken) return chip;
+  return (
+    <>
+      {chip}
+      <Button size="sm" variant="outline" onClick={fix} loading={fixing} title={m.fixTitle(p.checks.failed)}>
+        <Wrench className="h-3.5 w-3.5 text-danger" /> {m.fix}
+      </Button>
+    </>
   );
 }
 

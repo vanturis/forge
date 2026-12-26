@@ -47,7 +47,6 @@ export function EffortSlider({ value, levels, onChange, disabled = false, more =
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
     let timer = 0;
-    let drawn = 0;
     // Told by the observer, never asked for while drawing: that made the browser lay out the whole chat on every frame.
     let width = el.clientWidth;
     const draw = (now: number) => {
@@ -55,19 +54,14 @@ export function EffortSlider({ value, levels, onChange, disabled = false, more =
       // At the top the whole bar glows, also the rest behind the handle.
       const target = fill >= 1 ? cols : Math.round((LEFT + (width - LEFT - RIGHT) * fill) / EMBER_PX) + (fill > 0 ? 0 : 1);
       const hot = fill > 0 ? 1 : EMBERS;
-      const moving = !still && (edge.current !== target || heat.current !== hot);
-      // Nobody watches a window in the background; the glow stands still there.
-      if (!drawn || moving || document.hasFocus()) {
-        drawn = now;
-        // Square by square to the new level, faster the further it is away.
-        const gap = target - edge.current;
-        edge.current = still ? target : edge.current + Math.sign(gap) * Math.min(Math.abs(gap), Math.max(1, Math.round(Math.abs(gap) * 0.35)));
-        heat.current = still || Math.abs(hot - heat.current) < 0.05 ? hot : heat.current + (hot - heat.current) * 0.3;
-        if (el.width !== cols) el.width = cols;
-        if (el.height !== ROWS) el.height = ROWS;
-        drawEmbers(ctx, cols, ROWS, edge.current, Math.floor(LEFT / EMBER_PX) - 2, now / 1000, heat.current);
-      }
-      // 15 pictures a second; in between nothing wakes up.
+      // Square by square to the new level, faster the further it is away.
+      const gap = target - edge.current;
+      edge.current = still ? target : edge.current + Math.sign(gap) * Math.min(Math.abs(gap), Math.max(1, Math.round(Math.abs(gap) * 0.35)));
+      heat.current = still || Math.abs(hot - heat.current) < 0.05 ? hot : heat.current + (hot - heat.current) * 0.3;
+      if (el.width !== cols) el.width = cols;
+      if (el.height !== ROWS) el.height = ROWS;
+      drawEmbers(ctx, cols, ROWS, edge.current, Math.floor(LEFT / EMBER_PX) - 2, now / 1000, heat.current);
+      // 15 pictures a second, also without the focus: the window may stand on a second screen. Hidden, no frame comes.
       if (!still) timer = window.setTimeout(() => (frame = requestAnimationFrame(draw)), FRAME_MS);
     };
     frame = requestAnimationFrame(draw);
@@ -75,7 +69,6 @@ export function EffortSlider({ value, levels, onChange, disabled = false, more =
       typeof ResizeObserver !== "undefined"
         ? new ResizeObserver(([entry]) => {
             width = entry!.contentRect.width;
-            drawn = 0;
             // Without motion the glow is drawn once per width.
             if (still) draw(performance.now());
           })

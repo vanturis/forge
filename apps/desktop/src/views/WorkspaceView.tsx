@@ -132,7 +132,7 @@ function Workspace({ projectId }: { projectId: string }) {
 
 /** Bar, content and side panel at the heights of Workspace, so nothing moves when the project arrives. */
 function WorkspaceSkeleton() {
-  const { workspaceTab, toolbarOpen, rightPanelOpen } = useUi(useShallow((s) => ({ workspaceTab: s.workspaceTab, toolbarOpen: s.toolbarOpen, rightPanelOpen: s.rightPanelOpen })));
+  const { workspaceTab, rightPanelOpen } = useUi(useShallow((s) => ({ workspaceTab: s.workspaceTab, rightPanelOpen: s.rightPanelOpen })));
   const narrow = useNarrow();
   const split = useSplitActive();
   const showRight = rightPanelOpen && !narrow && workspaceTab === "chat";
@@ -149,7 +149,7 @@ function WorkspaceSkeleton() {
         <Skeleton className="h-3.5 w-28" />
         <Skeleton className="ml-3 h-8 w-44 rounded-lg" />
         <Skeleton className="h-3 w-14" />
-        {toolbarOpen && <div className="ml-1 flex h-[46px] shrink-0 items-center gap-0.5 overflow-hidden rounded-xl border border-border bg-surface-2/50 px-1">{[32, 56, 24, 48, 56, 44].map(tab)}</div>}
+        <div className="ml-1 flex h-[46px] shrink-0 items-center gap-0.5 overflow-hidden rounded-xl border border-border bg-surface-2/50 px-1">{[32, 56, 24, 48, 56, 44].map(tab)}</div>
         <div className="flex-1" />
         <Skeleton className="h-5 w-20" />
         <Skeleton className="h-7 w-7" />

@@ -162,9 +162,6 @@ interface UiState {
   /** selected session per project; null means "new session" */
   activeSession: Record<string, string | null>;
   workspaceTab: WorkspaceTab;
-  /** tab row of the workspace (Chat, Agenten, Git ...); hidden by default, the chat fills the view */
-  toolbarOpen: boolean;
-  toggleToolbar: (open?: boolean) => void;
   rightPanelOpen: boolean;
   bottomPanelOpen: boolean;
   /** the app's sidebar folded to a rail of icons, so the main area gets its width */
@@ -313,15 +310,13 @@ export const SIDEBAR_RAIL_WIDTH = 56;
 
 const PREFS_KEY = "forge.ui";
 
-type Prefs = Pick<UiState, "activeProjectId" | "toolbarOpen" | "sidebarCollapsed" | "collapsedGroups" | "collapsedProjectGroups" | "splitPanes" | "splitStash" | "usageCard">;
+type Prefs = Pick<UiState, "activeProjectId" | "sidebarCollapsed" | "collapsedGroups" | "collapsedProjectGroups" | "splitPanes" | "splitStash" | "usageCard">;
 
 /** Reopens the last project on start. Side and bottom panel always start closed and open only on request. */
 function loadPrefs(): Partial<UiState> {
   try {
-    const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}") as Partial<Prefs> & { toolbarShown?: unknown };
+    const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}") as Partial<Prefs>;
     return {
-      // Read from toolbarShown only: the older field toolbarOpen holds the former default (closed) of everyone who never touched it.
-      ...(typeof p.toolbarShown === "boolean" ? { toolbarOpen: p.toolbarShown } : {}),
       ...(typeof p.sidebarCollapsed === "boolean" ? { sidebarCollapsed: p.sidebarCollapsed } : {}),
       ...(Array.isArray(p.collapsedGroups) ? { collapsedGroups: p.collapsedGroups.filter((g): g is string => typeof g === "string") } : {}),
       ...(Array.isArray(p.collapsedProjectGroups) ? { collapsedProjectGroups: p.collapsedProjectGroups.filter((g): g is string => typeof g === "string") } : {}),
@@ -341,7 +336,7 @@ function savePrefs(s: Prefs) {
   try {
     localStorage.setItem(
       PREFS_KEY,
-      JSON.stringify({ activeProjectId: s.activeProjectId, toolbarShown: s.toolbarOpen, sidebarCollapsed: s.sidebarCollapsed, collapsedGroups: s.collapsedGroups, collapsedProjectGroups: s.collapsedProjectGroups, splitPanes: s.splitPanes, splitStash: s.splitStash, usageCard: s.usageCard }),
+      JSON.stringify({ activeProjectId: s.activeProjectId, sidebarCollapsed: s.sidebarCollapsed, collapsedGroups: s.collapsedGroups, collapsedProjectGroups: s.collapsedProjectGroups, splitPanes: s.splitPanes, splitStash: s.splitStash, usageCard: s.usageCard }),
     );
   } catch {
     /* preferences are optional */
@@ -356,7 +351,6 @@ export const useUi = create<UiState>((set, get) => ({
   activeProjectId: null,
   activeSession: {},
   workspaceTab: "chat",
-  toolbarOpen: true,
   rightPanelOpen: false,
   bottomPanelOpen: false,
   sidebarCollapsed: false,
@@ -420,29 +414,28 @@ export const useUi = create<UiState>((set, get) => ({
     set((s) => ({
       selectedFile: { ...s.selectedFile, [projectId]: path },
       workspaceTab: "files",
-      toolbarOpen: true,
       fileJump: line ? { projectId, path, line, n: (s.fileJump?.n ?? 0) + 1 } : null,
     }));
     savePrefs(get());
   },
   openKnowledge: (id) => {
-    set({ knowledgeRequest: id, workspaceTab: "knowledge", toolbarOpen: true });
+    set({ knowledgeRequest: id, workspaceTab: "knowledge" });
     savePrefs(get());
   },
   clearKnowledgeRequest: () => set({ knowledgeRequest: null }),
   openCommit: (projectId, hash) => {
-    set({ commitRequest: { projectId, hash }, workspaceTab: "git", toolbarOpen: true });
+    set({ commitRequest: { projectId, hash }, workspaceTab: "git" });
     savePrefs(get());
   },
   clearCommitRequest: () => set({ commitRequest: null }),
   setDevToolsSection: (devToolsSection) => set({ devToolsSection }),
   setProjectSettingsSection: (projectSettingsSection) => set({ projectSettingsSection }),
   openProjectSettings: (projectSettingsSection) => {
-    set({ projectSettingsSection, workspaceTab: "settings", toolbarOpen: true });
+    set({ projectSettingsSection, workspaceTab: "settings" });
     savePrefs(get());
   },
   openDevTools: (devToolsSection) => {
-    set({ devToolsSection, workspaceTab: "devtools", toolbarOpen: true });
+    set({ devToolsSection, workspaceTab: "devtools" });
     savePrefs(get());
   },
   setView: (view) => set({ view, ...WINDOWS_CLOSED }),
@@ -577,16 +570,8 @@ export const useUi = create<UiState>((set, get) => ({
     }));
     savePrefs(get());
   },
-  // Another area than the chat shows the tab row, so it is clear where one is and how to get back.
   setWorkspaceTab: (workspaceTab) => {
-    set((s) => ({ workspaceTab, toolbarOpen: s.toolbarOpen || workspaceTab !== "chat" }));
-    savePrefs(get());
-  },
-  toggleToolbar: (open) => {
-    set((s) => {
-      const toolbarOpen = open ?? !s.toolbarOpen;
-      return toolbarOpen ? { toolbarOpen } : { toolbarOpen, workspaceTab: "chat" };
-    });
+    set({ workspaceTab });
     savePrefs(get());
   },
   toggleRightPanel: (open) => {

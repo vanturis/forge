@@ -159,6 +159,7 @@ export const APP_MENU: ReadonlyArray<{ submenu: string; items: readonly MenuNode
       "-",
       a("git-new-branch", m.newBranch),
       a("git-pr", m.createPr),
+      a("git-fix-checks", m.fixChecks),
       a("git-remote", m.gitRemote),
     ],
   },

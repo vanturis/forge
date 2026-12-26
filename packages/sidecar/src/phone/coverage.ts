@@ -230,6 +230,7 @@ export const PHONE_TOOL_FOR: Partial<Record<MethodName, string>> = {
   "git.suggestCommitMessage": "git",
   "github.pr": "pull_request",
   "github.suggestPr": "pull_request",
+  "github.fixChecks": "pull_request",
   "github.createPr": "pull_request",
 };
 

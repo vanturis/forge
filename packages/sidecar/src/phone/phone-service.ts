@@ -54,6 +54,7 @@ import { slugify, type WorktreeService } from "../automation/worktrees.js";
 import type { AgentFinisher } from "../automation/agent-finish.js";
 import { isArtifactPath, isSensitiveFile, type GitEngine } from "../git/git.js";
 import { startIntegrationSession } from "../git/integration-prompt.js";
+import { startFixChecksSession } from "../github/fix-checks.js";
 import { ZodError } from "zod";
 import { CallController, type CallControllerDeps, type CallHandler, type Conversation, type ConversationCallbacks } from "./call-controller.js";
 import { DeskPhone } from "./desk-phone.js";
@@ -231,7 +232,7 @@ export interface PhoneDeps {
   devTools?: Pick<DevToolsService, "get" | "update" | "change" | "envFiles" | "readEnvFile">;
   knowledge?: KnowledgeStore;
   /** pull requests; without it pull_request is not available */
-  github?: Pick<GitHubService, "prForBranch" | "createPr">;
+  github?: Pick<GitHubService, "prForBranch" | "createPr" | "failedChecks">;
   git: GitEngine;
   worktrees: WorktreeService;
   /** merges or discards agents; without it finish_agent is not available */
@@ -2752,6 +2753,12 @@ export class PhoneService {
           const git = this.d.git;
           const head = await git.currentBranch(p.path);
           if (!head) return pm.noBranch(p.name);
+          if (action === "fix_checks") {
+            const s = await startFixChecksSession({ github: gh, sessions }, p);
+            projectChanged(p.id);
+            a.focus = s.id;
+            return pm.fixing(refFor(s.id));
+          }
           const pr = await gh.prForBranch(p.path);
           if (action === "status") {
             if (!pr) return pm.none(head);

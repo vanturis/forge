@@ -194,7 +194,7 @@ export const phoneTools: typeof De = {
   },
   pull_request: {
     description:
-      "Pull request on GitHub for the current branch of a project or session, for example an agent. create: push the branch and open the PR; FORGE writes title and description from the commits. status: state of the PR with CI checks and review.",
+      "Pull request on GitHub for the current branch of a project or session, for example an agent. create: push the branch and open the PR; FORGE writes title and description from the commits. status: state of the PR with CI checks and review. fix_checks: starts a session that reads the logs of the failed checks and fixes the cause; it commits but does not push.",
     params: {
       draft: "only with create: true opens a draft",
     },

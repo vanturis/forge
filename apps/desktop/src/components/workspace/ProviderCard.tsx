@@ -2,13 +2,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronRight, CircleSlash, Hand, Square, TriangleAlert, Wand2 } from "lucide-react";
 import type { ProviderRun, SessionEventBody } from "@forge/protocol";
+import { ImageForge } from "@/components/providers/ImageForge";
 import { imageReference, ProviderImage } from "@/components/providers/provider-image";
 import { PROVIDER_TONE } from "@/components/providers/provider-tone";
 import { ProviderTile } from "@/components/providers/ProviderLogo";
 import { Button } from "@/components/ui/button";
 import { Collapse } from "@/components/ui/collapse";
 import { Spinner } from "@/components/ui/misc";
-import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
+import { SkeletonRegion } from "@/components/ui/skeleton";
 import { call, keys } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { cn, formatDuration } from "@/lib/utils";
@@ -236,10 +237,13 @@ function History({ run, id }: { run: ProviderRun; id: string }) {
 }
 
 function ImagePlaceholder({ aspect, retrying }: { aspect: unknown; retrying: boolean }) {
+  const [w, h] = typeof aspect === "string" ? aspect.split(":").map(Number) : [1, 1];
   return (
     <div className="p-3.5">
       <SkeletonRegion label={t.providers.image.loadingImage} className="max-w-full" style={{ aspectRatio: typeof aspect === "string" ? aspect.replace(":", " / ") : "1 / 1", height: "18rem" }}>
-        <Skeleton className="h-full w-full rounded-md" />
+        <div className="h-full w-full overflow-hidden rounded-md border border-border bg-surface-2">
+          <ImageForge ratio={w! / h! || 1} />
+        </div>
       </SkeletonRegion>
       {retrying && <p className="mt-2 text-small text-warning">{tr.steps.retry}</p>}
     </div>

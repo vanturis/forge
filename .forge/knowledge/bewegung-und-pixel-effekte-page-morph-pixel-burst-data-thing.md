@@ -1,22 +1,34 @@
 ---
-title: "Bewegung und Pixel-Effekte (page-morph, page-scenes, pixel-burst, PICK_FRAME, pixel-frame, iron-up, data-see-through)"
-summary: "Wie Seitenwechsel ruckelfrei morphen, wie die Pixel-Bilder im Kopf der Seiten gebaut sind, Gelöschtes zerspringt, Auswahl und Diagramme in Pixeln aussehen; lesen, bevor man Löschen, Auswahl, Seitenwechsel, Karten, Diagramme oder Pixel-Bilder baut."
-tags: ["ui","konvention","stolperfalle","preview","performance"]
-updated: "2026-12-26T12:45:40.103Z"
+title: "Bewegung und Pixel-Effekte (page-morph, pixel-burst, PICK_FRAME, pixel-frame, Toaster-Lunte, ImageForge, typed-letters)"
+summary: "Wie Seitenwechsel ruckelfrei morphen, wie Pixel-Bilder, Meldungen mit Lunte, das Bildfeld beim Generieren und getippte Buchstaben gebaut sind, wie Auswahl und Diagramme aussehen; lesen, bevor man Löschen, Auswahl, Meldungen, Seitenwechsel, Karten, Diagramme oder Pixel-Bilder baut."
+tags: ["ui","konvention","stolperfalle","preview","performance","composer"]
+updated: "2026-12-26T23:18:44.675Z"
 ---
 
 Auftrag des Besitzers (2026-12-25): kein bloßes Einblenden, sondern Morphs; Pixel-Art auch im Programm, aber „nicht zu viel und nicht übertrieben, professionell und clean“; Gelöschtes verschwindet mit Pixel-Splash. Die Oberfläche muss dabei ohne Ruckeln laufen, jeder Klick zählt sofort.
 
 ## Bausteine
-- **Auswahl: überall derselbe Rahmen wie in der Seitenleiste** (Vorgabe des Besitzers, 2026-12-26): `PICK_FRAME` und `ACTIVE_NAV` in `components/ui/bar.tsx`, gezeichnet von `.pixel-frame` in `styles.css`. Dünner Rahmen mit Ecken in Pixelstufen, warme ruhige Fläche, **keine Glut-Pixel innen**, nicht leuchtend. Gilt für Reiter (`TabBar`), Menüs der Fenster, Umschalter und „Planen“. Entweder auf dem Eintrag selbst (`ACTIVE_NAV`) oder auf einer Fläche, die dahinter gleitet (`PICK_FRAME`). Die offene Session im Baum „Geöffnet“ bleibt grau (`ACTIVE_TINT`).
+- **Auswahl: überall derselbe Rahmen wie in der Seitenleiste** (Vorgabe des Besitzers, 2026-12-26): `PICK_FRAME` und `ACTIVE_NAV` in `components/ui/bar.tsx`, gezeichnet von `.pixel-frame` in `styles.css`. Warme ruhige Fläche, **keine Glut-Pixel innen**, nicht leuchtend. Gilt für Reiter (`TabBar`), Menüs der Fenster, Umschalter und „Planen“. Entweder auf dem Eintrag selbst (`ACTIVE_NAV`) oder auf einer Fläche, die dahinter gleitet (`PICK_FRAME`). Die offene Session im Baum „Geöffnet“ bleibt grau (`ACTIVE_TINT`).
+- **Ecken der Auswahl (2026-12-27):** feine Linie, deren Ecke ein einzelnes diagonales 1-px-Quadrat ist. Abgelehnt: zwei Stufen zu 3 px („zu viele Ecken“). Eingezogene Kanten sehen aus wie ausgestanzt. `--frame` setzt die Farbe, `--tint` die Stärke der Fläche.
 - **Abgelehnt:** die Fläche mit Glut am unteren Rand als Auswahl („darf es nicht mehr geben“). `components/ui/pixel-pick.tsx` gibt es nur noch für die Projektkarten unter dem Zeiger.
-- **Effort** (`EffortSlider`, `effort-embers.ts`): Max füllt den ganzen Balken. „Standard“ glimmt nur schwach, ist aber nie aus (Wunsch des Besitzers).
+- **Effort** (`EffortSlider`, `effort-embers.ts`): Max füllt den ganzen Balken. „Standard“ glimmt nur schwach, ist aber nie aus (Wunsch des Besitzers). **Läuft auch ohne Fokus weiter** (2026-12-27): keine Animation an `document.hasFocus()` hängen, das Fenster steht oft auf dem zweiten Bildschirm.
 - **Anteile** `components/ui/pixel-bar.tsx`: Quadrate, exakt nach Fläche (`pixelShares`), Farben `HEAT`.
 - **Diagramme** `.iron-up`, `.iron-right`, `.iron-cold`, `.iron-col`, `.iron-grid` in `styles.css` (Tagesbericht, `usage-charts.tsx`), gleich gebaut in `services/stats/src/app/pages.css`. Glühendes Eisen in 4-px-Quadraten, Höhen in ganzen Quadraten (`squares`). **Keine Lücken zwischen den Quadraten per `mask`**: verschwimmt bei halben Pixeln und 125 % Skalierung. Wer eine Fassung ändert, zieht die andere nach.
 - **Diktat** `voice-fire.ts`, `DictationFire.tsx`: Feuer auf der Oberkante der Eingabe. An runden Ecken kein Feuer.
 - **Projektkarten**: in Ruhe neutral, Glut erst unter dem Zeiger. Abgelehnt: bunte Pixelbänder, Chips für Technologien und Tags.
 - **FORGE-Karten** (`forge-highlight.tsx`) bleiben orange umrandet, auch als Zeile im Fokus-Modus. Neutral grau war falsch.
 - „Planen“ ist ein einzelner Schalter. Abgelehnt: Umschalter Bauen/Planen.
+
+## Meldungen unten rechts (`Toaster.tsx`, `stores/toast.ts`, neu 2026-12-27)
+- Die Lunte unten (`.toast-fuse`) zeigt die Restzeit und brennt in Quadraten ab. Unter dem Zeiger steht sie. Der Store führt den Stand in `Toast.fuse`; nach dem Zeiger bleiben mindestens 1,5 s, dann brennt der Rest langsamer, statt wieder zu wachsen.
+- Die Lunte ist nur `transform` mit `steps()`. Sie läuft auch bei reduzierter Bewegung, weil sie Information ist (`--fuse-ms`).
+- `TOAST_EXIT_MS` muss zur Dauer von `forge-toast-out` passen.
+
+## Bild generieren (`ImageDialog.tsx`, `ImageForge.tsx`, `image-forge.ts`, neu 2026-12-27)
+Drei Ansichten statt alles untereinander (Vorgabe): Beschreibung, nur das Feld beim Generieren, Ergebnis. `ImageForge` zeichnet Tropfen aus glühendem Eisen, `PixelReveal` holt das fertige Bild aus groben Quadraten. Kein erfundener Fortschritt in Prozent, nur die vergangene Zeit. Beschreibung und Format liegen im Store, damit ein Fehlschlag sie nicht verliert. Dasselbe Feld steht im Chat (`ProviderCard`).
+
+## Getippte Buchstaben (`typed-letters.ts`, neu 2026-12-27)
+Wunsch: Buchstaben erscheinen flüssig, ohne dass sich Tippen langsam anfühlt. Ein `textarea` kann das nicht, deshalb blendet die farbige Kopie dahinter (`mirror` im Composer) neue Zeichen in 200 ms ein; danach zeigt das Feld seinen Text wieder selbst. Nur `opacity`, `filter`, `color`: nichts, was die Breite eines Buchstabens ändert, sonst passt die Kopie nicht mehr zum Cursor. Aus bei Eingabemethoden (IME), Entwurfswechsel, langen Einfügungen und Texten über 6.000 Zeichen.
 
 ## Pixel-Bilder im Kopf der Seiten (`components/ui/page-scenes.ts`, Möbel in `page-props.ts`, neu 2026-12-26)
 - Eigene Bilder für das Programm, **nicht die Räume der Website**: `start` (Werkstatt, Himmel und Uhr nach echter Zeit), `store` (Lager am Hafen, Projekte), `desks` (Büro der Roboter, Sessions), `chronicle` (Uhrenturm mit Papierstreifen, Tagesbericht). Neue Seite: neues Bild.

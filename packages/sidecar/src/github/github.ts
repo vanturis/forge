@@ -6,9 +6,15 @@ import { ForgeError, type GitHubAccount, type GitHubLoginState, type GitHubOrg, 
 import { run } from "../util/proc.js";
 import { resolveTool } from "../util/tools.js";
 import { authorsQuery, avatarKey, commitsToResolve, parseAuthorsResponse } from "./avatars.js";
+import { checkFailed, checkName, checkPending, failurePart, jobLogPath, type CheckEntry } from "./checks.js";
+import type { FailedChecks } from "./fix-checks.js";
 import { tr } from "../i18n/index.js";
 
 const HOST = "github.com";
+
+/** Jobs of one pull request whose logs are read, and how much of them goes into the prompt. The same mistake often fails on every system. */
+const MAX_CHECK_LOGS = 5;
+const MAX_LOG_CHARS = 30_000;
 
 /**
  * GitHub access through the official CLI. FORGE never sees the token: gh stores it in the OS
@@ -272,11 +278,11 @@ export class GitHubService {
       reviewDecision: string | null;
       baseRefName: string;
       headRefName: string;
-      statusCheckRollup?: Array<{ conclusion?: string | null; state?: string | null; status?: string | null }>;
+      statusCheckRollup?: CheckEntry[];
     };
     const checks = j.statusCheckRollup ?? [];
-    const failed = checks.filter((c) => /FAILURE|ERROR|CANCELLED|TIMED_OUT/i.test(c.conclusion ?? c.state ?? "")).length;
-    const pending = checks.filter((c) => /PENDING|QUEUED|IN_PROGRESS|EXPECTED/i.test(c.status ?? c.state ?? "") && !c.conclusion).length;
+    const failed = checks.filter(checkFailed).length;
+    const pending = checks.filter(checkPending).length;
     return {
       number: j.number,
       title: j.title,
@@ -288,6 +294,33 @@ export class GitHubService {
       head: j.headRefName,
       checks: { total: checks.length, failed, pending },
     };
+  }
+
+  /** The failed checks of the current branch's open pull request with their logs; null without one. */
+  async failedChecks(cwd: string): Promise<FailedChecks | null> {
+    const r = await run(this.gh(), ["pr", "view", "--json", "number,title,state,headRefName,headRefOid,statusCheckRollup"], { cwd, env: this.env(), timeoutMs: 30_000 });
+    if (r.code !== 0) return null;
+    const j = JSON.parse(r.stdout) as { number: number; title: string; state: string; headRefName: string; headRefOid: string; statusCheckRollup?: CheckEntry[] };
+    if (j.state !== "OPEN") return null;
+    const failed = (j.statusCheckRollup ?? []).filter(checkFailed);
+    const withLog = failed.filter((c) => jobLogPath(c.detailsUrl)).slice(0, MAX_CHECK_LOGS);
+    const room = Math.floor(MAX_LOG_CHARS / Math.max(1, withLog.length));
+    const checks = await Promise.all(
+      failed.map(async (c) => {
+        const log = withLog.includes(c) ? await this.jobLog(jobLogPath(c.detailsUrl)!) : null;
+        return { name: checkName(c), url: c.detailsUrl || c.targetUrl || null, log: log && failurePart(log, room) };
+      }),
+    );
+    return { number: j.number, title: j.title, head: j.headRefName, commit: j.headRefOid, checks };
+  }
+
+  /** The log of one job; null when GitHub has none (expired, still being written). */
+  private async jobLog(path: string): Promise<string | null> {
+    const read = (flags: string[]) => run(this.gh(), ["api", "--hostname", HOST, ...flags, path], { env: this.env(), timeoutMs: 60_000, maxBytes: 50_000_000 });
+    let r = await read([]);
+    // Newer versions refuse logs with colors unless told otherwise, older ones do not know the option.
+    if (r.code !== 0 && r.stderr.includes("--allow-escape-sequences")) r = await read(["--allow-escape-sequences"]);
+    return r.code === 0 && r.stdout.trim() ? r.stdout : null;
   }
 
   async createPr(cwd: string, p: { title: string; body: string; base: string; head: string; draft: boolean }): Promise<string> {

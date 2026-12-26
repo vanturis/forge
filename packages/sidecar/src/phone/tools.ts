@@ -435,7 +435,7 @@ export interface PhoneToolset {
   /** keeps a note in the project's knowledge; a note on a known topic is added to that entry */
   rememberNote(project: string, title: string, text: string): Promise<string>;
   git(project: string, action: GitAction, o?: GitOptions): Promise<string>;
-  pullRequest(project: string, action: "create" | "status", o?: TargetOptions & { draft?: boolean }): Promise<string>;
+  pullRequest(project: string, action: "create" | "status" | "fix_checks", o?: TargetOptions & { draft?: boolean }): Promise<string>;
   /** removes an agent's worktree (and its session); the branch stays unless `deleteBranch` */
   removeAgent(project: string, o?: TargetOptions & { deleteBranch?: boolean; force?: boolean }): Promise<string>;
   /** merges an agent's branch into the branch it started from, or discards it (worktree and branch go either way); review tells what it did */
@@ -822,10 +822,10 @@ const TOOL_DEFS: readonly ToolDef[] = [
     params: {
       project: targetProject,
       session: targetSession,
-      action: { type: "string", enum: ["create", "status"] },
+      action: { type: "string", enum: ["create", "status", "fix_checks"] },
       draft: { type: "boolean", optional: true },
     },
-    run: (t, a) => t.pullRequest(str(a.project), a.action === "create" ? "create" : "status", { session: opt(a.session), draft: optBool(a.draft) }),
+    run: (t, a) => t.pullRequest(str(a.project), a.action === "create" || a.action === "fix_checks" ? a.action : "status", { session: opt(a.session), draft: optBool(a.draft) }),
   },
   {
     name: "remove_agent",

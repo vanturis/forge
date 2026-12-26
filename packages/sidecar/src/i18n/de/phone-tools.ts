@@ -181,7 +181,7 @@ export const phoneTools = {
     },
   },
   pull_request: {
-    description: "Pull Request auf GitHub für den aktuellen Branch eines Projekts oder einer Session, etwa eines Agenten. create: Branch pushen und PR anlegen; Titel und Beschreibung schreibt FORGE aus den Commits. status: Zustand des PR mit CI-Checks und Review.",
+    description: "Pull Request auf GitHub für den aktuellen Branch eines Projekts oder einer Session, etwa eines Agenten. create: Branch pushen und PR anlegen; Titel und Beschreibung schreibt FORGE aus den Commits. status: Zustand des PR mit CI-Checks und Review. fix_checks: startet eine Session, die die Logs der fehlgeschlagenen Checks liest und die Ursache behebt; sie committet, pusht aber nicht.",
     params: {
       draft: "nur bei create: true legt einen Entwurf an",
     },

@@ -98,7 +98,7 @@ export default definePage({
       id: "project-bar",
       de: {
         title: "Projektleiste und Bereiche",
-        keywords: "tabs reiter bereich wechseln chat agenten git dateien dev-tools wissen einstellungen werkzeugleiste untere leiste terminal öffnen rechte seitenleiste panel ansicht menü reiter fehlt git fehlt",
+        keywords: "tabs reiter bereich wechseln chat agenten git dateien dev-tools wissen einstellungen untere leiste terminal öffnen rechte seitenleiste panel ansicht menü reiter fehlt git fehlt",
         body: [
           "Über einem offenen Projekt liegt eine Leiste: links Projekt und Session, rechts der offene Bereich. Ein Klick auf den Bereich öffnet das Menü mit den anderen. Ein Klick auf den Projektnamen öffnet das Menü mit Favorit, Tags und Projekt-Einstellungen.",
           {
@@ -118,7 +118,6 @@ export default definePage({
           {
             head: ["Eintrag", "Inhalt", "Taste"],
             rows: [
-              ["**Werkzeugleiste**", "das Menü der Bereiche", ""],
               ["**Untere Leiste**", "Ausgabe, Dev-Server und Terminals", "[[Strg+J]]"],
               ["**Rechte Seitenleiste**", "Dateien, Änderungen und Aktivität, nur neben dem Chat", "[[Strg+Umschalt+E]]"],
               ["**Ansicht teilen**", "ein weiterer Bereich, siehe [Geteilte Ansicht](interface#split-view)", ""],
@@ -129,7 +128,7 @@ export default definePage({
       },
       en: {
         title: "Project bar and areas",
-        keywords: "tabs switch area chat agents git files dev tools knowledge settings toolbar bottom panel open terminal right sidebar view menu tab missing git missing",
+        keywords: "tabs switch area chat agents git files dev tools knowledge settings bottom panel open terminal right sidebar view menu tab missing git missing",
         body: [
           "Above an open project is a bar: project and session on the left, the open area on the right. A click on the area opens the menu with the others. A click on the project name opens the menu with favorite, tags and project settings.",
           {
@@ -149,7 +148,6 @@ export default definePage({
           {
             head: ["Entry", "Content", "Key"],
             rows: [
-              ["**Toolbar**", "the menu of the areas", ""],
               ["**Bottom panel**", "output, dev server and terminals", "[[Ctrl+J]]"],
               ["**Right sidebar**", "files, changes and activity, only next to the chat", "[[Ctrl+Shift+E]]"],
               ["**Split view**", "another area, see [Split view](interface#split-view)", ""],

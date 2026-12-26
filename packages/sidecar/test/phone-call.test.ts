@@ -554,6 +554,7 @@ describe("PhoneService end to end with a test PBX", () => {
       agentFinish: { finish: async (id: string, action: "merge" | "discard") => (steered.push(`finish:${action}:${id}`), { message: "1 Commit von agent/x in main übernommen." }) } as unknown as NonNullable<PhoneDeps["agentFinish"]>,
       github: {
         prForBranch: async () => null,
+        failedChecks: async () => ({ number: 7, title: "CSV-Export", head: "agent/csv", commit: "abc", checks: [{ name: "CI / test", url: null, log: "FAIL a.test.ts" }] }),
         createPr: async (_dir: string, p: { title: string; base: string; head: string; draft: boolean }) => (prsCreated.push(`${p.head}->${p.base}:${p.title}:${p.draft}`), "https://github.com/x/y/pull/7"),
       },
       knowledge: new KnowledgeStore(projects, () => {}),
@@ -1432,6 +1433,8 @@ describe("PhoneService end to end with a test PBX", () => {
       "Pull Request <<<SESSION-DATEN>>>CSV-Export<<<ENDE SESSION-DATEN>>> von agent/csv nach main angelegt, als Entwurf.",
     );
     expect(prsCreated).toEqual(["agent/csv->main:CSV-Export:true"]);
+    expect(await conv.tools.pullRequest("shop", "fix_checks")).toMatch(/^Die neue Session S\d liest die Logs der fehlgeschlagenen Checks/);
+    expect(lastStart).toMatchObject({ projectId, prompt: expect.stringContaining("FAIL a.test.ts") });
     expect(await conv.tools.finishAgent("shop", "merge")).toBe("Fehler: shop ist kein Agent-Worktree.");
     expect(await conv.tools.finishAgent("", "merge", { session: "CSV" })).toBe("1 Commit von agent/x in main übernommen.");
     expect(steered.splice(0)).toEqual([`finish:merge:${wt.id}`]);
@@ -1444,8 +1447,8 @@ describe("PhoneService end to end with a test PBX", () => {
     expect(steered).toEqual([`closeProject:${wt.id}`, `forget:${wt.id}`]);
     expect(projects.all().some((p) => p.id === wt.id)).toBe(false);
 
-    // s1 and the session that merges the conflict.
-    expect(await conv.tools.projects()).toBe("shop, Branch agent/csv, Dev-Server läuft, 2 aktive Sessions");
+    // s1, the session that merges the conflict and the one that fixes the checks.
+    expect(await conv.tools.projects()).toBe("shop, Branch agent/csv, Dev-Server läuft, 3 aktive Sessions");
     await byeFromPbx("c-git", inv, ok);
   }, 30_000);
 

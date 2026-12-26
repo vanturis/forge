@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useShallow } from "zustand/react/shallow";
-import { BookOpen, Bot, CalendarDays, ChevronDown, ChevronRight, Columns2, FileText, FlaskConical, FolderTree, GitBranch, GitMerge, LayoutGrid, Maximize2, MessageSquare, PanelsTopLeft, Settings2, SquareTerminal, Star, Tag, Wrench, X } from "lucide-react";
+import { BookOpen, Bot, CalendarDays, ChevronDown, ChevronRight, Columns2, FileText, FlaskConical, FolderTree, GitBranch, GitMerge, LayoutGrid, Maximize2, MessageSquare, PanelsTopLeft, Settings2, SquareTerminal, Star, Tag, X } from "lucide-react";
 import { isTmpChat } from "@forge/protocol";
 import { TempChatIcon } from "./TempChat";
 import { call, keys, useProject, useProjects } from "@/lib/queries";
@@ -56,15 +56,13 @@ export function useNarrow() {
 }
 
 /**
- * The layout switches in one menu: tab row (Chat, Agenten, Git ...) like a ribbon, by default
- * the chat fills the view; bottom panel; right sidebar; a further area of the split view.
+ * The layout switches in one menu: bottom panel, right sidebar, a further area of the split view. The menu of the
+ * areas (Chat, Agenten, Git ...) is always there.
  */
 function ViewMenu({ project }: { project: { gitEnabled: boolean } }) {
   const workspaceTab = useWorkspaceTab(project);
-  const { toolbarOpen, toggleToolbar, rightPanelOpen, toggleRightPanel, bottomPanelOpen, toggleBottomPanel } = useUi(
+  const { rightPanelOpen, toggleRightPanel, bottomPanelOpen, toggleBottomPanel } = useUi(
     useShallow((s) => ({
-      toolbarOpen: s.toolbarOpen,
-      toggleToolbar: s.toggleToolbar,
       rightPanelOpen: s.rightPanelOpen,
       toggleRightPanel: s.toggleRightPanel,
       bottomPanelOpen: s.bottomPanelOpen,
@@ -78,7 +76,6 @@ function ViewMenu({ project }: { project: { gitEnabled: boolean } }) {
   const full = !!split && split.shown >= split.capacity;
   const c = "h-3.5 w-3.5";
   const items: MenuItem[] = [
-    { label: m.toolbar, icon: <Wrench className={c} />, checked: toolbarOpen, onSelect: () => toggleToolbar() },
     { label: m.bottomBar, icon: <SquareTerminal className={c} />, hint: t.layout.actions.ctrl("J"), checked: bottomPanelOpen, onSelect: () => toggleBottomPanel() },
     {
       label: m.rightSidebar,
@@ -192,7 +189,7 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
   const controls = !pane && !split;
   const temp = isTmpChat(project);
   // The tools belong to the main area; a temporary chat is only the chat.
-  const toolsShown = useUi((s) => s.toolbarOpen) && !pane && !temp;
+  const toolsShown = !pane && !temp;
   const workspaceTab = useWorkspaceTab(project);
   const visibleTabs = workspaceTabsFor(project);
 
