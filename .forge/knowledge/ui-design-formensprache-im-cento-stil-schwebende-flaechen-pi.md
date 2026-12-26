@@ -1,13 +1,13 @@
 ---
-title: "UI-Design: Formensprache im Cento-Stil, neutrale Grautöne, eigene Titelleiste (TitleBar, hasTitleBar, InTitleBar)"
+title: "UI-Design: Cento-Stil, neutrale Grautöne, eigene Titelleiste (TitleBar, hasTitleBar, InTitleBar)"
 summary: "Gestaltungsregeln seit dem Redesign vom 2026-11-14 für App, Setup und Website: neutrale Grautöne ohne Blaustich, Orange sparsam, Formen wie im Projekt Cento, eigene Titelleiste unter Windows. Vor jeder neuen Oberfläche lesen."
 tags: ["ui","konvention","tauri","windows","preview"]
-updated: "2026-11-14T19:47:47.070Z"
+updated: "2026-12-26T18:38:28.732Z"
 ---
 
 # UI-Design: Formensprache im Cento-Stil, neutrale Grautöne, eigene Titelleiste
 
-Am 2026-11-14 hat der Besitzer ein komplettes Redesign verlangt: Formen wie im Projekt Cento (`C:\Users\tjorven\Documents\Coding\cento`, `packages/ui`, `packages/brand/css/tokens.css`), „erwachsener und professioneller“. Nach dem ersten Stand kam nach: „Das Blau im Hintergrund ist so verspielt, was Schwärzeres/Graueres. Viel seriöser und weniger verspielt“, alle Untermenüs im selben Stil, Erweiterungen im Layout der Einstellungen, Werkzeugleiste standardmäßig offen, eigene Leiste oben wie bei VS Code. Gilt für Desktop-App, Setup (`apps/installer/ui`) und Website (`services/stats`).
+Am 2026-11-14 hat der Besitzer ein komplettes Redesign verlangt: Formen wie im Projekt Cento (eigenes Projekt unter `C:\Users\tjorven\Documents\Coding\cento`; Vorlage waren dessen UI-Paket und Brand-Tokens, nicht Dateien in diesem Projekt), „erwachsener und professioneller“. Nach dem ersten Stand kam nach: „Das Blau im Hintergrund ist so verspielt, was Schwärzeres/Graueres. Viel seriöser und weniger verspielt“, alle Untermenüs im selben Stil, Erweiterungen im Layout der Einstellungen, Werkzeugleiste standardmäßig offen, eigene Leiste oben wie bei VS Code. Gilt für Desktop-App, Setup (`apps/installer/ui`) und Website (`services/stats`).
 
 ## Farben (Tokens in `apps/desktop/src/styles.css`, gleiche Werte im Setup und auf der Website)
 - Neutrale Grautöne ohne Blaustich: backdrop `#0b0b0c` (Fenster hinter den Flächen), bg `#131314` (Website `#111112`), surface/sidebar `#19191a`, surface-2 `#202022`, surface-3 `#29292b`, border `#2c2c2f`, border-strong `#3f3f43`, fg `#ececee`, muted `#a3a3a8`, subtle `#73737a`. Keine blaustichigen Literale mehr einführen (auch nicht in `tauri.conf.json` `backgroundColor`, Banner, OG-Skript).

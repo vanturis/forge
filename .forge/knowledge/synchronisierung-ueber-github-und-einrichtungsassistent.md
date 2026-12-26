@@ -2,8 +2,10 @@
 title: "Synchronisierung über GitHub und Einrichtungsassistent"
 summary: "Verschlüsselter Abgleich fast aller FORGE-Daten über das private Repo forge-data (Sync-Passwort, Drei-Wege, nur lokal, hart zurücksetzen, Versionen als Backup) und wann Assistent und Sync-Frage kommen. Wichtig bei neuen Einstellungen, Geheimnissen oder Projektfeldern."
 tags: ["sync","github","verschluesselung","backup","einstellungen","einrichtung","stolperfalle"]
-updated: "2026-10-14T15:15:01.103Z"
+updated: "2026-12-26T18:37:40.887Z"
 ---
+
+# Synchronisierung über GitHub und Einrichtungsassistent
 
 ## Aufbau (Stand 2026-10-14)
 - Sidecar: `packages/sidecar/src/sync/sync.ts` (`SyncService`), `sync/crypto.ts` (scrypt + AES-256-GCM), verdrahtet in `app.ts` (Start nur in der Desktop-App: `sync.start()` im `FORGE_APP_VERSION`-Block; Events über den `emit`-Fan-out `sync.onServerEvent`).
@@ -40,7 +42,7 @@ updated: "2026-10-14T15:15:01.103Z"
 - Jeder Abgleich mit Änderung ist ein Commit. `sync.versions` = Commits von `forge-sync.json`, `sync.restoreVersion(sha, parts)` holt Teile (BackupPart -> Item-Arten, `PART_KINDS`) eines älteren Stands zurück, nach lokalem Sicherheits-Backup. Danach weichen sie von `base` ab und gehen mit dem nächsten Abgleich an alle PCs. Ältere Stände mit einem früheren Sync-Passwort lassen sich nicht öffnen.
 
 ## Oberfläche
-- Einstellungen → **GitHub** (Section-Id `github`, `GitHubSection` in `views/SettingsView.tsx`): Konto (`GitHubSettings`), Synchronisierung mit Sync-Passwort, „Nur auf diesem PC“, Projekte von anderen PCs, Hart abgleichen (`SyncSettings.tsx`), Versionen auf GitHub (`GitHubVersions` aus `BackupSettings.tsx`). Alles Neue mit GitHub-Bezug gehört in diesen Reiter.
+- Einstellungen → **GitHub** (Section-Id `github`): Konto (`GitHubSettings`), Synchronisierung mit Sync-Passwort, „Nur auf diesem PC“, Projekte von anderen PCs, Hart abgleichen (`SyncSettings.tsx`), Versionen auf GitHub (`GitHubVersions` aus `BackupSettings.tsx`). Alles Neue mit GitHub-Bezug gehört in diesen Reiter. (Die früher hier genannte Komponente und Datei des Reiters gibt es nicht mehr; seit cd84684 sind die Einstellungen ein Fenster.)
 - Einstellungen → Backup: oben `GitHubBackupStatus` (ob auch auf GitHub gesichert, zuletzt wann, aktuell oder nicht).
 - Kopfzeile: `components/layout/SyncButton.tsx` (blaue Wolke vor Pin und Telefon, in `Page.tsx` und zweimal in `WorkspaceHeader.tsx`), nur bei aktivem Sync; Farbe/Icon über `syncLook()`, Tooltip mit letztem Abgleich, Schreiber, Repo, nur lokal, zum Holen. Klick öffnet den GitHub-Reiter.
 - Nur auf diesem PC: Wolken-Symbol an der Projektkarte (`LocalOnlyBadge`), Hinweis im Projekt (`LocalOnlyBanner`).

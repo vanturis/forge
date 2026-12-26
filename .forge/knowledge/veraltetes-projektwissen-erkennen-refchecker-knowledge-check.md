@@ -1,8 +1,9 @@
 ---
-title: "Veraltetes Projektwissen erkennen (RefChecker, knowledge.checkRefs, fixDraft, markChecked, knowledge_check)"
+title: "Veraltetes Projektwissen erkennen (RefChecker, knowledge.checkRefs, markChecked, knowledge_check)"
 summary: "Wie FORGE Verweise in Wissenseinträgen gegen das Projekt prüft, warum Bezeichner nur mit Git-Historie als fehlend gelten, Cache, Fehlalarm-Markierung, Claude-Korrektur und die MCP-Werkzeuge knowledge_check/knowledge_mark_checked."
 tags: ["wissen","sidecar","forge-tools","telefon","stolperfalle"]
-updated: "2026-10-22T08:14:46.684Z"
+updated: "2026-12-26T18:38:56.808Z"
+verified: ["projects/nimbus","src-tauri/runtime"]
 ---
 
 # Veraltetes Projektwissen erkennen

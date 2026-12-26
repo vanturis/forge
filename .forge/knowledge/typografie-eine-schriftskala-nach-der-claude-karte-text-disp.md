@@ -2,13 +2,13 @@
 title: "Design nach Claude-Karte: Schriftskala, IconTile, Meter, Reiter, cn() und tailwind-merge"
 summary: "Schriftgrößen, Gewichte und Bausteine der Desktop-App nach der Claude-Karte sowie die cn()-Falle mit eigenen Größen; vor jeder neuen Oberfläche lesen oder wenn eine Schriftgröße nicht greift."
 tags: ["ui","konvention","stolperfalle","tailwind","css"]
-updated: "2026-12-26T12:45:16.381Z"
+updated: "2026-12-26T18:38:02.477Z"
 ---
 
 # Design nach Claude-Karte: Schriftskala, IconTile, Meter, Reiter, cn() und tailwind-merge
 
 ## Anlass
-Wunsch des Besitzers (2026-12-14): Typografie und Design der ganzen App sollen einheitlich sein und der Claude-/Nutzungskarte unten links in der Seitenleiste entsprechen (`ClaudeStatusCard` in `components/layout/Sidebar.tsx`). Nachgeschoben: Die große Prozentzahl war mit 22px zu groß („nichts anderes ist so groß“), seitdem sind große Zahlen 17px. In der Karte steht „Woche“ (`seven_day`) immer oben groß, die Modellfenster darunter (`primaryWindow`).
+Wunsch des Besitzers (2026-12-14): Typografie und Design der ganzen App sollen einheitlich sein und der Claude-/Nutzungskarte unten links in der Seitenleiste entsprechen (`UsageCard`, eingebunden in `components/layout/Sidebar.tsx`). Nachgeschoben: Die große Prozentzahl war mit 22px zu groß („nichts anderes ist so groß“), seitdem sind große Zahlen 17px. In der Karte steht „Woche“ (`seven_day`) immer oben groß, die Modellfenster darunter (`primaryWindow`).
 
 ## Skala (Tokens in `apps/desktop/src/styles.css`, Kommentar dort)
 - `text-display` 22px: nur Seitentitel (`Page`). semibold, `tracking-tight`.
