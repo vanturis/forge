@@ -736,19 +736,21 @@ describe("dictation", () => {
       return box;
     }
 
-    it("gives the space back when nothing was recognized", async () => {
+    it("leaves no space behind when nothing was recognized", async () => {
       answers("");
       const box = await hold("Bitte");
       await act(async () => fireEvent.keyUp(box, { key: " " }));
-      await waitFor(() => expect(draft()).toBe("Bitte "));
+      await screen.findByRole("button", { name: "Diktieren" });
+      expect(draft()).toBe("Bitte");
     });
 
-    it("gives the space back when the hold is discarded", async () => {
+    it("leaves no space behind when the hold is discarded", async () => {
       answers("egal");
       const box = await hold("Bitte");
       fireEvent.keyDown(box, { key: " ", repeat: true });
       fireEvent.keyDown(box, { key: "Escape" });
-      await waitFor(() => expect(draft()).toBe("Bitte "));
+      await screen.findByRole("button", { name: "Diktieren" });
+      expect(draft()).toBe("Bitte");
       expect(callMock).not.toHaveBeenCalledWith("voice.stop", expect.anything());
     });
 

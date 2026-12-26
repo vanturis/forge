@@ -305,8 +305,6 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
    * finished text then replaces the live words where they stand.
    */
   const anchor = useRef<LiveAnchor | null>(null);
-  /** what a hold took back: the field with the typed space, restored when the hold brings no text */
-  const holdSpace = useRef<{ text: string; start: number; end: number; without: string } | null>(null);
   const draftText = useCallback(() => useDrafts.getState().drafts[key]?.text ?? "", [key]);
   const writeSpoken = useCallback(
     (spoken: string, focus: boolean) => {
@@ -340,7 +338,6 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   /** The finished text replaces the live words; without any, it goes where the cursor is. */
   const insertDictation = useCallback(
     (spoken: string) => {
-      holdSpace.current = null;
       const a = anchor.current;
       if (a && ownsField()) {
         writeSpoken(spoken, true);
@@ -383,13 +380,6 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
         const at = findLive(a.written, a.before.length, a.segment, cur);
         if (at >= 0) setText(cur.slice(0, at) + cur.slice(at + a.segment.length));
       }
-      // A hold that brought no text gives back the space it took.
-      const h = holdSpace.current;
-      holdSpace.current = null;
-      if (h && was !== "idle" && draftText() === h.without) {
-        setText(h.text);
-        requestAnimationFrame(() => ref.current?.setSelectionRange(h.start, h.end));
-      }
       return;
     }
     if (!dictation.live) return;
@@ -419,8 +409,9 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
 
   /**
    * Hold space to dictate, like Claude Code: the first press types a space as usual. Held for
-   * HOLD_MS with no other key in between, it is a hold: the space is taken back and the recording
-   * runs until the key comes up. Waiting for the key repeat instead costs half a second or more.
+   * HOLD_MS with no other key in between, it is a hold: the space is taken back for good, also when
+   * nothing is recognized, and the recording runs until the key comes up. Waiting for the key repeat
+   * instead costs half a second or more.
    */
   const spaceDown = useRef<{ text: string; start: number; end: number } | null>(null);
   const holdTimer = useRef<number | undefined>(undefined);
@@ -442,9 +433,6 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
     cancelHoldTimer();
     const before = spaceDown.current;
     if (!before || holding.current) return;
-    const el = ref.current;
-    const typed = draftText();
-    holdSpace.current = { text: typed, start: el?.selectionStart ?? typed.length, end: el?.selectionEnd ?? typed.length, without: before.text };
     setText(before.text);
     requestAnimationFrame(() => ref.current?.setSelectionRange(before.start, before.end));
     holding.current = true;
