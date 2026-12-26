@@ -10,7 +10,9 @@ type RpcModule = typeof RpcModuleNs;
 const callMock = vi.fn(async (method: string) => {
   switch (method) {
     case "devtools.get":
-      return { env: "API_URL=http://localhost:4000\n", useEnv: true, database: { port: 54329, name: "app_test", envVar: "DATABASE_URL", withDevServer: false } };
+      return { env: "API_URL=http://localhost:4000\n", useEnv: true, database: { port: 54329, name: "app_test", envVar: "DATABASE_URL", withDevServer: false }, services: [{ id: "queue", name: "Queue", command: "php artisan queue:work", cwd: "", env: "", url: null, withDevServer: false }] };
+    case "devserver.services":
+      return [{ projectId: "app", service: "queue", serviceName: "Queue", status: "running", command: "php artisan queue:work", url: null, startedAt: null, exitCode: null, error: null, effectiveCommand: "php artisan queue:work" }];
     case "testdb.state":
       return { projectId: "app", status: "stopped", progress: null, version: "17", installed: true, initialized: true, url: "postgres://localhost:54329/app_test", startedAt: null, error: null };
     case "devtools.envFiles":
@@ -40,6 +42,24 @@ function show() {
 }
 
 afterEach(cleanup);
+
+describe("further processes", () => {
+  it("lists them with their state and adds one with any command", async () => {
+    act(() => useUi.getState().setDevToolsSection("services"));
+    show();
+    expect(await screen.findByText("1 von 1 läuft")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Queue stoppen" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Prozess hinzufügen" }));
+    const dialog = await screen.findByRole("dialog");
+    const save = within(dialog).getByRole("button", { name: "Speichern" });
+    fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: "queue" } });
+    fireEvent.change(within(dialog).getByLabelText("Befehl"), { target: { value: "docker compose up redis" } });
+    expect(save.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: "Redis Cache" } });
+    fireEvent.click(save);
+    await vi.waitFor(() => expect(callMock).toHaveBeenCalledWith("devtools.update", { projectId: "app", services: [expect.objectContaining({ id: "queue" }), { id: "redis-cache", name: "Redis Cache", command: "docker compose up redis", cwd: "", env: "", url: null, withDevServer: false }] }));
+  });
+});
 
 describe("DevToolsTab", () => {
   it("shows the state of all three tools and one of them below", async () => {

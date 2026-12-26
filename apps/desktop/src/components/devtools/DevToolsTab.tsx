@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Database, FileInput, FileKey, Play, RotateCw, Server, Square } from "lucide-react";
-import type { DevToolsConfig, Project, TestDbState } from "@forge/protocol";
-import { call, keys, useDevServer, useDevTools, useTestDb } from "@/lib/queries";
+import { Check, Copy, Database, FileInput, FileKey, Layers, Play, RotateCw, Server, Square } from "lucide-react";
+import type { DevService, DevToolsConfig, Project, TestDbState } from "@forge/protocol";
+import { call, keys, useDevServer, useDevServices, useDevTools, useTestDb } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { toast } from "@/stores/toast";
 import { useUi, type DevToolsSection } from "@/stores/ui";
@@ -19,6 +19,7 @@ import { EditorSkeleton, Skeleton, SkeletonRegion } from "@/components/ui/skelet
 import { Switch } from "@/components/ui/switch";
 import { Row, SwitchRow, type SettingsSectionDef } from "@/components/settings/layout";
 import { DevServerPanel, hostOf, useDevActions } from "@/components/workspace/DevServer";
+import { ServicesSection } from "./ServicesSection";
 import { t } from "@/i18n";
 
 const m = t.devtools;
@@ -34,7 +35,7 @@ export function envKeys(text: string): string[] {
 type DbPatch = Partial<Omit<DevToolsConfig["database"], "password">>;
 
 /**
- * Dev tools of a project: three tiles on top, each with its state and its one switch, below them the
+ * Dev tools of a project: four tiles on top, each with its state and its one switch, below them the
  * chosen one. Dev server with command and output, a test environment (.env) and a local PostgreSQL for
  * it and the tests. Worktrees share the settings with their project; dev server and test database (a
  * copy, own port) are their own.
@@ -47,10 +48,11 @@ export function DevToolsTab({ project }: { project: Project }) {
   const setSection = useUi((s) => s.setDevToolsSection);
 
   const update = useCallback(
-    async (patch: { env?: string; useEnv?: boolean; database?: DbPatch }, quiet = false) => {
+    async (patch: { env?: string; useEnv?: boolean; database?: DbPatch; services?: DevService[] }, quiet = false) => {
       try {
         const next = await call("devtools.update", { projectId: owner, ...patch });
         qc.setQueryData(keys.devTools(owner), next);
+        if (patch.services) for (const id of new Set([owner, project.id])) void qc.invalidateQueries({ queryKey: keys.devServices(id) });
         void qc.invalidateQueries({ queryKey: keys.testDb(owner) });
         if (project.id !== owner) void qc.invalidateQueries({ queryKey: keys.testDb(project.id) });
         if (!quiet) toast.saved();
@@ -67,8 +69,9 @@ export function DevToolsTab({ project }: { project: Project }) {
   return (
     <div className="@container h-full overflow-y-auto px-6 pb-6 pt-4">
       <div className="mx-auto flex h-full min-h-112 max-w-6xl flex-col gap-4">
-        <nav className="grid shrink-0 grid-cols-3 gap-3" aria-label={m.navLabel}>
+        <nav className="grid shrink-0 grid-cols-2 gap-3 @4xl:grid-cols-4" aria-label={m.navLabel}>
           <ServerTile project={project} active={section === "server"} onSelect={() => setSection("server")} />
+          <ServicesTile projectId={project.id} services={config.data?.services} active={section === "services"} onSelect={() => setSection("services")} />
           <EnvTile config={config.data} loading={config.isLoading} active={section === "env"} onSelect={() => setSection("env")} onUse={(useEnv) => void update({ useEnv })} />
           <DbTile dbId={project.id} active={section === "database"} onSelect={() => setSection("database")} />
         </nav>
@@ -77,6 +80,19 @@ export function DevToolsTab({ project }: { project: Project }) {
             <DevServerSection project={project} />
           ) : failed ? (
             <LoadError query={config} instead />
+          ) : section === "services" ? (
+            config.data ? (
+              <ServicesSection project={project} config={config.data} save={(services) => update({ services })} />
+            ) : (
+              <SkeletonRegion label={m.services.loading} className="grid h-full gap-3 @3xl:grid-cols-[17rem_minmax(0,1fr)]">
+                <div className="flex flex-col gap-1">
+                  {[0, 1, 2].map((i) => (
+                    <Skeleton key={i} className="h-12 w-full rounded-md" />
+                  ))}
+                </div>
+                <div className="rounded-xl border border-border bg-bg" />
+              </SkeletonRegion>
+            )
           ) : section === "database" ? (
             config.data ? (
               <TestDbSection dbId={project.id} config={config.data} update={update} isWorktree={!!project.parentId} />
@@ -96,6 +112,7 @@ export function DevToolsTab({ project }: { project: Project }) {
 
 export const SECTIONS: ReadonlyArray<SettingsSectionDef<DevToolsSection>> = [
   { id: "server", ...m.sections.server, Icon: Server },
+  { id: "services", ...m.sections.services, Icon: Layers },
   { id: "env", ...m.sections.env, Icon: FileKey },
   { id: "database", ...m.sections.database, Icon: Database },
 ];
@@ -103,7 +120,7 @@ export const SECTIONS: ReadonlyArray<SettingsSectionDef<DevToolsSection>> = [
 const DOT = { on: "bg-success", busy: "bg-warning animate-soft-pulse", bad: "bg-danger", off: "bg-subtle" } as const;
 type Tone = keyof typeof DOT;
 
-/** One of the three tools: what it is, how it stands and its switch. A click anywhere else shows it below. */
+/** One of the four tools: what it is, how it stands and its switch. A click anywhere else shows it below. */
 function Tile({ id, active, onSelect, tone, state, loading, children }: { id: DevToolsSection; active: boolean; onSelect: () => void; tone: Tone; state: string; loading: boolean; children?: ReactNode }) {
   const { Icon, label, hint } = SECTIONS.find((x) => x.id === id)!;
   return (
@@ -129,12 +146,12 @@ function Tile({ id, active, onSelect, tone, state, loading, children }: { id: De
 }
 
 /** Start or stop in a tile: a word where there is room, else the icon alone. */
-function RunButton({ running, busy, disabled, onStart, onStop, start, stop, primary }: { running: boolean; busy?: boolean; disabled?: boolean; onStart: () => void; onStop: () => void; start: string; stop: string; primary?: boolean }) {
+function RunButton({ running, busy, disabled, onStart, onStop, start, stop, primary, iconOnly }: { iconOnly?: boolean; running: boolean; busy?: boolean; disabled?: boolean; onStart: () => void; onStop: () => void; start: string; stop: string; primary?: boolean }) {
   const label = running ? stop : start;
   return (
-    <Button size="sm" variant={running || !primary ? "outline" : "primary"} className="px-2 @4xl:px-3" onClick={running ? onStop : onStart} loading={busy} disabled={disabled || busy} aria-label={label} title={label}>
+    <Button size="sm" variant={running || !primary ? "outline" : "primary"} className={cn("px-2", !iconOnly && "@6xl:px-3")} onClick={running ? onStop : onStart} loading={busy} disabled={disabled || busy} aria-label={label} title={label}>
       {running ? <Square className="h-3 w-3 fill-current" /> : <Play className="h-3.5 w-3.5" />}
-      <span className="hidden @4xl:inline">{label}</span>
+      {!iconOnly && <span className="hidden @6xl:inline">{label}</span>}
     </Button>
   );
 }
@@ -155,6 +172,30 @@ function ServerTile({ project, active, onSelect }: { project: Project; active: b
   return (
     <Tile id="server" active={active} onSelect={onSelect} tone={tone} state={state} loading={query.isLoading}>
       <RunButton primary running={s?.status === "running"} disabled={!s?.effectiveCommand && s?.status !== "running"} onStart={() => void start()} onStop={() => void stop()} start={w.start} stop={w.stop} />
+    </Tile>
+  );
+}
+
+/** All further processes at once: how many run, and one switch for the lot. */
+function ServicesTile({ projectId, services, active, onSelect }: { projectId: string; services: DevService[] | undefined; active: boolean; onSelect: () => void }) {
+  const qc = useQueryClient();
+  const query = useDevServices(projectId);
+  const [busy, setBusy] = useState(false);
+  const states = query.data ?? [];
+  const running = states.filter((s) => s.status === "running").length;
+  const bad = states.some((s) => s.status === "failed" || (s.status === "exited" && s.exitCode !== 0));
+  const n = services?.length ?? 0;
+  const all = async (method: "devserver.start" | "devserver.stop") => {
+    setBusy(true);
+    const done = await Promise.allSettled((services ?? []).map((s) => call(method, { projectId, service: s.id })));
+    setBusy(false);
+    void qc.invalidateQueries({ queryKey: keys.devServices(projectId) });
+    const failed = done.find((r) => r.status === "rejected");
+    if (failed) toast.error(m.services.notAll, errorMessage(failed.reason));
+  };
+  return (
+    <Tile id="services" active={active} onSelect={onSelect} tone={bad ? "bad" : running ? "on" : "off"} state={!n ? m.services.noneShort : m.services.running(running, n)} loading={!services || query.isLoading}>
+      {n > 0 && <RunButton running={running > 0} busy={busy} onStart={() => void all("devserver.start")} onStop={() => void all("devserver.stop")} start={m.services.startAll} stop={m.services.stopAll} iconOnly />}
     </Tile>
   );
 }

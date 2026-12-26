@@ -1,5 +1,6 @@
 import { ForgeError, type KnowledgeEntry, type KnowledgeMissingRef } from "@forge/protocol";
-import { buildFixPrompt, buildMergePlanPrompt, buildMergePrompt, cleanMergePlan, MERGE_PLAN_SCHEMA, MERGE_SCHEMA, type KnowledgeOverlap } from "../knowledge/knowledge.js";
+import type { DriftEvidence } from "../knowledge/drift.js";
+import { buildFixPrompt, buildReviewPrompt, REVIEW_SCHEMA, buildMergePlanPrompt, buildMergePrompt, cleanMergePlan, MERGE_PLAN_SCHEMA, MERGE_SCHEMA, type KnowledgeOverlap } from "../knowledge/knowledge.js";
 import { z } from "zod";
 import type { ClaudeRuntime } from "../claude/runtime.js";
 import type { Db } from "../persistence/db.js";
@@ -20,6 +21,7 @@ export const MERGE_MODEL = "sonnet";
 const ANSWER_BUDGET = 24_000;
 
 const MergeDraft = z.object({ title: z.string(), summary: z.string(), tags: z.array(z.string()), content: z.string() });
+const Review = MergeDraft.extend({ findings: z.array(z.string()) });
 const MergePlan = z.object({ groups: z.array(z.object({ ids: z.array(z.string()), reason: z.string() })) });
 const PrDraft =z.object({ title: z.string(), body: z.string() });
 function prSchema() {
@@ -158,6 +160,24 @@ export class ClaudeAssist {
       tags: tags.length ? tags : ctx.entry.tags,
       content: out.data.content.trim(),
       model,
+    };
+  }
+
+  /** Compares an entry with the code that changed since; `findings` is empty when everything in it still holds. */
+  async reviewKnowledge(projectId: string, ctx: { entry: KnowledgeEntry; evidence: DriftEvidence }) {
+    const project = this.projects.requireExisting(projectId);
+    // Only the code: the entry comes back as text and must not come back with holes.
+    const evidence = { ...ctx.evidence, diff: redactText(ctx.evidence.diff), code: redactText(ctx.evidence.code) };
+    const { value } = await this.tasks.completeJson(buildReviewPrompt(ctx.entry, evidence), REVIEW_SCHEMA, { cwd: project.path, model: MERGE_MODEL, purpose: "knowledge" });
+    const out = Review.safeParse(value);
+    if (!out.success) throw new ForgeError("CLAUDE_RUNTIME", tr().core.sessions.noFixedEntry);
+    const { title, summary, tags, content, findings } = out.data;
+    return {
+      findings: findings.map((f) => f.replace(/\s+/g, " ").trim()).filter(Boolean),
+      title: title.trim().slice(0, 120) || ctx.entry.title,
+      summary: summary.trim().slice(0, 300) || ctx.entry.summary,
+      tags: tags.length ? tags : ctx.entry.tags,
+      content: content.trim(),
     };
   }
 

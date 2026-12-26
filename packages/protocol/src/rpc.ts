@@ -14,6 +14,8 @@ import {
   DailyReport,
   ReportDate,
   DevServerState,
+  DevService,
+  MAX_DEV_SERVICES,
   DevToolsConfig,
   WorktreeSetupState,
   KnowledgeCleanup,
@@ -115,6 +117,8 @@ const knowledgeFields = {
 };
 const knowledgeIds = z.array(id).min(2).max(6);
 const projectRef = z.object({ projectId: id });
+/** The dev server of a project, or one of its further processes. */
+const devRef = projectRef.extend({ service: z.string().max(40).optional() });
 const sessionRef = z.object({ sessionId: id });
 /** also a folder name in the data folder */
 const compareId = z.string().regex(/^[a-z0-9-]{1,64}$/);
@@ -641,10 +645,12 @@ export const methods = {
     result: z.array(SearchHit),
   },
 
-  "devserver.state": { params: projectRef, result: DevServerState },
-  "devserver.start": { params: projectRef, result: DevServerState },
-  "devserver.stop": { params: projectRef, result: DevServerState },
-  "devserver.output": { params: projectRef, result: z.object({ text: z.string() }) },
+  "devserver.state": { params: devRef, result: DevServerState },
+  "devserver.start": { params: devRef, result: DevServerState },
+  "devserver.stop": { params: devRef, result: DevServerState },
+  "devserver.output": { params: devRef, result: z.object({ text: z.string() }) },
+  /** the further processes of the project, in the order of its settings */
+  "devserver.services": { params: projectRef, result: z.array(DevServerState) },
 
   "devtools.get": { params: projectRef, result: DevToolsConfig },
   "devtools.update": {
@@ -652,6 +658,7 @@ export const methods = {
       env: DevToolsConfig.shape.env.optional(),
       useEnv: z.boolean().optional(),
       database: TestDbConfig.omit({ password: true }).partial().optional(),
+      services: z.array(DevService).max(MAX_DEV_SERVICES).optional(),
     }),
     result: DevToolsConfig,
   },
@@ -1010,7 +1017,7 @@ export type ServerEvent =
   /** output tokens per second of all Claude processes together (sessions, subagents, agents, phone); sent while it changes */
   | { event: "tokens.rate"; payload: { agent: AgentId; perSecond: number } }
   | { event: "devserver.updated"; payload: DevServerState }
-  | { event: "devserver.output"; payload: { projectId: string; text: string } }
+  | { event: "devserver.output"; payload: { projectId: string; service?: string; text: string } }
   | { event: "testdb.updated"; payload: TestDbState }
   | { event: "worktree.setup"; payload: WorktreeSetupState }
   /** an entry of the project's knowledge was saved or deleted (also by Claude) */

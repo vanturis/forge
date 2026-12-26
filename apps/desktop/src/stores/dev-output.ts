@@ -10,6 +10,9 @@ interface DevOutputState {
   append: (projectId: string, text: string) => void;
 }
 
+/** Under which key the output of a further process of the project is kept; without one that of the dev server. */
+export const devOutputKey = (projectId: string, service?: string) => (service ? `${projectId}#${service}` : projectId);
+
 /** Dev server output per project, filled by the initial load and the devserver.output events. */
 export const useDevOutput = create<DevOutputState>((set) => ({
   text: {},

@@ -120,6 +120,7 @@ export interface ActionContext {
   /** the models of the provider that leads the open session; empty when Claude Code does */
   leadModels: ReturnType<typeof asModelInfo>[];
   devServer: DevServerState | undefined;
+  devServices?: DevServerState[];
   testDb: TestDbState | undefined;
   phone: PhoneState | undefined;
   remote: RemoteState | undefined;
@@ -366,6 +367,16 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
       act("dev-start", t.layout.actions.devStart, icon(Play), () => {
         call("devserver.start", { projectId: project.id }).then((st) => qc.setQueryData(keys.devServer(project.id), st)).catch((e: unknown) => toast.error(t.layout.actions.devNotStarted, errorMessage(e)));
       }, { hint: dev.effectiveCommand, keywords: "dev-server starten start dev server" });
+    }
+
+    for (const s of ctx.devServices ?? []) {
+      const on = s.status === "running";
+      const name = s.serviceName ?? s.service!;
+      act(`dev-process-${s.service}`, on ? t.layout.actions.processStop(name) : t.layout.actions.processStart(name), icon(on ? Square : Play), () => {
+        call(on ? "devserver.stop" : "devserver.start", { projectId: project.id, service: s.service })
+          .then(() => qc.invalidateQueries({ queryKey: keys.devServices(project.id) }))
+          .catch((e: unknown) => toast.error(on ? t.layout.actions.devNotStopped : t.layout.actions.devNotStarted, errorMessage(e)));
+      }, { hint: s.effectiveCommand ?? undefined, keywords: "prozess dienst worker queue api docker starten stoppen process service start stop" });
     }
 
     // Without a query only the first entries show: tabs before the rarer session actions.

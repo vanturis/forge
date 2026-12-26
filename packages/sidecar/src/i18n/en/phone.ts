@@ -504,6 +504,10 @@ Security:
   },
 
   dev: {
+    noProcess: "No process",
+    manyProcesses: "processes",
+    processes: (list: string) => `Further processes: ${list}.`,
+    processState: (name: string, running: boolean) => `${name} ${running ? "is running" : "is stopped"}`,
     stepWord: { pending: "waiting", running: "running", done: "done", skipped: "skipped", failed: "failed" },
     notAgent: (name: string) => `${name} is not an agent. Only the worktrees of agents are prepared.`,
     noSetup: (name: string) => `There has been no preparation for ${name} since FORGE started. With prepare it runs again.`,
@@ -548,6 +552,7 @@ Security:
     vars: (names: string) => `Variables: ${names}.`,
     database: (port: number, name: string, withDev: boolean, envVar: string | null) =>
       `Test database on port ${port}, name ${name}, ${withDev ? "starts with the dev server" : "doesn't start with the dev server"}, connection URL ${envVar ? `in ${envVar}` : "is not passed on"}.`,
+    processes: (list: string) => `Further processes: ${list}.`,
     nextStart: " Port and name apply from the next start of the database.",
     saved: (agent: boolean, text: string, restart: string) => `Saved${agent ? " for the whole project including agents" : ""}. ${text}${restart}`,
   },

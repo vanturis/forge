@@ -1,5 +1,6 @@
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
+import { packageManager } from "./dev-command.js";
 
 /** Detects technologies from marker files in the project root. Read-only, best effort. */
 export async function detectTechnologies(dir: string): Promise<string[]> {
@@ -55,31 +56,6 @@ export async function detectTechnologies(dir: string): Promise<string[]> {
   return [...tech];
 }
 
-function packageManager(entries: string[]): string {
-  return entries.includes("pnpm-lock.yaml") ? "pnpm" : entries.includes("yarn.lock") ? "yarn" : entries.includes("bun.lockb") || entries.includes("bun.lock") ? "bun" : "npm";
-}
-
-/** Suggests the command that starts a dev server: the package.json script "dev", else "start". */
-export async function detectDevCommand(dir: string): Promise<string | null> {
-  let entries: string[];
-  try {
-    entries = await readdir(dir);
-  } catch {
-    return null;
-  }
-  if (!entries.includes("package.json")) return null;
-  try {
-    const pkg = JSON.parse(await readFile(path.join(dir, "package.json"), "utf8")) as { scripts?: Record<string, string> };
-    const pm = packageManager(entries);
-    // npm only knows built-in commands like start and test directly; other scripts need "run".
-    if (pkg.scripts?.dev) return pm === "npm" ? "npm run dev" : `${pm} dev`;
-    if (pkg.scripts?.start) return `${pm} start`;
-  } catch {
-    /* invalid package.json */
-  }
-  return null;
-}
-
 /** Suggests a test command from marker files; null when nothing obvious exists. */
 export async function detectTestCommand(dir: string): Promise<string | null> {
   let entries: string[];
@@ -100,6 +76,11 @@ export async function detectTestCommand(dir: string): Promise<string | null> {
   }
   if (entries.includes("Cargo.toml")) return "cargo test";
   if (entries.includes("go.mod")) return "go test ./...";
+  if (entries.includes("artisan")) return "php artisan test";
   if (entries.includes("pyproject.toml") || entries.includes("pytest.ini")) return "pytest";
+  if (entries.some((e) => /\.(?:csproj|fsproj|sln|slnx)$/.test(e))) return "dotnet test";
+  if (entries.includes("mix.exs")) return "mix test";
+  if (entries.includes("deno.json") || entries.includes("deno.jsonc")) return "deno test";
+  if (entries.includes("Gemfile") && entries.includes("spec")) return "bundle exec rspec";
   return null;
 }

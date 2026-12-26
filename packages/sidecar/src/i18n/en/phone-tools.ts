@@ -113,7 +113,8 @@ export const phoneTools: typeof De = {
   },
   dev_server: {
     description:
-      "Dev server of a project or session: start, stop, restart, tell whether it runs and at which address (status), or read its last output (output), for example to see why it crashed. For agents (each has its own dev server with its own port): setup tells how far FORGE has prepared its worktree (dependencies, configuration, build output, own test database), prepare starts that preparation again, for example after a failed install.",
+      "Dev server of a project or session: start, stop, restart, tell whether it runs and at which address (status), or read its last output (output), for example to see why it crashed. For agents (each has its own dev server with its own port): setup tells how far FORGE has prepared its worktree (dependencies, configuration, build output, own test database), prepare starts that preparation again, for example after a failed install. With process, start, stop, restart, status and output apply to a further process of the project (API, worker, queue, Docker).",
+    params: { process: "Name of a further process, as spoken; leave out for the dev server" },
   },
   test_database: {
     description:
@@ -131,6 +132,12 @@ export const phoneTools: typeof De = {
       port: "Port of the test database",
       name: "Name of the database: lowercase letters, digits, underscores",
       env_var: "Variable for the connection URL, for example DATABASE_URL; empty passes none",
+      process: "Name of a further process beside the dev server; a new name adds it, a known one changes it",
+      process_command: "Command of the process, needed when adding it",
+      process_folder: "Subfolder of the project in which it runs",
+      process_url: "Address, if it prints none",
+      process_with_dev_server: "Starts and stops with the dev server",
+      process_remove: "true removes the process",
     },
   },
   project_automation: {

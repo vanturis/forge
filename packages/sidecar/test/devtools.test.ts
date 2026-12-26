@@ -254,7 +254,7 @@ describe("services", () => {
   it("keeps the valid parts of a stored configuration with a broken field", () => {
     const tools = new DevToolsService(db, projects);
     db.setDevTools(projectId, { env: "A=1", useEnv: false, database: { port: 54400, name: "Kaputt Name!", password: "geheim", withDevServer: true, envVar: null } });
-    expect(tools.get(projectId)).toEqual({ env: "A=1", useEnv: false, database: { port: 54400, name: "web", password: "geheim", withDevServer: true, envVar: null } });
+    expect(tools.get(projectId)).toEqual({ env: "A=1", useEnv: false, database: { port: 54400, name: "web", password: "geheim", withDevServer: true, envVar: null }, services: [] });
     expect(db.getDevTools(projectId)).toMatchObject({ database: { name: "web", password: "geheim" } });
 
     db.setDevTools(otherId, { env: 42, database: { port: "x" } });
@@ -429,12 +429,12 @@ describe("the dev server as a session uses it", () => {
     const projects = new ProjectManager(db, new GitEngine(), () => "balanced");
     projectId = (await projects.import(t.dir)).id;
     const tools = new DevToolsService(db, projects);
-    env = new DevEnvironment(tools, { runningUrl: () => null, isRunning: () => false } as unknown as TestDbService, () => servers, () => null, 8000);
-    servers = new DevServerService(projects, () => process.env as Record<string, string>, () => {}, (id, command) => env.devServerPrep(id, command));
+    env = new DevEnvironment(tools, { runningUrl: () => null, isRunning: () => false, state: () => ({ version: "17", status: "stopped", error: null, url: "" }) } as unknown as TestDbService, () => servers, () => null, 8000);
+    servers = new DevServerService(projects, () => process.env as Record<string, string>, () => {}, (id, command, service) => env.devServerPrep(id, command, service), (id) => tools.get(id).services);
   });
 
   afterEach(async () => {
-    await servers.stop(projectId);
+    await servers.forget(projectId);
     db.close();
     t.cleanup();
   });
@@ -452,6 +452,36 @@ describe("the dev server as a session uses it", () => {
     expect(await env.configure(projectId, { remove: ["TOKEN"] })).toContain("starte ihn mit dev_control neu");
     await expect(env.configure(projectId, { set: ["ohne gleich"] })).rejects.toThrow(/NAME=Wert/);
   }, 20_000);
+
+  it("runs further processes of any kind, with a folder and variables of their own", async () => {
+    mkdirSync(path.join(t.dir, "apps", "api"), { recursive: true });
+    const script = (text: string) => `node -e "console.log(${text}); setInterval(() => {}, 1000)"`;
+    await env.configure(projectId, {
+      set: ["SHARED=ja"],
+      devCommand: script("'http://localhost:4712'"),
+      services: [
+        { name: "Web API", command: script("process.cwd().slice(-8), process.env.SHARED, process.env.ROLE, 'http://localhost:4713'"), cwd: "apps/api", env: ["ROLE=api"] },
+        { name: "Queue", command: script("'bereit'"), withDevServer: true },
+      ],
+    });
+    expect(await env.control(projectId, "web api", "start")).toMatch(/^Web API gestartet: [\s\S]*\nAdresse: http:\/\/localhost:4713$/);
+    expect(servers.output(projectId, "web-api").replace(/\\/g, "/")).toContain("apps/api ja api");
+    // What belongs to the dev server comes and goes with it, the rest stays.
+    await env.control(projectId, "dev-server", "start");
+    expect((await servers.servicesOf(projectId)).map((s) => [s.serviceName, s.status])).toEqual([["Web API", "running"], ["Queue", "running"]]);
+    const text = await env.describe(projectId);
+    expect(text).toMatch(/Weitere Prozesse:\n {2}Web API: running, Befehl: [^\n]*Ordner: apps\/api, Adresse: http:\/\/localhost:4713/);
+    await env.control(projectId, "dev-server", "stop");
+    expect((await servers.servicesOf(projectId)).map((s) => s.status)).toEqual(["running", "stopped"]);
+
+    // Changing one keeps what is not named; removing one ends it.
+    await env.configure(projectId, { services: [{ name: "queue", withDevServer: false }], removeServices: ["Web API"] });
+    expect(servers.isRunning(projectId, "web-api")).toBe(false);
+    expect(await servers.servicesOf(projectId)).toMatchObject([{ service: "queue", serviceName: "Queue", effectiveCommand: script("'bereit'") }]);
+    await expect(env.control(projectId, "web-api", "start")).rejects.toThrow(/Möglich: dev-server, database, all, Queue/);
+    await expect(env.configure(projectId, { services: [{ name: "Neu" }] })).rejects.toThrow(/braucht einen Befehl/);
+    await expect(env.configure(projectId, { services: [{ name: "Neu", command: "x", cwd: "../andere" }] })).rejects.toThrow(/im Projekt liegen/);
+  }, 40_000);
 
   it("says why it did not start", async () => {
     await env.configure(projectId, { devCommand: "node -e \"console.error('Port belegt'); process.exit(3)\"" });

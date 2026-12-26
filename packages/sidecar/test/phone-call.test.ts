@@ -422,7 +422,7 @@ describe("PhoneService end to end with a test PBX", () => {
   /** FORGE's RPC methods the phone calls: method -> fake result; calls are recorded */
   let rpcResults: Record<string, (params: never) => unknown>;
   let rpcCalls: Array<[string, unknown]>;
-  let devConfig: { env: string; useEnv: boolean; database: { port: number; name: string; password: string; withDevServer: boolean; envVar: string | null } };
+  let devConfig: { env: string; useEnv: boolean; database: { port: number; name: string; password: string; withDevServer: boolean; envVar: string | null }; services: [] };
 
   beforeEach(async () => {
     t = tempDir();
@@ -515,7 +515,7 @@ describe("PhoneService end to end with a test PBX", () => {
     testDbRunning = false;
     testDbCalls = [];
     timing = { notifyDelayMs: 50, notifyCooldownMs: 0, pinLimits: { perCaller: 2, baseDelayMs: 0 }, callbackTickMs: 100 };
-    devConfig = { env: "", useEnv: true, database: { port: 54330, name: "shop", password: "x", withDevServer: false, envVar: "DATABASE_URL" } };
+    devConfig = { env: "", useEnv: true, database: { port: 54330, name: "shop", password: "x", withDevServer: false, envVar: "DATABASE_URL" }, services: [] };
     rpcResults = {};
     rpcCalls = [];
     windowRequests = [];

@@ -229,7 +229,7 @@ export interface PhoneDeps {
   devServers: DevServerService;
   testDb?: TestDbService;
   /** test environment and test database settings; without it dev_settings is not available */
-  devTools?: Pick<DevToolsService, "get" | "update" | "envFiles" | "readEnvFile">;
+  devTools?: Pick<DevToolsService, "get" | "update" | "change" | "envFiles" | "readEnvFile">;
   knowledge?: KnowledgeStore;
   /** pull requests; without it pull_request is not available */
   github?: Pick<GitHubService, "prForBranch" | "createPr">;
@@ -2299,17 +2299,22 @@ export class PhoneService {
             const head = action === "prepare" ? m.prepareRestarted(p.name) : st.status === "running" ? m.setupRunning(p.name) : st.status === "failed" ? m.setupFailed(p.name) : m.setupDone(p.name);
             return [head, ...steps, st.devPort ? m.devPort(st.devPort) : ""].filter(Boolean).join(" ");
           }
+          const all = this.d.devTools?.get(p.id).services ?? [];
+          const service = o?.process?.trim() ? pickOne(all, o.process, (s) => [s.name, s.id], { none: m.noProcess, many: m.manyProcesses }) : null;
+          // Each process answers with its name behind the project's.
+          const name = service ? `${p.name}, ${service.name}` : p.name;
           if (action === "output") {
-            const out = dev.output(p.id);
-            return out.trim() ? m.output(p.name, excerptData(tail(out, 30), 3000)) : m.noOutput(p.name);
+            const out = dev.output(p.id, service?.id);
+            return out.trim() ? m.output(name, excerptData(tail(out, 30), 3000)) : m.noOutput(name);
           }
-          if (action === "stop" || action === "restart") await dev.stop(p.id);
-          if (action === "stop") return m.stopped(p.name);
-          const st = action === "status" ? await dev.state(p.id) : await dev.start(p.id);
-          if (st.status === "running") return m.running(p.name, action === "restart", st.url || null);
+          if (action === "stop" || action === "restart") await dev.stop(p.id, service?.id);
+          if (action === "stop") return m.stopped(name);
+          const st = action === "status" ? await dev.state(p.id, service?.id) : await dev.start(p.id, service?.id);
+          const others = action === "status" && !service && all.length ? ` ${m.processes((await dev.servicesOf(p.id)).map((s, i) => m.processState(all[i]!.name, s.status === "running")).join(", "))}` : "";
+          if (st.status === "running") return m.running(name, action === "restart", st.url || null) + others;
           const why = st.error ?? (st.exitCode !== null ? m.exitCode(st.exitCode) : "");
-          if (action !== "status") return m.notStarted(p.name, why, m.hint);
-          return st.status === "stopped" ? m.notRunning(p.name) : m.ended(p.name, why, m.hint);
+          if (action !== "status") return m.notStarted(name, why, m.hint);
+          return (st.status === "stopped" ? m.notRunning(name) : m.ended(name, why, m.hint)) + others;
         }),
       testDatabase: (projectName, action, o) =>
         // A session named before the PIN would give its title away in errors.
@@ -2382,7 +2387,14 @@ export class PhoneService {
               env = removeEnvLine(env, remove);
             }
           }
-          const changed = patch.useEnv !== undefined || Object.keys(database).length > 0 || env !== undefined;
+          const process = patch.process?.trim();
+          if (process) {
+            const known = tools.get(p.id).services.find((s) => s.name.toLowerCase() === process.toLowerCase());
+            const r = await tools.change(p.id, patch.processRemove ? { removeServices: [process] } : { services: [{ name: known?.name ?? process, command: patch.processCommand, cwd: patch.processFolder, url: patch.processUrl, withDevServer: patch.processWithDevServer }] });
+            for (const id of r.removed) await this.d.devServers.forget(p.id, id);
+            projectChanged(p.parentId ?? p.id);
+          }
+          const changed = !!process || patch.useEnv !== undefined || Object.keys(database).length > 0 || env !== undefined;
           let cfg;
           try {
             cfg = changed ? tools.update(p.id, { useEnv: patch.useEnv, database, ...(env !== undefined ? { env } : {}) }) : tools.get(p.id);
@@ -2397,6 +2409,7 @@ export class PhoneService {
             ds.useEnv(cfg.useEnv),
             vars.length ? ds.vars(asData(vars.join(", "))) : "",
             ds.database(d.port, d.name, d.withDevServer, d.envVar || null),
+            cfg.services.length ? ds.processes(asData(cfg.services.map((s) => `${s.name}: ${s.command}`).join("; "))) : "",
           ]
             .filter(Boolean)
             .join(" ");

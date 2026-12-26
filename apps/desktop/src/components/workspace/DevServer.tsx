@@ -2,13 +2,13 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Play, RotateCw, SendHorizontal, Square } from "lucide-react";
 import type { DevServerState, Project } from "@forge/protocol";
-import { call, keys, useDevServer } from "@/lib/queries";
+import { call, keys, useDevServer, useDevServices } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { openExternal } from "@/lib/native";
 import { useUi } from "@/stores/ui";
 import { toast } from "@/stores/toast";
 import { activeDraftKey, useDrafts } from "@/stores/drafts";
-import { useDevOutput } from "@/stores/dev-output";
+import { devOutputKey, useDevOutput } from "@/stores/dev-output";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
@@ -17,11 +17,15 @@ import { t } from "@/i18n";
 /** Lines of dev server output handed to Claude; enough for a stack trace, small enough for the prompt. */
 const LINES_FOR_CLAUDE = 80;
 
-export function useDevActions(projectId: string) {
+/** Start and stop of the dev server, or of a further process of the project. */
+export function useDevActions(projectId: string, service?: string) {
   const qc = useQueryClient();
   const run = async (method: "devserver.start" | "devserver.stop", errorTitle: string) => {
     try {
-      qc.setQueryData(keys.devServer(projectId), await call(method, { projectId }));
+      const next = await call(method, { projectId, service });
+      if (!service) qc.setQueryData(keys.devServer(projectId), next);
+      // Processes that belong to the dev server came up or went with it.
+      void qc.invalidateQueries({ queryKey: keys.devServices(projectId) });
     } catch (e) {
       toast.error(errorTitle, errorMessage(e));
     }
@@ -29,7 +33,7 @@ export function useDevActions(projectId: string) {
   return {
     start: () => {
       // A restart begins with an empty log, like a fresh terminal.
-      useDevOutput.getState().set(projectId, "");
+      useDevOutput.getState().set(devOutputKey(projectId, service), "");
       return run("devserver.start", t.workspace.devServer.notStarted);
     },
     stop: () => run("devserver.stop", t.workspace.devServer.notStopped),
@@ -58,20 +62,23 @@ function statusBadge(state: DevServerState) {
  * `controls={false}` leaves status and start/stop to the tile of the Dev-Tools tab, which also puts its
  * field for the start command in place of the command (`command`).
  */
-export function DevServerPanel({ project, controls = true, command }: { project: Project; controls?: boolean; command?: ReactNode }) {
-  const query = useDevServer(project.id);
-  const state = query.data;
-  const text = useDevOutput((s) => s.text[project.id]);
-  const { start, stop } = useDevActions(project.id);
+export function DevServerPanel({ project, controls = true, command, service }: { project: Project; controls?: boolean; command?: ReactNode; /** a further process instead of the dev server */ service?: string }) {
+  const main = useDevServer(project.id);
+  const services = useDevServices(project.id);
+  const query = service ? services : main;
+  const state = service ? services.data?.find((s) => s.service === service) : main.data;
+  const outputKey = devOutputKey(project.id, service);
+  const text = useDevOutput((s) => s.text[outputKey]);
+  const { start, stop } = useDevActions(project.id, service);
   const scrollRef = useRef<HTMLPreElement>(null);
   const pinned = useRef(true);
 
   useEffect(() => {
     if (text !== undefined) return;
-    call("devserver.output", { projectId: project.id })
-      .then((r) => useDevOutput.getState().set(project.id, r.text))
-      .catch(() => useDevOutput.getState().set(project.id, ""));
-  }, [project.id, text]);
+    call("devserver.output", { projectId: project.id, service })
+      .then((r) => useDevOutput.getState().set(outputKey, r.text))
+      .catch(() => useDevOutput.getState().set(outputKey, ""));
+  }, [project.id, service, outputKey, text]);
 
   useLayoutEffect(() => {
     const el = scrollRef.current;
@@ -108,7 +115,7 @@ export function DevServerPanel({ project, controls = true, command }: { project:
   if (!state) return null;
   const running = state.status === "running";
   return (
-    <div className="flex h-full flex-col">
+    <div className="@container flex h-full flex-col">
       <div className="flex h-10 shrink-0 items-center gap-2 rule-b px-3 text-small">
         {controls && statusBadge(state)}
         {command ?? <span className="min-w-0 truncate font-mono text-subtle">{state.command ?? state.effectiveCommand ?? t.workspace.devServer.noCommand}</span>}
@@ -120,25 +127,25 @@ export function DevServerPanel({ project, controls = true, command }: { project:
         {!command && <div className="flex-1" />}
         {!controls && running && (
           <Button size="sm" variant="ghost" onClick={() => void stop().then(start)} title={t.workspace.devServer.restartTitle}>
-            <RotateCw className="h-3.5 w-3.5" /> {t.workspace.devServer.restart}
+            <RotateCw className="h-3.5 w-3.5" /> <span className="hidden @xl:inline">{t.workspace.devServer.restart}</span>
           </Button>
         )}
         <Button size="sm" variant="ghost" onClick={sendToClaude} disabled={!text?.trim()} title={t.workspace.devServer.sendTitle}>
-          <SendHorizontal className="h-3.5 w-3.5" /> {t.workspace.devServer.send}
+          <SendHorizontal className="h-3.5 w-3.5" /> <span className="hidden @xl:inline">{t.workspace.devServer.send}</span>
         </Button>
         {controls &&
           (running ? (
             <>
               <Button size="sm" variant="ghost" onClick={() => void stop().then(start)} title={t.workspace.devServer.restartTitle}>
-                <RotateCw className="h-3.5 w-3.5" /> {t.workspace.devServer.restart}
+                <RotateCw className="h-3.5 w-3.5" /> <span className="hidden @xl:inline">{t.workspace.devServer.restart}</span>
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => void stop()} className="hover:text-danger">
-                <Square className="h-3 w-3 fill-current" /> {t.workspace.devServer.stop}
+              <Button size="sm" variant="ghost" onClick={() => void stop()} className="hover:text-danger" aria-label={t.workspace.devServer.stop} title={t.workspace.devServer.stop}>
+                <Square className="h-3 w-3 fill-current" /> <span className="hidden @xl:inline">{t.workspace.devServer.stop}</span>
               </Button>
             </>
           ) : (
-            <Button size="sm" variant="ghost" onClick={() => void start()} disabled={!state.effectiveCommand}>
-              <Play className="h-3.5 w-3.5" /> {t.workspace.devServer.start}
+            <Button size="sm" variant="ghost" onClick={() => void start()} disabled={!state.effectiveCommand} aria-label={t.workspace.devServer.start} title={t.workspace.devServer.start}>
+              <Play className="h-3.5 w-3.5" /> <span className="hidden @xl:inline">{t.workspace.devServer.start}</span>
             </Button>
           ))}
       </div>

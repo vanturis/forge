@@ -5,7 +5,7 @@ import { SEARCH_MARK_END, SEARCH_MARK_START, type DevServerState } from "@forge/
 import { Db } from "../src/persistence/db.js";
 import { GitEngine } from "../src/git/git.js";
 import { ProjectManager } from "../src/projects/project-manager.js";
-import { detectDevCommand } from "../src/projects/tech.js";
+import { detectDevCommand } from "../src/projects/dev-command.js";
 import { DevServerService, findLocalUrl, stripAnsi } from "../src/devserver/dev-server.js";
 import { tempDir } from "./helpers.js";
 
@@ -123,6 +123,30 @@ describe("dev server", () => {
     expect(await detectDevCommand(dir)).toBe("npm run dev");
     writeFileSync(path.join(dir, "pnpm-lock.yaml"), "");
     expect(await detectDevCommand(dir)).toBe("pnpm dev");
+  });
+
+  it("detects how projects in other languages start", async () => {
+    const cases: Array<[string, Record<string, string>, string | null]> = [
+      ["deno", { "deno.json": '{ "tasks": { "dev": "deno run --watch main.ts" } }' }, "deno task dev"],
+      ["make", { Makefile: "build:\n\tgo build\n\ndev: build\n\t./app\n" }, "make dev"],
+      ["laravel", { "composer.json": "{}", artisan: "" }, "php artisan serve"],
+      ["laravel11", { "composer.json": '{ "scripts": { "dev": ["x"] } }', artisan: "" }, "composer run dev"],
+      ["django", { "manage.py": "", "uv.lock": "" }, "uv run python manage.py runserver"],
+      ["fastapi", { "main.py": "from fastapi import FastAPI\n\napi = FastAPI(title='x')\n" }, "uvicorn main:api --reload"],
+      ["flask", { "app.py": "app = Flask(__name__)\n", "poetry.lock": "" }, "poetry run flask --app app run --debug"],
+      ["go", { "go.mod": "", "main.go": "" }, "go run ."],
+      ["dotnet", { "Shop.csproj": "" }, "dotnet watch run"],
+      ["spring", { "build.gradle.kts": 'plugins { id("org.springframework.boot") }', gradlew: "" }, "./gradlew bootRun"],
+      ["compose", { "compose.yaml": "services: {}" }, "docker compose up"],
+      ["lib", { "Cargo.toml": '[dependencies]\nserde = "1"' }, null],
+    ];
+    for (const [name, files, command] of cases) {
+      const dir = path.join(t.dir, `d-${name}`);
+      mkdirSync(dir);
+      for (const [file, text] of Object.entries(files)) writeFileSync(path.join(dir, file), text);
+      expect(await detectDevCommand(dir, "linux"), name).toBe(command);
+    }
+    expect(await detectDevCommand(path.join(t.dir, "d-spring"), "win32")).toBe("gradlew.bat bootRun");
   });
 
   it("finds the local address in typical dev server output", () => {

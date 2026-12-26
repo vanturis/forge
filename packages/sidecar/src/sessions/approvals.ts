@@ -80,15 +80,7 @@ export class ApprovalGate {
     try {
       v =
         this.blockedTool(id, live, toolName) ??
-        checkToolUse(toolName, input, {
-          projectDir: live.projectDir,
-          confineWritesToProject: live.profile.confineWritesToProject,
-          // only a push needs the branch; looking it up on every tool call would spawn git each time
-          currentBranch: needsBranch(toolName, input) ? await this.currentBranch(live.projectDir) : null,
-          home: os.homedir(),
-          extraWriteDirs: [claudePlansDir()],
-          disabledRules: new Set(this.core.db.getSettings().disabledPolicyRules),
-        });
+        (await this.checkCalls(live, [[toolName, input], ...commandsIn(toolName, input).map((command): [string, Record<string, unknown>] => ["Bash", { command }])]));
     } catch {
       v = guardError();
     }
@@ -110,6 +102,22 @@ export class ApprovalGate {
       }
     }
     return v ?? this.ownServer(id, toolName, input);
+  }
+
+  private async checkCalls(live: LiveSession, calls: Array<[string, Record<string, unknown>]>): Promise<GuardViolation | null> {
+    for (const [name, input] of calls) {
+      const v = checkToolUse(name, input, {
+        projectDir: live.projectDir,
+        confineWritesToProject: live.profile.confineWritesToProject,
+        // only a push needs the branch; looking it up on every tool call would spawn git each time
+        currentBranch: needsBranch(name, input) ? await this.currentBranch(live.projectDir) : null,
+        home: os.homedir(),
+        extraWriteDirs: [claudePlansDir()],
+        disabledRules: new Set(this.core.db.getSettings().disabledPolicyRules),
+      });
+      if (v) return v;
+    }
+    return null;
   }
 
   /** Commands a session was already pointed to FORGE's dev server for. */
@@ -325,6 +333,26 @@ export class ApprovalGate {
       return null;
     }
   }
+}
+
+/**
+ * Shell commands a FORGE tool only stores or hands on: FORGE runs them later, past the check of shell calls. So
+ * they go through the blocklist here, like a command the session runs itself.
+ */
+export function commandsIn(toolName: string, input: unknown): string[] {
+  if (!toolName.startsWith("mcp__forge__") || !input || typeof input !== "object") return [];
+  return Object.entries(input).flatMap(([key, v]): string[] => {
+    if (typeof v === "string") {
+      if (/command$/.test(key)) return [v];
+      if (key !== "args") return [];
+      try {
+        return commandsIn(toolName, JSON.parse(v));
+      } catch {
+        return [];
+      }
+    }
+    return commandsIn(toolName, v);
+  });
 }
 
 function isAnswers(v: unknown): v is Record<string, string> {

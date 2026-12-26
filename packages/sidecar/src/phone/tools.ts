@@ -101,6 +101,13 @@ export interface DevSettingsPatch {
   envRemove?: string;
   /** test environment: takes over the variables of this .env file in the project root */
   envFromFile?: string;
+  /** a further process beside the dev server: added with a new name, changed or removed with a known one */
+  process?: string;
+  processCommand?: string;
+  processFolder?: string;
+  processUrl?: string;
+  processWithDevServer?: boolean;
+  processRemove?: boolean;
 }
 
 export const PROJECT_ACTIONS = [
@@ -403,7 +410,8 @@ export interface PhoneToolset {
   alwaysOnTop(action: "on" | "off" | "status"): Promise<string>;
   /** sessions in their own chat windows: which are open and pinned, open, take back, pin one by one */
   chatWindow(action: ChatWindowAction | "status", session?: string): Promise<string>;
-  devServer(project: string, action: DevServerAction, o?: TargetOptions): Promise<string>;
+  /** `process`: a further process of the project instead of its dev server, as spoken */
+  devServer(project: string, action: DevServerAction, o?: TargetOptions & { process?: string }): Promise<string>;
   /** the project's local PostgreSQL for tests (dev tools) */
   testDatabase(project: string, action: TestDbAction, o?: TargetOptions): Promise<string>;
   /** test environment and test database settings (dev tools); an empty patch tells the current ones */
@@ -670,8 +678,8 @@ const TOOL_DEFS: readonly ToolDef[] = [
   },
   {
     name: "dev_server",
-    params: { project: targetProject, session: targetSession, action: { type: "string", enum: DEV_SERVER_ACTIONS } },
-    run: (t, a) => t.devServer(str(a.project), pick(a.action, DEV_SERVER_ACTIONS, "status"), { session: opt(a.session) }),
+    params: { project: targetProject, session: targetSession, action: { type: "string", enum: DEV_SERVER_ACTIONS }, process: { type: "string", optional: true } },
+    run: (t, a) => t.devServer(str(a.project), pick(a.action, DEV_SERVER_ACTIONS, "status"), { session: opt(a.session), process: opt(a.process) }),
   },
   {
     name: "test_database",
@@ -691,6 +699,12 @@ const TOOL_DEFS: readonly ToolDef[] = [
       port: { type: "number", optional: true, min: 1024, max: 65535 },
       name: { type: "string", optional: true },
       env_var: { type: "string", optional: true },
+      process: { type: "string", optional: true },
+      process_command: { type: "string", optional: true },
+      process_folder: { type: "string", optional: true },
+      process_url: { type: "string", optional: true },
+      process_with_dev_server: { type: "boolean", optional: true },
+      process_remove: { type: "boolean", optional: true },
     },
     run: (t, a) =>
       t.devSettings(
@@ -704,6 +718,12 @@ const TOOL_DEFS: readonly ToolDef[] = [
           envSet: opt(a.env_set),
           envRemove: opt(a.env_remove),
           envFromFile: opt(a.env_from_file),
+          process: opt(a.process),
+          processCommand: opt(a.process_command),
+          processFolder: opt(a.process_folder),
+          processUrl: opt(a.process_url),
+          processWithDevServer: optBool(a.process_with_dev_server),
+          processRemove: optBool(a.process_remove),
         },
         { session: opt(a.session) },
       ),

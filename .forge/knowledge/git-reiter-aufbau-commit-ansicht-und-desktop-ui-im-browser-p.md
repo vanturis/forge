@@ -2,7 +2,7 @@
 title: "Projektseiten Git, Agenten, Dev-Tools: Aufbau und Regeln (GitCenter, useSync, nextStep, AgentsTab, git.commitFiles)"
 summary: "Wie die Seiten Git, Agenten und Dev-Tools seit 2026-12-26 aufgebaut sind, welche RPCs Commit-Dateien und -Diffs liefern, Monorepo- und Merge-Eigenheiten; vor Änderungen an einer der drei Seiten lesen."
 tags: ["git","ui","agenten","tests","stolperfalle"]
-updated: "2026-12-26T13:12:32.293Z"
+updated: "2026-12-26T13:39:43.002Z"
 ---
 
 Neu gestaltet am 2026-12-26, weil der Besitzer alle drei Seiten unübersichtlich fand. Leitlinie: oben der Stand und **eine** naheliegende Aktion, Seltenes im Menü „⋯“ und im Rechtsklick, keine Kästen in Kästen.
@@ -18,8 +18,8 @@ Neu gestaltet am 2026-12-26, weil der Besitzer alle drei Seiten unübersichtlich
 ## Agenten (`workspace/AgentsTab.tsx`)
 Ohne Agent bleibt die Seite **eine Zeile** („Momentan läuft kein Agent“, ein Satz, Startknopf). Vorgabe des Besitzers, nicht wieder mit Erklärungen füllen. Mit Agenten eine Liste; ruht einer, steht „Abschließen“ da, sonst „Öffnen“.
 
-## Dev-Tools (`devtools/DevToolsTab.tsx`, `workspace/DevServer.tsx`)
-Drei Kacheln (Dev-Server, Test-.env, Test-Datenbank) mit Stand und eigenem Schalter, die Auswahl trägt `PICK_FRAME`; darunter das Gewählte in voller Breite. Kein Seitenmenü mehr.
+## Dev-Tools (`devtools/DevToolsTab.tsx`, `ServicesSection.tsx`, `workspace/DevServer.tsx`)
+Vier Kacheln (Dev-Server, Weitere Prozesse, Test-.env, Test-Datenbank) mit Stand und eigenem Schalter, die Auswahl trägt `PICK_FRAME`; darunter das Gewählte in voller Breite. Kein Seitenmenü mehr. `DevServerPanel` zeigt mit `service` die Ausgabe eines weiteren Prozesses. Was die KI damit kann: Eintrag „KI bedient FORGE“.
 
 ## RPCs
 - `git.commitFiles` (Body und Dateien mit +/-), `git.commitDiff` (Diff einer Datei, `origPath` bei Umbenennung). Vergleich immer gegen den **ersten Elternteil**, Root-Commits gegen den leeren Baum (`git hash-object -t tree --stdin` mit leerer Eingabe).
@@ -29,4 +29,4 @@ Drei Kacheln (Dev-Server, Test-.env, Test-Datenbank) mit Stand und eigenem Schal
 
 ## Tests und Ansehen
 - jsdom kennt weder `ResizeObserver` (TabBar) noch `Element.scrollIntoView` (CommitGraph): in Tests stubben, siehe `GitCenter.test.tsx`.
-- Ansehen mit der Vorschau der ganzen App (Eintrag Shell-Redesign), Demo-Projekte in `C:/tmp/demo`: `webshop` hat ein origin, Branches und drei Worktrees.
+- Ansehen mit der Vorschau der ganzen App (Eintrag Shell-Redesign), Demo-Projekte in `C:/tmp/demo`: `webshop` hat ein origin, Branches, drei Worktrees und drei weitere Prozesse.

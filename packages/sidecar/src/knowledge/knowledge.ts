@@ -8,6 +8,7 @@ import { stripBom } from "../devtools/dev-tools.js";
 import { GitEngine } from "../git/git.js";
 import { tr } from "../i18n/index.js";
 import { extractRefs, RefChecker } from "./staleness.js";
+import { DriftChecker, type DriftEvidence } from "./drift.js";
 
 /** Inside the project, so the knowledge travels with the repository and every clone and agent sees it. */
 export const KNOWLEDGE_DIR = path.join(".forge", "knowledge");
@@ -376,6 +377,26 @@ export function buildFixPrompt(entry: KnowledgeEntry, missing: KnowledgeMissingR
   ].join("\n");
 }
 
+export const REVIEW_SCHEMA = {
+  type: "object",
+  get properties() {
+    const k = tr().core.knowledge;
+    return {
+      findings: { type: "array", items: { type: "string" }, description: k.reviewFindings },
+      ...MERGE_SCHEMA.properties,
+      content: { type: "string", description: k.reviewContent },
+    };
+  },
+  required: ["findings", "title", "summary", "tags", "content"],
+  additionalProperties: false,
+};
+
+/** Task for the one-shot call that compares an entry with the code that changed since. */
+export function buildReviewPrompt(entry: KnowledgeEntry, evidence: DriftEvidence): string {
+  const k = tr().core.knowledge;
+  return [...k.reviewPrompt, "", k.reviewDiff(evidence.files.join(", ")), "```diff", evidence.diff, "```", "", k.reviewCode, "```", evidence.code || k.none, "```", "", ...entryLines(entry)].join("\n");
+}
+
 function snippet(content: string, words: string[]): string {
   const flat = content.replace(/\s+/g, " ").trim();
   const lower = flat.toLowerCase();
@@ -398,6 +419,7 @@ export class KnowledgeStore {
     private readonly projects: ProjectManager,
     private readonly emit: (projectId: string) => void,
     private readonly refs = new RefChecker(new GitEngine()),
+    private readonly drift = new DriftChecker(new GitEngine()),
   ) {}
 
   /** Project whose folder holds the knowledge: the project itself or, for a worktree, its parent. */
@@ -602,6 +624,38 @@ export class KnowledgeStore {
     await writeAtomic(full, serializeEntry(parseEntry(id, text, statMtime(full)), verified));
     this.emit(this.owner(projectId));
     return { verified };
+  }
+
+  /** Entries whose files changed since they were last known to be right, the latest change first. Needs git. */
+  async drifted(projectId: string): Promise<Array<{ id: string; files: string[] }>> {
+    const owner = this.owner(projectId);
+    const project = this.projects.requireExisting(owner);
+    if (project.gitEnabled === false) return [];
+    const dir = this.dir(owner);
+    const entries = [...this.files(dir)].flatMap(([id, name]) => {
+      try {
+        const full = path.join(dir, name);
+        return [parseEntry(id, readFileSync(full, "utf8"), statMtime(full))];
+      } catch {
+        return [];
+      }
+    });
+    return this.drift.moved(project.path, entries);
+  }
+
+  /** The entry with what changed around its statements; null when no change touches them, then it counts as right. */
+  async driftContext(projectId: string, id: string, files: string[]): Promise<{ entry: KnowledgeEntry; evidence: DriftEvidence } | null> {
+    const entry = await this.read(projectId, id);
+    const root = this.projects.requireExisting(this.owner(projectId)).path;
+    const evidence = await this.drift.evidence(root, entry, files);
+    if (evidence) return { entry, evidence };
+    await this.drift.settle(root, entry);
+    return null;
+  }
+
+  /** The entry was compared with the code as it is now. */
+  async settle(projectId: string, id: string): Promise<void> {
+    await this.drift.settle(this.projects.requireExisting(this.owner(projectId)).path, await this.read(projectId, id));
   }
 
   /** Entry, its missing refs and what FORGE knows about them, for Claude's corrected draft. */

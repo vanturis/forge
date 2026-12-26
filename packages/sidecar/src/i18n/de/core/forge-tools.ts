@@ -42,19 +42,21 @@ export const forgeTools = {
   knowledgeNoEntry: (id: string) => `Kein Eintrag ${id}.`,
   // knowledge_check
   knowledgeCheckDescription:
-    "Prüft das Projektwissen auf veraltete Verweise: Pfade, Dateinamen und Bezeichner aus den Einträgen, die es im Projekt nicht mehr gibt (dieselbe Prüfung wie im Wissen-Tab). Liefert je betroffenem Eintrag die fehlenden Verweise mit Hinweis, wohin sie gingen.",
+    "Prüft das Projektwissen: welche Pfade, Dateinamen und Bezeichner aus den Einträgen es im Projekt nicht mehr gibt, mit Hinweis, wohin sie gingen, und bei welchen Einträgen sich der beschriebene Code seitdem geändert hat.",
   knowledgeCheckIds: "Nur diese Einträge prüfen; leer prüft alle",
   knowledgeCheckRefresh: "true verwirft den Zwischenspeicher und prüft neu",
   knowledgeCheckNone: (checked: number) => `Keine veralteten Verweise (${checked === 1 ? "1 Eintrag" : `${checked} Einträge`} geprüft).`,
   knowledgeCheckFound: (stale: number, checked: number, lines: string) =>
     `Veraltete Verweise in ${stale} von ${checked} Einträgen:\n${lines}\nKorrigiere echte Funde mit knowledge_save. Stimmt ein Verweis doch (liegt z. B. außerhalb des Repos oder ist ein Beispiel), markiere den Eintrag mit knowledge_mark_checked.`,
+  knowledgeCheckMoved: (count: number, lines: string) =>
+    `Code geändert seit dem Stand von ${count === 1 ? "1 Eintrag" : `${count} Einträgen`}, neueste Änderung zuerst:\n${lines}\nOb sie noch stimmen, zeigt nur der Vergleich mit dem Code. Will der Nutzer das Wissen geprüft haben, lies sie der Reihe nach, vergleiche, berichtige mit knowledge_save und hake Richtiges mit knowledge_mark_checked ab.`,
   knowledgeCheckNoGit: "Ohne Git geprüft: Bezeichner gelten erst als fehlend, wenn eine frühere Prüfung sie gefunden hat.",
   // knowledge_mark_checked
   knowledgeMarkDescription:
-    "Markiert die fehlenden Verweise eines Eintrags als Fehlalarm: die Prüfung lässt sie danach aus, das Datum des Eintrags bleibt. Nur für Verweise, die stimmen; echte Funde vorher mit knowledge_save korrigieren, sonst werden sie mit markiert.",
+    "Hakt einen Eintrag ab, den du mit dem Code verglichen hast und der stimmt. Fehlende Verweise gelten danach als Fehlalarm: die Prüfung lässt sie aus, das Datum des Eintrags bleibt. Nur für Verweise, die stimmen; echte Funde vorher mit knowledge_save korrigieren, sonst werden sie mit markiert.",
   knowledgeMarkId: "Kennung des Eintrags",
   knowledgeMarked: (id: string, refs: string) => `Als geprüft markiert: ${id} (${refs}).`,
-  knowledgeMarkNothing: (id: string) => `Nichts zu markieren: ${id} hat keine fehlenden Verweise.`,
+  knowledgeMarkNothing: (id: string) => `Abgehakt: ${id} gilt als stimmig mit dem heutigen Code.`,
   // dev tools
   devEnvironmentDescription:
     "Stand von Dev-Server und Test-Datenbank des Projekts: Status, Adresse, Verbindungs-URL der lokalen PostgreSQL-Testdatenbank, Namen der Test-Umgebungsvariablen und die letzten Zeilen der Dev-Server-Ausgabe. In einem Agenten-Worktree auch, was FORGE dort vorbereitet hat (Abhängigkeiten, lokale Konfiguration, Build-Ausgaben, eigene Datenbank) und was davon noch läuft oder fehlgeschlagen ist.",
@@ -74,12 +76,25 @@ export const forgeTools = {
     "- Speichere mit knowledge_save, was künftigen Sessions Zeit spart und nicht offensichtlich im Code oder in CLAUDE.md steht: Entscheidungen mit Begründung, Stolperfallen und ihre Lösung, Abläufe (Setup, Tests, Deploy), Eigenheiten externer Dienste. Speichere, sobald du so etwas herausgefunden hast, nicht erst am Ende. Kleine Aufgaben (Commit, Push, kurze Frage, kleiner Fix ohne neue Erkenntnis) brauchen keinen Eintrag: Speichern kostet den Nutzer 15 bis 35 Sekunden Wartezeit.",
   knowledgeRules:
     "- Keine Geheimnisse (Passwörter, Tokens, Keys), kein Sitzungsprotokoll, nichts Kurzlebiges. Ein Thema pro Eintrag; bestehende Einträge aktualisieren statt neue anzulegen, Veraltetes korrigieren oder mit knowledge_delete löschen. Titel und Tags sind das, was andere Sessions im Index sehen: Titel mit Suchbegriffen, vorhandene Tags wiederverwenden.",
+  knowledgeCurrent:
+    "- Das Projektwissen muss stimmen, damit niemand alles neu im Code suchen muss. Widerspricht ein Eintrag dem Code, gilt der Code: berichtige den Eintrag sofort mit knowledge_save. Änderst du etwas, das ein Eintrag beschreibt (Verhalten, Werte, Namen, Abläufe), zieh ihn im selben Auftrag nach.",
   knowledgeOverlaps: (pairs: string) =>
     `- Aufräumen: Diese Einträge überschneiden sich wahrscheinlich: ${pairs}. Arbeitest du ohnehin in dem Bereich, lies sie und führe sie mit knowledge_merge zusammen, wenn es dasselbe Thema ist.`,
   knowledgeLong: (list: string) => `- Sehr lange Einträge: ${list}. Aktualisierst du einen davon, kürze ihn auf das, was nicht im Code steht.`,
   knowledgeOnlyTools: "- Ändere das Projektwissen nur mit den knowledge_*-Werkzeugen, nicht mit Read, Edit oder Write auf die Dateien.",
   devIntro:
-    "Dev-Umgebung (FORGE): mcp__forge__dev_environment zeigt Dev-Server (Adresse, letzte Ausgabe) und die lokale PostgreSQL-Testdatenbank (Verbindungs-URL). Nutze für Tests, Migrationen und Experimente mit Daten diese Testdatenbank, nie eine Produktionsdatenbank. dev_control startet, stoppt oder leert sie.\n- Den Dev-Server dieses Projekts startest du immer mit dev_control (target dev-server, action start), nie selbst in der Shell (pnpm dev, next dev, vite …). Du bekommst seine Adresse zurück, der Nutzer sieht ihn in FORGE, und er bekommt Test-Umgebung und Testdatenbank.\n- Braucht er Umgebungsvariablen (eine neue Funktion, ein Fehler wegen fehlender Variable), trag sie mit dev_settings in die Test-Umgebung ein: Testwerte, keine Zugänge der Produktion. env_from_file übernimmt eine .env-Datei des Projekts, auch .env.example.",
+    "Dev-Umgebung (FORGE): mcp__forge__dev_environment zeigt Dev-Server (Adresse, letzte Ausgabe) und die lokale PostgreSQL-Testdatenbank (Verbindungs-URL). Nutze für Tests, Migrationen und Experimente mit Daten diese Testdatenbank, nie eine Produktionsdatenbank. dev_control startet, stoppt oder leert sie.\n- Den Dev-Server dieses Projekts startest du immer mit dev_control (target dev-server, action start), nie selbst in der Shell (pnpm dev, php artisan serve, docker compose up …). Du bekommst seine Adresse zurück, der Nutzer sieht ihn in FORGE, und er bekommt Test-Umgebung und Testdatenbank.\n- Braucht er Umgebungsvariablen (eine neue Funktion, ein Fehler wegen fehlender Variable), trag sie mit dev_settings in die Test-Umgebung ein: Testwerte, keine Zugänge der Produktion. env_from_file übernimmt eine .env-Datei des Projekts, auch .env.example.\n- Du richtest die Dev-Tools frei ein, was das Projekt eben braucht und in welcher Sprache auch immer: Passt der erkannte Befehl nicht, setz mit dev_settings einen anderen. Läuft neben der Web-App noch etwas (API, Worker, Queue, Redis in Docker), leg es unter processes an und starte es mit dev_control unter seinem Namen; target all startet alles. So bleibt es auch für die nächste Session und den Nutzer da.",
+  devControlTarget: "dev-server, database, all (alles zusammen) oder der Name eines weiteren Prozesses",
+  devSettingsDatabaseName: "Name der Test-Datenbank",
+  devSettingsDatabasePort: "Port der Test-Datenbank",
+  devSettingsProcesses:
+    "Weitere Prozesse neben dem Dev-Server: API, Worker, Queue, Watcher, Datenbank oder Mailserver in Docker, mit jedem Werkzeug. Ein vorhandener Name wird geändert, weggelassene Angaben bleiben",
+  devSettingsProcessesRemove: "Namen der Prozesse, die wegsollen; laufende werden beendet",
+  devProcessCommand: "Shell-Befehl, z. B. php artisan queue:work oder docker compose up redis; er soll im Vordergrund laufen",
+  devProcessFolder: "Unterordner des Projekts, z. B. apps/api; leer: Projektordner",
+  devProcessEnv: "Variablen nur für diesen Prozess als NAME=Wert; ersetzt die bisherigen",
+  devProcessUrl: "Adresse, falls der Prozess selbst keine ausgibt",
+  devProcessWith: "startet und endet mit dem Dev-Server",
   // dev_settings
   devSettingsDescription:
     "Ändert die Dev-Einstellungen dieses Projekts in FORGE: Variablen der Test-Umgebung (gehen an Dev-Server und Tests), Dev- und Testbefehl, Test-Datenbank. Ohne Angaben: zeigt den Stand, von Variablen nur die Namen. Danach einen laufenden Dev-Server mit dev_control neu starten.",

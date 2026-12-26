@@ -10,6 +10,9 @@ function setup(over: Partial<KnowledgeCareDeps> = {}) {
     if (ctx.entry.id === "app") missing.app = [];
     return { title: ctx.entry.title, summary: "s", tags: [], content: ctx.entry.id === "app" ? "Beenden mit `endApp`." : texts.alt! };
   });
+  const drifted: string[] = [];
+  const settled: string[] = [];
+  const review = vi.fn(async (_p: string, ctx: { entry: { title: string; content: string } }) => ({ title: ctx.entry.title, summary: "s", tags: [], content: `${ctx.entry.content} Nach 30 Minuten.`, findings: ["stand 20 Minuten, es sind 30"] }));
   const state = { now: 0, busy: false, project: { id: "p1", exists: true, parentId: null, tags: [] } as unknown as Project };
   const refs = (id: string) => ({ id, checked: 1, missing: missing[id]!.map((ref) => ({ ref, kind: "name" as const, hint: null })) });
   const care = new KnowledgeCare({
@@ -18,16 +21,21 @@ function setup(over: Partial<KnowledgeCareDeps> = {}) {
       fixContext: async (_p: string, id: string) => ({ entry: { id, title: id, content: texts[id]! } as never, missing: refs(id).missing as never, details: "" }),
       save: async (_p: string, i: { id: string | null; content: string }) => ((texts[i.id!] = i.content), {} as never),
       markChecked: async (_p: string, id: string) => ((missing[id] = []), { verified: [] }),
+      drifted: async () => drifted.map((id) => ({ id, files: ["src/a.ts"] })),
+      // "still" changed without touching what the entry says
+      driftContext: async (_p: string, id: string) => (id.startsWith("still") ? null : { entry: { id, title: id, content: texts[id] ?? "Alle 20 Minuten." }, evidence: { files: [], diff: "", code: "" } }),
+      settle: async (_p: string, id: string) => void settled.push(id),
     } as unknown as KnowledgeCareDeps["store"],
     enabled: () => true,
     project: () => state.project,
     busy: () => state.busy,
     fix: fix as never,
+    review: review as never,
     report,
     now: () => state.now,
     ...over,
   });
-  return { care, report, fix, texts, state };
+  return { care, report, fix, review, texts, state, missing, drifted, settled };
 }
 
 describe("KnowledgeCare", () => {
@@ -40,6 +48,33 @@ describe("KnowledgeCare", () => {
     await care.turnDone("s1");
     expect(fix).toHaveBeenCalledTimes(2);
     expect(report).toHaveBeenCalledOnce();
+  });
+
+  it("has entries compared whose code changed, a few at a time, and leaves alone what no change touches", async () => {
+    const { care, report, review, texts, state, missing, drifted, settled } = setup();
+    missing.app = missing.alt = [];
+    drifted.push("still-1", "a", "b", "c", "d");
+    await care.turnDone("s1");
+    expect(review).toHaveBeenCalledTimes(3);
+    expect(settled).toEqual(["a", "b", "c"]);
+    expect(texts.a).toBe("Alle 20 Minuten. Nach 30 Minuten.");
+    expect(report.mock.calls[0]![1]).toBe(["a", "b", "c"].map((x) => `${x}: stand 20 Minuten, es sind 30`).join("\n"));
+    // A day has room for 24 of them, however often FORGE looks.
+    for (let i = 1; i <= 20; i++) {
+      state.now = i * 21 * 60_000;
+      await care.turnDone("s1");
+    }
+    expect(review).toHaveBeenCalledTimes(24);
+  });
+
+  it("says nothing about an entry that still holds", async () => {
+    const { care, report, missing, drifted, settled, texts } = setup({ review: async () => ({ title: "", summary: "", tags: [], content: "", findings: [] }) });
+    missing.app = missing.alt = [];
+    drifted.push("app");
+    await care.turnDone("s1");
+    expect(report).not.toHaveBeenCalled();
+    expect(settled).toEqual(["app"]);
+    expect(texts.app).toBe("Beenden mit `stopApp`.");
   });
 
   it("looks only now and then, not in agents and not while others work", async () => {

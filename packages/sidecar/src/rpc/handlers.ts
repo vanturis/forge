@@ -514,10 +514,11 @@ export function createHandlers(s: Services): Handlers {
     "sessions.usage": ({ sessionId }) => s.sessions.sessionUsage(sessionId),
     "search.sessions": ({ query, limit, ...filter }) => s.db.searchEvents(query, limit, filter),
 
-    "devserver.state": ({ projectId }) => s.devServers.state(projectId),
-    "devserver.start": ({ projectId }) => s.devServers.start(projectId),
-    "devserver.stop": ({ projectId }) => s.devServers.stop(projectId),
-    "devserver.output": ({ projectId }) => ({ text: s.devServers.output(projectId) }),
+    "devserver.state": ({ projectId, service }) => s.devServers.state(projectId, service),
+    "devserver.start": ({ projectId, service }) => s.devServers.start(projectId, service),
+    "devserver.stop": ({ projectId, service }) => s.devServers.stop(projectId, service),
+    "devserver.output": ({ projectId, service }) => ({ text: s.devServers.output(projectId, service) }),
+    "devserver.services": ({ projectId }) => s.devServers.servicesOf(projectId),
 
     "devtools.get": ({ projectId }) => s.devTools.get(projectId),
     "devtools.update": ({ projectId, ...patch }) => {

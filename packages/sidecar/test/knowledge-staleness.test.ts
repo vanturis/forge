@@ -243,7 +243,7 @@ describe("KnowledgeStore staleness", { timeout: 30_000 }, () => {
     expect(found).toContain("knowledge_mark_checked");
 
     expect(await tool("knowledge_mark_checked").run({ id: e.id })).toBe(`Als geprüft markiert: ${e.id} (\`stopApp\`).`);
-    expect(await tool("knowledge_mark_checked").run({ id: e.id })).toBe(`Nichts zu markieren: ${e.id} hat keine fehlenden Verweise.`);
+    expect(await tool("knowledge_mark_checked").run({ id: e.id })).toBe(`Abgehakt: ${e.id} gilt als stimmig mit dem heutigen Code.`);
     expect(await tool("knowledge_check").run({ refresh: true })).toBe("Keine veralteten Verweise (2 Einträge geprüft).");
     expect(await tool("knowledge_check").run({ ids: [e.id] })).toBe("Keine veralteten Verweise (1 Eintrag geprüft).");
   });

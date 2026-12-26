@@ -23,7 +23,7 @@ import { forecastLabel, forecastSentence } from "@/lib/usage-forecast";
 import { cn, formatDate, formatPercent, planLabel, relativeTime } from "@/lib/utils";
 import { toast } from "@/stores/toast";
 import { useUi, type UsageCardOwner } from "@/stores/ui";
-import { TokenRateChip } from "./TokenRate";
+import { TokenRate } from "./TokenRate";
 import { t } from "@/i18n";
 
 const ts = t.layout.sidebar;
@@ -188,7 +188,7 @@ function Card({ owner, owners, rail, line, windows, loadingLine, loadingUsage, n
             <Skeleton className="h-2.5 w-14" />
           </SkeletonRegion>
         ) : (
-          <span className="max-w-[60%] shrink-0 truncate text-small text-subtle">{line}</span>
+          <TokenRate agent={owner} plan={line} />
         )}
       </div>
       {loadingUsage ? (
@@ -282,8 +282,8 @@ export function primaryWindow(windows: UsageWindow[]): UsageWindow | undefined {
 }
 
 /**
- * The main window: its share as glowing iron with the robot at work on it, and below in one line what it is,
- * when it resets (or, near the limit, the forecast) and the number, with the live output beside it.
+ * The main window: its share as glowing iron with the robot at work on it. Below, what it is and the number share
+ * one line, and under them when it resets or, near the limit, the forecast.
  */
 function UsageHero({ w, owner, working }: { w: UsageWindow; owner: UsageCardOwner; working: boolean }) {
   const value = Math.min(100, Math.max(0, w.utilization));
@@ -293,16 +293,11 @@ function UsageHero({ w, owner, working }: { w: UsageWindow; owner: UsageCardOwne
   return (
     <div title={usageTitle(w, owner === "claude")} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={w.label}>
       <PixelUsage value={value} working={working} className={tone === "danger" ? "text-danger" : "text-accent"} />
-      <div className="mt-2 flex items-end justify-between gap-2">
-        <span className="min-w-0 flex-1">
-          <span className="flex h-5 items-center gap-2 text-small text-muted">
-            <span className="truncate">{w.label}</span>
-            <TokenRateChip agent={owner} />
-          </span>
-          <span className={cn("block truncate text-caption tabular-nums", forecast?.limit ? "text-warning" : "text-subtle")}>{forecast?.limit ? forecast.text : w.resetsAt ? resetShort(w.resetsAt) : ""}</span>
-        </span>
+      <div className="mt-2 flex items-baseline justify-between gap-2">
+        <span className="min-w-0 truncate text-small text-muted">{w.label}</span>
         <Figure value={formatPercent(w.utilization)} tone={tone} />
       </div>
+      <span className={cn("block truncate text-caption tabular-nums", forecast?.limit ? "text-warning" : "text-subtle")}>{forecast?.limit ? forecast.text : w.resetsAt ? resetShort(w.resetsAt) : ""}</span>
     </div>
   );
 }

@@ -513,6 +513,8 @@ export const layout = {
     sessionStop: "Session stoppen",
     compact: "Kontext komprimieren",
     devStop: "Dev-Server stoppen",
+    processStart: (name: string) => `Prozess ${name} starten`,
+    processStop: (name: string) => `Prozess ${name} stoppen`,
     devNotStopped: "Dev-Server nicht gestoppt",
     devStart: "Dev-Server starten",
     devNotStarted: "Dev-Server nicht gestartet",

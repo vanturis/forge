@@ -209,7 +209,10 @@ export function projectTools(rec: SessionRecord, p: ProjectToolDeps, changed: (p
       const ids = Array.isArray(a.ids) && a.ids.length ? a.ids.map((x) => String(x).trim()) : undefined;
       const report = await p.knowledge.staleness(projectId, { ids, refresh: a.refresh === true });
       const stale = report.entries.filter((e) => e.missing.length);
-      const noGit = report.git ? "" : `\n${m.knowledgeCheckNoGit}`;
+      const drifted = await p.knowledge.drifted(projectId).catch(() => []);
+      const moved = drifted.filter((e) => !ids || ids.includes(e.id));
+      const list = moved.slice(0, 40).map((e) => `- ${e.id}: ${e.files.slice(0, 4).join(", ")}${e.files.length > 4 ? " …" : ""}`);
+      const noGit = `${moved.length ? `\n${m.knowledgeCheckMoved(moved.length, list.join("\n"))}` : ""}${report.git ? "" : `\n${m.knowledgeCheckNoGit}`}`;
       if (!stale.length) return `${m.knowledgeCheckNone(report.entries.length)}${noGit}`;
       return `${m.knowledgeCheckFound(stale.length, report.entries.length, stale.map((e) => `- ${e.id}: ${refList(e.missing)}`).join("\n"))}${noGit}`;
     },
@@ -222,6 +225,8 @@ export function projectTools(rec: SessionRecord, p: ProjectToolDeps, changed: (p
     run: async (a) => {
       const id = String(a.id).trim();
       const missing = (await p.knowledge.staleness(projectId, { ids: [id] })).entries[0]?.missing ?? [];
+      // Also says that the entry was compared with the code as it is now.
+      await p.knowledge.settle(projectId, id);
       if (!missing.length) return m.knowledgeMarkNothing(id);
       await p.knowledge.markChecked(projectId, id);
       return m.knowledgeMarked(id, missing.map((r) => `\`${r.ref}\``).join(", "));
@@ -240,7 +245,7 @@ export function projectTools(rec: SessionRecord, p: ProjectToolDeps, changed: (p
     name: "dev_control",
     description: m.devControlDescription,
     shape: {
-      target: z.enum(["dev-server", "database"]),
+      target: z.string().min(1).max(60).describe(m.devControlTarget),
       action: z.enum(["start", "stop", "restart", "reset"]),
     },
     autoAllow: false,
@@ -259,6 +264,23 @@ export function projectTools(rec: SessionRecord, p: ProjectToolDeps, changed: (p
       database_env_var: z.string().max(200).optional().describe(m.devSettingsDatabaseVar),
       dev_command: z.string().max(500).optional().describe(m.devSettingsCommand),
       test_command: z.string().max(500).optional().describe(m.devSettingsTest),
+      database_name: z.string().max(63).optional().describe(m.devSettingsDatabaseName),
+      database_port: z.number().int().min(1024).max(65535).optional().describe(m.devSettingsDatabasePort),
+      processes: z
+        .array(
+          z.object({
+            name: z.string().min(1).max(60),
+            command: z.string().max(2000).optional().describe(m.devProcessCommand),
+            folder: z.string().max(500).optional().describe(m.devProcessFolder),
+            env: z.array(z.string().max(10_000)).max(100).optional().describe(m.devProcessEnv),
+            url: z.string().max(500).optional().describe(m.devProcessUrl),
+            with_dev_server: z.boolean().optional().describe(m.devProcessWith),
+          }),
+        )
+        .max(20)
+        .optional()
+        .describe(m.devSettingsProcesses),
+      processes_remove: z.array(z.string().max(60)).max(20).optional().describe(m.devSettingsProcessesRemove),
     },
     autoAllow: false,
     run: async (a) => {
@@ -272,6 +294,12 @@ export function projectTools(rec: SessionRecord, p: ProjectToolDeps, changed: (p
         dbEnvVar: str(a.database_env_var) ?? undefined,
         devCommand: str(a.dev_command) ?? undefined,
         testCommand: str(a.test_command) ?? undefined,
+        dbName: str(a.database_name)?.trim() || undefined,
+        dbPort: int(a.database_port) ?? undefined,
+        services: Array.isArray(a.processes)
+          ? (a.processes as Array<{ name: string; command?: string; folder?: string; env?: string[]; url?: string; with_dev_server?: boolean }>).map((p) => ({ name: p.name, command: p.command, cwd: p.folder, env: p.env, url: p.url, withDevServer: p.with_dev_server }))
+          : undefined,
+        removeServices: Array.isArray(a.processes_remove) ? a.processes_remove.map(String) : undefined,
       });
       // The settings belong to the main project; the interface keeps them under its id.
       changed(p.knowledge.owner(projectId));
@@ -290,6 +318,7 @@ export function projectTools(rec: SessionRecord, p: ProjectToolDeps, changed: (p
     m.knowledgeRead,
     m.knowledgeSave,
     m.knowledgeRules,
+    lines.length ? m.knowledgeCurrent : "",
     cleanup.overlaps.length
       ? m.knowledgeOverlaps(
           cleanup.overlaps

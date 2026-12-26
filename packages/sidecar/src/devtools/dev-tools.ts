@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { DevToolsConfig, ForgeError, TestDbConfig, type Project } from "@forge/protocol";
+import { DevToolsConfig, ForgeError, TestDbConfig, type DevService, type Project } from "@forge/protocol";
 import type { Db } from "../persistence/db.js";
 import type { ProjectManager } from "../projects/project-manager.js";
 import { envLine, envNames, mergeEnv, removeEnvLine, setEnvLine } from "./env-text.js";
@@ -21,7 +21,35 @@ export interface DevSettingsChange {
   /** "" goes back to what FORGE finds by itself */
   devCommand?: string;
   testCommand?: string;
+  /** adds further processes or changes those with the same name; what is left out stays as it is */
+  services?: ServiceChange[];
+  /** names or ids */
+  removeServices?: string[];
+  dbName?: string;
+  dbPort?: number;
 }
+
+export interface ServiceChange {
+  name: string;
+  command?: string;
+  cwd?: string;
+  /** "NAME=value"; replaces the variables this process had */
+  env?: string[];
+  /** "" removes it */
+  url?: string;
+  withDevServer?: boolean;
+}
+
+/** "Web API" -> "web-api", unique among `taken`. */
+function serviceId(name: string, taken: readonly string[]): string {
+  const slug = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 34) || "prozess";
+  for (let n = 1; ; n++) {
+    const id = n === 1 ? slug : `${slug}-${n}`;
+    if (!taken.includes(id) && !RESERVED.includes(id)) return id;
+  }
+}
+/** Names dev_control uses for something else. */
+const RESERVED = ["dev-server", "database", "all"];
 
 /** Away from 5432, where an installed PostgreSQL usually listens. */
 export const FIRST_DB_PORT = 54330;
@@ -123,19 +151,23 @@ export class DevToolsService {
         withDevServer: valid(db.withDevServer, oldDb.withDevServer, () => false),
         envVar: "envVar" in oldDb ? valid(db.envVar, oldDb.envVar, () => "DATABASE_URL") : "DATABASE_URL",
       },
+      services: valid(DevToolsConfig.shape.services, old.services, () => []),
     };
     this.db.setDevTools(owner, config);
     return config;
   }
 
-  update(projectId: string, patch: { env?: string; useEnv?: boolean; database?: Partial<Omit<TestDbConfig, "password">> }): DevToolsConfig {
+  update(projectId: string, patch: { env?: string; useEnv?: boolean; database?: Partial<Omit<TestDbConfig, "password">>; services?: DevService[] }): DevToolsConfig {
     const owner = this.owner(projectId);
     const cur = this.get(owner);
     const next: DevToolsConfig = {
       env: patch.env ?? cur.env,
       useEnv: patch.useEnv ?? cur.useEnv,
       database: { ...cur.database, ...patch.database },
+      services: patch.services ?? cur.services,
     };
+    const outside = next.services.find((s) => path.isAbsolute(s.cwd) || path.normalize(s.cwd).split(path.sep)[0] === "..");
+    if (outside) throw new ForgeError("VALIDATION", tr().system.devTools.serviceOutside(outside.name));
     if (next.database.port !== cur.database.port) {
       const taken = this.db.devToolsPorts(owner);
       if (taken.includes(next.database.port)) throw new ForgeError("VALIDATION", tr().system.devTools.portTaken(next.database.port));
@@ -144,7 +176,7 @@ export class DevToolsService {
     return next;
   }
 
-  async change(projectId: string, c: DevSettingsChange): Promise<{ config: DevToolsConfig; changed: boolean; project: Project }> {
+  async change(projectId: string, c: DevSettingsChange): Promise<{ config: DevToolsConfig; changed: boolean; project: Project; removed: string[] }> {
     const m = tr().system.devTools;
     let env = this.get(projectId).env;
     const before = env;
@@ -161,15 +193,44 @@ export class DevToolsService {
     const database = {
       ...(c.withDevServer !== undefined ? { withDevServer: c.withDevServer } : {}),
       ...(c.dbEnvVar !== undefined ? { envVar: c.dbEnvVar.trim() || null } : {}),
+      ...(c.dbName ? { name: c.dbName.trim() } : {}),
+      ...(c.dbPort !== undefined ? { port: c.dbPort } : {}),
     };
-    const settings = env !== before || c.useEnv !== undefined || Object.keys(database).length > 0;
+    const known = this.get(projectId).services;
+    let services = known;
+    const named = (ref: string) => services.find((s) => s.id === ref.trim().toLowerCase() || s.name.toLowerCase() === ref.trim().toLowerCase());
+    for (const ref of c.removeServices ?? []) {
+      const hit = named(ref);
+      if (!hit) throw new ForgeError("NOT_FOUND", m.serviceMissing(ref, services.map((s) => s.name).join(", ")));
+      services = services.filter((s) => s !== hit);
+    }
+    for (const s of c.services ?? []) {
+      const old = named(s.name);
+      if (!old && !s.command?.trim()) throw new ForgeError("VALIDATION", m.serviceNeedsCommand(s.name));
+      const vars = s.env?.map((entry) => {
+        const [, name, value] = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=([\s\S]*)$/.exec(entry) ?? [];
+        if (!name) throw new ForgeError("VALIDATION", m.envFormat(entry.split("=")[0]!.trim()));
+        return envLine(name, value!.trim());
+      });
+      const next: DevService = {
+        id: old?.id ?? serviceId(s.name, services.map((x) => x.id)),
+        name: old?.name ?? s.name.trim(),
+        command: s.command?.trim() || old!.command,
+        cwd: (s.cwd ?? old?.cwd ?? "").trim().replace(/^\.[\\/]?$/, ""),
+        env: vars ? vars.join("\n") : (old?.env ?? ""),
+        url: s.url === undefined ? (old?.url ?? null) : s.url.trim() || null,
+        withDevServer: s.withDevServer ?? old?.withDevServer ?? false,
+      };
+      services = old ? services.map((x) => (x === old ? next : x)) : [...services, next];
+    }
+    const settings = env !== before || c.useEnv !== undefined || Object.keys(database).length > 0 || services !== known;
     const commands = {
       ...(c.devCommand !== undefined ? { devCommand: c.devCommand.trim() || null } : {}),
       ...(c.testCommand !== undefined ? { testCommand: c.testCommand.trim() || null } : {}),
     };
-    const config = settings ? this.update(projectId, { env, useEnv: c.useEnv, database }) : this.get(projectId);
+    const config = settings ? this.update(projectId, { env, useEnv: c.useEnv, database, services }) : this.get(projectId);
     const project = Object.keys(commands).length ? this.projects.update(projectId, commands) : this.projects.get(projectId);
-    return { config, changed: settings || Object.keys(commands).length > 0, project };
+    return { config, changed: settings || Object.keys(commands).length > 0, project, removed: known.filter((s) => !services.some((x) => x.id === s.id)).map((s) => s.id) };
   }
 
   /** Test database ports of all projects. */

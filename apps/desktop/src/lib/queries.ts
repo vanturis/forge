@@ -55,6 +55,7 @@ export const keys = {
   file: (id: string, path: string) => ["file", id, path] as const,
   claudeMd: (id: string) => ["claudeMd", id] as const,
   devServer: (id: string) => ["devServer", id] as const,
+  devServices: (id: string) => ["devServices", id] as const,
   devTools: (id: string) => ["devTools", id] as const,
   testDb: (id: string) => ["testDb", id] as const,
   worktreeSetup: (id: string) => ["worktreeSetup", id] as const,
@@ -254,6 +255,9 @@ export const usePhoneConfig = () => useQuery({ queryKey: keys.phoneConfig, query
 
 export const useDevServer = (projectId: string) =>
   useQuery({ queryKey: keys.devServer(projectId), queryFn: () => call("devserver.state", { projectId }), staleTime: 30_000 });
+
+/** The further processes of a project; changes arrive as devserver.updated and project.updated. */
+export const useDevServices = (projectId: string) => useQuery({ queryKey: keys.devServices(projectId), queryFn: () => call("devserver.services", { projectId }), staleTime: 30_000 });
 
 /** Dev tools settings are per project; worktrees use their project's (pass the owner id). */
 export const useDevTools = (ownerId: string) => useQuery({ queryKey: keys.devTools(ownerId), queryFn: () => call("devtools.get", { projectId: ownerId }), staleTime: Infinity });

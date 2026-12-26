@@ -128,7 +128,7 @@ export default definePage({
             ],
           },
           "Der Filter über der Liste zeigt nur Einträge mit fehlenden Verweisen.",
-          "FORGE kümmert sich auch von selbst darum: Nach einem Durchlauf sieht es höchstens alle 20 Minuten nach und lässt die KI betroffene Einträge korrigieren. Der Chat zeigt, was sich geändert hat. Abschalten kannst du das unter **Einstellungen > Sessions** mit **Projektwissen selbst korrigieren**.",
+          "FORGE hält das Wissen auch von selbst richtig: Nach einem Durchlauf sieht es höchstens alle 20 Minuten nach, welche Einträge auf Gelöschtes verweisen und bei welchen sich der beschriebene Code geändert hat. Die KI vergleicht diese Einträge mit dem Code und berichtigt, was nicht mehr stimmt. Der Chat zeigt jede Berichtigung. Das Nachsehen kostet keine Tokens, verglichen werden höchstens 24 Einträge am Tag je Projekt. Verglichen wird mit dem letzten Commit, dafür braucht das Projekt Git. Abschalten kannst du das unter **Einstellungen > Sessions** mit **Projektwissen selbst korrigieren**.",
         ],
       },
       en: {
@@ -145,7 +145,7 @@ export default definePage({
             ],
           },
           "The filter above the list shows only entries with missing references.",
-          "FORGE also takes care of it on its own: after a turn it checks, at most every 20 minutes, and has the AI correct the affected entries. The chat shows what changed. You can switch this off under **Settings > Sessions** with **Correct project knowledge automatically**.",
+          "FORGE also keeps the knowledge right on its own: after a turn it looks, at most every 20 minutes, which entries refer to deleted things and which describe code that has changed. The AI compares these entries with the code and corrects what no longer holds. The chat shows every correction. Looking costs no tokens, at most 24 entries a day per project are compared. The comparison is with the last commit, so the project needs Git. You can switch this off under **Settings > Sessions** with **Correct project knowledge automatically**.",
         ],
       },
     },

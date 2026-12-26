@@ -29,6 +29,7 @@ export function useActionContext(openDialog: (d: PaletteDialog) => void): Action
   const allProjects = projects.data;
   const agents = useMemo(() => (root ? (allProjects ?? []).filter((p) => p.parentId === root.id && p.exists) : NO_AGENTS), [allProjects, root]);
   const devServer = useQuery({ queryKey: keys.devServer(projectId ?? ""), queryFn: () => call("devserver.state", { projectId: projectId! }), enabled: !!projectId }).data;
+  const devServices = useQuery({ queryKey: keys.devServices(projectId ?? ""), queryFn: () => call("devserver.services", { projectId: projectId! }), enabled: !!projectId }).data;
   const testDb = useQuery({ queryKey: keys.testDb(projectId ?? ""), queryFn: () => call("testdb.state", { projectId: projectId! }), enabled: !!projectId, staleTime: Infinity }).data;
   const session = useSession(projectId ? splitActive(activeSessions[projectId]).sessionId : null).data ?? null;
   const lead = providerOf(session?.agent);
@@ -40,7 +41,7 @@ export function useActionContext(openDialog: (d: PaletteDialog) => void): Action
   const chatWindows = useMemo(() => ({ sessions: chatSessions, pinned: chatPinned }), [chatSessions, chatPinned]);
 
   return useMemo(
-    () => ({ projectId, qc, project, root, agents, session, settings, models: models ?? [], leadModels, devServer, testDb, phone, remote, githubConnected, devChannel, templates, chatWindows, openDialog }),
-    [projectId, qc, project, root, agents, session, settings, models, leadModels, devServer, testDb, phone, remote, githubConnected, devChannel, templates, chatWindows, openDialog],
+    () => ({ projectId, qc, project, root, agents, session, settings, models: models ?? [], leadModels, devServer, devServices, testDb, phone, remote, githubConnected, devChannel, templates, chatWindows, openDialog }),
+    [projectId, qc, project, root, agents, session, settings, models, leadModels, devServer, devServices, testDb, phone, remote, githubConnected, devChannel, templates, chatWindows, openDialog],
   );
 }

@@ -1506,8 +1506,32 @@ export const SearchFilter = z.object({
 });
 export type SearchFilter = z.infer<typeof SearchFilter>;
 
+/**
+ * A further process FORGE runs for a project beside its dev server: an API, a worker, a queue, a database in
+ * Docker, a watcher. Any command, with whatever tool.
+ */
+export const DevService = z.object({
+  /** stays the same when the name changes */
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),
+  name: z.string().min(1).max(60),
+  command: z.string().min(1).max(2000),
+  /** folder below the project's; "" is the project's own */
+  cwd: z.string().max(500),
+  /** variables only this process gets, in .env format, on top of the test environment */
+  env: z.string().max(20_000),
+  /** its address, for a process that does not print one */
+  url: z.string().max(500).nullable(),
+  /** starts and stops together with the dev server */
+  withDevServer: z.boolean(),
+});
+export type DevService = z.infer<typeof DevService>;
+export const MAX_DEV_SERVICES = 20;
+
 export const DevServerState = z.object({
   projectId: z.string(),
+  /** the further process (DevService.id); missing for the dev server itself */
+  service: z.string().optional(),
+  serviceName: z.string().optional(),
   status: z.enum(["stopped", "running", "exited", "failed"]),
   /** command that runs or ran; null when stopped */
   command: z.string().nullable(),
@@ -1573,6 +1597,8 @@ export const DevToolsConfig = z.object({
   /** pass the test environment to the dev server and the test command */
   useEnv: z.boolean(),
   database: TestDbConfig,
+  /** further processes; missing in what an older FORGE stored */
+  services: z.array(DevService).max(MAX_DEV_SERVICES).default([]),
 });
 export type DevToolsConfig = z.infer<typeof DevToolsConfig>;
 

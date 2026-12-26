@@ -1,9 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query";
+import type { DevServerState } from "@forge/protocol";
 import { providerOf, type ResultOf, type ServerEvent, type Session, type StartUpdate } from "@forge/protocol";
 import { useMcpLogin } from "@/stores/mcp-login";
 import { useSessionEvents } from "@/stores/session-events";
 import { useImageDialog } from "@/stores/image-dialog";
-import { useDevOutput } from "@/stores/dev-output";
+import { devOutputKey, useDevOutput } from "@/stores/dev-output";
 import { useTokenRate } from "@/stores/token-rate";
 import { shownSessions, useUi } from "@/stores/ui";
 import { toast } from "@/stores/toast";
@@ -205,10 +206,14 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
       useTokenRate.getState().set(e.payload.agent, e.payload.perSecond);
       break;
     case "devserver.updated":
-      qc.setQueryData(keys.devServer(e.payload.projectId), e.payload);
+      if (!e.payload.service) qc.setQueryData(keys.devServer(e.payload.projectId), e.payload);
+      else {
+        const { payload } = e;
+        qc.setQueryData<DevServerState[]>(keys.devServices(payload.projectId), (list) => list?.map((s) => (s.service === payload.service ? payload : s)));
+      }
       break;
     case "devserver.output":
-      useDevOutput.getState().append(e.payload.projectId, e.payload.text);
+      useDevOutput.getState().append(devOutputKey(e.payload.projectId, e.payload.service), e.payload.text);
       break;
     case "testdb.updated":
       qc.setQueryData(keys.testDb(e.payload.projectId), e.payload);
@@ -328,6 +333,9 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
       // Dev tools are kept under the project a worktree belongs to (DevToolsTab); the phone and the sync change them too.
       const project = qc.getQueryData<ResultOf<"projects.get">>(keys.project(id)) ?? qc.getQueryData<ResultOf<"projects.list">>(keys.projects)?.find((p) => p.id === id);
       void qc.invalidateQueries({ queryKey: keys.devTools(project?.parentId ?? id) });
+      // Which processes there are and with what the dev server starts. Prefix: the project's worktrees share the settings.
+      void qc.invalidateQueries({ queryKey: ["devServices"] });
+      void qc.invalidateQueries({ queryKey: keys.devServer(id) });
       void refreshProjectInList(qc, id);
       break;
     }

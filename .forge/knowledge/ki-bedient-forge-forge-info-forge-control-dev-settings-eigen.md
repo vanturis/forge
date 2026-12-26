@@ -1,11 +1,11 @@
 ---
-title: "KI bedient FORGE: forge_info, forge_control, dev_settings, eigener Dev-Server, Wissen selbst korrigieren (KnowledgeCare)"
-summary: "Wie Sessions jedes Anbieters fast alles in FORGE steuern (über die Telefon-Schicht), warum Claude eigene Dev-Server startete und wie FORGE das abfängt, und wie veraltetes Projektwissen von selbst korrigiert wird."
+title: "KI bedient FORGE: forge_info, forge_control, dev_settings, weitere Prozesse, Dev-Server (own-server, commandsIn)"
+summary: "Wie Sessions jedes Anbieters fast alles in FORGE steuern (über die Telefon-Schicht), wie die Dev-Tools beliebige Werkzeuge und mehrere Prozesse führen und warum Claude früher eigene Dev-Server startete."
 tags: ["forge-tools","sidecar","agenten","telefon","stolperfalle"]
-updated: "2026-12-26T13:12:17.045Z"
+updated: "2026-12-26T13:36:40.981Z"
 ---
 
-Gebaut 2026-12-26 auf Wunsch des Besitzers: Die KI soll die nativen FORGE-Funktionen nutzen und so gut wie alles in FORGE steuern können, bei allen Anbietern gleich.
+Gebaut 2026-12-26 auf Wunsch des Besitzers: Die KI soll die nativen FORGE-Funktionen nutzen und so gut wie alles in FORGE steuern können, bei allen Anbietern gleich, die Dev-Tools uneingeschränkt und nicht nur für pnpm.
 
 ## forge_info und forge_control (`sessions/forge-control.ts`)
 - Beide sitzen auf den Werkzeugen des Telefons (`PHONE_TOOLS`, `PhoneService.chatToolset`). Eine neue Funktion, die nach der Projektregel ein Telefon-Werkzeug bekommt, ist damit von selbst auch im Chat steuerbar. Nichts doppelt bauen.
@@ -15,13 +15,16 @@ Gebaut 2026-12-26 auf Wunsch des Besitzers: Die KI soll die nativen FORGE-Funkti
 - Eine Session kann sich nicht selbst stoppen, schließen, löschen oder beschreiben (`another` in `phone-service.ts`).
 - Nicht für Agenten in Worktrees und nicht in Projekten mit `no-network` oder `project-files-only`.
 
-## Dev-Server
-- **Ursache, warum Claude eigene Server startete:** `dev_control` gab keine Adresse zurück, und nirgends stand, dass FORGE den Server führt. Jetzt wartet `DevEnvironment.control` bis zu 45 s auf die Adresse oder nennt den Fehler mit Ausgabe.
-- `startsDevServer` (`devtools/own-server.ts`) erkennt den Startbefehl in der Shell, `ApprovalGate.guard` hält ihn **einmal** je Befehl an und verweist auf `dev_control`; derselbe Befehl ein zweites Mal geht durch. Gilt über die Hooks für alle Anbieter. Andere Ordner und eigene Optionen (Port, Konfiguration) sind kein Treffer.
-- `dev_settings` setzt Variablen der Test-Umgebung und Befehle. Antworten und Karten nennen nur Namen, nie Werte.
+## Dev-Tools
+- **Befehl erkennen:** `projects/dev-command.ts`, eine Liste von `FINDERS`, der erste Treffer gilt. Neues Werkzeug: dort einen Eintrag, dazu ein Muster in `own-server.ts`. Docker Compose steht bewusst zuletzt, Compose-Dateien enthalten oft nur die Datenbank.
+- **Weitere Prozesse** (`DevService`, `DevToolsConfig.services`): beliebige Befehle neben dem Dev-Server. `DevServerService` führt sie unter `<projekt>#<id>`, alle RPCs `devserver.*` nehmen `service`. Einstellungen gehören dem Hauptprojekt, laufen tut jeder Worktree selbst, mit denselben Ports.
+- `dev_settings` ändert alles davon, `dev_control` startet per Name, `all` für alles. Antworten und Karten nennen von Variablen nur die Namen.
+- **Sperrliste:** Befehle, die FORGE erst später ausführt, liefen am Shell-Schutz vorbei. `commandsIn` (`sessions/approvals.ts`) prüft deshalb jedes Feld, das auf `command` endet, in allen `mcp__forge__`-Aufrufen. Neue Felder mit Shell-Befehlen so benennen.
+- **Anzeige:** `DevServerChip` in der Projektleiste zeigt in jedem Bereich, was läuft oder abgestürzt ist (Wunsch des Besitzers, weil die Bereiche jetzt in einem Menü stecken).
 
-## Wissen selbst korrigieren (`knowledge/care.ts`, Einstellung `knowledgeCare`)
-Nach einem Durchlauf, höchstens alle 20 Minuten je Projekt, nicht in Worktrees und nicht, solange eine Session des Projekts arbeitet. Prüfen kostet keine Tokens. Korrigiert wird mit `fixKnowledge` (kleine Aufgabe, also mit jedem Anbieter), bis zu fünf Einträge; was danach noch fehlt, gilt als geprüft. Kommt ein Text auf unter 60 % der Länge zurück, bleibt der alte, und es ist zwei Stunden Ruhe. Im Chat ein Ereignis `automation` mit `action: "knowledge"`, die KI erfährt es mit der nächsten Nachricht.
+## Eigene Dev-Server der KI
+- **Ursache:** `dev_control` gab keine Adresse zurück, und nirgends stand, dass FORGE den Server führt. Jetzt wartet `DevEnvironment.control` bis zu 45 s auf die Adresse (weitere Prozesse 6 s, Worker geben keine aus) oder nennt den Fehler mit Ausgabe.
+- `startsDevServer` erkennt den Startbefehl in der Shell, `ApprovalGate.guard` hält ihn **einmal** je Befehl an und verweist auf `dev_control`; derselbe Befehl ein zweites Mal geht durch. Gilt über die Hooks für alle Anbieter. Andere Ordner und eigene Optionen (Port, Konfiguration) sind kein Treffer.
 
 ## Gleichstand der Anbieter
 `forgeSessionTools` baut die Werkzeuge für alle; `test/forge-control.test.ts` hält fest, dass jeder Anbieter dieselben bekommt. Übrig bleiben nur Unterschiede der Programme selbst (`AGENT_FEATURES`).

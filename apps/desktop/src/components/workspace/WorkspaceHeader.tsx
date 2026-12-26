@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, type MenuItem } from "@/components/ui/dropdown";
 import { Bar, BAR_CHIP, BarDivider } from "@/components/ui/bar";
 import { contextItems } from "@/lib/context-menu";
+import { DevServerChip } from "@/components/devtools/DevServerChip";
 import { DevToolsBadge } from "@/components/devtools/DevToolsBadge";
 import { BarSlot } from "./bar-slots";
 import { Badge, Tooltip } from "@/components/ui/misc";
@@ -318,6 +319,8 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
         <div className="flex min-w-0 flex-1 items-center gap-1">{session}</div>
         </div>
 
+        {/* What runs or crashed in the dev tools stays in sight from every area. */}
+        {!pane && !temp && <DevServerChip project={project} />}
         {toolsShown && (
           // Only the open area shows, the others are in its menu; a narrow bar keeps its icon.
           <DropdownMenu
@@ -328,8 +331,6 @@ export function WorkspaceHeader({ projectId, pane }: { projectId: string; pane?:
               <button className={cn(BAR_CHIP, "shrink-0 px-2.5 [&>svg:first-child]:text-accent")} aria-label={`${m.switchArea}: ${openTool?.label}`} title={m.switchArea}>
                 {openTool?.icon}
                 <span className="hidden @3xl:inline">{openTool?.label}</span>
-                {/* What runs or crashed there stays in sight from every area. */}
-                <DevToolsBadge project={project} />
                 <ChevronDown className="h-3.5 w-3.5 text-subtle" />
               </button>
             }

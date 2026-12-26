@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import {
+  DevService,
   DevToolsConfig,
   EffortLevel,
   ForgeError,
@@ -80,6 +81,8 @@ const GitItem = z.object({ name: z.string().min(1), email: z.string().min(1) });
 const DevToolsItem = z.object({
   env: DevToolsConfig.shape.env,
   useEnv: DevToolsConfig.shape.useEnv,
+  /** only there when a project has some, so nothing changes for older installations */
+  services: z.array(DevService).optional(),
   database: TestDbConfig.pick({ name: true, withDevServer: true, envVar: true }),
 });
 export type DevToolsItem = z.infer<typeof DevToolsItem>;
@@ -1086,7 +1089,7 @@ export class SyncService {
         if (raw) {
           const tools = DevToolsConfig.safeParse(raw);
           if (!tools.success) unknown.add(`devtools:${key}`);
-          else items[`devtools:${key}`] = { env: tools.data.env, useEnv: tools.data.useEnv, database: { name: tools.data.database.name, withDevServer: tools.data.database.withDevServer, envVar: tools.data.database.envVar } } satisfies DevToolsItem;
+          else items[`devtools:${key}`] = { env: tools.data.env, useEnv: tools.data.useEnv, ...(tools.data.services.length ? { services: tools.data.services } : {}), database: { name: tools.data.database.name, withDevServer: tools.data.database.withDevServer, envVar: tools.data.database.envVar } } satisfies DevToolsItem;
         }
       } catch {
         unknown.add(`devtools:${key}`);

@@ -6,8 +6,22 @@ export const knowledge = {
   nothingToFix: "Alle Verweise des Eintrags gibt es im Projekt. Da ist nichts zu korrigieren.",
   careFixed: (title: string, refs: string) => `${title}: nicht mehr vorhanden war ${refs}`,
   careChecked: (title: string, refs: string) => `${title}: geprüft, ${refs} bleibt stehen`,
+  careReviewed: (title: string, findings: string) => `${title}: ${findings}`,
+  reviewPrompt: [
+    "Dieser Eintrag aus dem Projektwissen eines Softwareprojekts beschreibt Code, der sich seitdem geändert hat. Andere Sessions verlassen sich auf ihn, statt im Code zu suchen. Prüfe, ob er noch stimmt.",
+    "- Vergleiche jede Aussage mit den Änderungen und dem heutigen Code unten: Namen, Werte, Abläufe, Bedingungen, Orte.",
+    "- Falsch ist nur, was der Code unten eindeutig widerlegt. Du siehst Ausschnitte: Dass etwas darin nicht vorkommt, beweist nichts.",
+    "- Begründungen, Entscheidungen, Wünsche und Ablehnungen des Besitzers stehen nicht im Code. Sie bleiben, auch wenn der Code anders aussieht.",
+    "- Berichtige falsche Aussagen auf den heutigen Stand, knapp und ohne Änderungsgeschichte. Alles andere bleibt wörtlich: Aufbau, Stolperfallen, Sprache und Ton.",
+    "- Nichts ergänzen, was der Eintrag nicht schon behandelt.",
+    "- Stimmt alles, gib findings leer und content leer zurück.",
+  ],
+  reviewDiff: (files: string) => `Änderungen seit dem Stand des Eintrags (${files}):`,
+  reviewCode: "So steht es heute im Code:",
+  reviewFindings: "je falscher Aussage ein kurzer Satz: was dort stand und was stimmt; leer, wenn alles stimmt",
+  reviewContent: "der vollständige berichtigte Text in Markdown, beginnt wie bisher; leer, wenn alles stimmt",
   careNote: (lines: string) =>
-    `[FORGE-Hinweis, nicht vom Nutzer geschrieben] FORGE hat nach deinem letzten Durchlauf Einträge des Projektwissens korrigiert, die auf Dateien oder Namen verwiesen, die es nicht mehr gibt. Geänderte Dateien in .forge/knowledge stammen daher von FORGE:\n${lines}`,
+    `[FORGE-Hinweis, nicht vom Nutzer geschrieben] FORGE hat nach deinem letzten Durchlauf Einträge des Projektwissens berichtigt, die nicht mehr zum Code passten. Geänderte Dateien in .forge/knowledge stammen daher von FORGE:\n${lines}`,
 
   schemaTitle: "kurzer Titel mit den Suchbegriffen, höchstens 100 Zeichen",
   schemaSummary: "ein Satz, höchstens 250 Zeichen",

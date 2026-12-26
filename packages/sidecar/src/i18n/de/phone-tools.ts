@@ -107,7 +107,8 @@ export const phoneTools = {
     },
   },
   dev_server: {
-    description: "Dev-Server eines Projekts oder einer Session: starten, stoppen, neu starten, sagen, ob er läuft und unter welcher Adresse (status), oder seine letzte Ausgabe lesen (output), etwa um zu sehen, warum er abgestürzt ist. Bei Agenten (jeder hat einen eigenen Dev-Server mit eigenem Port): setup sagt, wie weit FORGE seinen Worktree vorbereitet hat (Abhängigkeiten, Konfiguration, Build-Ausgaben, eigene Test-Datenbank), prepare startet diese Vorbereitung neu, etwa nach einer fehlgeschlagenen Installation.",
+    description: "Dev-Server eines Projekts oder einer Session: starten, stoppen, neu starten, sagen, ob er läuft und unter welcher Adresse (status), oder seine letzte Ausgabe lesen (output), etwa um zu sehen, warum er abgestürzt ist. Bei Agenten (jeder hat einen eigenen Dev-Server mit eigenem Port): setup sagt, wie weit FORGE seinen Worktree vorbereitet hat (Abhängigkeiten, Konfiguration, Build-Ausgaben, eigene Test-Datenbank), prepare startet diese Vorbereitung neu, etwa nach einer fehlgeschlagenen Installation. Mit process gilt start, stop, restart, status und output für einen weiteren Prozess des Projekts (API, Worker, Queue, Docker).",
+    params: { process: "Name eines weiteren Prozesses, wie gesprochen; weglassen für den Dev-Server" },
   },
   test_database: {
     description: "Lokale PostgreSQL-Testdatenbank eines Projekts oder einer Session: starten, stoppen, neu starten, zurücksetzen (löscht alle Daten, nur wenn der Anrufer das ausdrücklich will), sagen, ob sie läuft (status), oder ihr Protokoll lesen (log), etwa wenn sie nicht startet.",
@@ -123,6 +124,12 @@ export const phoneTools = {
       port: "Port der Test-Datenbank",
       name: "Name der Datenbank: Kleinbuchstaben, Ziffern, Unterstriche",
       env_var: "Variable für die Verbindungs-URL, z. B. DATABASE_URL; leer übergibt keine",
+      process: "Name eines weiteren Prozesses neben dem Dev-Server; ein neuer Name legt ihn an, ein bekannter ändert ihn",
+      process_command: "Befehl des Prozesses, beim Anlegen nötig",
+      process_folder: "Unterordner des Projekts, in dem er läuft",
+      process_url: "Adresse, falls er keine ausgibt",
+      process_with_dev_server: "startet und endet mit dem Dev-Server",
+      process_remove: "true entfernt den Prozess",
     },
   },
   project_automation: {

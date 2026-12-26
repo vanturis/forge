@@ -296,13 +296,18 @@ export const system = {
     reinstall: "Lade FORGE von der Release-Seite neu herunter und installiere es erneut.",
   },
   devServer: {
-    noCommand: "Kein Dev-Server-Befehl bekannt. Trage ihn in den Projekt-Einstellungen ein, z. B. pnpm dev.",
+    noCommand: "Kein Dev-Server-Befehl bekannt. Trage ihn in den Projekt-Einstellungen ein, z. B. pnpm dev, php artisan serve oder docker compose up.",
     envNotSet: (why: string) => `Test-Umgebung nicht gesetzt: ${why}`,
+    noService: (id: string) => `Den Prozess ${id} gibt es in den Dev-Tools nicht mehr.`,
+    noFolder: (dir: string) => `Der Ordner ${dir} fehlt im Projekt.`,
   },
   devTools: {
     envFormat: (name: string) => `Gib jede Variable als NAME=Wert an${name ? ` (bekommen: „${name}“)` : ""}.`,
     envMissing: (name: string) => `${name} steht nicht in der Test-Umgebung.`,
     portTaken: (port: number) => `Port ${port} nutzt schon die Test-Datenbank eines anderen Projekts.`,
+    serviceOutside: (name: string) => `${name}: Der Ordner muss im Projekt liegen.`,
+    serviceMissing: (name: string, known: string) => `Den Prozess ${name} gibt es nicht.${known ? ` Vorhanden: ${known}` : ""}`,
+    serviceNeedsCommand: (name: string) => `${name} ist neu und braucht einen Befehl (command).`,
     noEnvFile: (name: string) => `Keine Datei ${name} im Projektordner.`,
     envFileTooLarge: (name: string) => `${name} ist zu groß (über 100 KB).`,
   },
@@ -337,6 +342,16 @@ export const system = {
     settingsSaved: "Dev-Einstellungen gespeichert.",
     settingsNow: "Dev-Einstellungen:",
     settingsRestart: "Der laufende Dev-Server hat noch die alten Werte: starte ihn mit dev_control neu.",
+    serviceEnv: (names: string) => `Eigene Variablen: ${names}`,
+    services: "Weitere Prozesse:",
+    serviceLine: (name: string, status: string, cmd: string, cwd: string | null, url: string | null, withDev: boolean) =>
+      `  ${name}: ${status}, Befehl: ${cmd}${cwd ? `, Ordner: ${cwd}` : ""}${url ? `, Adresse: ${url}` : ""}${withDev ? ", startet mit dem Dev-Server" : ""}`,
+    serviceStarted: (name: string, restart: boolean, cmd: string) => `${name} ${restart ? "neu gestartet" : "gestartet"}: ${cmd}`,
+    serviceStopped: (name: string) => `${name} gestoppt.`,
+    serviceDone: (cmd: string) => `Durchgelaufen und beendet: ${cmd}`,
+    noTarget: (ref: string, known: string) => `${ref} gibt es in den Dev-Tools nicht. Möglich: ${known}. Neue Prozesse legst du mit dev_settings an.`,
+    ownService: (cmd: string, name: string) =>
+      `Nicht ausgeführt: „${cmd}“ ist der Prozess ${name} aus den Dev-Tools, und den führt FORGE. Starte ihn mit dev_control (target ${name}, action start). Brauchst du ihn wirklich ein zweites Mal, führ denselben Befehl noch einmal aus.`,
     ownServer: (cmd: string, url: string | null) =>
       `Nicht ausgeführt: „${cmd}“ startet den Dev-Server dieses Projekts, und den führt FORGE. ${url ? `Er läuft schon: ${url}. Neu starten: dev_control (target dev-server, action restart).` : "Starte ihn mit dev_control (target dev-server, action start), du bekommst die Adresse zurück."} So sieht ihn auch der Nutzer, er bekommt die Test-Umgebung und die Testdatenbank, und nichts läuft doppelt. Umgebungsvariablen und Befehl änderst du mit dev_settings. Brauchst du wirklich einen zweiten, eigenen Server, führ denselben Befehl noch einmal aus.`,
   },

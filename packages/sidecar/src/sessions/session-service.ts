@@ -346,6 +346,7 @@ export class SessionService {
       },
       busy: (projectId) => this.projectBusy(projectId),
       fix: (projectId, ctx) => this.assist.fixKnowledge(projectId, ctx),
+      review: (projectId, ctx) => this.assist.reviewKnowledge(projectId, ctx),
       report: (sessionId, message, ids) => {
         if (!this.db.getSession(sessionId)) return;
         this.core.record(sessionId, { type: "automation", action: "knowledge", ok: true, message, hash: null, files: ids });

@@ -20,13 +20,14 @@ export default definePage({
         body: [
           {
             steps: [
-              "Öffne im Projekt den Bereich **Dev-Tools**. Oben stehen Dev-Server, Test-.env und Test-Datenbank mit ihrem Stand. Wähle **Dev-Server**.",
-              "Prüfe den Startbefehl über der Ausgabe, hinter dem `$`. Bleibt das Feld leer, nimmt FORGE aus der `package.json` das Skript `dev`, sonst `start`, mit dem Paketmanager des Projekts.",
+              "Öffne im Projekt den Bereich **Dev-Tools**. Oben stehen Dev-Server, weitere Prozesse, Test-.env und Test-Datenbank mit ihrem Stand. Wähle **Dev-Server**.",
+              "Prüfe den Startbefehl über der Ausgabe, hinter dem `$`. Bleibt das Feld leer, erkennt FORGE ihn selbst: aus `package.json`, Deno, Make, Just, PHP, Ruby, Python, Go, Rust, .NET, Java, Elixir, Hugo oder Docker Compose. Jeder andere Befehl geht auch.",
               "Klicke auf **Starten**. Sobald der Server seine Adresse ausgibt, steht sie über der Ausgabe. Ein Klick öffnet sie im Browser.",
             ],
           },
           "**An die KI** übernimmt die letzten 80 Zeilen der Ausgabe in deine Nachricht. Schreib dazu, was die KI prüfen soll.",
           "Die Ausgabe findest du auch in der unteren Leiste unter **Dev-Server**. Schließt du FORGE, enden die Dev-Server.",
+          "Solange er läuft, steht er in jedem Bereich oben in der Projektleiste, mit grünem Punkt und Port. Ein Klick darauf öffnet ihn im Browser, startet ihn neu oder stoppt ihn. Rot heißt abgestürzt.",
           { note: "Findet FORGE keinen Befehl, bleibt **Starten** gesperrt. Trag ihn dann selbst ein, zum Beispiel `python manage.py runserver`." },
         ],
       },
@@ -36,14 +37,48 @@ export default definePage({
         body: [
           {
             steps: [
-              "Open the **Dev tools** area in the project. At the top are dev server, test .env and test database with their state. Choose **Dev server**.",
-              "Check the start command above the output, after the `$`. If the field stays empty, FORGE takes the `dev` script from `package.json`, otherwise `start`, with the project's package manager.",
+              "Open the **Dev tools** area in the project. At the top are dev server, further processes, test .env and test database with their state. Choose **Dev server**.",
+              "Check the start command above the output, after the `$`. If the field stays empty, FORGE finds it itself: from `package.json`, Deno, Make, Just, PHP, Ruby, Python, Go, Rust, .NET, Java, Elixir, Hugo or Docker Compose. Any other command works, too.",
               "Click **Start**. As soon as the server prints its address, it is shown above the output. A click opens it in the browser.",
             ],
           },
           "**To the AI** puts the last 80 lines of output into your message. Add what the AI should check.",
           "You also find the output in the bottom panel under **Dev server**. The dev servers end when you close FORGE.",
+          "While it runs, it is shown in the project bar at the top in every area, with a green dot and its port. A click opens it in the browser, restarts or stops it. Red means it crashed.",
           { note: "If FORGE finds no command, **Start** stays disabled. Enter one yourself, for example `python manage.py runserver`." },
+        ],
+      },
+    },
+    {
+      id: "processes",
+      de: {
+        title: "Weitere Prozesse",
+        keywords: "mehrere server api worker queue watcher redis docker compose mailpit microservice monorepo zweiter prozess dienst parallel starten",
+        body: [
+          "Braucht dein Projekt mehr als einen Server, legst du unter **Dev-Tools > Weitere Prozesse** an, was noch laufen soll: eine API, einen Worker, eine Queue oder Redis in Docker. Jeder Befehl geht, in jeder Sprache.",
+          {
+            steps: [
+              "Klicke auf **Prozess hinzufügen** und gib Name und Befehl ein, zum Beispiel `php artisan queue:work`.",
+              "Trag bei Bedarf einen Unterordner wie `apps/api`, eigene Variablen oder eine feste Adresse ein.",
+              "Schalte **Startet und endet mit dem Dev-Server** ein, wenn er immer dabei sein soll.",
+            ],
+          },
+          "Jeder Prozess hat seine eigene Ausgabe. Er bekommt die Variablen aus der Test-.env und die Adresse der Test-Datenbank, solange sie läuft. Agenten starten eigene Exemplare in ihrem Ordner, mit denselben Ports.",
+        ],
+      },
+      en: {
+        title: "Further processes",
+        keywords: "several servers api worker queue watcher redis docker compose mailpit microservice monorepo second process service start in parallel",
+        body: [
+          "If your project needs more than one server, add what else should run under **Dev tools > Further processes**: an API, a worker, a queue or Redis in Docker. Any command works, in any language.",
+          {
+            steps: [
+              "Click **Add process** and enter name and command, for example `php artisan queue:work`.",
+              "If needed, enter a subfolder like `apps/api`, variables of its own or a fixed address.",
+              "Switch on **Starts and stops with the dev server** if it should always be there.",
+            ],
+          },
+          "Every process has its own output. It gets the variables from the test .env and the address of the test database while that runs. Agents start their own copies in their folder, with the same ports.",
         ],
       },
     },
@@ -169,7 +204,7 @@ export default definePage({
         keywords: "ki startet dev server selbst claude dev_environment dev_control dev_settings variablen eintragen datenbank zurücksetzen ki test produktionsdatenbank",
         body: [
           "Jede Session kann den Stand abfragen: Dev-Server, Adresse, letzte Ausgabe, Verbindung zur Test-Datenbank und die Namen der Variablen. Sie kann Dev-Server und Datenbank auch starten, stoppen und neu starten und die Datenbank leeren. Das geht mit Claude Code, Codex und Antigravity.",
-          "Fehlen Variablen, trägt die KI Testwerte in die Test-.env ein oder übernimmt eine `.env`-Datei des Projekts. Auch Start- und Testbefehl kann sie ändern.",
+          "Fehlen Variablen, trägt die KI Testwerte in die Test-.env ein oder übernimmt eine `.env`-Datei des Projekts. Auch Startbefehl, Testbefehl, Datenbank und weitere Prozesse richtet sie selbst ein. Für ihre Befehle gilt die [Sperrliste](blocklist) wie im Terminal.",
           "Will die KI den Dev-Server selbst im Terminal starten, hält FORGE sie einmal an und verweist auf den eigenen. So läuft nichts doppelt, und du siehst die Ausgabe. Braucht sie wirklich einen zweiten Server, geht das beim nächsten Versuch.",
           { code: "Starte den Dev-Server, führ die Migrationen auf der Test-Datenbank aus und prüf die Startseite." },
           "Läuft der Dev-Server, kann die KI die Seite ansehen. Siehe [Vorschau](preview).",
@@ -180,7 +215,7 @@ export default definePage({
         keywords: "ai starts dev server itself claude dev_environment dev_control dev_settings enter variables reset database ai test production database",
         body: [
           "Every session can ask for the state: dev server, address, latest output, connection to the test database and the names of the variables. It can also start, stop and restart dev server and database, and empty the database. This works with Claude Code, Codex and Antigravity.",
-          "If variables are missing, the AI enters test values into the test .env or takes over a `.env` file of the project. It can also change the start and test command.",
+          "If variables are missing, the AI enters test values into the test .env or takes over a `.env` file of the project. It also sets up the start command, test command, database and further processes itself. The [blocklist](blocklist) applies to its commands as in the shell.",
           "If the AI is about to start the dev server itself in the shell, FORGE stops it once and points to its own. Nothing runs twice that way, and you see the output. If it really needs a second server, the next attempt goes through.",
           { code: "Start the dev server, run the migrations on the test database and check the start page." },
           "While the dev server runs, the AI can look at the page. See [Preview](preview).",

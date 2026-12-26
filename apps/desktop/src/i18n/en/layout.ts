@@ -512,6 +512,8 @@ export const layout: typeof De = {
     sessionStop: "Stop session",
     compact: "Compact context",
     devStop: "Stop dev server",
+    processStart: (name) => `Start process ${name}`,
+    processStop: (name) => `Stop process ${name}`,
     devNotStopped: "Dev server not stopped",
     devStart: "Start dev server",
     devNotStarted: "Dev server not started",

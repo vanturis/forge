@@ -7,8 +7,22 @@ export const knowledge: typeof De = {
   nothingToFix: "Every reference of this entry exists in the project. There is nothing to fix.",
   careFixed: (title, refs) => `${title}: no longer there was ${refs}`,
   careChecked: (title, refs) => `${title}: checked, ${refs} stays`,
+  careReviewed: (title, findings) => `${title}: ${findings}`,
+  reviewPrompt: [
+    "This entry from the project knowledge of a software project describes code that has changed since. Other sessions rely on it instead of searching the code. Check whether it is still right.",
+    "- Compare every statement with the changes and today's code below: names, values, procedures, conditions, places.",
+    "- Only what the code below clearly disproves is wrong. You see excerpts: something not appearing in them proves nothing.",
+    "- Reasons, decisions, wishes and rejections of the owner are not in the code. They stay, even if the code looks different.",
+    "- Correct wrong statements to how things are today, briefly and without a history of the change. Everything else stays word for word: structure, pitfalls, language and tone.",
+    "- Add nothing the entry does not already cover.",
+    "- If everything is right, return findings empty and content empty.",
+  ],
+  reviewDiff: (files) => `Changes since the entry was written (${files}):`,
+  reviewCode: "What the code looks like today:",
+  reviewFindings: "one short sentence per wrong statement: what it said and what is right; empty if everything is right",
+  reviewContent: "the complete corrected text in Markdown, starting as before; empty if everything is right",
   careNote: (lines) =>
-    `[FORGE note, not written by the user] After your last turn FORGE corrected entries of the project knowledge that referred to files or names which no longer exist. Changed files in .forge/knowledge therefore come from FORGE:\n${lines}`,
+    `[FORGE note, not written by the user] After your last turn FORGE corrected entries of the project knowledge that no longer matched the code. Changed files in .forge/knowledge therefore come from FORGE:\n${lines}`,
 
   schemaTitle: "short title with the search terms, at most 100 characters",
   schemaSummary: "one sentence, at most 250 characters",

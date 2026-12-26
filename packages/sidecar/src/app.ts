@@ -29,6 +29,7 @@ import { PreviewService } from "./preview/preview.js";
 import { pruneProfiles } from "./preview/browser.js";
 import { KnowledgeStore } from "./knowledge/knowledge.js";
 import { RefChecker } from "./knowledge/staleness.js";
+import { DriftChecker } from "./knowledge/drift.js";
 import { PhoneService } from "./phone/phone-service.js";
 import { JobWatcher } from "./sessions/job-done.js";
 import { tokenMeter, tokenMeters } from "./claude/token-meter.js";
@@ -230,7 +231,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
   const devTools = new DevToolsService(db, projects);
   const testDb = new TestDbService({ dataDir: opts.dataDir, devTools, emit: (payload) => emit({ event: "testdb.updated", payload }), log: (m) => opts.log?.(m) });
   const devEnv: DevEnvironment = new DevEnvironment(devTools, testDb, () => devServers, () => worktreeSetup);
-  const devServers = new DevServerService(projects, () => sessionEnv(), emit, (projectId, command) => devEnv.devServerPrep(projectId, command));
+  const devServers = new DevServerService(projects, () => sessionEnv(), emit, (projectId, command, service) => devEnv.devServerPrep(projectId, command, service), (projectId) => devTools.get(projectId).services);
   const worktreeSetup: WorktreeSetup = new WorktreeSetup({
     git,
     projects,
@@ -242,7 +243,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
   });
   worktrees.useSetup(worktreeSetup);
   sessions.useWorktreeSetup(worktreeSetup);
-  const knowledge = new KnowledgeStore(projects, (projectId) => emit({ event: "knowledge.updated", payload: { projectId } }), new RefChecker(git, path.join(opts.dataDir, "knowledge-refs.json")));
+  const knowledge = new KnowledgeStore(projects, (projectId) => emit({ event: "knowledge.updated", payload: { projectId } }), new RefChecker(git, path.join(opts.dataDir, "knowledge-refs.json")), new DriftChecker(git, path.join(opts.dataDir, "knowledge-checked.json")));
   const previewProfiles = path.join(opts.dataDir, "preview-profiles");
   pruneProfiles(previewProfiles, new Set(projects.all().map((p) => p.id)));
   const preview = new PreviewService({ devServer: (projectId) => devServers.state(projectId), profileDir: (projectId) => path.join(previewProfiles, projectId) });

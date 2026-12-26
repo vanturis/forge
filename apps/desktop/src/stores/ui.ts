@@ -29,7 +29,7 @@ export function workspaceTabsFor(project: { gitEnabled: boolean; tags?: readonly
 }
 export const SETTINGS_SECTIONS = ["general", "design", "notifications", "providers", "sessions", "usage", "templates", "rules", "policy", "backup", "github", "phone", "updates", "diagnostics", "about"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
-export const DEV_TOOLS_SECTIONS = ["server", "database", "env"] as const;
+export const DEV_TOOLS_SECTIONS = ["server", "services", "database", "env"] as const;
 export type DevToolsSection = (typeof DEV_TOOLS_SECTIONS)[number];
 export const PROJECT_SETTINGS_SECTIONS = ["general", "permissions", "automation", "rules", "remove"] as const;
 export type ProjectSettingsSection = (typeof PROJECT_SETTINGS_SECTIONS)[number];

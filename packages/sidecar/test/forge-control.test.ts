@@ -4,6 +4,7 @@ import { startsDevServer } from "../src/devtools/own-server.js";
 import { envLine } from "../src/devtools/env-text.js";
 import { parseDotenv } from "../src/devtools/dev-tools.js";
 import { PHONE_TOOLS, type PhoneToolset } from "../src/phone/tools.js";
+import { commandsIn } from "../src/sessions/approvals.js";
 import { CONTROL_AREAS, controlTools, needsUser, onlyReads } from "../src/sessions/forge-control.js";
 import { forgeSessionTools, type ForgeToolDeps } from "../src/sessions/forge-tools.js";
 import type { SessionRecord } from "../src/persistence/db.js";
@@ -55,6 +56,12 @@ describe("forge_info and forge_control", () => {
     expect(onlyReads("project_automation", { project: "web", tag: "auto-commit" })).toBe(true);
     expect(onlyReads("project_automation", { project: "web", tag: "auto-commit", on: true })).toBe(false);
   });
+});
+
+it("finds the commands FORGE is asked to run later, for the blocklist", () => {
+  expect(commandsIn("mcp__forge__dev_settings", { dev_command: "a", processes: [{ name: "x", command: "b" }], env_set: ["C=c"] })).toEqual(["a", "b"]);
+  expect(commandsIn("mcp__forge__forge_control", { area: "project", args: '{"action":"settings","test_command":"rm -rf ~"}' })).toEqual(["rm -rf ~"]);
+  expect(commandsIn("mcp__other__run", { command: "a" })).toEqual([]);
 });
 
 describe("every provider gets the same FORGE", () => {

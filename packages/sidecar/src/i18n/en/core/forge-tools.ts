@@ -42,12 +42,14 @@ export const forgeTools: typeof De = {
   knowledgeCheckNone: (checked) => `No outdated references (${checked === 1 ? "1 entry" : `${checked} entries`} checked).`,
   knowledgeCheckFound: (stale, checked, lines) =>
     `Outdated references in ${stale} of ${checked} entries:\n${lines}\nCorrect real findings with knowledge_save. If a reference is right after all (e.g. outside the repo or an example), mark the entry with knowledge_mark_checked.`,
+  knowledgeCheckMoved: (count, lines) =>
+    `Code changed since ${count === 1 ? "1 entry was" : `${count} entries were`} last right, latest change first:\n${lines}\nOnly a comparison with the code shows whether they still hold. If the user wants the knowledge checked, read them one by one, compare, correct with knowledge_save and tick off what is right with knowledge_mark_checked.`,
   knowledgeCheckNoGit: "Checked without git: identifiers only count as missing once an earlier check found them.",
   knowledgeMarkDescription:
-    "Marks the missing references of an entry as a false alarm: the check leaves them out from then on, the entry's date stays. Only for references that are right; correct real findings with knowledge_save first, otherwise they get marked too.",
+    "Ticks off an entry you compared with the code and found right. Missing references then count as a false alarm: the check leaves them out, the entry's date stays. Only for references that are right; correct real findings with knowledge_save first, otherwise they get marked too.",
   knowledgeMarkId: "ID of the entry",
   knowledgeMarked: (id, refs) => `Marked as checked: ${id} (${refs}).`,
-  knowledgeMarkNothing: (id) => `Nothing to mark: ${id} has no missing references.`,
+  knowledgeMarkNothing: (id) => `Ticked off: ${id} counts as right for today's code.`,
   devEnvironmentDescription:
     "State of the project's dev server and test database: status, address, connection URL of the local PostgreSQL test database, names of the test environment variables and the last lines of dev server output. In an agent worktree also what FORGE prepared there (dependencies, local config, build output, own database) and what of it is still running or failed.",
   devEnvironmentWait: "true: in an agent worktree, wait until the preparation is done first (at most 4 minutes)",
@@ -65,12 +67,25 @@ export const forgeTools: typeof De = {
     "- Use knowledge_save for what saves future sessions time and isn't obvious from the code or CLAUDE.md: decisions with reasons, pitfalls and their fix, workflows (setup, tests, deploy), quirks of external services. Save as soon as you find out something like this, not at the end. Small tasks (commit, push, short question, small fix without new insight) need no entry: saving costs the user 15 to 35 seconds of waiting.",
   knowledgeRules:
     "- No secrets (passwords, tokens, keys), no session log, nothing short-lived. One topic per entry; update existing entries instead of creating new ones, correct outdated ones or delete them with knowledge_delete. Title and tags are what other sessions see in the index: titles with search terms, reuse existing tags.",
+  knowledgeCurrent:
+    "- The project knowledge has to be right, so that nobody has to search the code all over again. If an entry contradicts the code, the code counts: correct the entry with knowledge_save right away. If you change something an entry describes (behaviour, values, names, procedures), update it as part of the same task.",
   knowledgeOverlaps: (pairs) =>
     `- Cleanup: These entries probably overlap: ${pairs}. If you are working in that area anyway, read them and merge them with knowledge_merge if they cover the same topic.`,
   knowledgeLong: (list) => `- Very long entries: ${list}. If you update one of them, cut it down to what isn't in the code.`,
   knowledgeOnlyTools: "- Change the project knowledge only with the knowledge_* tools, not with Read, Edit or Write on the files.",
   devIntro:
-    "Dev environment (FORGE): mcp__forge__dev_environment shows the dev server (address, latest output) and the local PostgreSQL test database (connection URL). Use this test database for tests, migrations and experiments with data, never a production database. dev_control starts, stops or empties it.\n- Always start this project's dev server with dev_control (target dev-server, action start), never yourself in the shell (pnpm dev, next dev, vite …). You get its address back, the user sees it in FORGE, and it gets the test environment and the test database.\n- If it needs environment variables (a new feature, an error about a missing variable), put them into the test environment with dev_settings: test values, no production credentials. env_from_file takes over a .env file of the project, .env.example included.",
+    "Dev environment (FORGE): mcp__forge__dev_environment shows the dev server (address, latest output) and the local PostgreSQL test database (connection URL). Use this test database for tests, migrations and experiments with data, never a production database. dev_control starts, stops or empties it.\n- Always start this project's dev server with dev_control (target dev-server, action start), never yourself in the shell (pnpm dev, php artisan serve, docker compose up …). You get its address back, the user sees it in FORGE, and it gets the test environment and the test database.\n- If it needs environment variables (a new feature, an error about a missing variable), put them into the test environment with dev_settings: test values, no production credentials. env_from_file takes over a .env file of the project, .env.example included.\n- You set up the dev tools freely, whatever the project needs and whatever language it is in: if the detected command is wrong, set another one with dev_settings. If something else runs beside the web app (API, worker, queue, Redis in Docker), add it under processes and start it with dev_control by its name; target all starts everything. That way it is there for the next session and the user, too.",
+  devControlTarget: "dev-server, database, all (everything together) or the name of a further process",
+  devSettingsDatabaseName: "Name of the test database",
+  devSettingsDatabasePort: "Port of the test database",
+  devSettingsProcesses:
+    "Further processes beside the dev server: API, worker, queue, watcher, a database or mail server in Docker, with any tool. An existing name is changed, what is left out stays",
+  devSettingsProcessesRemove: "Names of the processes to remove; running ones are stopped",
+  devProcessCommand: "Shell command, e.g. php artisan queue:work or docker compose up redis; it should run in the foreground",
+  devProcessFolder: "Subfolder of the project, e.g. apps/api; empty: the project folder",
+  devProcessEnv: "Variables only for this process as NAME=value; replaces the ones it had",
+  devProcessUrl: "Address, if the process does not print one itself",
+  devProcessWith: "starts and stops with the dev server",
   devSettingsDescription:
     "Changes the dev settings of this project in FORGE: variables of the test environment (go to the dev server and the tests), dev and test command, test database. Without arguments: shows the current state, of variables only the names. Afterwards restart a running dev server with dev_control.",
   devSettingsSet: "Variables as NAME=value, existing ones are replaced. Test values only",
