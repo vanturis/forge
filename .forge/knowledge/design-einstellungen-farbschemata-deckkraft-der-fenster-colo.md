@@ -1,8 +1,8 @@
 ---
 title: "Design-Einstellungen: Farbschemata, Transparenz (Acrylic), Farbwähler (colorScheme, schemeTokens, transparency)"
-summary: "Wie Farbschemata, Transparenz-Stufen (Acrylic hinter dem Fenster, Standard Mittel) und der eigene Farbwähler gebaut sind und welche Stolperfallen es bei Farben, Buttons, Radix-Versionen, transparenten Fenstern und dem Test im echten Fenster gibt."
+summary: "Wie Farbschemata, Transparenz-Stufen (Acrylic hinter dem Fenster, auch ohne Fokus, Standard Mittel) und der eigene Farbwähler gebaut sind und welche Stolperfallen es bei Farben, Buttons, Radix-Versionen, transparenten Fenstern und dem Test im echten Fenster gibt."
 tags: ["ui","einstellungen","tauri","windows","sync","telefon","stolperfalle"]
-updated: "2026-12-26T10:25:36.120Z"
+updated: "2026-12-26T18:45:01.229Z"
 ---
 
 # Design-Einstellungen: Farbschemata, Transparenz, Farbwähler
@@ -12,6 +12,7 @@ updated: "2026-12-26T10:25:36.120Z"
 - **FORGE-Karten im Chat** (`forge-highlight.tsx`, Ton `accent`) sind in der Akzentfarbe.
 - **Schemata dunkel wie FORGE.** Mit den Original-Hintergründen der Paletten fand er sie „blass und mit zu wenig Kontrast“. Die Voreinstellungen behalten Farbton, Text, Akzent und Signalfarben, die Hintergründe liegen auf der Helligkeit von FORGE (Backdrop um `#0b…`, Hauptfläche um `#13…`, Flächen um `#19…`).
 - **Transparenz: Blur hinter dem Fenster, Text deckend.** Ein Regler für die Deckkraft des ganzen Fensters wurde abgelehnt. Stufen Aus, Leicht, Mittel, Stark. **Standard ist seit 2026-12-26 Mittel, nur für neue Installationen**: Eine Migration in `db.ts` schreibt bei bestehenden ohne eigene Wahl Leicht fest.
+- **Transparent auch ohne Fokus**, wie im Windows Terminal (2026-12-26).
 - **Seitenleiste und Chat genauso durchscheinend wie der Rest.** Karten, Menüs und der Composer bleiben deckend.
 - **Farbwähler im FORGE-Stil**, nicht der des Systems.
 
@@ -29,9 +30,9 @@ updated: "2026-12-26T10:25:36.120Z"
 - **Fenster:** unter Windows transparent angelegt (`tauri.windows.conf.json`). Die Datei ersetzt das ganze Array `app.windows`: **Änderungen an den Fenstern in `tauri.conf.json` dort nachziehen.** macOS und Linux bleiben deckend.
 - **Blur:** `src-tauri/src/transparency.rs` schaltet Acrylic über `set_effects`; `transparency_supported` meldet Windows 11 22H2 oder neuer (Build 22621). Darunter bietet die Oberfläche die Einstellung nicht an.
 - **Start:** `transparency::prepare` schaltet den Blur sofort ein; die Seite schaltet ihn aus, wenn „Aus“ gewählt ist.
+- **Ohne Fokus** ersetzt Windows Acrylic durch ein flaches Grau. Maßgeblich ist der Zustand des Fensterrahmens (`WM_NCACTIVATE`), nicht der Fokus. Das Modul `unfocused` hängt eine Subclass ein: tao bekommt die echte Nachricht (Fokus-Ereignisse bleiben richtig), danach meldet `DefWindowProcW(WM_NCACTIVATE, 1, -1)` den Rahmen wieder als aktiv. `SetWindowSubclass` geht nur im Thread des Fensters, deshalb `run_on_main_thread`.
 - **Was durchscheint, entscheidet CSS:** `paint()` setzt je Stufe (`TRANSPARENCY_LOOK`) `--color-backdrop`, `--color-shell-side` und `--color-shell-main` mit Alpha. `--color-bg` und `--color-sidebar` bleiben deckend.
 - **Innerhalb der Hauptfläche keine flächigen `bg-bg` setzen:** das wäre ein deckender Fleck. `SplitView` zeichnet die Linien zwischen Bereichen per `outline`. Kleine Abdecker wie `HoverTime` und Code-Blöcke dürfen `bg-bg` behalten.
-- Windows zeigt den Effekt nur am aktiven Fenster.
 
 ## Titelleiste (Wünsche des Besitzers)
 - Die Marken der Fensterknöpfe sind eigene 10px-SVGs (`Glyph` in `TitleBar.tsx`). Zwischen den Knöpfen der App und den Fensterknöpfen steht ein Trennstrich.
@@ -45,5 +46,6 @@ updated: "2026-12-26T10:25:36.120Z"
 ## Prüfen
 - Oberfläche: Vorschau im Browser (Eintrag Shell-Redesign), `?glass` für Transparenz. Der Sidecar der Brücke nutzt die echte `gh`-Anmeldung: Sync-Schalter im Assistenten ausschalten, bevor man weiterklickt.
 - Transparenz im echten Fenster: `pnpm tauri dev` in `apps/desktop` mit `FORGE_DATA_DIR`, `WEBVIEW2_USER_DATA_FOLDER` und `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9334`.
-- **Keine Bildschirmfotos vom Desktop des Besitzers.**
+- Nur den Fenstereffekt, ohne Sidecar: temporäres Cargo-Example (`examples/<name>/main.rs` mit eigener `tauri.conf.json`, `#[path]` auf `transparency.rs`), dahinter ein eigenes einfarbiges Fenster, dann Pixel vergleichen. Ohne `<name>.exe.manifest` mit Common-Controls 6 daneben startet es nicht (`C0000139`).
+- **Keine Bildschirmfotos vom Desktop des Besitzers.** Nur Flächen aufnehmen, die eigene Testfenster ganz verdecken.
 - Tests: `DesignPrompt.test.tsx`, `palette-actions.test.tsx`, `SetupWizard.test.tsx`, `phone-call.test.ts`, `db-settings.test.ts` (Migration).

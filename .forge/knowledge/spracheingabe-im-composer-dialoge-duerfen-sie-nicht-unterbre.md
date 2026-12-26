@@ -2,14 +2,14 @@
 title: "Spracheingabe im Composer: Halten, Strg+Leertaste, Dialoge (useDictationActivity, useDictationQuiet, DictationToggleBar)"
 summary: "Wie die Spracheingabe im Composer bedient wird (Leertaste halten, Strg+Leertaste/Klick eingeschaltet bis Enter sendet) und warum Dialoge, die von selbst aufgehen, auf eine laufende Spracheingabe warten müssen."
 tags: ["composer","chat","ui","diktat","update","stolperfalle"]
-updated: "2026-12-26T18:38:39.995Z"
+updated: "2026-12-26T18:59:16.418Z"
 ---
 
 # Spracheingabe im Composer
 
 ## Bedienung (Composer.tsx, useDictation.ts, DictationButton.tsx)
 - **Leertaste halten** (`HOLD_MS` 380 ms oder Tastenwiederholung): Aufnahme, solange die Taste unten ist; Loslassen fügt den Text ein. Bleibt bewusst so.
-  - Das beim Drücken getippte Leerzeichen nimmt `beginHold` zurück, und zwar endgültig: Wird nichts erkannt oder mit Esc verworfen, steht das Feld wie vorher da (Wunsch des Nutzers, 2026-12-26). Bis dahin setzte `holdSpace` das Leerzeichen wieder ein; nicht erneut einbauen.
+  - Das beim Drücken getippte Leerzeichen nimmt `beginHold` zurück, und zwar endgültig: Wird nichts erkannt oder mit Esc verworfen, steht das Feld wie vorher da (Wunsch des Nutzers, 2026-12-26). Bis dahin wurde das Leerzeichen wieder eingesetzt; nicht erneut einbauen.
 - **Eingeschaltet** (seit 2026-10-19, Wunsch des Nutzers): **Strg+Leertaste** im Eingabefeld oder Klick auf das Mikrofon schaltet ein (`toggled`). Danach:
   - **Enter** (ohne Umschalt) beendet und sendet (`sendDictation` → `sendAfter`). Gesendet wird erst, wenn der Zustand wieder `idle` ist und der erkannte Text im Feld steht (Effekt mit `submitNow`-Ref). So geht nie ein halber Text raus. Ohne Text wird nichts gesendet.
   - **Strg+Leertaste** erneut beendet ohne zu senden, der Text bleibt im Feld.
