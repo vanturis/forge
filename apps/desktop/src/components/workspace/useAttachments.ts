@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { toast } from "@/stores/toast";
-import { NO_FILES, useDrafts, type PendingFile } from "@/stores/drafts";
+import { NO_FILES, NO_IMAGES, useDrafts, type PendingFile } from "@/stores/drafts";
 import { prepareImage, uploadFile } from "@/lib/attachments";
 import { errorMessage } from "@/lib/rpc";
 import { t } from "@/i18n";
@@ -52,10 +52,16 @@ function inOtherArea(el: HTMLElement | null | undefined, position: { x: number; 
 /**
  * Attachments of one composer draft: file picker, native drag and drop and pasted files. `exclusive`:
  * dropped files go only here while this composer is mounted. `within`: an element of the composer; in the
- * split view it takes only what is dropped on its own area.
+ * split view it takes only what is dropped on its own area. `onImages`: images were added and got these
+ * numbers; the composer writes them into its text.
  */
-export function useAttachments(draftKey: string, { exclusive = false, within }: { exclusive?: boolean; within?: RefObject<HTMLElement | null> } = {}) {
+export function useAttachments(draftKey: string, { exclusive = false, within, onImages }: { exclusive?: boolean; within?: RefObject<HTMLElement | null>; onImages?: (numbers: number[]) => void } = {}) {
   const files = useDrafts((s) => s.drafts[draftKey]?.files ?? NO_FILES);
+  const images = useDrafts((s) => s.drafts[draftKey]?.images ?? NO_IMAGES);
+  const added = useRef(onImages);
+  useEffect(() => {
+    added.current = onImages;
+  });
   const setFiles = useCallback((fn: (cur: PendingFile[]) => PendingFile[]) => useDrafts.getState().updateFiles(draftKey, fn), [draftKey]);
   const [dragging, setDragging] = useState(false);
   const [preparing, setPreparing] = useState<PreparingFile[]>([]);
@@ -63,25 +69,25 @@ export function useAttachments(draftKey: string, { exclusive = false, within }: 
 
   const addPaths = useCallback(
     (paths: string[]) => {
-      setFiles((cur) => {
-        const room = MAX_ATTACHMENTS - cur.length;
-        if (paths.length > room) toast.info(t.chat.attachments.max(MAX_ATTACHMENTS));
-        const add = paths.slice(0, Math.max(0, room)).map((p) => ({
-          id: crypto.randomUUID(),
-          name: p.split(/[\\/]/).pop() ?? p,
-          attachment: { kind: "path" as const, path: p },
-          preview: null,
-          isImage: IMAGE_EXT.test(p),
-        }));
-        return [...cur, ...add];
-      });
+      const room = MAX_ATTACHMENTS - (useDrafts.getState().drafts[draftKey]?.files.length ?? 0);
+      if (paths.length > room) toast.info(t.chat.attachments.max(MAX_ATTACHMENTS));
+      const add = paths.slice(0, Math.max(0, room)).map((p) => ({
+        id: crypto.randomUUID(),
+        name: p.split(/[\\/]/).pop() ?? p,
+        attachment: { kind: "path" as const, path: p },
+        preview: null,
+        isImage: IMAGE_EXT.test(p),
+      }));
+      setFiles((cur) => [...cur, ...add]);
+      const numbered = useDrafts.getState().drafts[draftKey]?.images ?? NO_IMAGES;
+      const numbers = add.filter((f) => f.isImage).map((f) => numbered.indexOf(f.id) + 1);
+      if (numbers.length) added.current?.(numbers);
     },
-    [setFiles],
+    [draftKey, setFiles],
   );
 
   /** Pasted files go to the sidecar right away (uploadPasted); false when that failed. */
-  const addBlob = async (f: File): Promise<boolean> => {
-    const id = crypto.randomUUID();
+  const addBlob = async (f: File, id: string): Promise<boolean> => {
     const name = pastedName(f);
     setPreparing((p) => [...p, { id, name, isImage: f.type.startsWith("image/") }]);
     try {
@@ -89,6 +95,7 @@ export function useAttachments(draftKey: string, { exclusive = false, within }: 
       setFiles((cur) => [...cur, file]);
       return true;
     } catch (e) {
+      useDrafts.getState().releaseImage(draftKey, id);
       toast.error(t.chat.attachments.notAdded, `${name}: ${errorMessage(e)}`);
       return false;
     } finally {
@@ -99,8 +106,12 @@ export function useAttachments(draftKey: string, { exclusive = false, within }: 
   const addBlobs = async (list: File[]) => {
     const room = MAX_ATTACHMENTS - files.length - preparing.length;
     if (list.length > room) toast.info(t.chat.attachments.max(MAX_ATTACHMENTS));
-    const jobs = list.slice(0, Math.max(0, room)).map((f) => {
-      const job = addBlob(f).finally(() => running.current.delete(job));
+    const taken = list.slice(0, Math.max(0, room)).map((f) => ({ f, id: crypto.randomUUID() }));
+    // Numbered before the upload, so the mark stands where the image was pasted, however long that takes.
+    const numbers = taken.filter(({ f }) => f.type.startsWith("image/")).map(({ id }) => useDrafts.getState().reserveImage(draftKey, id));
+    if (numbers.length) added.current?.(numbers);
+    const jobs = taken.map(({ f, id }) => {
+      const job = addBlob(f, id).finally(() => running.current.delete(job));
       running.current.add(job);
       return job;
     });
@@ -163,5 +174,5 @@ export function useAttachments(draftKey: string, { exclusive = false, within }: 
     else if (typeof r === "string") addPaths([r]);
   };
 
-  return { files, preparing, dragging, addBlobs, settled, remove, pick, full: files.length + preparing.length >= MAX_ATTACHMENTS };
+  return { files, images, preparing, dragging, addBlobs, settled, remove, pick, full: files.length + preparing.length >= MAX_ATTACHMENTS };
 }

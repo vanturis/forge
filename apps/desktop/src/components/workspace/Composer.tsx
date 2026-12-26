@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { findProjectMentions, findTemplates, matchMentionTargets, matchModels, modelQueryAt, AGENT_NAMES, mentionQueryAt, mentionText, isTmpChat, suggestTemplates, templatePlaceholders, type Project, type ProjectWithStatus, type PromptTemplate, type AgentId, type Session, type TextSpan, takesMessagesWhileWorking } from "@forge/protocol";
+import { findImageMarks, findProjectMentions, findTemplates, matchMentionTargets, matchModels, modelQueryAt, AGENT_NAMES, mentionQueryAt, mentionText, isTmpChat, suggestTemplates, templatePlaceholders, type Project, type ProjectWithStatus, type PromptTemplate, type AgentId, type Session, type TextSpan, takesMessagesWhileWorking, withoutImageMarks } from "@forge/protocol";
 import { useSettings, useTemplates } from "@/lib/queries";
 import { isWorking } from "@/lib/working";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,7 @@ import { ComposerHistoryMenu } from "./ComposerHistoryMenu";
 import { CLEAR_COMMANDS, isClearCommand, SlashCommandMenu, useSlashCommands, type Command } from "./SlashCommandMenu";
 import { InfoCommandDialog, infoCommand, INFO_COMMANDS, type InfoCommand } from "./InfoCommandDialog";
 import { useAttachments } from "./useAttachments";
+import { composerImageMark, imageMarkAt, useImageMarks } from "./image-marks";
 import { DictationFire } from "./DictationFire";
 import { DictationButton, DictationToggleBar } from "./DictationButton";
 import { DICTATION_TOGGLE_EVENT } from "@/stores/dictation";
@@ -114,7 +115,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   const text = useDrafts((s) => s.drafts[key]?.text ?? "");
   const setText = useCallback((t: string) => useDrafts.getState().setText(key, t), [key]);
   const frame = useRef<HTMLDivElement>(null);
-  const attachments = useAttachments(key, { within: frame });
+  const attachments = useAttachments(key, { within: frame, onImages: (numbers) => marks.insert(numbers) });
   const { files } = attachments;
   const options = useComposerOptions(project, session, key, resumeClaudeSessionId ? (resumeAgent ?? "claude") : null);
   const say = (text: string) => agentText(text, options.agent);
@@ -214,6 +215,15 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
       ref.current?.setSelectionRange(caret, caret);
       setCursor({ at: caret, text: next });
     });
+  const marks = useImageMarks({
+    field: ref,
+    read: () => useDrafts.getState().drafts[key]?.text ?? "",
+    write: (next, caret) => {
+      setText(next);
+      placeCaret(caret, next);
+    },
+    count: attachments.images.length,
+  });
   const pickMention = (p: ProjectWithStatus) => {
     if (!mentionAt || !cursor) return;
     const { text: next, caret } = insertMention(text, mentionAt.start, cursor.at, `${mentionText(p.name)} `);
@@ -276,7 +286,9 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
    * and a copy behind it, laid out the same way, shows the text with the colored word.
    */
   const mirror = useRef<HTMLDivElement>(null);
-  const marked = useMemo(() => (plain.length ? [...mentions, ...plain.filter((p) => p.end <= text.length && !mentions.some((m) => m.start < p.end && p.start < m.end)).map((p) => ({ ...p, plain: true as const }))].sort((a, b) => a.start - b.start) : mentions), [mentions, plain, text.length]);
+  const imageMarks = useMemo(() => findImageMarks(text, attachments.images.length), [text, attachments.images.length]);
+  const names = useMemo(() => (plain.length ? [...mentions, ...plain.filter((p) => p.end <= text.length && !mentions.some((m) => m.start < p.end && p.start < m.end)).map((p) => ({ ...p, plain: true as const }))].sort((a, b) => a.start - b.start) : mentions), [mentions, plain, text.length]);
+  const marked = useMemo(() => (imageMarks.length ? [...names, ...imageMarks].sort((a, b) => a.start - b.start) : names), [names, imageMarks]);
   const decorated = hasUltrathink(text) || marked.length > 0;
 
   useEffect(() => {
@@ -511,7 +523,8 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
     if ((waiting && !clearTyped) || sending || delivering.current) return;
     if (blocked && !clearTyped) return refuseBlocked();
     setSentTick((n) => n + 1);
-    rememberSent(project.id, text);
+    // Brought back later, the text comes without the images.
+    rememberSent(project.id, files.length ? withoutImageMarks(text) : text);
     recall.current = null;
     void deliver(text);
   };
@@ -629,7 +642,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
         {(toggled || sendAfter) && !held && (
           <DictationToggleBar state={dictation.state} seconds={dictation.seconds} sending={sendAfter} onSend={sendDictation} onStop={() => void dictation.stop()} onDiscard={discardDictation} />
         )}
-        <AttachmentList files={files} preparing={attachments.preparing} onRemove={attachments.remove} />
+        <AttachmentList files={files} preparing={attachments.preparing} onRemove={attachments.remove} images={attachments.images} hot={marks.hot} onHot={marks.setHot} onMark={(n) => marks.insert([n])} />
         {dictation.state !== "idle" && dictation.live && (
           <div className="animate-fade-in line-b px-5 py-2.5 text-ui text-muted" aria-live="polite">
             {dictation.live}
@@ -638,7 +651,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
         <div className="relative">
         {decorated && (
           <div ref={mirror} aria-hidden className="pointer-events-none absolute inset-0 overflow-y-auto whitespace-pre-wrap break-words px-5 pt-4 text-ui text-fg">
-            {withMentions(text, marked, (label, m) => ("provider" in m ? providerMark(label, m) : "projectId" in m ? composerMention(label) : plainMark(label, m)))}
+            {withMentions(text, marked, (label, m) => ("image" in m ? composerImageMark(label, m.image, marks.hot === m.image) : "provider" in m ? providerMark(label, m) : "projectId" in m ? composerMention(label) : plainMark(label, m)))}
             {"​"}
           </div>
         )}
@@ -653,6 +666,8 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
           }}
           onSelect={(e) => noteCursor(e.currentTarget)}
           onContextMenu={(e) => addContextItems(e, nameMenu(e, mirror.current, text, named.mentions, plain, setPlain))}
+          onMouseMove={imageMarks.length ? (e) => marks.setHot(imageMarkAt(e, mirror.current)) : undefined}
+          onMouseLeave={imageMarks.length ? () => marks.setHot(null) : undefined}
           onScroll={(e) => {
             if (mirror.current) mirror.current.scrollTop = e.currentTarget.scrollTop;
           }}
@@ -683,6 +698,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
               return;
             }
             if (e.key === " " && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && !e.nativeEvent.isComposing) return onSpaceDown(e);
+            if (marks.onKey(e)) return;
             // Another key while space is down: fast typing, not a hold.
             if (!holding.current && spaceDown.current) {
               cancelHoldTimer();

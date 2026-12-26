@@ -20,6 +20,10 @@ export const chat: typeof De = {
   attachments: {
     remove: (name) => `Remove ${name}`,
     loading: (name) => `Loading ${name}`,
+    mark: (n) => `[Image #${n}]`,
+    image: (n) => `Image #${n}`,
+    insertMark: (n) => `Insert image #${n} in the text`,
+    markHint: "A click puts the mark at the cursor",
     max: (n) => `At most ${n} attachments`,
     notAdded: "Attachment not added",
     filterSupported: "Images, PDF, text",

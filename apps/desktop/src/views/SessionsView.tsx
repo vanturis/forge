@@ -81,7 +81,7 @@ export function SessionsView() {
   return (
     <Page
       title={sv.title}
-      room="library"
+      room="desks"
       subtitle={sv.openSessions(openCount)}
       actions={
         <Button variant="danger-ghost" disabled={!anySessions.data?.length} onClick={() => setDeletingAll(true)}>

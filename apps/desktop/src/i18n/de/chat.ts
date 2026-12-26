@@ -19,6 +19,10 @@ export const chat = {
   attachments: {
     remove: (name: string) => `${name} entfernen`,
     loading: (name: string) => `Lädt ${name}`,
+    mark: (n: number) => `[Bild #${n}]`,
+    image: (n: number) => `Bild #${n}`,
+    insertMark: (n: number) => `Bild #${n} im Text einfügen`,
+    markHint: "Klick fügt die Marke am Cursor ein",
     max: (n: number) => `Höchstens ${n} Anhänge`,
     notAdded: "Anhang nicht hinzugefügt",
     filterSupported: "Bilder, PDF, Text",

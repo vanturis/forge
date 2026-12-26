@@ -14,13 +14,13 @@ const DITHER = [
   [15, 7, 13, 5],
 ];
 
-/** Colour step of a pixel: 0 is the coldest. `calm` columns on the left carry the label and do not move. */
-export function heatAt(x: number, y: number, cols: number, calm: number, time: number): number {
+/** Colour step of a pixel: 0 is the coldest. `calm` columns on the left carry the label and do not move. `heat`: 1 is the full fire, less keeps it darker. */
+export function heatAt(x: number, y: number, cols: number, calm: number, time: number, heat = 1): number {
   const along = cols > 1 ? x / (cols - 1) : 0;
   const wave = x < calm ? 0 : Math.sin(x * 0.55 - time * 4 + Math.sin(y * 0.9 + time * 1.7)) * 0.9 * Math.min(1, (x - calm) / 6);
   // Under the label the pattern is only hinted at, so the words stay easy to read.
   const dither = (DITHER[y % 4]![x % 4]! / 16 - 0.5) * (x < calm ? 0.3 : 1) + 0.4;
-  const level = along ** 1.5 * (HEAT.length - 1.4) + wave + dither;
+  const level = along ** 1.5 * (HEAT.length - 1.4) * heat + wave * heat + dither;
   return Math.max(0, Math.min(HEAT.length - 1, Math.floor(level)));
 }
 
@@ -35,18 +35,18 @@ const noise = (n: number) => {
 };
 
 /** Draws one frame, one canvas pixel per square. `edge`: columns that glow. `time` in seconds. */
-export function drawEmbers(ctx: CanvasRenderingContext2D, cols: number, rows: number, edge: number, calm: number, time: number) {
+export function drawEmbers(ctx: CanvasRenderingContext2D, cols: number, rows: number, edge: number, calm: number, time: number, heat = 1) {
   ctx.clearRect(0, 0, cols, rows);
   for (let x = 0; x < edge; x++) {
     for (let y = 0; y < rows; y++) {
-      ctx.fillStyle = HEAT[heatAt(x, y, cols, calm, time)]!;
+      ctx.fillStyle = HEAT[heatAt(x, y, cols, calm, time, heat)]!;
       ctx.fillRect(x, y, 1, 1);
     }
   }
   const room = edge - calm;
   if (room < 3) return;
-  ctx.fillStyle = HEAT.at(-1)!;
-  for (let i = 0; i < sparkCount(edge / cols); i++) {
+  ctx.fillStyle = HEAT[Math.round((HEAT.length - 1) * (0.4 + heat * 0.6))]!;
+  for (let i = 0; i < sparkCount((edge / cols) * heat); i++) {
     const life = time * (0.5 + noise(i) * 0.6) + noise(i + 40);
     const x = calm + Math.floor(noise(i + Math.floor(life) * 17) * room);
     ctx.fillRect(x, rows - 1 - Math.floor((life % 1) * rows), 1, 1);

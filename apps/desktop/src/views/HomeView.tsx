@@ -42,7 +42,7 @@ export function HomeView() {
     <Page
       title={h.title}
       subtitle={h.subtitle}
-      room="hall"
+      room="start"
     >
       <ApiKeyWarning />
       {projects.isLoading && (

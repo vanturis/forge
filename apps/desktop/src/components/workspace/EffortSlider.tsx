@@ -8,7 +8,9 @@ import { drawEmbers, EMBER_PX } from "./effort-embers";
 
 /** Room for the label on the left and for the last mark on the right, in px. */
 const LEFT = 122;
-const RIGHT = 14;
+const RIGHT = 10;
+/** Heat of the default: the iron is warm, more is not said about it. */
+const EMBERS = 0.45;
 const FRAME_MS = 1000 / 15;
 /** Height of the track in squares (h-8). */
 const ROWS = 32 / EMBER_PX;
@@ -17,7 +19,7 @@ export const effortName = (level: string | null) => t.chat.composer.effortNames[
 
 /**
  * The effort as a slider: a bar of iron in pixels that glows from dark red to white heat, with more
- * sparks the higher it stands. The first stop is "default" (no choice of its own). Dragging only previews; the
+ * sparks the higher it stands. The first stop is "default" (no choice of its own): embers that barely glow. Dragging only previews; the
  * level is set once the pointer lets go.
  */
 export function EffortSlider({ value, levels, onChange, disabled = false, more = [], className }: { value: string | null; levels: readonly string[]; onChange: (level: string | null) => void; disabled?: boolean; /** further entries of the context menu */ more?: MenuItem[]; className?: string }) {
@@ -31,6 +33,8 @@ export function EffortSlider({ value, levels, onChange, disabled = false, more =
   const canvas = useRef<HTMLCanvasElement>(null);
   /** glowing columns right now, on the way to the level */
   const edge = useRef(0);
+  /** how hot the iron gets, 0 to 1 */
+  const heat = useRef(EMBERS);
   const pick = (i: number) => {
     const next = Math.min(last, Math.max(0, i));
     if (stops[next] !== value) onChange(stops[next]!);
@@ -45,19 +49,22 @@ export function EffortSlider({ value, levels, onChange, disabled = false, more =
     let drawn = 0;
     const draw = (now: number) => {
       const cols = Math.max(1, Math.ceil(el.clientWidth / EMBER_PX));
-      const target = fill > 0 ? Math.round((LEFT + (el.clientWidth - LEFT - RIGHT) * fill) / EMBER_PX) : 0;
-      const moving = !still && edge.current !== target;
+      // At the top the whole bar glows, also the rest behind the handle.
+      const target = fill >= 1 ? cols : Math.round((LEFT + (el.clientWidth - LEFT - RIGHT) * fill) / EMBER_PX) + (fill > 0 ? 0 : 1);
+      const hot = fill > 0 ? 1 : EMBERS;
+      const moving = !still && (edge.current !== target || heat.current !== hot);
       // Nobody watches a window in the background; the glow stands still there.
       if (!drawn || (now - drawn >= FRAME_MS && (moving || document.hasFocus()))) {
         drawn = now;
         // Square by square to the new level, faster the further it is away.
         const gap = target - edge.current;
         edge.current = still ? target : edge.current + Math.sign(gap) * Math.min(Math.abs(gap), Math.max(1, Math.round(Math.abs(gap) * 0.35)));
+        heat.current = still || Math.abs(hot - heat.current) < 0.05 ? hot : heat.current + (hot - heat.current) * 0.3;
         if (el.width !== cols) el.width = cols;
         if (el.height !== ROWS) el.height = ROWS;
-        drawEmbers(ctx, cols, ROWS, edge.current, Math.floor(LEFT / EMBER_PX) - 2, now / 1000);
+        drawEmbers(ctx, cols, ROWS, edge.current, Math.floor(LEFT / EMBER_PX) - 2, now / 1000, heat.current);
       }
-      if (!still && (fill > 0 || edge.current > 0)) frame = requestAnimationFrame(draw);
+      if (!still) frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
     // Without motion the glow is drawn once per width.
@@ -130,8 +137,8 @@ export function EffortSlider({ value, levels, onChange, disabled = false, more =
       {stops.map((_, i) => i > index && <Mark key={i} left={x(i)} dots={i === last ? 4 : i === last - 1 ? 2 : 1} />)}
       <span aria-hidden className="absolute top-1/2 h-5 w-1 -translate-x-1/2 -translate-y-1/2 bg-[#fff4d6] shadow-[0_0_0_2px_#17110f] transition-[left] duration-200 ease-snappy" style={{ left: x(index) }} />
       <span aria-hidden className="absolute inset-y-0 left-3 flex items-center gap-1.5 overflow-hidden whitespace-nowrap">
-        <span className={index ? "text-white/75" : "text-muted"}>{c.effort}</span>
-        <span key={name} className={cn("animate-slide-up-in font-semibold", index ? "text-white" : "text-fg")}>
+        <span className="text-white/75">{c.effort}</span>
+        <span key={name} className={"animate-slide-up-in font-semibold text-white"}>
           {name}
         </span>
       </span>

@@ -104,7 +104,7 @@ export function ProjectsView() {
   return (
     <Page
       title={t.views.projects.title}
-      room="dock"
+      room="store"
       subtitle={t.views.projects.subtitle(roots.length, agentCount)}
       actions={
         <>

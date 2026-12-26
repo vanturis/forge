@@ -469,6 +469,10 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (session_id, conversation)
   );
   `,
+  // New installations start with the medium transparency; whoever never chose keeps the light one they know.
+  `
+  INSERT OR IGNORE INTO settings(key, value) SELECT 'transparency', '"light"' WHERE EXISTS (SELECT 1 FROM settings WHERE key = 'setupDone' AND value = 'true');
+  `,
 ];
 
 /** user_version once the agents_enabled migration ran */
@@ -595,7 +599,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: "en",
   colorScheme: DEFAULT_SCHEME_ID,
   customSchemes: [],
-  transparency: "light",
+  transparency: "medium",
   designAsked: false,
   providers: { antigravity: { enabled: false, path: null, model: null }, codex: { enabled: false, path: null, model: null } },
 };

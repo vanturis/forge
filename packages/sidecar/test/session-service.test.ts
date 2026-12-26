@@ -249,6 +249,14 @@ afterEach(async () => {
 const persistedTypes = (id: string) => db.listEvents(id).map((e) => e.body.type);
 
 describe("SessionService", () => {
+  it("takes the project's effort for a new session, unless the start asks for the program's own", async () => {
+    db.updateProject(projectId, { defaultEffort: "high", defaultModel: "opus" });
+    await svc.start({ projectId, prompt: "Eins" });
+    expect(rt.started.at(-1)).toMatchObject({ effort: "high", model: "opus" });
+    await svc.start({ projectId, prompt: "Zwei", effort: null, model: null });
+    expect(rt.started.at(-1)).toMatchObject({ effort: null, model: null });
+  });
+
   it("starts in the project cwd with the profile's permission mode and persists the stream", async () => {
     const s = await svc.start({ projectId, prompt: "Lies a.txt" });
     expect(rt.started[0]).toMatchObject({ cwd: projects.get(projectId).path, permissionMode: "acceptEdits", firstMessage: expect.objectContaining({ text: "Lies a.txt" }), resume: null });

@@ -115,10 +115,11 @@ function formatSize(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1).replace(".", tr().core.claude.decimalSeparator)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-function referenceBlock(src: Source, file: string): ContentBlock {
+/** `image`: its number in the message, where that no longer follows from the order of the images. */
+function referenceBlock(src: Source, file: string, image: number | null): ContentBlock {
   const t = tr().core.claude;
   const how = src.mediaType.startsWith("image/") ? t.readImageHint : src.mediaType === "application/pdf" ? t.readPdfHint : t.readFileHint;
-  return { type: "text", text: `${t.attachedTooLarge(src.name, formatSize(src.size), file)}\n${how}` };
+  return { type: "text", text: `${t.attachedTooLarge(image ? `${src.name} (#${image})` : src.name, formatSize(src.size), file)}\n${how}` };
 }
 
 /** Whether the file goes inside the message; otherwise Claude gets its path. Binary text files are refused. */
@@ -185,13 +186,15 @@ export async function buildAttachmentBlocks(list: Attachment[], spill: Spill): P
   const blocks: ContentBlock[] = [];
   const meta: AttachmentMeta[] = [];
   let total = 0;
+  let images = 0;
   for (const a of list) {
     const src = await load(a);
+    const image = src.mediaType.startsWith("image/") ? ++images : null;
     if (await fitsInline(src, MAX_TOTAL - total)) {
       total += src.size;
       blocks.push(await inlineBlock(src));
     } else {
-      blocks.push(referenceBlock(src, src.path ?? (await spill(src.name, src.data!))));
+      blocks.push(referenceBlock(src, src.path ?? (await spill(src.name, src.data!)), list.length > 1 ? image : null));
     }
     meta.push({ name: src.name, mediaType: src.mediaType, size: src.size });
   }

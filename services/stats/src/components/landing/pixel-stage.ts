@@ -158,12 +158,42 @@ export function drawCat(g: CanvasRenderingContext2D, x: number, y: number, awake
   if (!awake && Math.floor(clock * 0.8) % 2) rect(g, "#c9ae92", x + 9, top, 5, 1);
 }
 
+/** Light that falls on each pixel, three numbers per pixel; kept between frames. */
+let fallen = new Float32Array(0);
+
 /** Lights the body layer and puts what shines by itself on top. `fade` is how bright a row can be at all. */
 export function lightUp(screen: CanvasRenderingContext2D, body: Layer, glow: Layer, lights: readonly Light[], back: RGB, fade: (y: number) => number) {
   const { width: W, height: H } = body.c;
   const lit = body.g.getImageData(0, 0, W, H);
   const own = glow.g.getImageData(0, 0, W, H).data;
   const p = lit.data;
+  if (fallen.length < W * H * 3) fallen = new Float32Array(W * H * 3);
+  for (let i = 0; i < W * H * 3; i += 3) {
+    fallen[i] = 0.05;
+    fallen[i + 1] = 0.05;
+    fallen[i + 2] = 0.055;
+  }
+  // Light by light and only where it reaches: most of a wide picture lies outside of any one of them.
+  for (const l of lights) {
+    const [lr, lg, lb] = [l.c[0] / 255, l.c[1] / 255, l.c[2] / 255];
+    for (let y = 0; y < H; y++) {
+      const dy = (y - l.y) * 1.15;
+      const half = l.r * l.r - dy * dy;
+      if (half < 0) continue;
+      const reach = Math.sqrt(half);
+      const end = Math.min(W - 1, Math.floor(l.x + reach));
+      for (let x = Math.max(0, Math.ceil(l.x - reach)); x <= end; x++) {
+        const o = (y * W + x) * 4;
+        if (own[o + 3]! > 0) continue;
+        const dx = x - l.x;
+        const k = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) / l.r) ** 1.7 * l.i;
+        const at = (y * W + x) * 3;
+        fallen[at]! += k * lr;
+        fallen[at + 1]! += k * lg;
+        fallen[at + 2]! += k * lb;
+      }
+    }
+  }
   for (let y = 0; y < H; y++) {
     const edge = fade(y);
     for (let x = 0; x < W; x++) {
@@ -174,19 +204,10 @@ export function lightUp(screen: CanvasRenderingContext2D, body: Layer, glow: Lay
         p[o + 2] = own[o + 2]!;
         continue;
       }
-      let r = 0.05;
-      let g = 0.05;
-      let b = 0.055;
-      for (const l of lights) {
-        const dx = x - l.x;
-        const dy = (y - l.y) * 1.15;
-        const d = dx * dx + dy * dy;
-        if (d > l.r * l.r) continue;
-        const k = (1 - Math.sqrt(d) / l.r) ** 1.7 * l.i;
-        r += (k * l.c[0]) / 255;
-        g += (k * l.c[1]) / 255;
-        b += (k * l.c[2]) / 255;
-      }
+      const at = (y * W + x) * 3;
+      const r = fallen[at]!;
+      const g = fallen[at + 1]!;
+      const b = fallen[at + 2]!;
       // few steps with a dither between them, like shading by hand
       const t = BAYER[(y & 3) * 4 + (x & 3)]!;
       // stepped as one brightness: stepping the three colours apart would tint the shadows green and red

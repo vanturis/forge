@@ -37,6 +37,12 @@ describe("EffortSlider", () => {
     expect([row[0], row.at(-1)]).toEqual([0, 8]);
     expect([0, 0.5, 1].map(sparkCount)).toEqual([0, 2, 9]);
   });
+
+  it("only smoulders at the default", () => {
+    const row = Array.from({ length: 60 }, (_, x) => heatAt(x, 0, 60, 30, 0, 0.45));
+    expect(Math.max(...row)).toBeLessThanOrEqual(4);
+    expect(Math.max(...row)).toBeGreaterThan(0);
+  });
 });
 
 describe("ModelPicker", () => {

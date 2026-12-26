@@ -79,7 +79,7 @@ export default definePage({
         keywords: "durchsichtig durchscheinend deckkraft acrylic glas blur weichzeichnen windows 11 transparenz fehlt einstellung nicht da",
         body: [
           "Unter Windows 11 scheint der Desktop weichgezeichnet durch Fenster, Seitenleiste und Chat. Text, Karten und Knöpfe bleiben deckend.",
-          "Die Stufen unter **Einstellungen > Design > Transparenz** sind **Aus**, **Leicht**, **Mittel** und **Stark**. Voreingestellt ist **Leicht**.",
+          "Die Stufen unter **Einstellungen > Design > Transparenz** sind **Aus**, **Leicht**, **Mittel** und **Stark**. Voreingestellt ist **Mittel**.",
           { note: "Die Einstellung gibt es ab Windows 11 22H2. Unter Windows 10, macOS und Linux fehlt sie, dort sind die Fenster deckend." },
         ],
       },
@@ -88,7 +88,7 @@ export default definePage({
         keywords: "transparent see-through translucent opacity acrylic glass blur windows 11 transparency missing setting not there",
         body: [
           "On Windows 11 the desktop shows blurred through the windows, the sidebar and the chat. Text, cards and buttons stay solid.",
-          "The levels under **Settings > Design > Transparency** are **Off**, **Light**, **Medium** and **Strong**. The default is **Light**.",
+          "The levels under **Settings > Design > Transparency** are **Off**, **Light**, **Medium** and **Strong**. The default is **Medium**.",
           { note: "The setting exists from Windows 11 22H2. On Windows 10, macOS and Linux it is missing, windows are solid there." },
         ],
       },

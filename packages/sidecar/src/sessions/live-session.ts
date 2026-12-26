@@ -1,4 +1,4 @@
-import type { AgentId, ApiRetry, BackgroundTask, ContextUsage, FastModeStatus, SessionStatus, SubagentProgress } from "@forge/protocol";
+import { withoutImageMarks, type AgentId, type ApiRetry, type BackgroundTask, type ContextUsage, type FastModeStatus, type SessionStatus, type SubagentProgress } from "@forge/protocol";
 import type { ApprovalDecision, ApprovalRequest, RuntimeSession } from "../claude/runtime.js";
 import type { Normalizer } from "../claude/normalize.js";
 import type { ProfileConfig } from "../policy/profiles.js";
@@ -126,7 +126,7 @@ export async function endLive(live: LiveSession, graceMs = CLOSE_WAIT_MS): Promi
 }
 
 export function titleFrom(prompt: string): string {
-  const first = prompt.trim().split(/\r?\n/)[0] ?? "";
+  const first = (withoutImageMarks(prompt) || prompt.trim()).split(/\r?\n/)[0] ?? "";
   return first.length > 80 ? first.slice(0, 77) + "…" : first;
 }
 

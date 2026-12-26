@@ -159,6 +159,54 @@ describe("Composer", () => {
     await waitFor(() => expect(callMock).toHaveBeenCalledWith("sessions.send", { sessionId: "s1", text: "Kurzer Text über Anti-Gravity", attachments: [], plain: [{ start: 17, end: 29 }] }));
   });
 
+  it("keeps the default effort where the project has another, for a new session", async () => {
+    setup(<Composer project={{ ...project("p1"), defaultEffort: "high" }} session={null} />);
+    const slider = await screen.findByRole("slider", { name: "Effort" });
+    await waitFor(() => expect(slider.getAttribute("aria-valuetext")).toBe("High"));
+    fireEvent.keyDown(slider, { key: "Home" });
+    await waitFor(() => expect(slider.getAttribute("aria-valuetext")).toBe("Standard"));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Los" } });
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+    await waitFor(() => expect(callMock).toHaveBeenCalledWith("sessions.start", expect.objectContaining({ effort: null })));
+    expect(callMock.mock.calls.find((c) => c[0] === "sessions.start")![1]).not.toHaveProperty("model", null);
+  });
+
+  it("does not jump back to an earlier effort while the session takes over a later one", async () => {
+    const answers: Array<() => void> = [];
+    const other = callMock.getMockImplementation()!;
+    callMock.mockImplementation((method: string, params: { effort?: string | null }) =>
+      method === "sessions.setEffort" ? new Promise((done) => answers.push(() => done({ ...session, effort: params.effort ?? null }))) : other(method, params),
+    );
+    setup(<Composer project={project("p1")} session={session} />);
+    const slider = await screen.findByRole("slider", { name: "Effort" });
+    fireEvent.keyDown(slider, { key: "End" });
+    await waitFor(() => expect(slider.getAttribute("aria-valuetext")).toBe("Max"));
+    fireEvent.keyDown(slider, { key: "ArrowLeft" });
+    await waitFor(() => expect(slider.getAttribute("aria-valuetext")).toBe("Extra High"));
+    await act(async () => answers[0]!());
+    expect(slider.getAttribute("aria-valuetext")).toBe("Extra High");
+  });
+
+  it("marks where an image was added, and takes the mark out with the image or with one key", () => {
+    setup(<Composer project={project("p1")} session={session} />);
+    const box = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const image = (id: string) => ({ id, name: `${id}.png`, attachment: { kind: "path" as const, path: `C:/${id}.png` }, preview: null, isImage: true });
+    act(() => {
+      useDrafts.getState().setText("s1", "[Bild #1] und [Bild #2] ");
+      useDrafts.getState().updateFiles("s1", () => [image("a"), image("b")]);
+    });
+    expect([...document.querySelectorAll("[data-image]")].map((e) => e.textContent)).toEqual(["[Bild #1]", "[Bild #2]"]);
+    fireEvent.click(screen.getByRole("button", { name: "a.png entfernen" }));
+    expect(box.value).toBe("und [Bild #1] ");
+    box.setSelectionRange(13, 13);
+    fireEvent.keyDown(box, { key: "Backspace" });
+    expect(box.value).toBe("und  ");
+    expect(useDrafts.getState().drafts.s1?.files).toHaveLength(1);
+    box.setSelectionRange(4, 4);
+    fireEvent.click(screen.getByRole("button", { name: "Bild #1 im Text einfügen: b.png" }));
+    expect(box.value).toBe("und [Bild #1] ");
+  });
+
   it("brings back what was sent with the arrow keys, and what was typed at the end", async () => {
     localStorage.clear();
     rememberSent("p1", "erste");
@@ -246,12 +294,13 @@ describe("Composer", () => {
     const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "bild.png", { type: "image/png" });
     await act(async () => fireEvent.paste(screen.getByLabelText("Nachricht an Claude"), { clipboardData: { files: [png] } }));
     expect(screen.getByRole("status", { name: "Lädt bild.png" })).toBeTruthy();
+    expect(useDrafts.getState().drafts.s1?.text).toBe("Was siehst du? [Bild #1] ");
     await waitFor(() => expect(callMock).toHaveBeenCalledWith("attachments.upload", expect.objectContaining({ name: "bild.png", index: 0, last: true })));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Senden" })));
     expect(callMock).not.toHaveBeenCalledWith("sessions.send", expect.anything());
     await act(async () => uploaded({ path: "C:\\uploads\\u1\\bild.png" }));
     await waitFor(() =>
-      expect(callMock).toHaveBeenCalledWith("sessions.send", { sessionId: "s1", text: "Was siehst du?", attachments: [{ kind: "path", path: "C:\\uploads\\u1\\bild.png" }] }),
+      expect(callMock).toHaveBeenCalledWith("sessions.send", { sessionId: "s1", text: "Was siehst du? [Bild #1]", attachments: [{ kind: "path", path: "C:\\uploads\\u1\\bild.png" }] }),
     );
   });
 

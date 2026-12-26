@@ -1,12 +1,12 @@
 import { useEffect, useRef, type RefObject } from "react";
-// The pictures of the website, from there: one engine and one set of drawings for both.
-import { room, type Room } from "@scenes/rooms-scene";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
+import { pageScene, type PageRoom } from "./page-scenes";
 import { usageScene, type UsageState } from "./usage-scene";
 
-/** Screen pixels per pixel of the picture: smaller than on the website, a page of the app is no poster. */
+/** Screen pixels per pixel of the picture. */
 const ZOOM = 2;
+const PAGE_ZOOM = 3;
 
 /** A page that wakes up or is uncovered still shows its last picture; it moves on once the page itself has come to rest. */
 const WAKE_MS = 450;
@@ -39,16 +39,18 @@ function useScene(canvas: RefObject<HTMLCanvasElement | null>, start: (el: HTMLC
 }
 
 /**
- * A living pixel picture of one of the forge's rooms, in the colors of the chosen scheme.
+ * A living pixel picture across the head of a page (page-scenes.ts), in the colors of the chosen scheme. Behind the
+ * title, on the left, it is dim and out of focus; at the bottom it melts into the page.
  * Decoration only, so nothing for screen readers. It runs only while it is on screen and stands still
  * for people who asked their system for less motion.
  */
-export function PixelScene({ name, className }: { name: Room; className?: string }) {
+export function PixelScene({ name, className }: { name: PageRoom; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  useScene(canvas, (el, still) => room(el, name, still, ZOOM), name);
+  useScene(canvas, (el, still) => pageScene(el, name, still, PAGE_ZOOM), name);
   return (
     <div aria-hidden className={cn("pixel-scene pointer-events-none select-none overflow-hidden", className)}>
       <canvas ref={canvas} className="block w-full shrink-0 bg-bg text-accent" />
+      <span className="pixel-scene-blur absolute inset-0" />
     </div>
   );
 }

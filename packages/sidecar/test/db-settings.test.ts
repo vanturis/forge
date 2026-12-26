@@ -27,6 +27,28 @@ function reopenFromBeforeUpdate(stored: PolicyRuleId[], rule: PolicyRuleId = "gi
   return db;
 }
 
+describe("transparency", () => {
+  const migrate = (db: Db) => db.sql.exec(MIGRATIONS.find((m) => m.includes("'transparency'"))!);
+
+  it("starts at medium on a new install", () => {
+    const db = new Db(file);
+    migrate(db);
+    expect(db.getSettings().transparency).toBe("medium");
+    db.close();
+  });
+
+  it("stays light for installs that never chose, and as chosen for the others", () => {
+    const db = new Db(file);
+    db.updateSettings({ setupDone: true });
+    migrate(db);
+    expect(db.getSettings().transparency).toBe("light");
+    db.updateSettings({ transparency: "strong" });
+    migrate(db);
+    expect(db.getSettings().transparency).toBe("strong");
+    db.close();
+  });
+});
+
 describe("push to main/master", () => {
   it("is allowed by default on a new install", () => {
     const db = new Db(file);

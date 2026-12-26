@@ -127,7 +127,7 @@ export function ReportView() {
   return (
     <Page
       title={rp.title}
-      room="gauges"
+      room="chronicle"
       subtitle={rp.subtitle(dayLong(date), scopeName)}
       actions={
         <>

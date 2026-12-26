@@ -73,12 +73,14 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
       setLoading(false);
     }
   };
+  const [hotImage, setHotImage] = useState<number | null>(null);
   const editing = useMessageEdit((s) => s.target?.sessionId === sessionId && s.target.seq === item.seq);
   // Editing would send the text again without the note that names the task.
   const canEdit = !!item.uuid && !item.auto && !item.task;
   const taskView = item.task ? taskViewFor(item.task, sessionId) : null;
   // Images show as name chips: loading them back from the transcript was slow or failed.
   const chips = item.attachments;
+  const images = chips.filter((a) => a.mediaType.startsWith("image/"));
   const hasMeta = chips.length > 0 || item.auto || item.edited;
   if (!chips.length && isSlashCommand(item.text) && !editing) return <CommandMessage item={item} />;
   if (item.agents) return <AgentReturnMessage item={item} agents={item.agents} />;
@@ -156,17 +158,26 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
             {editing ? (
               <MessageEditor item={item} sessionId={sessionId} />
             ) : (
-              <div data-morph-text className="whitespace-pre-wrap break-words">{item.text.includes("@") || item.providers ? <MentionedText text={item.text} projectId={projectId} providers={item.providers} plain={item.plain} /> : withUltrathink(item.text)}</div>
+              <div data-morph-text className="whitespace-pre-wrap break-words">{item.text.includes("@") || item.providers || images.length ? <MentionedText text={item.text} projectId={projectId} providers={item.providers} plain={item.plain} images={images.length} hot={hotImage} onHot={setHotImage} /> : withUltrathink(item.text)}</div>
             )}
             {item.providers && !editing && <ProviderRefs refs={item.providers} />}
             {hasMeta && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-caption leading-normal text-subtle">
-                {chips.map((a, i) => (
-                  <span key={i} className="flex items-center gap-1 rounded-sm border border-border bg-surface px-1.5 py-0.5 text-muted">
-                    {a.mediaType.startsWith("image/") ? <ImageIcon className="h-3 w-3" /> : <FileText className="h-3 w-3" />}
-                    {a.name}
-                  </span>
-                ))}
+                {chips.map((a, i) => {
+                  const n = images.indexOf(a) + 1;
+                  return (
+                    <span
+                      key={i}
+                      onMouseEnter={n ? () => setHotImage(n) : undefined}
+                      onMouseLeave={n ? () => setHotImage(null) : undefined}
+                      className={cn("flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-muted transition-colors duration-120", n && hotImage === n ? "border-accent bg-accent-soft" : "border-border bg-surface")}
+                    >
+                      {n ? <ImageIcon className="h-3 w-3" /> : <FileText className="h-3 w-3" />}
+                      {n > 0 && <span className="font-semibold tabular-nums text-accent">#{n}</span>}
+                      {a.name}
+                    </span>
+                  );
+                })}
                 {item.auto && (
                   <span className="flex items-center gap-1" title={t.chat.user.autoTitle}>
                     <TimerReset className="h-3 w-3" /> {t.chat.user.auto}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownToLine, ArrowUp, Bot, History, Paperclip, Square } from "lucide-react";
-import type { SessionEvent, SessionEventBody } from "@forge/protocol";
+import { withoutImageMarks, type SessionEvent, type SessionEventBody } from "@forge/protocol";
 import { call, keys, useOlderHistory, useSession, useSessionHistory, useSettings } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { toast } from "@/stores/toast";
@@ -15,6 +15,7 @@ import { useDrafts } from "@/stores/drafts";
 import { cn, formatTokens } from "@/lib/utils";
 import { AttachmentList } from "./AttachmentList";
 import { useAttachments } from "./useAttachments";
+import { useImageMarks } from "./image-marks";
 import { formatElapsed } from "./working";
 import { IncrementalItems } from "./chat-items";
 import { ItemView } from "./ChatItemView";
@@ -376,8 +377,20 @@ function TaskComposer({ task }: { task: TaskView }) {
   const [sent, setSent] = useState(false);
   const qc = useQueryClient();
   const enterToSend = useSettings().data?.enterToSend ?? true;
-  const attachments = useAttachments(draftKey, { exclusive: true });
+  const attachments = useAttachments(draftKey, { exclusive: true, onImages: (numbers) => marks.insert(numbers) });
   const ref = useRef<HTMLTextAreaElement>(null);
+  const marks = useImageMarks({
+    field: ref,
+    read: () => useDrafts.getState().drafts[draftKey]?.text ?? "",
+    write: (next, caret) => {
+      setText(next);
+      requestAnimationFrame(() => {
+        ref.current?.focus();
+        ref.current?.setSelectionRange(caret, caret);
+      });
+    },
+    count: attachments.images.length,
+  });
   useEffect(() => {
     if (!task.compose) return;
     // After the dialog's own focus handling and a closing palette handing focus back.
@@ -393,7 +406,7 @@ function TaskComposer({ task }: { task: TaskView }) {
     try {
       const files = await attachments.settled();
       if (!files) return;
-      const next = typed || t.chat.task.attachmentsOnly;
+      const next = withoutImageMarks(typed) ? typed : t.chat.task.attachmentsOnly;
       const target = task.kind === "agent" ? { toolUseId: task.toolUseId } : { taskId: task.taskId };
       qc.setQueryData(keys.session(task.sessionId), await call("sessions.messageTask", { sessionId: task.sessionId, ...target, text: next, attachments: files.map((f) => f.attachment) }));
       for (const f of files) if (f.preview) URL.revokeObjectURL(f.preview);
@@ -417,7 +430,7 @@ function TaskComposer({ task }: { task: TaskView }) {
         {attachments.dragging && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl text-body text-accent">{t.chat.composer.dropFiles}</div>
         )}
-        <AttachmentList files={attachments.files} preparing={attachments.preparing} onRemove={attachments.remove} />
+        <AttachmentList files={attachments.files} preparing={attachments.preparing} onRemove={attachments.remove} images={attachments.images} hot={marks.hot} onHot={marks.setHot} onMark={(n) => marks.insert([n])} />
         <div className="flex items-end gap-1.5 p-1.5">
           <Tooltip content={t.chat.composer.attachTooltip}>
             <Button size="icon" variant="ghost" className="h-9 w-9 shrink-0" onClick={() => void attachments.pick()} aria-label={t.chat.composer.attach} disabled={attachments.full}>
@@ -443,6 +456,7 @@ function TaskComposer({ task }: { task: TaskView }) {
             aria-label={placeholder}
             rows={Math.min(6, Math.max(1, text.split("\n").length))}
             onKeyDown={(e) => {
+              if (marks.onKey(e)) return;
               if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
               if (enterToSend ? !e.shiftKey && !e.ctrlKey : e.ctrlKey || e.metaKey) {
                 e.preventDefault();

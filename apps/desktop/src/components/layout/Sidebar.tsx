@@ -3,7 +3,6 @@ import { isTmpChat } from "@forge/protocol";
 import { type ReactNode } from "react";
 import { useAppUpdate, useLiveSessions, usePendingRequests, useProjects } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
-import { PixelPick } from "@/components/ui/pixel-pick";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { contextItems } from "@/lib/context-menu";
 import { SIDEBAR_RAIL_WIDTH, SIDEBAR_WIDTH, useUi } from "@/stores/ui";
@@ -85,7 +84,7 @@ export function Sidebar() {
           </>
         )}
         <nav className="relative flex flex-col gap-0.5" aria-label={t.layout.sidebar.mainNav}>
-          <NavIndicator rail index={activeIndex} className="inset-x-0 top-0" />
+          <NavIndicator index={activeIndex} className="inset-x-0 top-0" />
           {NAV.map((n) => {
             const active = isActive(n.view);
             const count = counts[n.view];
@@ -160,7 +159,7 @@ export function Sidebar() {
             >
               <n.Icon className="h-4.5 w-4.5 shrink-0" />
               <span className="flex-1 text-left">{n.label}</span>
-              {badge && <span className={cn("inline-grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-caption tabular-nums", badge.urgent ? "bg-warning-soft font-semibold text-warning" : active ? "bg-fg/10 text-fg" : "bg-surface-3 text-muted")}>{badge.n}</span>}
+              {badge && <span className={cn("inline-grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-caption tabular-nums", badge.urgent ? "bg-warning-soft font-semibold text-warning" : active ? "bg-accent-soft font-semibold text-accent" : "bg-surface-3 text-muted")}>{badge.n}</span>}
             </button>
           );
         })}
@@ -196,10 +195,10 @@ export function Sidebar() {
   );
 }
 
-/** The mark behind the chosen entry of the navigation; it slides to the next one. Rows are 36px with 2px between them. */
-function NavIndicator({ index, rail = false, className }: { index: number; rail?: boolean; className?: string }) {
+/** The frame around the chosen entry of the navigation, its corners in pixel steps; it slides to the next one. Rows are 36px with 2px between them. */
+function NavIndicator({ index, className }: { index: number; className?: string }) {
   if (index < 0) return null;
-  return <PixelPick pick={index} from={rail ? "bottom" : "left"} className={cn("h-9 rounded-md transition-transform duration-300 ease-morph", className)} style={{ transform: `translateY(${index * 38}px)` }} />;
+  return <span aria-hidden className={cn("pixel-frame pointer-events-none absolute h-9 transition-transform duration-300 ease-morph", className)} style={{ transform: `translateY(${index * 38}px)` }} />;
 }
 
 /** Folds the sidebar to its rail and back (Ctrl+B). In the title bar where FORGE draws one, else at the top of the sidebar. */

@@ -127,12 +127,12 @@ export class SessionLifecycle {
     return this.agents ? leadAgent(this.core.db.getSettings()) : "claude";
   }
 
-  /** Model and effort of a new session: what the start names, else the defaults of whoever leads it. */
+  /** Model and effort of a new session: what the start names (null: the program's own), else the defaults of whoever leads it. */
   private choice(agent: AgentId, params: StartParams, project: Pick<Project, "defaultModel" | "defaultEffort" | "providerModels">) {
     const settings = this.core.db.getSettings();
-    if (agent === "claude") return { model: params.model ?? project.defaultModel ?? settings.defaultModel ?? null, effort: claudeEffort(params.effort) ?? project.defaultEffort ?? settings.defaultEffort ?? null };
-    const own = providerDefaults(agent, project, settings.providers);
-    return { model: params.model ?? own.model, effort: params.effort ?? own.effort };
+    const own = agent === "claude" ? { model: project.defaultModel ?? settings.defaultModel ?? null, effort: project.defaultEffort ?? settings.defaultEffort ?? null } : providerDefaults(agent, project, settings.providers);
+    const effort = agent === "claude" && params.effort ? (claudeEffort(params.effort) ?? undefined) : params.effort;
+    return { model: params.model === undefined ? own.model : params.model, effort: effort === undefined ? own.effort : effort };
   }
 
   /** Runs `job` as the one start/resume of the session; others wait for it in resume(). */

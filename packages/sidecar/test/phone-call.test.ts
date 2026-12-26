@@ -2203,7 +2203,7 @@ describe("PhoneService end to end with a test PBX", () => {
     expect(await conv.tools.forgeSettings({ idleCloseMinutes: 30 })).toBe("Gespeichert: untätige Claude-Prozesse schließen nach 30 Minuten.");
     expect(await conv.tools.forgeSettings({ idleCloseMinutes: 0 })).toBe("Gespeichert: untätige Claude-Prozesse bleiben offen.");
     expect(db.getSettings().idleCloseMinutes).toBe(0);
-    expect(await conv.tools.forgeSettings({})).toContain("Farbschema FORGE, Fensterhintergrund leicht transparent");
+    expect(await conv.tools.forgeSettings({})).toContain("Farbschema FORGE, Fensterhintergrund mittel transparent");
     expect(await conv.tools.forgeSettings({ colorScheme: "gruvbox", transparency: "medium" })).toBe("Gespeichert: Farbschema Gruvbox, Fensterhintergrund mittel transparent.");
     expect(db.getSettings()).toMatchObject({ colorScheme: "gruvbox", transparency: "medium" });
     expect(await conv.tools.forgeSettings({ colorScheme: "Tokyo" })).toBe("Gespeichert: Farbschema Tokyo Night.");

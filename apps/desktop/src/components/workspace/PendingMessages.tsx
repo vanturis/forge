@@ -1,8 +1,11 @@
 import { FileText } from "lucide-react";
+import { findImageMarks } from "@forge/protocol";
 import type { PendingMessage } from "@/stores/pending-messages";
 import { cn } from "@/lib/utils";
 import { ChatRow } from "./ChatRow";
 import { UserAvatar } from "./UserMessage";
+import { withMentions } from "./project-mentions";
+import { SentImageMark } from "./image-marks";
 import { t } from "@/i18n";
 
 /** Messages on their way to Claude: they look like sent ones, a little dimmer, until the real one arrives. */
@@ -14,7 +17,7 @@ export function PendingMessages({ items, focus = false }: { items: PendingMessag
           <ChatRow bare={focus} className="text-ui leading-[1.65]" marker={<UserAvatar />}>
             <div className="flex min-w-0 items-start gap-3">
               <div className="min-w-0 flex-1">
-                <div className="whitespace-pre-wrap break-words">{m.text}</div>
+                <div className="whitespace-pre-wrap break-words">{withMentions(m.text, findImageMarks(m.text, m.files.length), (label, mark) => <SentImageMark label={label} mark={mark} />)}</div>
                 {m.files.length > 0 && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-caption leading-normal">
                     {m.files.map((f, i) => (

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { MAX_PROMPT_CHARS, providerDefaults, shiftSpans, type AgentId, type PermissionMode, type Project, type Session } from "@forge/protocol";
+import { MAX_PROMPT_CHARS, providerDefaults, shiftSpans, withoutImageMarks, type AgentId, type PermissionMode, type Project, type Session } from "@forge/protocol";
 import { call, keys, queryClient, useSettings } from "@/lib/queries";
 import { agentOf, defaultAgent } from "@/lib/agents";
 import { uploadFile } from "@/lib/attachments";
@@ -29,21 +29,36 @@ export function useComposerOptions(project: Project, session: Session | null, dr
   // A conversation from the terminal stays with the program it was held in.
   const agent: AgentId = session ? agentOf(session) : (resumed ?? (options.agent ?? defaultAgent(settings.data)));
   const own = agent === "claude" ? { model: project.defaultModel ?? settings.data?.defaultModel, effort: project.defaultEffort ?? settings.data?.defaultEffort } : settings.data && providerDefaults(agent, project, settings.data.providers);
-  const model = session ? session.model : (options.model ?? own?.model ?? null);
-  const effort = session ? session.effort : (options.effort ?? own?.effort ?? null);
-  const isPlan = session ? session.permissionMode === "plan" : planOnly;
+  /** What a new session starts with. null is a choice too (the program's own), only undefined falls back to the defaults. */
+  const start = {
+    model: options.model === undefined ? (own?.model ?? undefined) : options.model,
+    effort: options.effort === undefined ? (own?.effort ?? undefined) : options.effort,
+  };
+  /** Changes on their way to the session. Until it took them its events still carry the old values, which must not show again. */
+  const [pending, setPending] = useState<{ sessionId: string; n: number; patch: Partial<Session> } | null>(null);
+  const changes = useRef(0);
+  const shown = session && pending?.sessionId === session.id ? { ...session, ...pending.patch } : session;
+  const model = shown ? shown.model : (start.model ?? null);
+  const effort = shown ? shown.effort : (start.effort ?? null);
+  const isPlan = shown ? shown.permissionMode === "plan" : planOnly;
 
   /** Shows the change right away (`optimistic`), sends it, and goes back if the session refused it. */
   const update = async (optimistic: Partial<Session>, run: () => Promise<Session>, errorTitle: string) => {
-    const key = keys.session(session!.id);
+    const sessionId = session!.id;
+    const key = keys.session(sessionId);
     const before = qc.getQueryData<Session>(key);
+    const n = ++changes.current;
+    setPending((p) => ({ sessionId, n, patch: { ...(p?.sessionId === sessionId ? p.patch : {}), ...optimistic } }));
     if (before) qc.setQueryData(key, { ...before, ...optimistic });
     try {
       const s = await run();
-      qc.setQueryData(keys.session(s.id), s);
+      // An answer to an earlier change knows nothing of the later one.
+      if (n === changes.current) qc.setQueryData(keys.session(s.id), s);
     } catch (e) {
-      if (before) qc.setQueryData(key, before);
+      if (before && n === changes.current) qc.setQueryData(key, before);
       toast.error(errorTitle, errorMessage(e));
+    } finally {
+      setPending((p) => (p?.n === n ? null : p));
     }
   };
 
@@ -71,7 +86,7 @@ export function useComposerOptions(project: Project, session: Session | null, dr
     await update({ permissionMode: mode }, () => call("sessions.setPermissionMode", { sessionId: session.id, mode }), t.chat.send.modeNotChanged);
   };
 
-  return { agent, model, effort, planOnly, isPlan, changeAgent, changeModel, changeEffort, changeFastMode, togglePlan };
+  return { agent, model, effort, start, planOnly, isPlan, changeAgent, changeModel, changeEffort, changeFastMode, togglePlan };
 }
 
 /** Starts a session or sends into the running one; afterwards drops only what was sent from the draft. */
@@ -87,7 +102,7 @@ export function useSendMessage({
   session: Session | null;
   draftKey: string;
   resumeClaudeSessionId?: string;
-  options: { agent: AgentId; model: string | null; effort: string | null; planOnly: boolean };
+  options: { agent: AgentId; start: { model?: string | null; effort?: string | null }; planOnly: boolean };
   /** the chat the composer sits in; a started session opens there */
   slot?: ChatSlot;
 }) {
@@ -99,7 +114,8 @@ export function useSendMessage({
       clearConversation(project.id, session, draftKey, slot);
       return true;
     }
-    let prompt = text.trim() || (files.length ? t.chat.send.seeAttachment : "");
+    // Marks alone say no more than the images themselves.
+    let prompt = files.length && !withoutImageMarks(text) ? t.chat.send.seeAttachment : text.trim();
     if (!prompt || sending) return false;
     // Names the user took out, where they stand in what is sent (without the spaces around it).
     const draft = useDrafts.getState().drafts[draftKey];
@@ -134,7 +150,7 @@ export function useSendMessage({
     let sessionId = session?.id ?? null;
     try {
       if (!session) {
-        const s = await call("sessions.start", { projectId: project.id, prompt, agent: options.agent, model: options.model, effort: options.effort, planOnly: options.planOnly, resumeClaudeSessionId, attachments, ...(plain.length ? { plain } : {}) });
+        const s = await call("sessions.start", { projectId: project.id, prompt, agent: options.agent, ...options.start, planOnly: options.planOnly, resumeClaudeSessionId, attachments, ...(plain.length ? { plain } : {}) });
         qc.setQueryData(keys.session(s.id), s);
         void qc.invalidateQueries({ queryKey: keys.sessions(project.id) });
         // The next new session starts from the project defaults again.
@@ -142,17 +158,18 @@ export function useSendMessage({
         usePendingMessages.getState().move(draftKey, s.id);
         sessionId = s.id;
         // The session's chat has a composer of its own: what was typed or attached meanwhile goes along, and so does the cursor.
-        const rest = useDrafts.getState().drafts[draftKey];
         const sent = new Set(files.map((f) => f.id));
+        // Without the sent images the marks in the text count anew; that has to happen while both still belong together.
+        useDrafts.getState().updateFiles(draftKey, (cur) => cur.filter((f) => !sent.has(f.id)));
+        const rest = useDrafts.getState().drafts[draftKey];
         if (rest?.text) {
           useDrafts.getState().setText(s.id, rest.text);
           useDrafts.getState().setPlain(s.id, rest.plain ?? NO_PLAIN);
           useDrafts.getState().setText(draftKey, "");
         }
-        const unsent = rest?.files.filter((f) => !sent.has(f.id)) ?? [];
-        if (unsent.length) {
-          useDrafts.getState().updateFiles(s.id, () => unsent);
-          useDrafts.getState().updateFiles(draftKey, (cur) => cur.filter((f) => sent.has(f.id)));
+        if (rest?.files.length) {
+          useDrafts.getState().updateFiles(s.id, () => rest.files);
+          useDrafts.getState().updateFiles(draftKey, () => []);
         }
         if (composerFocused(slot)) handFocusTo(s.id);
         slot.select(project.id, s.id);

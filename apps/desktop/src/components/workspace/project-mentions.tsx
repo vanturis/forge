@@ -1,6 +1,6 @@
 import { Fragment, useMemo, type ReactNode } from "react";
 import { AtSign, Copy, FolderOpen, FolderSearch } from "lucide-react";
-import { findProjectMentions, findProviderMentions, mentionable, AGENT_NAMES, AGENT_VENDORS, type ProjectMention, type ProjectWithStatus, type AgentId, type ProviderMention, type ProviderMessageRef, type TextSpan } from "@forge/protocol";
+import { findImageMarks, findProjectMentions, findProviderMentions, mentionable, AGENT_NAMES, AGENT_VENDORS, type ProjectMention, type ProjectWithStatus, type AgentId, type ProviderMention, type ProviderMessageRef, type TextSpan } from "@forge/protocol";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
 import { PROVIDER_TONE } from "@/components/providers/provider-tone";
 import { useProjects } from "@/lib/queries";
@@ -12,6 +12,7 @@ import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { revealPath } from "./file-links";
 import { providerMark } from "./provider-mentions";
 import { withUltrathink } from "./ultrathink";
+import { SentImageMark } from "./image-marks";
 import { t } from "@/i18n";
 
 const NONE: ProjectWithStatus[] = [];
@@ -56,14 +57,28 @@ export function mergeMentions(projects: readonly ProjectMention[], providers: re
   return [...projects, ...free].sort((a, b) => a.start - b.start);
 }
 
-/** A sent message with its project mentions as links to the project and the providers it names in their color. */
-export function MentionedText({ text, projectId, providers, plain }: { text: string; projectId: string | null; providers?: ProviderMessageRef[] | null; plain?: TextSpan[] }) {
+interface MentionedTextProps {
+  text: string;
+  projectId: string | null;
+  providers?: ProviderMessageRef[] | null;
+  plain?: TextSpan[];
+  /** images that came with the message; their marks ("[Bild #1]") are colored */
+  images?: number;
+  /** the image pointed at, in the text or below it */
+  hot?: number | null;
+  onHot?: (image: number | null) => void;
+}
+
+/** A sent message with its project mentions as links to the project, the providers it names in their color and the marks of its images. */
+export function MentionedText({ text, projectId, providers, plain, images = 0, hot, onHot }: MentionedTextProps) {
   const { list } = useMentionTargets(projectId);
   const mentions = useMemo(() => {
     const catalog = (providers ?? []).map((p) => ({ id: p.provider, models: p.model ? [{ value: p.model, label: p.label ?? p.model }] : [] }));
-    return mergeMentions(findProjectMentions(text, list), findProviderMentions(text, catalog, plain));
-  }, [text, list, providers, plain]);
+    const named = mergeMentions(findProjectMentions(text, list), findProviderMentions(text, catalog, plain));
+    return [...named, ...findImageMarks(text, images)].sort((a, b) => a.start - b.start);
+  }, [text, list, providers, plain, images]);
   const parts = withMentions(text, mentions, (label, m) => {
+    if ("image" in m) return <SentImageMark label={label} mark={m} hot={hot} onHot={onHot} />;
     if ("provider" in m) return providerMark(label, m);
     const p = list.find((x) => x.id === m.projectId);
     if (!p) return label;
