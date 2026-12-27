@@ -17,6 +17,12 @@ export interface ConfigRoot {
 
 export const claudeRoot = (dir: string): ConfigRoot => ({ prefix: "", dir, files: ["CLAUDE.md", "settings.json"], dirs: ["agents", "commands", "skills", "rules", "output-styles"] });
 
+/**
+ * Claude Code fills skills/synced from the claude.ai account (one folder per account, renewed all the
+ * time) and moves old versions to skills/.trash. Every computer gets them by itself.
+ */
+export const managedByClaude = (name: string) => /^skills\/(synced|\.trash)\//.test(name);
+
 /** Codex writes much into config.toml that belongs to this computer; only its MCP servers travel, as a file of their own. */
 const CODEX_SERVERS = "@codex/mcp_servers.toml";
 
@@ -67,9 +73,10 @@ export class ConfigFiles {
         const entries = await readdir(path.join(root.dir, dir), { recursive: true, withFileTypes: true }).catch(() => []);
         for (const e of entries) if (e.isFile() && TEXT_FILE.test(e.name)) rels.push(path.relative(root.dir, path.join(e.parentPath, e.name)));
       }
+      const own = root.prefix ? rels : rels.filter((rel) => !managedByClaude(rel.split(path.sep).join("/")));
       // In small groups: a skill folder can hold thousands of files.
-      for (let i = 0; i < rels.length; i += 64) {
-        const batch = rels.slice(i, i + 64);
+      for (let i = 0; i < own.length; i += 64) {
+        const batch = own.slice(i, i + 64);
         const stats = await Promise.all(batch.map((rel) => stat(path.join(root.dir, rel)).catch(() => null)));
         for (const [j, rel] of batch.entries()) {
           const s = stats[j];
@@ -95,7 +102,7 @@ export class ConfigFiles {
     const rel = name.slice(root.prefix.length);
     const parts = rel.split("/");
     const allowed = root.files.includes(rel) || (parts.length > 1 && root.dirs.includes(parts[0]!) && TEXT_FILE.test(rel));
-    if (!allowed || parts.some((p) => p === ".." || p === "" || p.includes("\\") || p.includes(":"))) return null;
+    if (!allowed || managedByClaude(name) || parts.some((p) => p === ".." || p === "" || p.includes("\\") || p.includes(":"))) return null;
     const target = path.resolve(root.dir, ...parts);
     return path.relative(path.resolve(root.dir), target).startsWith("..") ? null : target;
   }

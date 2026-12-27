@@ -24,7 +24,7 @@ import {
   type SyncVersion,
   TMP_CHAT_TAG,
 } from "@forge/protocol";
-import { claudeRoot, ConfigFiles, MAX_FILE_BYTES, type ConfigRoot } from "../config/config-files.js";
+import { claudeRoot, ConfigFiles, managedByClaude, MAX_FILE_BYTES, type ConfigRoot } from "../config/config-files.js";
 import { claudeHome, writeAtomic } from "../config/claude-config.js";
 import { githubRepoFromRemote } from "../github/github.js";
 import { claudeJsonPath } from "../util/paths.js";
@@ -316,6 +316,14 @@ function parseDoc(text: string): SyncDoc {
 /** The password of this computer does not open the repository (none yet, or changed on another computer). */
 class PassphraseNeeded extends Error {}
 
+const isManaged = (key: string) => key.startsWith("claude:") && managedByClaude(key.slice("claude:".length));
+
+/** Older versions synced the skills Claude Code manages itself; those items count as not there. */
+function parseItems(text: string): Items {
+  const items = z.record(z.string(), z.unknown()).parse(JSON.parse(text));
+  return Object.fromEntries(Object.entries(items).filter(([k]) => !isManaged(k)));
+}
+
 function decodeItems(doc: SyncDoc, key: SyncKey): Items {
   if (doc.kdf.salt !== key.kdf.salt) throw new PassphraseNeeded(tr().system.sync.otherPassphrase);
   let text: string;
@@ -324,7 +332,7 @@ function decodeItems(doc: SyncDoc, key: SyncKey): Items {
   } catch {
     throw new PassphraseNeeded(tr().system.sync.wrongPassphrase);
   }
-  return z.record(z.string(), z.unknown()).parse(JSON.parse(text));
+  return parseItems(text);
 }
 
 function errorText(e: unknown): string {
@@ -801,7 +809,7 @@ export class SyncService {
       const { baseBox, base } = StoredState.parse(JSON.parse(await readFile(this.d.stateFile, "utf8")));
       if (!baseBox) return base ?? null;
       const key = await this.loadKey();
-      return key ? z.record(z.string(), z.unknown()).parse(JSON.parse(open(key, baseBox))) : null;
+      return key ? parseItems(open(key, baseBox)) : null;
     } catch {
       return null;
     }
@@ -1340,7 +1348,8 @@ export class SyncService {
       if (!parsed.success) return null;
       const { baseBox, base, ...rest } = parsed.data;
       this.baseSealed = !!baseBox;
-      return { ...rest, base: baseBox || !base ? null : lean(base) };
+      const own = (keys: string[]) => keys.filter((k) => !isManaged(k));
+      return { ...rest, localKeys: own(rest.localKeys), localOnly: own(rest.localOnly), base: baseBox || !base ? null : lean(base) };
     } catch {
       return null;
     }

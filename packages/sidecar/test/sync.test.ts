@@ -623,6 +623,44 @@ describe("encrypted sync over a private GitHub repository", () => {
     expect(readFileSync(path.join(a.claudeDir, "agents", "ok.md"), "utf8")).toBe("fine");
   });
 
+  it("leaves the skills Claude Code manages alone, also those older versions synced", async () => {
+    const gh = new FakeGitHub();
+    const put = (c: Computer, rel: string, text: string) => {
+      const file = path.join(c.claudeDir, ...rel.split("/"));
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, text);
+      return file;
+    };
+    const managed = ["skills/synced/acc_org/docx/SKILL.md", "skills/.trash/1-2/docx/SKILL.md"];
+    const a = await joined(gh, "PC-A", (c) => {
+      put(c, "skills/mine/SKILL.md", "mine");
+      for (const rel of managed) put(c, rel, "account");
+    });
+    const claudeKeys = () => Object.keys(gh.items(a.key!)).filter((k) => k.startsWith("claude:"));
+    expect(claudeKeys()).toEqual(["claude:skills/mine/SKILL.md"]);
+
+    // An older version pushed them, and the state of this computer lists one as only local.
+    gh.craft(a.key!, (items) => {
+      for (const rel of managed) items[`claude:${rel}`] = "old";
+    });
+    const stateFile = path.join(a.dir, "data", "sync", "state.json");
+    const state = JSON.parse(readFileSync(stateFile, "utf8")) as { localOnly: string[] };
+    writeFileSync(stateFile, JSON.stringify({ ...state, localOnly: ["claude:skills/synced/acc_org/pdf/SKILL.md"] }));
+    a.restart();
+    const writes = gh.writes;
+    await a.svc.now();
+    expect(a.svc.status()).toMatchObject({ phase: "idle", localOnly: [] });
+    expect(readFileSync(path.join(a.claudeDir, ...managed[0]!.split("/")), "utf8")).toBe("account");
+    expect(gh.writes).toBe(writes);
+
+    // Setting the computer hard to GitHub does not touch them; the next change cleans the repository.
+    await a.svc.forceLocal();
+    for (const rel of managed) expect(readFileSync(path.join(a.claudeDir, ...rel.split("/")), "utf8")).toBe("account");
+    a.settings = { ...a.settings, sounds: !a.settings.sounds };
+    await a.svc.now();
+    expect(claudeKeys()).toEqual(["claude:skills/mine/SKILL.md"]);
+  });
+
   it("looks into the repository without changing anything", async () => {
     const gh = new FakeGitHub();
     const b = computer(gh, "PC-B");
