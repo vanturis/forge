@@ -1,8 +1,6 @@
 import type { BackgroundTask, SessionEvent, SubagentProgress, TaskMessageRef } from "@forge/protocol";
 import { tr } from "../i18n/index.js";
-
-/** Events that tell which background tasks a session had; read when a message goes to one. */
-export const TASK_EVENT_TYPES = ["tool.use", "tool.result", "background.task"] as const;
+import { AGENT_TOOLS } from "../persistence/event-types.js";
 
 /** A task a message is written to, with what Claude needs to know about it. */
 export interface TaskTarget {
@@ -21,7 +19,6 @@ export interface TaskQuery {
 const AGENT_ID_RE = /agentId:\s*([A-Za-z0-9_-]+)/;
 /** Task id in the answer to a command started in the background ("... with ID: b2kzcbhw6"). */
 const BACKGROUND_ID_RE = /in background with ID:\s*([A-Za-z0-9_-]+)/;
-const AGENT_TOOLS = new Set(["Agent", "Task"]);
 const MAX_COMMAND = 500;
 
 /** The subagents a session started so far: task id -> the Agent call that first started it, which their steps name for good. */

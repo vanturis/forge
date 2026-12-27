@@ -34,6 +34,9 @@ function prSchema() {
   };
 }
 
+/** what transcript() writes a line for */
+const TRANSCRIPT_TYPES = ["user.message", "assistant.text", "tool.use", "turn.result", "automation", "check.result"] as const;
+
 /** One-shot calls (small-tasks.ts decides who answers) that write text for the user: commit messages, PR texts, session summaries and titles. */
 export class ClaudeAssist {
   constructor(
@@ -106,8 +109,8 @@ export class ClaudeAssist {
   private transcript(sessionId: string, max: number): string {
     const l = tr().core.sessions.summaryLabels;
     const lines: string[] = [];
-    // listEvents returns the newest events, so a long session is read from where it stands now.
-    for (const e of this.db.listEvents(sessionId)) {
+    // The newest events, so a long session is read from where it stands now. A line has at least 7 characters.
+    for (const e of this.db.listNewestOfTypes(sessionId, TRANSCRIPT_TYPES, Math.ceil(max / 7))) {
       const b = e.body;
       if (b.type === "user.message") lines.push(`${l.user}: ${b.text}`);
       else if (b.type === "assistant.text") lines.push(`${b.parentToolUseId ? "SUBAGENT" : "ASSISTANT"}: ${b.text}`);

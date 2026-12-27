@@ -1,4 +1,5 @@
 import { createInterface } from "node:readline";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApp } from "./app.js";
 import { Standalone } from "./rpc/standalone.js";
@@ -18,6 +19,16 @@ const linger = process.env.FORGE_LINGER;
 // Not for the sessions: a FORGE built and started in one must not take this sidecar's place.
 delete process.env.FORGE_RUN_FILE;
 delete process.env.FORGE_LINGER;
+
+// A fatal error of Node itself (out of memory, a failed assertion) runs no handler of ours; without this
+// report nothing tells what it was. One file next to the log, the last crash wins.
+if (runFile) {
+  process.report.directory = path.dirname(runFile);
+  process.report.filename = "sidecar-crash.json";
+  process.report.compact = true;
+  process.report.excludeEnv = true;
+  process.report.reportOnFatalError = true;
+}
 
 let standalone: Standalone | null = null;
 // stdout carries the protocol exclusively; everything else goes to stderr.

@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { AGENT_NAMES, EffortLevel, enabledAgents, ForgeError, isTmpChat, leadAgent, providerDefaults, providerOf, TMP_CHAT_TAG, type AgentId, type Attachment, type Project, type ProviderId, type Session, type TextSpan } from "@forge/protocol";
-import { HISTORY_TYPES, replayText, surviving } from "../agents/history.js";
+import { replayText, surviving } from "../agents/history.js";
 import type { AgentRuntime } from "../agents/index.js";
 import { PROVIDER_BLOCKING_TAGS } from "./provider-tools.js";
 import { fallbackFor, type ClaudeRuntime, type OutgoingMessage, type RuntimeSession, type SessionSink, type SessionTool, type StartOptions } from "../claude/runtime.js";
@@ -19,7 +19,7 @@ import type { RemoteBridge } from "./remote-bridge.js";
 import type { RuntimeCatalog } from "./runtime-catalog.js";
 import type { SessionCore } from "./session-core.js";
 import type { SessionStream } from "./stream.js";
-import { startedAgents, TASK_EVENT_TYPES } from "./task-message.js";
+import { startedAgents } from "./task-message.js";
 import type { TurnAutomation } from "./turn-automation.js";
 import type { BuiltTurn, MessageSource, TaskTurn, TurnDispatch } from "./turns.js";
 import { tr } from "../i18n/index.js";
@@ -286,7 +286,8 @@ export class SessionLifecycle {
       if (!rec.agent) this.behind.set(rec.id, null);
       return;
     }
-    const events = surviving(this.core.db.listEventsOfTypes(rec.id, HISTORY_TYPES));
+    // Without the tool calls: a long session has a hundred MB of them.
+    const events = surviving(this.core.db.listEventsOfTypes(rec.id, ["message.edited", "assistant.text", "agent.switched"]));
     const last = events.findLast((e) => e.body.type === "agent.switched");
     if (last?.body.type !== "agent.switched" || last.body.since === null) return;
     // An answer since the switch: the program has read it.
@@ -298,7 +299,7 @@ export class SessionLifecycle {
     const since = this.behind.get(sessionId);
     if (since === undefined) return null;
     this.behind.delete(sessionId);
-    return replayText(this.core.db.listEventsOfTypes(sessionId, HISTORY_TYPES), uuid, since);
+    return replayText(this.core.db.listHistory(sessionId), uuid, since);
   }
 
   /**
@@ -322,7 +323,7 @@ export class SessionLifecycle {
         await endLive(live, 1_500);
         if (this.core.live.has(sessionId)) throw new ForgeError("SESSION_BUSY", tr().core.sessions.wontEnd);
       }
-      const events = db.listEventsOfTypes(sessionId, HISTORY_TYPES);
+      const events = db.listHistory(sessionId);
       const lost = this.lostConversations.delete(sessionId);
       // What it was told but never answered it may not know: then it counts as left before that.
       const now = db.getSession(sessionId)!;
@@ -349,7 +350,7 @@ export class SessionLifecycle {
     const live: LiveSession = {
       agent,
       rt: null as unknown as RuntimeSession,
-      normalizer: new Normalizer(resume ? startedAgents(this.core.db.listEventsOfTypes(rec.id, TASK_EVENT_TYPES)) : undefined),
+      normalizer: new Normalizer(resume ? startedAgents(this.core.db.listTaskEvents(rec.id)) : undefined),
       pending: new Map(),
       profile,
       projectDir: rec.cwd,
@@ -448,7 +449,7 @@ export class SessionLifecycle {
   /** The runtime of whoever leads: everything after it works on the same messages. */
   private startProcess(agent: AgentId, rec: SessionRecord): (o: StartOptions, sink: SessionSink) => RuntimeSession {
     if (agent === "claude") return (o, sink) => this.runtime.startSession(o, sink);
-    return (o, sink) => this.agents!.startSession(agent satisfies ProviderId, { sessionId: rec.id, projectId: rec.projectId, history: (except) => replayText(this.core.db.listEventsOfTypes(rec.id, HISTORY_TYPES), except) }, o, sink);
+    return (o, sink) => this.agents!.startSession(agent satisfies ProviderId, { sessionId: rec.id, projectId: rec.projectId, history: (except) => replayText(this.core.db.listHistory(rec.id), except) }, o, sink);
   }
 
   private sinkFor(id: string, live: LiveSession): SessionSink {

@@ -5,9 +5,6 @@ import { tr } from "../i18n/index.js";
 const MAX_CHARS = 120_000;
 const MAX_INPUT = 300;
 
-/** Event types the replay is made of. */
-export const HISTORY_TYPES = ["user.message", "message.edited", "assistant.text", "tool.use", "files.rewound", "agent.switched"] as const;
-
 /** The events that still count: an edited message took everything after it with it. */
 export function surviving(events: SessionEvent[]): SessionEvent[] {
   const edits = events.flatMap((e) => (e.body.type === "message.edited" ? [{ from: e.body.fromSeq, at: e.seq }] : []));

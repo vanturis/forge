@@ -16,7 +16,7 @@ export function excerptData(text: string, max: number): string {
 
 /** The last thing Claude said in a session (result text, else last answer). */
 export function lastAnswer(db: Db, sessionId: string): string {
-  const events = db.listEvents(sessionId);
+  const events = db.listEventsOfTypes(sessionId, ["messages.superseded", "turn.result", "assistant.text"]);
   /** texts Claude Code took back (a refused answer retried on another model) */
   const gone = new Set<string>();
   for (let i = events.length - 1; i >= 0; i--) {
@@ -79,7 +79,7 @@ export function bestByName<T>(spoken: string, items: readonly T[], text: (item: 
  * tasks an earlier process left unfinished, settings Claude Code could not use. One line each.
  */
 export function timelineNotes(db: Db, sessionId: string): string[] {
-  const events = db.listEvents(sessionId);
+  const events = db.listEventsOfTypes(sessionId, ["user.message", "turn.interrupted", "background.task", "cli.notice"]);
   let from = 0;
   for (let i = events.length - 1; i >= 0; i--) {
     if (events[i]!.body.type === "user.message") {
@@ -108,7 +108,7 @@ export type ApprovalRequest =Extract<SessionEventBody, { type: "approval.request
 
 export function openRequest(db: Db, sessionId: string): ApprovalRequest | null {
   const open = new Map<string, ApprovalRequest>();
-  for (const e of db.listEvents(sessionId)) {
+  for (const e of db.listEventsOfTypes(sessionId, ["approval.request", "approval.resolved"])) {
     if (e.body.type === "approval.request") open.set(e.body.requestId, e.body);
     else if (e.body.type === "approval.resolved") open.delete(e.body.requestId);
   }

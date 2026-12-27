@@ -26,7 +26,7 @@ import { describeUsage, limitWarning } from "../claude/usage.js";
 import { SAMPLE_MAX_AGE_MS } from "../claude/usage-forecast.js";
 import { sessionUsage } from "../claude/session-usage.js";
 import { ContextRecovery } from "./context-recovery.js";
-import { findTask, TASK_EVENT_TYPES, taskNote, type TaskQuery } from "./task-message.js";
+import { findTask, taskNote, type TaskQuery } from "./task-message.js";
 import { QUESTION_EVENT_TYPES, sessionQuestions } from "./session-questions.js";
 import { subagentEvents } from "./subagent-history.js";
 import { messageImagesOf, transcriptImagesOf } from "./transcript-images.js";
@@ -47,7 +47,7 @@ import { AgentRegistry, forgeSessionTools, type DailyReportText, type ProjectToo
 import type { ConfirmRequest, ProjectAdminDeps, ProjectRpc } from "./project-admin.js";
 import { mentionedDirs, mentionNote } from "./project-refs.js";
 import { messageImages } from "../agents/agent-session.js";
-import { HISTORY_TYPES, replayText } from "../agents/history.js";
+import { replayText } from "../agents/history.js";
 import type { AgentRuntime } from "../agents/index.js";
 import { TurnSnapshots } from "../agents/snapshots.js";
 import { providerNote, type ProviderToolDeps } from "./provider-tools.js";
@@ -946,7 +946,11 @@ export class SessionService {
   async messageTask(sessionId: string, q: TaskQuery, text: string, attachments: Attachment[] = []): Promise<Session> {
     if (!q.taskId && !q.toolUseId) throw new ForgeError("VALIDATION", tr().core.sessions.whichTask);
     this.get(sessionId);
-    const target = findTask(this.core.db.listEventsOfTypes(sessionId, TASK_EVENT_TYPES), this.core.live.get(sessionId) ?? null, q);
+    const live = this.core.live.get(sessionId) ?? null;
+    const asked = [q.toolUseId, ...[...(live?.background.values() ?? []), ...(live?.subagents.values() ?? [])].map((t) => t.toolUseId)].filter((id): id is string => !!id);
+    let target = findTask(this.core.db.listTaskEvents(sessionId, asked), live, q);
+    // Named only in the text of an answer (a command moved to the background, an older session).
+    if (!target?.ref.toolUseId) target = findTask(this.core.db.listTaskEvents(sessionId, asked, true), live, q);
     if (!target) throw new ForgeError("NOT_FOUND", tr().core.sessions.taskNotFound);
     return this.turns.send(sessionId, text, attachments, undefined, { ref: target.ref, note: taskNote(target) });
   }
@@ -1096,7 +1100,7 @@ export class SessionService {
 
   /** The user wrote something before this event that still counts (not taken back by an edit). */
   private saidBefore(sessionId: string, seq: number): boolean {
-    return replayText(this.db.listEventsOfTypes(sessionId, HISTORY_TYPES).filter((e) => e.seq < seq), null) !== null;
+    return replayText(this.db.listHistory(sessionId).filter((e) => e.seq < seq), null) !== null;
   }
 
   // ---------- settings of a session

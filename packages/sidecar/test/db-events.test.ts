@@ -2,6 +2,9 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Db, EVENT_PAGE_LIMIT } from "../src/persistence/db.js";
+import { replayText } from "../src/agents/history.js";
+import { HISTORY_TYPES } from "../src/persistence/event-types.js";
+import { findTask, startedAgents } from "../src/sessions/task-message.js";
 import { tempDir } from "./helpers.js";
 
 let t: ReturnType<typeof tempDir>;
@@ -57,5 +60,40 @@ describe("indexEventTypes", () => {
     expect([found(), activity()]).toEqual(before);
     const plan = db.sql.prepare("EXPLAIN QUERY PLAN SELECT seq, ts, body FROM events WHERE session_id = ? AND +seq > ? AND type IN (?, ?) ORDER BY +seq ASC").all(sid, 0, "a", "b") as { detail: string }[];
     expect(plan[0]!.detail).toContain("events_type (session_id=? AND type=?)");
+  });
+
+  it("reads only the tool calls that belong to tasks", () => {
+    const use = (toolUseId: string, name: string, input: Record<string, unknown> = {}) => db.appendEvent(sid, { type: "tool.use", toolUseId, name, input, parentToolUseId: null });
+    const result = (toolUseId: string, text: string) => db.appendEvent(sid, { type: "tool.result", toolUseId, isError: false, content: { text, truncated: false } });
+    use("a1", "Agent", { description: "Suche" });
+    result("a1", "done\nagentId: sub1");
+    use("r1", "Read");
+    result("r1", "text");
+    use("b1", "Bash", { command: "pnpm dev" });
+    result("b1", "Command running in background with ID: sh1.");
+    use("m1", "Bash", { command: "sleep 9" });
+    db.appendEvent(sid, { type: "background.task", taskId: "sh2", description: "Warten", state: "started", summary: null, toolUseId: "m1" });
+    use("x1", "Bash", { command: "ls" });
+    const all = db.listEventsOfTypes(sid, ["tool.use", "tool.result", "background.task"]);
+    const few = db.listTaskEvents(sid, [], true);
+    expect(few.map((e) => ("toolUseId" in e.body ? e.body.toolUseId : null))).toEqual(["a1", "a1", "b1", "b1", "m1", "m1"]);
+    expect(startedAgents(few)).toEqual(new Map([["sub1", "a1"]]));
+    for (const q of [{ taskId: "sub1" }, { taskId: "sh1" }, { taskId: "sh2" }, { toolUseId: "b1" }, { toolUseId: "a1" }, { taskId: "none" }]) expect(findTask(few, null, q)).toEqual(findTask(all, null, q));
+    // Without searching the texts: the agents are all there, a command only an answer names is not.
+    expect(startedAgents(db.listTaskEvents(sid))).toEqual(startedAgents(all));
+    expect(findTask(db.listTaskEvents(sid), null, { taskId: "sh1" })).toBeNull();
+    expect(db.listTaskEvents(sid, ["x1"]).at(-1)!.body).toMatchObject({ toolUseId: "x1" });
+  });
+
+  it("gives the conversation without the tool calls of subagents, and the newest of some types", () => {
+    db.appendEvent(sid, { type: "user.message", text: "a", uuid: "u1" });
+    db.appendEvent(sid, { type: "tool.use", toolUseId: "t1", name: "Agent", input: {}, parentToolUseId: null });
+    db.appendEvent(sid, { type: "tool.use", toolUseId: "t2", name: "Read", input: {}, parentToolUseId: "t1" });
+    db.appendEvent(sid, { type: "error", message: "e", retryable: false });
+    db.appendEvent(sid, { type: "user.message", text: "b", uuid: "u2" });
+    const all = db.listEventsOfTypes(sid, HISTORY_TYPES);
+    expect(db.listHistory(sid).map((e) => e.seq)).toEqual([1, 2, 5]);
+    expect(replayText(db.listHistory(sid), "u2")).toBe(replayText(all, "u2"));
+    expect(db.listNewestOfTypes(sid, ["user.message", "tool.use"], 2).map((e) => e.seq)).toEqual([3, 5]);
   });
 });

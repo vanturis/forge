@@ -1,4 +1,5 @@
 import { DatabaseSync, type StatementSync } from "node:sqlite";
+import { AGENT_TOOLS, HISTORY_TYPES } from "./event-types.js";
 import type { SessionTotals, UsageCall } from "../claude/session-usage.js";
 import type { UsageSample } from "../claude/usage-forecast.js";
 import { DEFAULT_DISABLED_POLICY_RULES, DEFAULT_SCHEME_ID,SEARCH_MARK_END, SEARCH_MARK_START, type AgentId, type ContextUsage, type EffortLevel, type ModelTokens, type ForgeUsagePurpose, type PermissionMode, type ProfileId, type Project, type ProjectProviders, type PhoneCallRecord, type PromptTemplate, type SearchFilter, type SearchHit, type Session, type SessionEvent, type SessionEventBody, type SessionStatus, type Settings } from "@forge/protocol";
@@ -1778,6 +1779,62 @@ export class Db {
       body: string;
     }>;
     return rows.map((r) => ({ seq: r.seq, sessionId, ts: r.ts, body: JSON.parse(r.body) as SessionEventBody }));
+  }
+
+  /**
+   * The events that tell which subagents and background commands a session started (findTask, startedAgents):
+   * the calls of agent tools, those a task names and `ids`, each with its answer. A session with many subagents
+   * has hundreds of thousands of calls; reading them all took 1.3 GB and stopped everything for seconds.
+   * `everyAnswer` also searches the text of all answers for task ids, which is slow.
+   */
+  listTaskEvents(sessionId: string, ids: readonly string[] = [], everyAnswer = false): SessionEvent[] {
+    type Row = { seq: number; ts: string; body: string };
+    type Call = { seq: number; id: string | null };
+    const parse = (r: Row): SessionEvent => ({ seq: r.seq, sessionId, ts: r.ts, body: JSON.parse(r.body) as SessionEventBody });
+    const out = (this.stmt("SELECT seq, ts, body FROM events WHERE session_id = ? AND type = 'background.task'").all(sessionId) as unknown as Row[]).map(parse);
+    const wanted = new Set<string | null>(ids);
+    for (const { body: b } of out) if (b.type === "background.task" && b.toolUseId) wanted.add(b.toolUseId);
+    const uses = this.stmt("SELECT seq, json_extract(body, '$.toolUseId') AS id, json_extract(body, '$.name') AS name FROM events WHERE session_id = ? AND type = 'tool.use'").all(
+      sessionId,
+    ) as unknown as Array<Call & { name: string }>;
+    for (const u of uses) if (AGENT_TOOLS.has(u.name)) wanted.add(u.id);
+    // The id stands at the start of nearly every answer; parsing all of them would take as long as reading them.
+    const answers = this.stmt(
+      `SELECT seq, CASE WHEN substr(body, 1, 35) = '{"type":"tool.result","toolUseId":"' THEN substr(body, 36, instr(substr(body, 36, 200), '"') - 1)
+         ELSE json_extract(body, '$.toolUseId') END AS id FROM events WHERE session_id = ? AND type = 'tool.result'`,
+    ).all(sessionId) as unknown as Call[];
+    const named = everyAnswer
+      ? new Set(
+          (
+            this.stmt("SELECT seq FROM events WHERE session_id = ? AND type = 'tool.result' AND (instr(body, 'agentId:') > 0 OR instr(body, 'in background with ID:') > 0)").all(
+              sessionId,
+            ) as unknown as Call[]
+          ).map((r) => r.seq),
+        )
+      : null;
+    if (named) for (const a of answers) if (named.has(a.seq)) wanted.add(a.id);
+    const one = this.stmt("SELECT seq, ts, body FROM events WHERE session_id = ? AND seq = ?");
+    for (const c of [...uses, ...answers]) if (wanted.has(c.id)) out.push(parse(one.get(sessionId, c.seq) as unknown as Row));
+    return out.sort((a, b) => a.seq - b.seq);
+  }
+
+  /** The conversation for a program that has to read it (HISTORY_TYPES); without the tool calls of subagents, nearly all in a long session. */
+  listHistory(sessionId: string): SessionEvent[] {
+    const talk = this.listEventsOfTypes(sessionId, HISTORY_TYPES.filter((t) => t !== "tool.use"));
+    const calls = this.stmt("SELECT seq, ts, body FROM events WHERE session_id = ? AND type = 'tool.use' AND json_extract(body, '$.parentToolUseId') IS NULL").all(
+      sessionId,
+    ) as unknown as Array<{ seq: number; ts: string; body: string }>;
+    return [...talk, ...calls.map((r) => ({ seq: r.seq, sessionId, ts: r.ts, body: JSON.parse(r.body) as SessionEventBody }))].sort((a, b) => a.seq - b.seq);
+  }
+
+  /** The newest `limit` events of the given types, in ascending order. */
+  listNewestOfTypes(sessionId: string, types: readonly SessionEventBody["type"][], limit: number): SessionEvent[] {
+    const rows = this.stmt(`SELECT seq, ts, body FROM events WHERE session_id = ? AND type IN (${types.map(() => "?").join(", ")}) ORDER BY seq DESC LIMIT ?`).all(
+      sessionId,
+      ...types,
+      limit,
+    ) as unknown as Array<{ seq: number; ts: string; body: string }>;
+    return rows.reverse().map((r) => ({ seq: r.seq, sessionId, ts: r.ts, body: JSON.parse(r.body) as SessionEventBody }));
   }
 
   /** Ids of all user messages of a session (own sends, imports, remote echoes), however long it is. */
