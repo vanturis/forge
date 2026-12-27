@@ -2,7 +2,7 @@
 title: "Auto-Commit: Claude erfährt FORGE-Commits per Hinweis; mehrere Sessions im selben Checkout"
 summary: "Wie Claude-Sessions mitbekommen, dass FORGE nach einem Durchlauf selbst committet oder gepusht hat (auto-commit/auto-push), und warum parallele Sessions im selben Checkout sich gegenseitig Änderungen in Commits ziehen."
 tags: ["git","auto-commit","sessions","stolperfalle"]
-updated: "2026-10-24T12:12:15.859Z"
+updated: "2026-12-27T10:38:07.737Z"
 ---
 
 ## Problem
@@ -18,8 +18,8 @@ davon nichts: Bat der Nutzer ums Committen oder Pushen, fand Claude alles schon 
    Push, übersprungen, fehlgeschlagen). `TurnDispatch.withNote()` (`sessions/turns.ts`) holt die Hinweise beim
    Zustellen der nächsten Nachricht einmalig ab (`takeNote`). Sie gehen als eigener Text-Block vor den Nutzertext an
    Claude, beginnend mit `[FORGE-Hinweis, nicht vom Nutzer geschrieben]`, mit Hash, Commit-Nachricht und Dateien.
-   - Der Block hängt an allen drei Wegen zur CLI: `send` (direkt), `deliverHeld` (zurückgehaltene Nachricht) und
-     `resume` in `lifecycle.ts`.
+   - Der Block hängt an allen Wegen zur CLI: `send` (direkt), `deliverHeld` (zurückgehaltene Nachricht) und in
+     `lifecycle.ts` bei `resume` sowie beim Neustart mit `resumeAt`.
    - Im Chat erscheint er nicht: Aufgezeichnet wird nur `msg.text`, Echos der CLI werden über die uuid erkannt.
 2. **Zeile im Start-Kontext:** `forge-tools.ts` (`autoCommitLine`) erklärt beim Session-Start, dass FORGE selbst
    committet (und bei `auto-push` pusht, nie auf main/master), und dass Claude vor eigenem Commit/Push mit

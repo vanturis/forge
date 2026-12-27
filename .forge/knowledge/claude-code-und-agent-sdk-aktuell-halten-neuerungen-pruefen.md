@@ -2,7 +2,7 @@
 title: "Claude Code und Agent SDK aktuell halten: Neuerungen prüfen (Dependabot, Changelog, MCP, Probe)"
 summary: "Wie FORGE Claude-Code-Neuerungen nachzieht, Stand 2.1.355 (Opus 5.6, ältere Modelle, askWhenAutoModeCannotCheck), was bewusst fehlt (prewarm, taskBudget, settingsDelivery), offene Ideen, MCP-Rückfragen und Probe mit der echten CLI."
 tags: ["sdk","update","sidecar","konvention","telefon"]
-updated: "2026-12-26T23:20:46.832Z"
+updated: "2026-12-27T10:59:13.738Z"
 ---
 
 Wunsch des Besitzers: FORGE soll immer auf dem neuesten Stand von Claude Code sein und gute Funktionen vereinfacht zeigen.
