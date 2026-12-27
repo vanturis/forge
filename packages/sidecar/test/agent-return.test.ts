@@ -23,7 +23,7 @@ function setup(initial: Record<string, FakeSession>, opts: { sendFails?: boolean
       const s = sessions.get(id);
       return s ? { id, title: s.title } : null;
     },
-    listEvents: (id: string) => {
+    listEventsOfTypes: (id: string) => {
       const a = sessions.get(id)?.answer;
       return a ? [{ seq: 1, sessionId: id, ts: "", body: { type: "turn.result", subtype: "success", isError: false, text: a } }] : [];
     },

@@ -1,14 +1,14 @@
 ---
 title: "Claude Code und Agent SDK aktuell halten: Neuerungen prüfen (Dependabot, Changelog, MCP, Probe)"
-summary: "Wie FORGE Claude-Code-Neuerungen nachzieht, Stand 2.1.355 (Opus 5.6, ältere Modelle, askWhenAutoModeCannotCheck), was bewusst fehlt (prewarm, taskBudget, settingsDelivery), offene Ideen, MCP-Rückfragen und Probe mit der echten CLI."
+summary: "Wie FORGE Claude-Code-Neuerungen nachzieht, Stand 2.1.358 (Opus 5.6, ältere Modelle, forwardSubagentText), warum Dependabot-PRs rot waren, was bewusst fehlt (prewarm, taskBudget, settingsDelivery), offene Ideen, MCP-Rückfragen und Probe mit der echten CLI."
 tags: ["sdk","update","sidecar","konvention","telefon"]
-updated: "2026-12-27T10:59:13.738Z"
+updated: "2026-12-27T12:11:28.670Z"
 ---
 
 Wunsch des Besitzers: FORGE soll immer auf dem neuesten Stand von Claude Code sein und gute Funktionen vereinfacht zeigen.
 
 ## Stand
-Changelogs gesichtet bis Claude Code 2.1.355 / Agent SDK 0.3.355 (2026-12-22, die CLI-Datei nur gefiltert, nicht Zeile für Zeile), eingebunden ist SDK 0.3.355.
+Changelogs gesichtet bis Claude Code 2.1.358 / Agent SDK 0.3.358 (2026-12-27), eingebunden ist SDK 0.3.358. 2.1.356 bis 2.1.358 brachten nur Fehlerbehebungen, `sdk.d.ts` ist gleich geblieben. Die Runde bis 2.1.355 wurde in der CLI-Datei nur gefiltert, nicht Zeile für Zeile gelesen.
 
 ### Runde 2.1.338 bis 2.1.355
 - **Opus 5.6 / Sonnet 5.6**: Aliase `opus`/`sonnet` zeigen auf neue Modelle, der Wert bleibt gleich. Neue Modelle erkennt `RuntimeCatalog.noticeModels` deshalb am `resolvedModel` (Einstellung `knownModelIds`; `knownModels` ist das alte Format, steht noch in Migrationen). Vorher meldete FORGE das alte Modell als neu.
@@ -16,18 +16,21 @@ Changelogs gesichtet bis Claude Code 2.1.355 / Agent SDK 0.3.355 (2026-12-22, di
 - Opus 5.6 meldet mit diesem Konto kein `supportsFastMode` (Opus 5.5 und Fable 5.2 schon): Der Fast-Mode-Knopf fehlt dort zu Recht.
 - `askWhenAutoModeCannotCheck: true`: Kann Auto Mode nicht prüfen, kommt eine Freigabekarte statt der Ablehnung. Nicht bei `denyPrompts`.
 - `rewindFiles`: `skippedLinks`/`skippedForFailedBackup` → `RewindResult.skipped`, Hinweis im Chat.
+- `forwardSubagentText: true` (gesetzt 2026-12-27): Ohne die Option schickt die CLI von Subagenten nur Werkzeugaufrufe, ihr Verlauf in FORGE blieb live ohne Text.
 - Bewusst nicht gesetzt: `settingsDelivery: "initialize"` (braucht CLI 2.1.327; FORGE läuft mit älteren). Eine spätere SDK-Version macht es zum Standard.
 - Zu beobachten: Seit 0.3.347 fragen lesende Bash-Befehle mit `$`, Klammern, Zeilenumbrüchen usw. in default/acceptEdits nach, seit 0.3.340 auch `mv`. Das SDK wechselt bald auf `@modelcontextprotocol/server` v2 (FORGE nutzt nur `createSdkMcpServer({ name, tools })` und `tool()`, das bleibt).
 
 ## Ablauf bei neuen Versionen
-- `.github/dependabot.yml` öffnet wöchentlich einen PR gegen `dev`, nur für das SDK. Einfacher: `pnpm add @anthropic-ai/claude-agent-sdk@<neu> --save-exact` in `packages/sidecar`, `pnpm typecheck`, Tests, `pnpm notices`.
+- `.github/dependabot.yml` öffnet wöchentlich einen PR gegen `dev`, nur für das SDK. Bis 2026-12-27 stand dort `directory: /packages/sidecar`: Dependabot änderte `pnpm-lock.yaml` im Hauptordner nicht, und jeder Check scheiterte schon an der Installation (`ERR_PNPM_OUTDATED_LOCKFILE`). Jetzt `/`; ob der nächste PR die Sperrdatei mitnimmt, ist noch nicht gesehen.
+- Einfacher von Hand: `pnpm add @anthropic-ai/claude-agent-sdk@<neu> --save-exact` in `packages/sidecar`, `pnpm typecheck`, Tests, `pnpm notices`.
+- Sicherheits-PRs von Dependabot gehen gegen `main` und bleiben offen, auch wenn `overrides` in `pnpm-workspace.yaml` die Version längst heben. Vor dem Übernehmen die Version in der Sperrdatei vergleichen.
 - FORGE startet die CLI selbst (`pathToClaudeCodeExecutable`): CLI-Fehlerbehebungen und neue Modelle kommen ohne SDK-Update, neue Optionen und Typen nicht.
-- Changelogs: `raw.githubusercontent.com/anthropics/claude-code/refs/heads/main/CHANGELOG.md` (über 1,7 MB, mit curl holen und filtern) und `.../claude-agent-sdk-typescript/main/CHANGELOG.md`.
+- Changelogs: `raw.githubusercontent.com/anthropics/claude-code/refs/heads/main/CHANGELOG.md` (über 1,7 MB, mit curl holen und filtern) und `.../claude-agent-sdk-typescript/main/CHANGELOG.md`. `sdk.d.ts` alt gegen neu mit `diff` vergleichen.
 - Meldungstypen, die das SDK kennt und FORGE nicht auswertet: `grep` der `subtype`-Namen gegen `normalize.ts` und `sessions/stream.ts`.
 - **Methoden, die nicht in `sdk.d.ts` stehen**, gibt es oft trotzdem am Query-Objekt (`askSideQuestion`, `getTaskOutput`, `generateSessionTitle`, `enableRemoteControl`). FORGE ruft sie über ein eigenes Interface mit Laufzeitprüfung auf (Muster in `runtime.ts`).
 - Neue Optionen mit der echten CLI prüfen: Skript im Temp-Ordner mit `query()` aus `packages/sidecar/node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs` (per `pathToFileURL`), `model: "haiku"`, `settingSources: []`, `persistSession: false`, `pathToClaudeCodeExecutable` (Windows: `~/.local/bin/claude.exe`). Modell-Liste ohne Verbrauch: `initializationResult()` ohne Nachricht. Mehrere Durchläufe: async-Generator als `prompt`, Meldungen mit `q.next()` lesen (`break` aus `for await` schließt die Query).
 - API-Fehler provozieren: lokaler HTTP-Server mit 529 und `{"type":"error","error":{"type":"overloaded_error"}}`, `ANTHROPIC_BASE_URL` im `env`.
-- E2E: `pnpm vitest run -c vitest.e2e.config.ts -t "imports the project|starts a real session|shows the real git status|Autonomous \(bypassPermissions\)|switches a running session|answers a question from Claude|plan mode in Autonomous|stops a running turn|files a subagent|side question"` in `packages/sidecar` (echte CLI, Haiku; die ersten drei immer mitnehmen). „diagnostics“ erwartet ein `five_hour`-Fenster und schlägt mit einem Ultra-Konto fehl.
+- E2E: `pnpm vitest run -c vitest.e2e.config.ts test/e2e/real-claude -t "diagnostics|imports the project|starts a real session|shows the real git status|Autonomous \(bypassPermissions\)|switches a running session|answers a question from Claude|plan mode in Autonomous|stops a running turn|files a subagent|side question"` in `packages/sidecar` (echte CLI, Haiku; Import, Session und Git-Status immer mitnehmen).
 
 ## Offene Ideen (nicht gebaut)
 - `get_usage`: `utilization_precise`. `PreSkillShellCommand`.

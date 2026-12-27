@@ -3,7 +3,8 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directory: /packages/sidecar
+    # The root, not packages/sidecar: pnpm-lock.yaml lies here, and without it every check fails at the install.
+    directory: /
     target-branch: dev
     schedule:
       interval: weekly
