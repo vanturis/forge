@@ -132,6 +132,30 @@ describe("ToolCard", () => {
   });
 });
 
+describe("MCP calls in the chat", () => {
+  const box = () => document.querySelector("[data-mcp-highlight]")?.getAttribute("data-mcp-highlight") ?? null;
+
+  it("marks calls to the user's servers, with their output in the box", () => {
+    show(tool("mcp__coolify__list_deployments", { uuid: "yls6" }, { text: "{}" }));
+    expect(box()).toBe("mcp");
+    expect(screen.getByText("MCP")).toBeTruthy();
+    expect(screen.getByText("coolify")).toBeTruthy();
+    expect(document.querySelector("[data-mcp-highlight]")!.textContent).toContain("{}");
+    expect(screen.getByRole("img", { name: "erfolgreich" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "coolify: list_deployments yls6" }));
+    expect(screen.getByText("Eingabe")).toBeTruthy();
+    cleanup();
+    show(tool("mcp__coolify__deploy", {}, { text: "kaputt", isError: true }));
+    expect(box()).toBe("danger");
+  });
+
+  it("leaves FORGE's own tools and Claude's steps as they are", () => {
+    show(tool("mcp__forge__knowledge_read", { id: "a" }, { text: "x" }));
+    show(tool("Bash", { command: "ls" }, { text: "x" }));
+    expect(box()).toBeNull();
+  });
+});
+
 describe("FORGE notices in the chat", () => {
   it("highlights an auto-commit like the FORGE tool cards, other notices stay plain", () => {
     const notice = (icon: "commit" | "compact", title: string): ChatItem => ({

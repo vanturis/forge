@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatItem } from "./chat-items";
-import { commandProgram, currentTool, focusItems, forgeLabel, workLabel, workSummary, type ToolItem } from "./focus-items";
+import { commandProgram, currentTool, focusItems, forgeLabel, mcpLabel, workLabel, workSummary, type ToolItem } from "./focus-items";
 import { t } from "@/i18n";
 
 const user = (key: string): ChatItem => ({ kind: "user", key, seq: 1, text: key, ts: "2026-01-01T10:00:00Z", uuid: null, attachments: [], remote: false, auto: false, edited: false, task: null, agents: null, providers: null });
@@ -41,6 +41,14 @@ describe("focusItems", () => {
     expect(keys(rows).slice(2)).toEqual(["work:w-t1", "work:w-k1", "work:w-t2"]);
     expect(rows[3]).toMatchObject({ tools: [{ key: "k1" }, { key: "k2" }] });
     expect(forgeLabel((rows[3] as unknown as { tools: ToolItem[] }).tools).refs).toBe("a, b");
+  });
+
+  it("gives the calls to an MCP server a line of their own", () => {
+    const rows = focusItems([user("u1"), tool("t1"), tool("c1", "mcp__coolify__list_deployments"), tool("c2", "mcp__coolify__get_deployment"), tool("g1", "mcp__github__create_issue", { title: "Bug" }), tool("t2")], true, NONE);
+    expect(keys(rows).slice(2)).toEqual(["work:w-t1", "work:w-c1", "work:w-g1", "work:w-t2"]);
+    const label = (i: number) => mcpLabel((rows[i] as unknown as { tools: ToolItem[] }).tools);
+    expect(label(3)).toEqual({ title: "coolify", refs: "list_deployments, get_deployment" });
+    expect(label(4)).toEqual({ title: "github", refs: "create_issue: Bug" });
   });
 
   it("leaves a plain answer without a head", () => {

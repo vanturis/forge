@@ -414,6 +414,8 @@ describe("chat layout helpers", () => {
   it("shows MCP tools by server and tool name", () => {
     expect(toolDisplayName("Bash")).toBe("Bash");
     expect(toolDisplayName("mcp__github__create_issue")).toBe("github: create_issue");
+    expect(toolDisplayName("mcp__claude_ai_Claude_Docs__read")).toBe("Claude Docs: read");
+    expect(toolDisplayName("mcp__plugin_stripe_stripe__search")).toBe("stripe: search");
   });
 });
 

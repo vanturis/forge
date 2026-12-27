@@ -6,7 +6,7 @@ import { useSessionHistory, useSessions } from "@/lib/queries";
 import { relativeTime } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
-import { TOOL_LABELS, toolSummary } from "./chat-items";
+import { mcpCall, TOOL_LABELS, toolDisplayName, toolSummary } from "./chat-items";
 import { toolIcon } from "./ToolCard";
 import { forgeIcon } from "./ForgeToolCard";
 import { forgeToolName, forgeToolView } from "./forge-tool";
@@ -48,7 +48,7 @@ export function ActivityFeed({ projectId, projectDir }: { projectId: string; pro
         const view = forge ? forgeToolView(forge, b.input, results.get(b.toolUseId) ?? null) : null;
         if (view)
           out.push({ key: `t${e.seq}`, icon: forgeIcon(view.icon, "h-3.5 w-3.5", view.provider), title: view.title, detail: view.ref ?? "", ts: e.ts, tone: view.tone === "danger" ? "text-danger" : view.tone === "warning" ? "text-warning" : "text-accent" });
-        else out.push({ key: `t${e.seq}`, icon: toolIcon(b.name), title: TOOL_LABELS[b.name] ?? b.name, detail: toolSummary(b.name, b.input, projectDir), ts: e.ts });
+        else out.push({ key: `t${e.seq}`, icon: toolIcon(b.name), title: TOOL_LABELS[b.name] ?? toolDisplayName(b.name), detail: toolSummary(b.name, b.input, projectDir), ts: e.ts, tone: mcpCall(b.name) ? "text-mcp" : undefined });
       } else if (b.type === "approval.request")
         out.push({ key: `a${e.seq}`, icon: <ShieldQuestion className="h-3.5 w-3.5" />, title: t.chat.activity.approvalRequested, detail: b.toolName, ts: e.ts, tone: "text-warning" });
       else if (b.type === "policy.blocked")

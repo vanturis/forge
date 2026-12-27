@@ -1,5 +1,5 @@
 import { t } from "@/i18n";
-import { relativeToProject, toolDisplayName, toolSummary, type ChatItem } from "./chat-items";
+import { mcpCall, relativeToProject, toolDisplayName, toolSummary, type ChatItem } from "./chat-items";
 import { forgeToolName, forgeToolView, previewShot } from "./forge-tool";
 
 /**
@@ -106,6 +106,23 @@ export function forgeLabel(tools: readonly ToolItem[]): { title: string; refs: s
   return { title: views.at(-1)!.title, refs: [...new Set(views.flatMap((v) => v.ref ?? []))].join(", ") };
 }
 
+/** What keeps a call out of Claude's own steps, in a box of its own: the same FORGE tool, or the same MCP server. */
+function boxOf(x: ToolItem): string | null {
+  const forge = forgeCall(x);
+  if (forge) return `forge:${forge}`;
+  const mcp = mcpCall(x.use.name);
+  return mcp && `mcp:${mcp.server}`;
+}
+
+/** Calls to one MCP server in a row: the server once, then its tools; a single call says what it was about. */
+export function mcpLabel(tools: readonly ToolItem[]): { title: string; refs: string } {
+  const calls = tools.map((x) => mcpCall(x.use.name)!);
+  const only = tools.length === 1 ? tools[0]! : null;
+  const summary = only ? toolSummary(only.use.name, only.use.input).split("\n")[0]! : "";
+  const refs = [...new Set(calls.map((c) => c.tool))].join(", ");
+  return { title: calls[0]!.server, refs: summary ? `${refs}: ${summary}` : refs };
+}
+
 export function workFailed(tool: ToolItem): boolean {
   return !!tool.blocked || !!tool.result?.isError || tool.approval?.resolved?.decision === "deny";
 }
@@ -210,7 +227,7 @@ function turnsOf(items: readonly ChatItem[]): ChatItem[][] {
   return turns;
 }
 
-/** Tool calls in a row become one line, those of a FORGE tool one of their own; everything else keeps its place. */
+/** Tool calls in a row become one line, those of a FORGE tool or an MCP server one of their own; everything else keeps its place. */
 function groupWork(items: readonly ChatItem[], live: boolean, imagesInline: boolean): ChatItem[] {
   const out: ChatItem[] = [];
   let group: ToolItem[] = [];
@@ -227,7 +244,7 @@ function groupWork(items: readonly ChatItem[], live: boolean, imagesInline: bool
     if (it.kind === "assistant" && !it.text.trim()) continue;
     if (it.kind === "tool" && !hasOwnCard(it)) {
       if (isHidden(it)) continue;
-      if (group.length && forgeCall(group[0]!) !== forgeCall(it)) flush(false);
+      if (group.length && boxOf(group[0]!) !== boxOf(it)) flush(false);
       group.push(it);
       continue;
     }

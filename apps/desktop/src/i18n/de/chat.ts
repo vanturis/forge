@@ -502,6 +502,8 @@ export const chat = {
     subagent: "Subagent",
     backgroundCommand: "Befehl im Hintergrund",
     viewOutput: "Ausgabe ansehen",
+    mcpServers: "MCP-Server verwalten",
+    mcpCopyName: "Werkzeugnamen kopieren",
     lines: (n: number) => (n === 1 ? "1 Zeile" : `${n} Zeilen`),
     showLess: "Weniger anzeigen",
     showAll: "Ganz anzeigen",

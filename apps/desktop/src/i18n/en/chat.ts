@@ -501,6 +501,8 @@ export const chat: typeof De = {
     subagent: "Subagent",
     backgroundCommand: "Background command",
     viewOutput: "View output",
+    mcpServers: "Manage MCP servers",
+    mcpCopyName: "Copy tool name",
     lines: (n) => (n === 1 ? "1 line" : `${n} lines`),
     showLess: "Show less",
     showAll: "Show all",

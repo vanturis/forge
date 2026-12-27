@@ -38,6 +38,9 @@
   --color-dev: #5c0d0d;
   --color-dev-border: #8f1a1a;
   --color-dev-fg: #f3c4c4;
+  /* calls of the user's MCP servers in the chat; fixed, so they never look like FORGE's own cards (accent) */
+  --color-mcp: #22b8d6;
+  --color-mcp-soft: #22b8d617;
   --color-diff-add: #3fb97a1a;
   --color-diff-del: #f0605a1a;
   --color-claude: #d97757;
@@ -322,6 +325,8 @@
   --syntax-invalid: #cd3131;
   --syntax-line-number: #6e7681;
   --color-overlay: #1b1b1f66;
+  --color-mcp: #0e7f96;
+  --color-mcp-soft: #0e7f9617;
 }
 
 /*

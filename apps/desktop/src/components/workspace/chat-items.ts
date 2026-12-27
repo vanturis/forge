@@ -718,10 +718,25 @@ export function toolSummary(name: string, input: Record<string, unknown>, projec
   }
 }
 
-/** Tool name as Claude Code shows it; MCP tools ("mcp__server__tool") as "server: tool". */
-export function toolDisplayName(name: string): string {
+/** Server and tool of an MCP call ("mcp__server__tool"), the server without the prefix of connectors and plugins; null for everything else. */
+export function mcpParts(name: string): { server: string; tool: string } | null {
   const m = /^mcp__(.+?)__(.+)$/.exec(name);
-  return m ? `${m[1]}: ${m[2]}` : name;
+  if (!m) return null;
+  const connector = /^claude_ai_(.+)$/.exec(m[1]!)?.[1]?.replaceAll("_", " ");
+  const plugin = /^plugin_(.+)$/.exec(m[1]!)?.[1];
+  // A plugin named like its server ("plugin_stripe_stripe") says the name once.
+  return { server: connector ?? plugin?.replace(/^(.+)_\1$/, "$1") ?? m[1]!, tool: m[2]! };
+}
+
+/** A call of one of the user's MCP servers; FORGE's own tools have their cards. */
+export function mcpCall(name: string): { server: string; tool: string } | null {
+  return name.startsWith("mcp__forge__") ? null : mcpParts(name);
+}
+
+/** Tool name as Claude Code shows it; MCP tools as "server: tool". */
+export function toolDisplayName(name: string): string {
+  const m = mcpParts(name);
+  return m ? `${m.server}: ${m.tool}` : name;
 }
 
 export const TOOL_LABELS: Record<string, string> = t.chat.toolLabels;

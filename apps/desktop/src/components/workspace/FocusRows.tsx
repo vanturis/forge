@@ -1,17 +1,19 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { AppWindow, Bot, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, Eye, FilePlus, Globe, Hammer, ListTodo, MessagesSquare, Search, SquarePen, SquareTerminal, Wrench, type LucideIcon } from "lucide-react";
+import { useContext, useEffect, useState, type ReactNode } from "react";
+import { AppWindow, Bot, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, Eye, FilePlus, Globe, Hammer, ListTodo, MessagesSquare, Plug, Search, SquarePen, SquareTerminal, Wrench, type LucideIcon } from "lucide-react";
+import { AgentContext } from "@/lib/agents";
 import { contextItems, copyText } from "@/lib/context-menu";
 import { cn, formatDuration } from "@/lib/utils";
 import { cardKey, useCardState } from "@/stores/card-state";
 import { useUi } from "@/stores/ui";
 import { PixelFire } from "@/components/ui/pixels";
 import { t } from "@/i18n";
-import type { FocusRow } from "./chat-items";
-import { currentTool, forgeCall, forgeLabel, sharedAction, workAction, workFailed, workLabel, workSummary, type ToolItem, type WorkAction } from "./focus-items";
+import { mcpCall, type FocusRow } from "./chat-items";
+import { currentTool, forgeCall, forgeLabel, mcpLabel, sharedAction, workAction, workFailed, workLabel, workSummary, type ToolItem, type WorkAction } from "./focus-items";
 import { useFocusLayout } from "./focus-layout";
 import { FORGE_ICON_TONE, ForgeHighlight } from "./forge-highlight";
 import { forgeToolView } from "./forge-tool";
 import { forgeIcon } from "./ForgeToolCard";
+import { MCP_ICON_TONE, McpHighlight, mcpMenu } from "./mcp-highlight";
 import { ToolImages } from "./PreviewShot";
 import { ToolCard } from "./ToolCard";
 import { formatElapsed } from "./working";
@@ -96,6 +98,22 @@ function ForgeLine({ tools, live, failed, trailing }: { tools: ToolItem[]; live:
   );
 }
 
+/** Calls to one of the user's MCP servers, in the box of their cards. */
+function McpLine({ tools, live, failed, trailing }: { tools: ToolItem[]; live: boolean; failed: boolean; trailing: ReactNode }) {
+  const tone = failed ? "danger" : "mcp";
+  const { title, refs } = mcpLabel(tools);
+  return (
+    <McpHighlight tone={tone}>
+      <span className="flex min-w-0 items-center gap-2 text-body">
+        <Plug aria-hidden className={cn("h-4 w-4 shrink-0", MCP_ICON_TONE[tone], live && "animate-soft-pulse")} />
+        <span className="shrink-0 font-medium text-fg">{title}</span>
+        <span className="min-w-0 truncate text-small text-muted">{refs}</span>
+        {trailing}
+      </span>
+    </McpHighlight>
+  );
+}
+
 const LINE_BUTTON = "group/line flex max-w-full min-w-0 rounded-sm text-left";
 
 /** Tool calls in a row as one line; a click lists them. While Claude works it names the current step. */
@@ -108,8 +126,11 @@ export function WorkRow({ item, sessionId, live, projectDir }: { item: Row<"work
   const current = item.live ? currentTool(tools) : tools[0]!;
   const action = item.live || single ? workAction(current.use.name) : sharedAction(tools);
   const forge = forgeCall(tools[0]!) !== null;
-  const { title, refs } = forge ? forgeLabel(tools) : { title: "", refs: "" };
-  const label = forge ? [title, refs].filter(Boolean).join(": ") : item.live ? workLabel(current, !current.result, projectDir) : single ? workLabel(current, false, projectDir) : workSummary(tools);
+  const agent = useContext(AgentContext);
+  const mcp = mcpCall(tools[0]!.use.name) !== null;
+  const boxed = forge || mcp;
+  const { title, refs } = forge ? forgeLabel(tools) : mcp ? mcpLabel(tools) : { title: "", refs: "" };
+  const label = boxed ? [title, refs].filter(Boolean).join(": ") : item.live ? workLabel(current, !current.result, projectDir) : single ? workLabel(current, false, projectDir) : workSummary(tools);
   const failed = item.live ? workFailed(current) : tools.some(workFailed);
   const toggle = () => {
     layout?.hold();
@@ -121,7 +142,7 @@ export function WorkRow({ item, sessionId, live, projectDir }: { item: Row<"work
     <div>
       <button
         type="button"
-        className={cn(LINE_BUTTON, forge && "my-0.5 rounded-lg")}
+        className={cn(LINE_BUTTON, boxed && "my-0.5 rounded-lg")}
         aria-expanded={open}
         aria-label={failed ? f.withFailure(label) : label}
         title={label}
@@ -129,10 +150,13 @@ export function WorkRow({ item, sessionId, live, projectDir }: { item: Row<"work
         onContextMenu={contextItems(() => [
           { label: open ? f.hideSteps : f.showSteps, icon: open ? <ChevronsDownUp className="h-3.5 w-3.5" /> : <ChevronsUpDown className="h-3.5 w-3.5" />, onSelect: toggle },
           { label: f.copySteps, icon: <Copy className="h-3.5 w-3.5" />, onSelect: () => copyText(tools.map((x) => workLabel(x, false, projectDir)).join("\n")) },
+          ...(mcp ? mcpMenu(tools[0]!.use.name, agent) : []),
         ])}
       >
         {forge ? (
           <ForgeLine tools={tools} live={item.live} failed={failed} trailing={chevron} />
+        ) : mcp ? (
+          <McpLine tools={tools} live={item.live} failed={failed} trailing={chevron} />
         ) : (
           <Line Icon={action ? ACTION_ICON[action] : Hammer} live={item.live} failed={failed} trailing={chevron}>
             {label}
@@ -180,7 +204,7 @@ function StepRow({ tool, sessionId, live, working, projectDir }: { tool: ToolIte
           { label: f.copyStep, icon: <Copy className="h-3.5 w-3.5" />, onSelect: () => copyText(label) },
         ])}
       >
-        <Line Icon={ACTION_ICON[action]} live={running} failed={failed}>
+        <Line Icon={mcpCall(tool.use.name) ? Plug : ACTION_ICON[action]} live={running} failed={failed}>
           {label}
         </Line>
       </button>

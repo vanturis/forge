@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { useAgentText } from "@/lib/agents";
+import { useContext, type ReactNode } from "react";
+import { AgentContext, useAgentText } from "@/lib/agents";
 import { Collapse } from "@/components/ui/collapse";
 import {
   Activity,
@@ -17,6 +17,7 @@ import {
   ListChecks,
   MessageCircleQuestion,
   MessagesSquare,
+  Plug,
   Search,
   ShieldQuestion,
   Sparkles,
@@ -35,17 +36,20 @@ import { contextItems } from "@/lib/context-menu";
 import { cardKey, useCardState } from "@/stores/card-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { TOOL_LABELS, toolDisplayName, toolSummary, type ChatItem, type TodoEntry } from "./chat-items";
+import { mcpCall, TOOL_LABELS, toolDisplayName, toolSummary, type ChatItem, type TodoEntry } from "./chat-items";
 import { PlanCard, QuestionCard } from "./InteractiveCards";
 import { FindingsCard } from "./FindingsCard";
 import { WorkflowCard } from "./WorkflowCard";
 import { SkillProposalsCard } from "./SkillProposalsCard";
 import { ForgeToolCard } from "./ForgeToolCard";
 import { forgeToolName, forgeToolView, previewShot, PROVIDER_TOOLS, providerApproval } from "./forge-tool";
+import { FORGE_MARKER_OFFSET } from "./forge-highlight";
+import { MCP_ICON_TONE, McpHighlight, McpLabel, mcpMenu, type McpTone } from "./mcp-highlight";
 import { PolicyNote } from "./PolicyBlock";
 import { ProviderCard } from "./ProviderCard";
 import { PreviewShot, ToolImages } from "./PreviewShot";
 import { ChatRow, Dot, Guide } from "./ChatRow";
+import { EVENT_ICON } from "./EventCard";
 import { cachedEditDiff, cleanToolOutput, countLines, diffStats, inputJson, splitPreview, type DiffLine } from "./tool-view";
 import { callDir, FileLink, FileLinkBase, LinkedText } from "./file-links";
 import { taskMenu } from "./WorkingIndicator";
@@ -86,7 +90,7 @@ const ICONS: Record<string, ReactNode> = {
 };
 
 export function toolIcon(name: string) {
-  return ICONS[name] ?? <Wrench className="h-3.5 w-3.5" />;
+  return ICONS[name] ?? (mcpCall(name) ? <Plug className="h-3.5 w-3.5" /> : <Wrench className="h-3.5 w-3.5" />);
 }
 
 const STATE_DOT: Record<ToolState, { className: string; label: string }> = {
@@ -117,6 +121,7 @@ function toolState(item: ToolItem, sessionLive: boolean): ToolState {
 export function ToolCard({ item, sessionId, sessionLive, projectDir }: { item: ToolItem; sessionId: string; sessionLive: boolean; projectDir: string }) {
   const [open, setOpen] = useCardState(cardKey(sessionId, item.key, "open"), false);
   const [more, setMore] = useCardState(cardKey(sessionId, item.key, "more"), false);
+  const agent = useContext(AgentContext);
   const { use, result, approval, blocked } = item;
   const state = toolState(item, sessionLive);
 
@@ -220,46 +225,90 @@ export function ToolCard({ item, sessionId, sessionLive, projectDir }: { item: T
     <OutputPreview text={cleanToolOutput(result.content.text)} error={result.isError} expanded={more} onToggle={() => setMore(!more)} empty={result.isError ? t.chat.tool.errorWithoutMessage : t.chat.tool.noOutput} />
   ) : null;
 
+  const mcp = mcpCall(use.name);
+
+  // The whole row toggles the details: the button lies under it; file paths in the row sit above it and open the file.
+  const row = (
+    <div className="group/tool relative flex w-full min-w-0 items-baseline gap-2 text-left transition-opacity duration-75 has-[>button:active]:opacity-70">
+      <button
+        type="button"
+        className="absolute inset-0 rounded-sm"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-label={`${toolDisplayName(use.name)}${summary ? ` ${summary}` : ""}`}
+        title={label ? `${label}: ${open ? t.chat.details.hide : t.chat.details.show}` : open ? t.chat.details.hide : t.chat.details.show}
+      />
+      {mcp ? (
+        <span className="min-w-0 shrink-0 font-medium text-fg">
+          <span className="text-mcp">{mcp.server}</span> {mcp.tool}
+        </span>
+      ) : (
+        <span className="shrink-0 font-medium text-fg">{toolDisplayName(use.name)}</span>
+      )}
+      {summary && (
+        <span className="min-w-0 truncate font-mono text-small text-muted">
+          <ToolTarget name={use.name} input={use.input} summary={summary} />
+        </span>
+      )}
+      {use.name === "Read" && result && !result.isError && !images && <span className="shrink-0 text-small text-subtle">({lineCount(countLines(result.content.text))})</span>}
+      {stats && (stats.add > 0 || stats.del > 0) && (
+        <span className="shrink-0 font-mono text-small">
+          {stats.add > 0 && <span className="text-success">+{stats.add}</span>}
+          {stats.add > 0 && stats.del > 0 && " "}
+          {stats.del > 0 && <span className="text-danger">-{stats.del}</span>}
+        </span>
+      )}
+      <ChevronRight
+        aria-hidden
+        className={cn(
+          "ml-auto h-3.5 w-3.5 shrink-0 self-center text-subtle transition group-hover/tool:opacity-100 group-has-[>button:focus-visible]/tool:opacity-100",
+          open ? "rotate-90 opacity-100" : "opacity-0",
+        )}
+      />
+      {mcp && <McpLabel />}
+    </div>
+  );
+  const output = (
+    <>
+      <Collapse open={open}>
+        <Guide className="mt-1.5 space-y-2 pb-1">{details}</Guide>
+      </Collapse>
+      {preview && <Guide className="mt-1">{preview}</Guide>}
+    </>
+  );
+
+  if (mcp) {
+    const tone: McpTone = state === "error" || state === "blocked" || state === "denied" ? "danger" : state === "waiting" ? "warning" : "mcp";
+    return (
+      <FileLinkBase.Provider value={callDir(use.name, use.input)}>
+        <ChatRow
+          className="text-body"
+          markerClassName={FORGE_MARKER_OFFSET}
+          marker={
+            <span role="img" aria-label={STATE_DOT[state].label} className={cn("flex", MCP_ICON_TONE[tone], (state === "running" || state === "waiting") && "animate-soft-pulse")}>
+              <Plug className={EVENT_ICON} />
+            </span>
+          }
+        >
+          <div onContextMenu={contextItems(() => mcpMenu(use.name, agent))}>
+            <McpHighlight tone={tone}>
+              {row}
+              {output}
+            </McpHighlight>
+          </div>
+          {blockedNote}
+          {approvalNote}
+        </ChatRow>
+      </FileLinkBase.Provider>
+    );
+  }
+
   return (
     <FileLinkBase.Provider value={callDir(use.name, use.input)}>
       <ChatRow className="text-body" marker={<StateDot state={state} />}>
-        {/* The whole row toggles the details: the button lies under it; file paths in the row sit above it and open the file. */}
-        <div className="group/tool relative flex w-full min-w-0 items-baseline gap-2 text-left transition-opacity duration-75 has-[>button:active]:opacity-70">
-          <button
-            type="button"
-            className="absolute inset-0 rounded-sm"
-            onClick={() => setOpen(!open)}
-            aria-expanded={open}
-            aria-label={`${toolDisplayName(use.name)}${summary ? ` ${summary}` : ""}`}
-            title={label ? `${label}: ${open ? t.chat.details.hide : t.chat.details.show}` : open ? t.chat.details.hide : t.chat.details.show}
-          />
-          <span className="shrink-0 font-medium text-fg">{toolDisplayName(use.name)}</span>
-          {summary && (
-            <span className="min-w-0 truncate font-mono text-small text-muted">
-              <ToolTarget name={use.name} input={use.input} summary={summary} />
-            </span>
-          )}
-          {use.name === "Read" && result && !result.isError && !images && <span className="shrink-0 text-small text-subtle">({lineCount(countLines(result.content.text))})</span>}
-          {stats && (stats.add > 0 || stats.del > 0) && (
-            <span className="shrink-0 font-mono text-small">
-              {stats.add > 0 && <span className="text-success">+{stats.add}</span>}
-              {stats.add > 0 && stats.del > 0 && " "}
-              {stats.del > 0 && <span className="text-danger">-{stats.del}</span>}
-            </span>
-          )}
-          <ChevronRight
-            aria-hidden
-            className={cn(
-              "ml-auto h-3.5 w-3.5 shrink-0 self-center text-subtle transition group-hover/tool:opacity-100 group-has-[>button:focus-visible]/tool:opacity-100",
-              open ? "rotate-90 opacity-100" : "opacity-0",
-            )}
-          />
-        </div>
+        {row}
         {blockedNote}
-        <Collapse open={open}>
-          <Guide className="mt-1.5 space-y-2 pb-1">{details}</Guide>
-        </Collapse>
-        {preview && <Guide className="mt-1">{preview}</Guide>}
+        {output}
         <TaskLink item={item} sessionId={sessionId} title={summary} />
         {approvalNote}
       </ChatRow>
