@@ -1,8 +1,8 @@
 ---
 title: "Abo-Verbrauch FORGE vs. Terminal (Parallelität, Kontextgröße, agentProgressSummaries, Zählung)"
-summary: "Pro Prompt verbraucht FORGE etwa so viel wie das Terminal; Mehrverbrauch kommt von parallelen Sessions und langen Kontexten (bis ~970k). agentProgressSummaries ist seit 2026-10-21 aus (SDK erzwang Voll-Fork pro Subagent alle 30 s). Messmethode, Stellschrauben, Zählfehler."
+summary: "Pro Prompt verbraucht FORGE etwa so viel wie das Terminal; mehr kostet es durch parallele Sessions und lange Kontexte (bis ~970k). agentProgressSummaries ist seit 2026-10-21 aus (Voll-Fork je Subagent alle 30 s). Messmethode, Stellschrauben, Zählfehler."
 tags: ["usage","tokens","kontext","sessions","stolperfalle"]
-updated: "2026-10-21T09:04:08.775Z"
+updated: "2026-12-27T09:42:29.578Z"
 ---
 
 Anlass 2026-10-20: Der Nutzer (Max-Abo) meldete, das 5-Stunden-Limit sei in einer halben Stunde voll; im Terminal komme er viel länger aus. Gemessen: 15:00 → 15:30 von 0 auf 67 %. Am 2026-10-21 meldete ein anderer Nutzer: gleiche Aufgaben, mit FORGE 15 % Wochenlimit an einem Tag, im Terminal Wochenende mit 45 % Rest.
@@ -24,14 +24,14 @@ Anlass 2026-10-20: Der Nutzer (Max-Abo) meldete, das 5-Stunden-Limit sei in eine
 Die SDK-Option liefert Einzeiler `task_progress.summary` für laufende Subagenten. Im CLI-Binary (Suche nach `[AgentSummary]`, `agent_summary`): Ist sie an, ignoriert Claude Code die Server-Konfiguration und nimmt fest `{mode:"full", refreshSeconds:[30]}` = Fork des **ganzen Subagenten-Verlaufs** mit dessen Modell alle 30 s, für jeden Subagenten. Das Terminal bekommt für Opus/Fable per Server-Flag „short“ (~2k Token Notizen), nur für Hintergrund-Agenten. „short“ ist aus dem SDK nicht wählbar; ohne die Option gibt es in nicht interaktiven Sessions gar keine Zusammenfassung. Daher baut FORGE die Zeile selbst aus dem letzten Werkzeugaufruf des Subagenten (`sessions/task-activity.ts` `toolActivity`, angewendet in `stream.ts` `noteSubagentTool` über `parentToolUseId`), ohne Modellaufruf. `task_progress.summary` kommt weiter von MCP-Tasks und wird übernommen.
 
 ## Geprüft und unauffällig (2026-10-21)
-Standard-Modell/Effort `null` = CLI-Standard aus ~/.claude/settings.json (settingSources user/project/local wie im Terminal). Angehängter Start-Kontext ~3k Token, nur beim Prozessstart gebaut (kein Cache-Bruch pro Durchlauf). Notizen (Auto-Commit, Testfehler) kommen als Block in die Nutzernachricht, nicht in den Systemprompt. Titel: höchstens 1/min nach neuer Nachricht, nur die letzten 3 Prompts (je ≤ 300 Zeichen) über `generate_session_title` (werkzeugloser Hilfsaufruf ohne Verlauf, ~1k Token), Ersatz Haiku. Haiku-Aufrufe (Commit, Telefon, Bericht) klein. Prozess-Neustart (IdleClose 60 min, App-Update, Nachricht bearbeiten) baut den Cache neu auf; bei 60 min wäre der 1h-Cache meist ohnehin abgelaufen. Auto-Continue max. 3×.
+Standard-Modell/Effort `null` = CLI-Standard aus ~/.claude/settings.json (settingSources user/project/local wie im Terminal); `null` behalten Bestandsinstallationen ohne eigene Wahl, neue starten mit Opus und Effort hoch. Angehängter Start-Kontext ~3k Token, nur beim Prozessstart gebaut (kein Cache-Bruch pro Durchlauf). Notizen (Auto-Commit, Testfehler) kommen als Block in die Nutzernachricht, nicht in den Systemprompt. Titel: höchstens 1/min nach neuer Nachricht, nur die letzten 3 Prompts (je ≤ 300 Zeichen) über `generate_session_title` (werkzeugloser Hilfsaufruf ohne Verlauf, ~1k Token), Ersatz Haiku. Haiku-Aufrufe (Commit, Telefon, Bericht) klein. Prozess-Neustart (IdleClose 60 min, App-Update, Nachricht bearbeiten) baut den Cache neu auf; bei 60 min wäre der 1h-Cache meist ohnehin abgelaufen. Auto-Continue max. 3×.
 
 ## Kontextgröße pro Schritt
 Opus 5.5 läuft in Claude Code 2.1.30x mit 1M-Fenster (`autoCompactWindow` "auto"), Auto-Komprimieren erst bei ~967k, in FORGE wie im Terminal. Beispiel: Session mit 878k Kontext, 25 Schritte in 3 min = ~20M Cache-Lesen plus ~0,85M Cache-Schreiben nach Pause → 0 auf 21 % in 2 Minuten.
 
 ## Stellschrauben
 - Claude Code: `autoCompactWindow` (settings.json) bzw. `CLAUDE_CODE_AUTO_COMPACT_WINDOW` ("auto" oder 100k–1M, z. B. `200k`; Variable hat Vorrang). Außerdem `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, `DISABLE_AUTO_COMPACT`, `CLAUDE_CODE_DISABLE_1M_CONTEXT`.
-- FORGE: Hinweis „Lange Session“ (`longSessionTokens`, Standard 600k, [[lange-sessions-hinweis-und-uebergabe-in-neue-session-session]]), Übergabe in neue Session, /compact, Limit-Prognose (`usage_status`).
+- FORGE: Hinweis „Lange Session“ (`longSessionTokens`, Standard 800k, Bestandsinstallationen ohne eigene Wahl behalten 600k, [[lange-sessions-hinweis-und-uebergabe-in-neue-session-session]]), Übergabe in neue Session, /compact, Limit-Prognose (`usage_status`).
 - Nebenbefund: Das Telefon hat auf „sollen weitermachen“ drei fertige Sessions statt unterbrochener fortgesetzt („Resuming session. Please continue the work to completion.“, ohne `source`).
 
 ## Nachmessen in forge.db
