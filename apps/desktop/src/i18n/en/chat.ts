@@ -473,6 +473,14 @@ export const chat: typeof De = {
       toBackground: "Move to background",
     },
   },
+  policy: {
+    turnOff: "Turn off rule",
+    turnOn: "Turn rule back on",
+    openList: "Open blocklist",
+    scope: "Applies right away, to all projects.",
+    isOff: "The rule is off. Tell the AI to try again.",
+    notSwitched: "Rule not changed",
+  },
   tool: {
     wakeupStop: "Ends the loop",
     wakeupIn: (minutes: number) => (minutes === 1 ? "in 1 minute" : `in ${minutes} minutes`),

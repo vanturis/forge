@@ -6,6 +6,8 @@ export interface Picture {
   play(still: boolean): () => void;
   /** draws it anew if its place has another width by now */
   fit(): void;
+  /** for a picture that stands still: goes straight to what it shows now */
+  settle(): void;
 }
 
 export function picture(canvas: HTMLCanvasElement, scene: Scene): Picture {
@@ -15,6 +17,10 @@ export function picture(canvas: HTMLCanvasElement, scene: Scene): Picture {
       const width = canvas.width;
       scene.size();
       if (canvas.width !== width) scene.draw();
+    },
+    settle: () => {
+      for (let i = 0; i < 80; i++) scene.step(0.1);
+      scene.draw();
     },
   };
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { useStill } from "@/lib/design";
 import { cn } from "@/lib/utils";
 import { FIRE_PX, FIRE_ROWS, VoiceFire, voiceFuel } from "./voice-fire";
 
@@ -11,9 +12,10 @@ const FRAME_MS = 1000 / 24;
 export function DictationFire({ on, voice }: { on: boolean; voice: RefObject<AnalyserNode | null> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const fire = useRef<VoiceFire | null>(null);
+  const still = useStill();
   useEffect(() => {
     const el = canvas.current;
-    if (!el || (!on && !fire.current) || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    if (!el || (!on && !fire.current) || still) return;
     const ctx = el.getContext?.("2d");
     if (!ctx) return;
     let frame = 0;
@@ -45,7 +47,7 @@ export function DictationFire({ on, voice }: { on: boolean; voice: RefObject<Ana
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [on, voice]);
+  }, [on, voice, still]);
   return (
     <>
       <canvas

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import type { ChatItem, NoticeAction, NoticeIcon } from "./chat-items";
 import { useUi } from "@/stores/ui";
 import { Markdown, StreamingMarkdown } from "./Markdown";
+import { PolicySwitch } from "./PolicyBlock";
 import { ApprovalBlock, ToolCard } from "./ToolCard";
 import { ElicitationCard } from "./InteractiveCards";
 import { EVENT_ICON, EventCard, noticeIcon } from "./EventCard";
@@ -87,6 +88,7 @@ export const ItemView = memo(function ItemView({ item, sessionId, live, projectD
           <span className="break-words">
             <span className="font-medium text-danger">{item.body.by === "auto" ? t.chat.item.blockedByAutoMode : t.chat.item.blockedByForgePolicy}</span> <span className="text-muted">({item.body.toolName}): {item.body.message}</span>
           </span>
+          <PolicySwitch blocked={item.body} />
         </ChatRow>
       );
     case "result":

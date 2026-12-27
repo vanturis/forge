@@ -51,6 +51,7 @@ import { useLanguageSync } from "@/i18n/sync";
 import { useDesignSync } from "@/lib/design";
 import { MenuDialogSkeleton } from "@/components/settings/MenuDialog";
 import { DesignPrompt } from "@/components/setup/DesignPrompt";
+import { LowPowerOffer } from "@/components/setup/LowPowerOffer";
 import { t } from "@/i18n";
 
 /** A view loaded later. Once its code is there it renders at once: `lazy` alone still suspends on its first render, and the skeleton would flash into the transition. */
@@ -217,6 +218,7 @@ function Shell() {
       <SyncPrompt />
       <UsageStatsPrompt />
       <DesignPrompt />
+      <LowPowerOffer />
       <SupportDialog />
       <AgentReviewDialog />
       <WindowHost shown={settingsOpen} title={t.views.settings.title} onClose={() => useUi.getState().closeSettings()}>

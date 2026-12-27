@@ -482,6 +482,8 @@ export class AgentSdkRuntime implements ClaudeRuntime {
         // Writes there still go through FORGE's guard for paths outside the project.
         ...(this.readDirs.length || opts.confineFiles?.allow.length ? { additionalDirectories: [...this.readDirs, ...(opts.confineFiles?.allow ?? [])] } : {}),
         includePartialMessages: true,
+        // Without it the CLI sends only the tool calls of a subagent, and its thread in FORGE stays without a word.
+        forwardSubagentText: true,
         enableFileCheckpointing: true,
         // No agentProgressSummaries: in an SDK session they fork the whole subagent conversation every
         // 30 s (the terminal gets a cheap short mode the SDK cannot select). FORGE builds the progress

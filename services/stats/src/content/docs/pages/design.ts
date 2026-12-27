@@ -94,6 +94,25 @@ export default definePage({
       },
     },
     {
+      id: "low-power",
+      de: {
+        title: "Sparmodus",
+        keywords: "langsam ruckelt schwacher alter pc leistung cpu akku ressourcen sparen unschärfe animationen ausschalten",
+        body: [
+          "Läuft FORGE auf einem langsamen Rechner zäh, schalte unter **Einstellungen > Design > Leistung** den **Sparmodus** ein. Unschärfe und Transparenz fallen weg, die Pixel-Bilder stehen still. Alle Funktionen bleiben.",
+          "Auf Rechnern mit wenig Arbeitsspeicher, wenigen Prozessorkernen oder ohne Grafikkarte bietet FORGE ihn einmal von selbst an. Er gilt nur für den Rechner, auf dem du ihn einschaltest.",
+        ],
+      },
+      en: {
+        title: "Low power mode",
+        keywords: "slow lag stutter weak old pc performance cpu battery save resources blur animations turn off",
+        body: [
+          "If FORGE feels slow on your computer, turn on **Low power mode** under **Settings > Design > Performance**. Blur and transparency go away and the pixel pictures stand still. Everything keeps working.",
+          "On computers with little memory, few processor cores or no graphics card FORGE offers it once by itself. It only applies to the computer you turn it on for.",
+        ],
+      },
+    },
+    {
       id: "sync",
       de: {
         title: "Auf allen Rechnern gleich",

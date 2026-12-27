@@ -302,39 +302,55 @@ export function usePageMorph(view: View, projectId: string | null): View {
   return shown;
 }
 
+/** Where everything marked `data-glide="<key>"` in `area` is right now, also in the middle of a movement. */
+export function placesOf(area: HTMLElement): Map<string, DOMRect> {
+  const places = new Map<string, DOMRect>();
+  for (const el of area.querySelectorAll<HTMLElement>("[data-glide]")) if (!places.has(el.dataset.glide!)) places.set(el.dataset.glide!, el.getBoundingClientRect());
+  return places;
+}
+
+const GLIDE = "forge-glide";
+
+/**
+ * Moves everything marked `data-glide` from its place in `before` to where it stands now; what is new fades in.
+ * `delay`: waits at the old place first. `reshape`: what has another size now comes up once more.
+ */
+export function glideFrom(area: HTMLElement, before: ReadonlyMap<string, DOMRect>, { delay = 0, reshape = true }: { delay?: number; reshape?: boolean } = {}) {
+  // An entrance still holds its element away from its place, and so does a movement that is not over yet.
+  skipEntrances(area);
+  const items = [...area.querySelectorAll<HTMLElement>("[data-glide]")];
+  for (const el of items) for (const a of el.getAnimations?.() ?? []) if (a.id === GLIDE) a.cancel();
+  const now = items.map((el) => ({ el, was: before.get(el.dataset.glide!), is: el.getBoundingClientRect() }));
+  const shift = new Map<Element, { x: number; y: number }>();
+  for (const { el, was, is } of now) if (was) shift.set(el, { x: was.left - is.left, y: was.top - is.top });
+  const timing = { delay, fill: "backwards" as const, id: GLIDE };
+  for (const { el, was, is } of now) {
+    const seen = (r: DOMRect) => r.bottom > 0 && r.top < window.innerHeight;
+    if (!seen(is) && !(was && seen(was))) continue;
+    if (!was) {
+      el.animate({ opacity: [0, 1] }, { ...timing, duration: 240, easing: "ease-out" });
+      continue;
+    }
+    const own = shift.get(el)!;
+    // A project moves along with its group, only the rest of the way is its own.
+    const group = el.parentElement?.closest("[data-glide]");
+    const taken = (group && shift.get(group)) || { x: 0, y: 0 };
+    const x = own.x - taken.x;
+    const y = own.y - taken.y;
+    if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5) el.animate({ transform: [`translate(${x}px, ${y}px)`, "none"] }, { ...timing, duration: 380, easing: EASE });
+    // What becomes another shape comes up at its place: scaled words would jump at the reader.
+    if (reshape && (Math.abs(was.width - is.width) > 1 || Math.abs(was.height - is.height) > 1)) el.animate({ opacity: [0.3, 1] }, { ...timing, duration: 240, easing: "ease-out" });
+  }
+}
+
 /**
  * Changes a layout so that everything marked `data-glide="<key>"` in `area` moves from its old place to the new
  * one. `settleMs`: for a change that does not render at once (query data), how long to wait for it.
  */
 export function glide(area: HTMLElement | null, change: () => void, settleMs = 0) {
   if (!area || !canMorph()) return change();
-  const items = () => [...area.querySelectorAll<HTMLElement>("[data-glide]")];
-  const before = new Map<string, DOMRect>();
-  for (const el of items()) if (!before.has(el.dataset.glide!)) before.set(el.dataset.glide!, el.getBoundingClientRect());
-  const play = () => {
-    // An entrance still holds its element away from its place.
-    skipEntrances(area);
-    const now = items().map((el) => ({ el, was: before.get(el.dataset.glide!), is: el.getBoundingClientRect() }));
-    const shift = new Map<Element, { x: number; y: number }>();
-    for (const { el, was, is } of now) if (was) shift.set(el, { x: was.left - is.left, y: was.top - is.top });
-    for (const { el, was, is } of now) {
-      const seen = (r: DOMRect) => r.bottom > 0 && r.top < window.innerHeight;
-      if (!seen(is) && !(was && seen(was))) continue;
-      if (!was) {
-        el.animate({ opacity: [0, 1] }, { duration: 240, easing: "ease-out" });
-        continue;
-      }
-      const own = shift.get(el)!;
-      // A project moves along with its group, only the rest of the way is its own.
-      const group = el.parentElement?.closest("[data-glide]");
-      const taken = (group && shift.get(group)) || { x: 0, y: 0 };
-      const x = own.x - taken.x;
-      const y = own.y - taken.y;
-      if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5) el.animate({ transform: [`translate(${x}px, ${y}px)`, "none"] }, { duration: 380, easing: EASE });
-      // What becomes another shape comes up at its place: scaled words would jump at the reader.
-      if (Math.abs(was.width - is.width) > 1 || Math.abs(was.height - is.height) > 1) el.animate({ opacity: [0.3, 1] }, { duration: 240, easing: "ease-out" });
-    }
-  };
+  const before = placesOf(area);
+  const play = () => glideFrom(area, before);
   if (!settleMs) {
     flushSync(change);
     play();

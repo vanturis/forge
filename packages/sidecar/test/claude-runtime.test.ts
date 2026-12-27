@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HookCallback, Options } from "@anthropic-ai/claude-agent-sdk";
+import type * as SdkModule from "@anthropic-ai/claude-agent-sdk";
 import type { SessionSink } from "../src/claude/runtime.js";
 
 /** No CLI is spawned here: query() is replaced by fakes that never answer unless told to. */
@@ -18,7 +19,8 @@ interface FakeQuery {
   [key: string]: unknown;
 }
 
-vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
+vi.mock("@anthropic-ai/claude-agent-sdk", async (orig) => ({
+  HOOK_EVENTS: (await orig<typeof SdkModule>()).HOOK_EVENTS,
   query: ({ options }: { options: Options }) => {
     const never = () => new Promise(() => {});
     const q: FakeQuery = {

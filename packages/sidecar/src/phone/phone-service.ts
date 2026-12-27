@@ -535,6 +535,8 @@ function settingText(s: Settings, key: keyof ForgeSettingsPatch | "alwaysOnTop")
     }
     case "transparency":
       return m.settings.transparency[s.transparency];
+    case "lowPower":
+      return m.settings.lowPower(s.lowPower);
     case "debugLogs":
       return m.settings.debugLogs(s.debugLogs);
     case "uiCompare":
@@ -3421,7 +3423,7 @@ export class PhoneService {
           const cur = await call("settings.get", {});
           const update: Partial<Settings> = {};
           const changed: Array<keyof ForgeSettingsPatch> = [];
-          const flags = ["claudeEnabled", "sounds", "uiSounds", "desktopNotifications", "enterToSend", "inlineImages", "focusChat", "autoContinueAfterLimit", "limitWarnings", "idleCompaction", "fullContextWindow", "promptSuggestions", "autoBackgroundTasks", "updateChecks", "debugLogs", "uiCompare", "learnTemplates", "knowledgeCare", "askPushOnClose", "usageStats"] as const;
+          const flags = ["claudeEnabled", "sounds", "uiSounds", "desktopNotifications", "enterToSend", "inlineImages", "focusChat", "autoContinueAfterLimit", "limitWarnings", "idleCompaction", "fullContextWindow", "promptSuggestions", "autoBackgroundTasks", "updateChecks", "debugLogs", "uiCompare", "learnTemplates", "knowledgeCare", "askPushOnClose", "usageStats", "lowPower"] as const;
           for (const k of flags) {
             const v = patch[k];
             if (v === undefined) continue;

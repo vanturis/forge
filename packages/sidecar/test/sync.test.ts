@@ -306,7 +306,7 @@ describe("encrypted sync over a private GitHub repository", () => {
       "claude:settings.json": '{"env":{"API_KEY":"x"}}',
       "mcp:db": { command: "db-mcp", env: { TOKEN: "t0k3n" } },
     });
-    for (const k of ["setting:claudePath", "setting:defaultProjectDir", "setting:syncEnabled", "setting:setupDone", "setting:syncAsked"]) expect(items).not.toHaveProperty([k]);
+    for (const k of ["setting:claudePath", "setting:defaultProjectDir", "setting:syncEnabled", "setting:setupDone", "setting:syncAsked", "setting:lowPower"]) expect(items).not.toHaveProperty([k]);
     // The design goes along: scheme, the user's own schemes and the opacity of the windows.
     expect(items).toMatchObject({ "setting:colorScheme": "default", "setting:customSchemes": [], "setting:transparency": "medium" });
     expect(JSON.stringify(items)).not.toContain(a.dir.replace(/\\/g, "\\\\"));

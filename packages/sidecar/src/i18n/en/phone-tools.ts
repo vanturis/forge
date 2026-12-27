@@ -347,6 +347,7 @@ export const phoneTools: typeof De = {
       language: "Language of FORGE for the interface, messages and the phone: en English, de German. Afterwards you speak the new language",
       color_scheme: `Color scheme of the interface, by name: ${SCHEME_PRESETS.map((x) => x.name).join(", ")} or one of the user's own schemes. FORGE is the default`,
       window_transparency: "Transparency of the background of the FORGE windows: off, light (barely visible), medium (default), strong. The desktop shows blurred through the background, text and controls stay solid. Only has an effect on Windows 11",
+      low_power: "Low power mode of FORGE for slow computers: no blur, no transparency, pictures stand still. Everything keeps working. Only applies to this computer",
       policy_rule: "Rule of the blocklist",
       policy_rule_on: "true switches the rule on, false off",
     },

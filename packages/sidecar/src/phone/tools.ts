@@ -309,6 +309,8 @@ export interface ForgeSettingsPatch {
   colorScheme?: string;
   /** how see-through the windows are */
   transparency?: Transparency;
+  /** the mode for slow computers */
+  lowPower?: boolean;
 }
 
 /** A rule of the blocklist as it is said on the phone. */
@@ -1041,6 +1043,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
       language: { type: "string", optional: true, enum: Language.options },
       color_scheme: { type: "string", optional: true },
       window_transparency: { type: "string", optional: true, enum: Transparency.options },
+      low_power: { type: "boolean", optional: true },
       policy_rule: { type: "string", optional: true, enum: PolicyRuleId.options },
       policy_rule_on: { type: "boolean", optional: true },
     },
@@ -1080,6 +1083,7 @@ const TOOL_DEFS: readonly ToolDef[] = [
         language: Language.options.find((x) => x === a.language),
         colorScheme: opt(a.color_scheme),
         transparency: Transparency.options.find((x) => x === a.window_transparency),
+        lowPower: optBool(a.low_power),
         policyRule: PolicyRuleId.options.find((x) => x === a.policy_rule),
         policyRuleOn: optBool(a.policy_rule_on),
       }),

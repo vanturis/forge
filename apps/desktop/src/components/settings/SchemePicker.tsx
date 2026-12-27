@@ -125,6 +125,6 @@ export function SchemePreview({ scheme, className }: { scheme: ColorScheme; clas
 const LEVEL_OPTIONS = TRANSPARENCY_LEVELS.map((level) => ({ value: level, label: td.levels[level] }));
 
 /** How much of the desktop shows blurred through the background of the windows: off and three steps. */
-export function TransparencyChoice({ value, onSave, className }: { value: Transparency; onSave: (level: Transparency) => void; className?: string }) {
-  return <RadioGroup<Transparency> value={value} onChange={onSave} options={LEVEL_OPTIONS} aria-label={td.transparencyLabel} className={className} />;
+export function TransparencyChoice({ value, onSave, disabled = false, className }: { value: Transparency; onSave: (level: Transparency) => void; disabled?: boolean; className?: string }) {
+  return <RadioGroup<Transparency> value={value} onChange={onSave} options={disabled ? LEVEL_OPTIONS.map((o) => ({ ...o, disabled })) : LEVEL_OPTIONS} aria-label={td.transparencyLabel} className={className} />;
 }

@@ -133,6 +133,8 @@ export function prepareShatter(thing: string | null | undefined): () => void {
   if (!thing || quiet()) return () => {};
   const found = [...document.querySelectorAll<HTMLElement>("[data-thing]")].filter((el) => el.dataset.thing === thing);
   const pixels = found.flatMap(pixelsOf);
+  // It has its own way to go: a list must not fade it out as well (LeavingRows).
+  for (const el of found) el.dataset.shatters = "";
   return () => {
     // What still stands there until the list is read again must not show under its own pieces.
     for (const el of found) {

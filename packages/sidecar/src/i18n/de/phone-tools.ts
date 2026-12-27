@@ -321,6 +321,7 @@ export const phoneTools = {
       language: "Sprache von FORGE für Oberfläche, Meldungen und Telefon: en Englisch, de Deutsch. Danach sprichst du in der neuen Sprache",
       color_scheme: `Farbschema der Oberfläche, nach Name: ${SCHEME_PRESETS.map((x) => x.name).join(", ")} oder ein eigenes Schema des Nutzers. FORGE ist der Standard`,
       window_transparency: "Transparenz des Fensterhintergrunds von FORGE: off aus, light leicht (kaum sichtbar), medium mittel (Standard), strong stark. Der Desktop scheint weichgezeichnet durch den Hintergrund, Text und Bedienelemente bleiben deckend. Wirkt nur unter Windows 11",
+      low_power: "Sparmodus von FORGE für langsame Computer: ohne Unschärfe und Transparenz, Bilder stehen still. Alle Funktionen bleiben. Gilt nur für diesen Computer",
       policy_rule: "Regel der Sperrliste",
       policy_rule_on: "true schaltet die Regel ein, false aus",
     },

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { Check, Gauge, RotateCcw } from "lucide-react";
 import type { MenuItem } from "@/components/ui/dropdown";
 import { contextItems } from "@/lib/context-menu";
+import { useStill } from "@/lib/design";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { drawEmbers, EMBER_PX } from "./effort-embers";
@@ -35,6 +36,7 @@ export function EffortSlider({ value, levels, onChange, disabled = false, more =
   const edge = useRef(0);
   /** how hot the iron gets, 0 to 1 */
   const heat = useRef(EMBERS);
+  const still = useStill();
   const pick = (i: number) => {
     const next = Math.min(last, Math.max(0, i));
     if (stops[next] !== value) onChange(stops[next]!);
@@ -44,7 +46,6 @@ export function EffortSlider({ value, levels, onChange, disabled = false, more =
     const el = canvas.current;
     const ctx = el?.getContext?.("2d");
     if (!el || !ctx) return;
-    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
     let timer = 0;
     // Told by the observer, never asked for while drawing: that made the browser lay out the whole chat on every frame.
@@ -79,7 +80,7 @@ export function EffortSlider({ value, levels, onChange, disabled = false, more =
       cancelAnimationFrame(frame);
       resized?.disconnect();
     };
-  }, [fill]);
+  }, [fill, still]);
 
   const at = (e: PointerEvent) => {
     const box = track.current!.getBoundingClientRect();

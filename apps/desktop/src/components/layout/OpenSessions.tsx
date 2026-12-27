@@ -24,6 +24,7 @@ import { isTmpChat, mentionable, mentionText } from "@forge/protocol";
 import { insertMentionSoon } from "@/lib/project-mention";
 import { ProjectIcon } from "@/components/projects/ProjectIcon";
 import { ACTIVE_TINT } from "@/components/ui/bar";
+import { LeavingRows } from "@/components/ui/leaving-rows";
 import { TempChatIcon } from "@/components/workspace/TempChat";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { sessionStatusLabel } from "@/components/workspace/SessionStatusBadge";
@@ -48,9 +49,9 @@ function statusText(s: TabSession): string {
  * One session under its project, joined to the project's line by a bend. The line reaches up over
  * the gap to the row above and, except after the last row, goes on down to the next one.
  */
-function Branch({ last = false, children }: { last?: boolean; children: ReactNode }) {
+function Branch({ last = false, glide, children }: { last?: boolean; glide?: string; children: ReactNode }) {
   return (
-    <div className="relative pl-3.5">
+    <div data-glide={glide} className="relative pl-3.5">
       <span aria-hidden className="pointer-events-none absolute -top-0.5 left-0 h-[calc(50%+2px)] w-2.5 rounded-bl-md border-b border-l border-border" />
       {!last && <span aria-hidden className="pointer-events-none absolute -top-0.5 bottom-0 left-0 w-px bg-border" />}
       {children}
@@ -231,7 +232,13 @@ export function OpenSessions() {
   }, [activeId]);
 
   if (live.isPending || projects.isPending) return <OpenSessionsSkeleton />;
-  if (!groups.length) return null;
+  // Everything the tree shows, by its data-glide.
+  const order = groups.flatMap((g) => [
+    `project ${g.projectId}`,
+    ...(isCollapsed(g) ? [] : [...g.tabs.map((s) => `session ${s.id}`), ...newRows.filter((r) => r.groupId === g.projectId).map((r) => `new ${r.key}`)]),
+  ]);
+  // Also without a group, so the last one can still leave.
+  if (!groups.length) return <LeavingRows order={order}>{null}</LeavingRows>;
 
   // Roving tabindex: one entry in the tab order, arrow keys move between sessions.
   const focusIndex = activeIndex < 0 ? 0 : activeIndex;
@@ -252,6 +259,7 @@ export function OpenSessions() {
 
   let index = 0;
   return (
+    <LeavingRows order={order}>
     <div ref={listRef} role="tablist" aria-orientation="vertical" aria-label="Sessions" className="flex flex-col gap-2">
       {groups.map((g) => {
         const projectActive = g.projectId === activeGroup?.id;
@@ -264,7 +272,7 @@ export function OpenSessions() {
         const lead = collapsed ? (g.tabs.find((s) => s.status === "waiting_approval") ?? g.tabs.find((s) => s.status === "error") ?? g.tabs.find((s) => isWorking(s.status) || s.background.length > 0)) : undefined;
         const hidesDraft = collapsed && (g.tabs.some((s) => drafts.includes(s.id)) || groupNew.some((r) => drafts.includes(r.key)));
         return (
-          <div key={g.projectId} data-project-group={g.projectId} className="flex flex-col">
+          <div key={g.projectId} data-project-group={g.projectId} data-glide={`project ${g.projectId}`} className="flex flex-col">
             <div
               className={cn("group/project flex items-center rounded-md", projectActive && !activeId && !showNew ? "bg-surface-3" : "hover:bg-surface-2")}
               onContextMenu={contextItems(() => [
@@ -348,7 +356,7 @@ export function OpenSessions() {
                   const agent = agentOf(s.projectId, g.projectId);
                   const where = agent ? t.layout.openSessions.agentIn(agentLabel(agent), g.projectName) : s.projectName;
                   return (
-                    <Branch key={s.id} last={n === g.tabs.length - 1 && !news.length}>
+                    <Branch key={s.id} glide={`session ${s.id}`} last={n === g.tabs.length - 1 && !news.length}>
                       <div
                         data-session-tab={s.id}
                         data-thing={`session:${s.id}`}
@@ -462,7 +470,7 @@ export function OpenSessions() {
                     </>
                   );
                   return (
-                    <Branch key={r.key} last={n === news.length - 1}>
+                    <Branch key={r.key} glide={`new ${r.key}`} last={n === news.length - 1}>
                       {pane ? (
                         <button
                           data-pane-new-session
@@ -534,5 +542,6 @@ export function OpenSessions() {
           document.body,
         )}
     </div>
+    </LeavingRows>
   );
 }

@@ -606,6 +606,7 @@ describe("SessionService", () => {
 
     expect(await tool("agent_status").run({})).toBe("Diese Session hat keine Agenten gestartet.");
     // At this pace the 5-hour window runs full before its reset: start_agent says so, but still starts.
+    db.updateSettings({ limitWarnings: true });
     const now = Date.now();
     const reset = now + 2 * 3_600_000;
     db.addUsageSamples(

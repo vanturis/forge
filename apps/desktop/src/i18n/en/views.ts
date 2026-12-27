@@ -167,7 +167,7 @@ export const views: typeof De = {
     groups: { app: "Application", ai: "AI", safety: "Safety", connections: "Connections", forge: "FORGE" },
     sections: {
       general: { label: "General", hint: "Language, input, window" },
-      design: { label: "Design", hint: "Color scheme, own colors, transparency" },
+      design: { label: "Design", hint: "Color scheme, own colors, transparency, low power mode" },
       notifications: { label: "Notices and sounds", hint: "Notifications, signal sounds" },
       providers: { label: "Providers", hint: "Claude Code, Antigravity, Codex: sign-in and models" },
       sessions: { label: "Sessions", hint: "Model, profile, context, background" },

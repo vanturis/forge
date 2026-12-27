@@ -2,7 +2,7 @@
 title: "Fragenleiste im Chat, Anbieter-Icon je Session, Session in der Leiste (QuestionRail, SessionMark, SESSION_CHIP)"
 summary: "Leiste mit den eigenen Fragen am rechten Chatrand, Original-Logos der Anbieter vor jeder Session, Platz von Session-Name und Drei-Punkte-Menü in der Projektleiste; vor Änderungen an Session-Listen, SessionBar oder SessionThread lesen."
 tags: ["chat","ui","sessions","agenten","konvention","preview"]
-updated: "2026-12-23T23:15:46.513Z"
+updated: "2026-12-27T09:18:50.007Z"
 ---
 
 # Anbieter-Icon je Session (Wunsch des Besitzers, 2026-12-24)
@@ -12,7 +12,7 @@ updated: "2026-12-23T23:15:46.513Z"
 - Im Tagesbericht ist `agent` ein Boolean (paralleler Agent), der Anbieter heißt dort `lead`.
 
 # Session in der Projektleiste (Vorgaben vom selben Tag, gehen dem Eintrag zum Shell-Redesign vor)
-- Der Session-Name ist bewusst kleiner als die 36-px-Bedienelemente: 28 px, `text-small`, ohne Kasten (`SESSION_CHIP` in `SessionBar.tsx`).
+- Der Session-Name ist bewusst kleiner als die 36-px-Bedienelemente: 28 px, `text-body`, ohne Kasten (`SESSION_CHIP` in `SessionBar.tsx`).
 - Das Drei-Punkte-Menü steht rechts, **links vom Profil** (eigener Slot `menu` in `bar-slots.tsx`). Nie zwischen Profil und „Neu“.
 
 # Fragenleiste (Vorbild T3 Code)

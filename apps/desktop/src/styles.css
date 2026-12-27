@@ -114,8 +114,12 @@
   --shadow-xl: 0 0 0 1px rgb(0 0 0 / 0.45), 0 20px 44px -14px rgb(0 0 0 / 0.65);
   --shadow-2xl: 0 0 0 1px rgb(0 0 0 / 0.5), 0 28px 56px -16px rgb(0 0 0 / 0.7);
 
+  /*
+   * What runs for as long as a session works moves in small steps, about 25 a second: smooth, the browser draws a new
+   * picture for every frame of the screen, 144 a second on some, and that costs more than all the rest of FORGE.
+   */
   /* the Claude mark while a turn runs, like the spinner in the Claude Code shell */
-  --animate-spin-slow: forge-spin 2.4s linear infinite;
+  --animate-spin-slow: forge-spin 2.4s steps(60) infinite;
   @keyframes forge-spin {
     to {
       transform: rotate(360deg);
@@ -378,6 +382,12 @@
 }
 .lift:active {
   transform: translateY(0) scale(0.995);
+}
+
+/* Pictures of rows that left a list (LeavingRows): an entrance in their classes must not play again. */
+.leaving-rows * {
+  animation: none !important;
+  transition: none !important;
 }
 
 /* No motion for those who asked for none: animations and transitions end right away. */
@@ -717,7 +727,8 @@ body[style*="pointer-events: none"]::after {
   }
 }
 .animate-soft-pulse {
-  animation: forge-pulse 1.4s ease-in-out infinite;
+  /* per half: 14 steps up, 14 down */
+  animation: forge-pulse 1.4s steps(14) infinite;
 }
 
 /* "ultrathink" in a prompt: a rainbow running through the word like in Claude Code. */
@@ -741,7 +752,7 @@ body[style*="pointer-events: none"]::after {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: forge-ultrathink 4s linear infinite;
+  animation: forge-ultrathink 4s steps(100) infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .ultrathink-text {
@@ -828,7 +839,7 @@ body[style*="pointer-events: none"]::after {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: forge-focus-shine 2.2s linear infinite;
+  animation: forge-focus-shine 2.2s steps(55) infinite;
 }
 @media (forced-colors: active) {
   .focus-shine {
@@ -1162,4 +1173,34 @@ body[style*="pointer-events: none"]::after {
   .pixel-bar {
     animation: none;
   }
+}
+
+/*
+ * Low power mode (Settings, Design; lib/design.ts): nothing is blurred and nothing moves all the time. What says that a
+ * session works still does, in a few steps a second. Where a blur made text behind a surface unreadable, the surface is solid.
+ */
+[data-low-power] *,
+[data-low-power] ::before,
+[data-low-power] ::after {
+  backdrop-filter: none !important;
+}
+[data-low-power] .dock-veil {
+  background-color: var(--color-bg);
+}
+[data-low-power] .chat-surface:has(> .chat-dialog-overlay) > :not(.chat-dialog-overlay, [role="dialog"]) {
+  filter: none;
+}
+[data-low-power] .focus-shine {
+  animation: none;
+  background: none;
+  color: var(--color-fg);
+}
+[data-low-power] .ultrathink-text {
+  animation: none;
+}
+[data-low-power] .animate-soft-pulse {
+  animation-timing-function: steps(4);
+}
+[data-low-power] {
+  --animate-spin-slow: forge-spin 2.4s steps(24) infinite;
 }

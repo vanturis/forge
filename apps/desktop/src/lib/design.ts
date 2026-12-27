@@ -178,6 +178,16 @@ function storedTransparency(): Transparency {
   }
 }
 
+const LOW_POWER_KEY = "forge.lowPower";
+
+function storedLowPower(): boolean {
+  try {
+    return localStorage.getItem(LOW_POWER_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
 interface DesignState {
   /** the scheme of the settings */
   saved: ColorScheme;
@@ -187,9 +197,11 @@ interface DesignState {
   transparency: Transparency;
   /** whether the shell can blur behind a window (Windows 11 22H2 and newer); null until it answered */
   transparencySupported: boolean | null;
+  /** the mode for slow computers (settings.lowPower); styles.css follows data-low-power */
+  lowPower: boolean;
 }
 
-export const useDesign = create<DesignState>(() => ({ saved: storedScheme(), preview: null, transparency: storedTransparency(), transparencySupported: isTauri() ? null : false }));
+export const useDesign = create<DesignState>(() => ({ saved: storedScheme(), preview: null, transparency: storedTransparency(), transparencySupported: isTauri() ? null : false, lowPower: storedLowPower() }));
 
 if (isTauri()) {
   invoke<boolean>("transparency_supported").then(
@@ -204,8 +216,14 @@ export const useShownScheme = () => useDesign((s) => s.preview ?? s.saved);
 /** Whether the transparency setting does anything here; the interface offers it only then. */
 export const useTransparencySupported = () => useDesign((s) => s.transparencySupported === true);
 
+const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** Whether pictures that move all the time stand still: in low power mode, and for people who asked their system for less motion. */
+export const useStill = () => useDesign((s) => s.lowPower) || reducedMotion();
+
 const repaint = () => {
   const s = useDesign.getState();
+  if (typeof document !== "undefined") document.documentElement.toggleAttribute("data-low-power", s.lowPower);
   paint(s.preview ?? s.saved, s.transparency);
 };
 
@@ -246,6 +264,17 @@ function setTransparency(level: Transparency) {
   if (isTauri()) void invoke("set_window_transparency", { on: level !== "off" }).catch(() => {});
 }
 
+function setLowPower(on: boolean) {
+  if (useDesign.getState().lowPower === on) return;
+  useDesign.setState({ lowPower: on });
+  try {
+    localStorage.setItem(LOW_POWER_KEY, String(on));
+  } catch {
+    // only the next start begins with everything on
+  }
+  repaint();
+}
+
 /**
  * Every window follows the design settings: colors as CSS tokens, the blur behind the window through
  * the shell. Changes from the settings, the palette, the phone or the sync all arrive as settings.updated.
@@ -255,13 +284,17 @@ export function useDesignSync(): void {
   const schemeId = s?.colorScheme;
   const custom = s?.customSchemes;
   const level = s?.transparency;
+  const low = s?.lowPower;
   const supported = useDesign((d) => d.transparencySupported);
   useEffect(() => {
     if (schemeId === undefined || custom === undefined) return;
     setSavedScheme(activeColorScheme({ colorScheme: schemeId, customSchemes: custom }));
   }, [schemeId, custom]);
   useEffect(() => {
+    if (low !== undefined) setLowPower(low);
+  }, [low]);
+  useEffect(() => {
     if (level === undefined || supported === null) return;
-    setTransparency(supported ? level : "off");
-  }, [level, supported]);
+    setTransparency(supported && !low ? level : "off");
+  }, [level, supported, low]);
 }

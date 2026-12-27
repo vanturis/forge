@@ -38,6 +38,7 @@ export const SETTING_TOGGLES: Record<ToggleKey, { label: string; section: Settin
   uiCompare: { label: t.layout.actions.toggles.uiCompare, section: "sessions", keywords: "screenshot vergleich vorschau dev-server ui oberfläche bild vorher nachher before after compare preview image" },
   updateChecks: { label: t.layout.actions.toggles.updateChecks, section: "updates", keywords: "update updates release version automatisch suchen check automatic" },
   usageStats: { label: t.layout.actions.toggles.usageStats, section: "about", keywords: "nutzungsstatistik statistik telemetrie datenschutz zahlen tokens anonym senden usage statistics telemetry privacy anonymous" },
+  lowPower: { label: t.layout.actions.toggles.lowPower, section: "design", keywords: "sparmodus sparsam leistung langsam schwacher alter pc ruckelt ressourcen cpu gpu ram akku unschärfe animationen low power mode performance slow old computer lag battery blur animations" },
   syncEnabled: { label: t.layout.actions.toggles.syncEnabled, section: "github", keywords: "synchronisierung sync abgleich andere pc rechner repository forge-data cloud github other computers" },
 };
 

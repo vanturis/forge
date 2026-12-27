@@ -473,6 +473,12 @@ export const MIGRATIONS: string[] = [
   `
   INSERT OR IGNORE INTO settings(key, value) SELECT 'transparency', '"light"' WHERE EXISTS (SELECT 1 FROM settings WHERE key = 'setupDone' AND value = 'true');
   `,
+  // New installations start with the owner's choices (Opus, high effort, the full context window); whoever never chose keeps what they had.
+  `
+  INSERT OR IGNORE INTO settings(key, value) SELECT old.column1, old.column2
+    FROM (VALUES ('defaultModel', 'null'), ('defaultEffort', 'null'), ('subagentEffort', 'null'), ('fullContextWindow', 'false'), ('limitWarnings', 'true'), ('longSessionTokens', '600000')) AS old
+    WHERE EXISTS (SELECT 1 FROM settings WHERE key = 'setupDone' AND value = 'true');
+  `,
 ];
 
 /** user_version once the agents_enabled migration ran */
@@ -560,8 +566,8 @@ export interface UsageTotals {
 
 export const DEFAULT_SETTINGS: Settings = {
   claudePath: null,
-  defaultModel: null,
-  defaultEffort: null,
+  defaultModel: "opus",
+  defaultEffort: "high",
   defaultProfile: "autonomous",
   enterToSend: true,
   inlineImages: true,
@@ -571,18 +577,18 @@ export const DEFAULT_SETTINGS: Settings = {
   debugLogs: false,
   defaultProjectDir: null,
   autoContinueAfterLimit: true,
-  limitWarnings: true,
+  limitWarnings: false,
   idleCloseMinutes: 60,
-  subagentEffort: null,
+  subagentEffort: "high",
   idleCompaction: true,
-  fullContextWindow: false,
+  fullContextWindow: true,
   promptSuggestions: true,
   autoBackgroundTasks: false,
   bashBackgroundMinutes: 30,
   claudeEnabled: true,
   defaultAgent: "claude",
   smallTasksAgent: null,
-  longSessionTokens: 600_000,
+  longSessionTokens: 800_000,
   updateChecks: true,
   updateChannel: "stable",
   desktopNotifications: true,
@@ -601,6 +607,7 @@ export const DEFAULT_SETTINGS: Settings = {
   colorScheme: DEFAULT_SCHEME_ID,
   customSchemes: [],
   transparency: "medium",
+  lowPower: false,
   designAsked: false,
   providers: { antigravity: { enabled: false, path: null, model: null }, codex: { enabled: false, path: null, model: null } },
 };

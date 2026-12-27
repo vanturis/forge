@@ -809,6 +809,8 @@ export const Settings = z.object({
   customSchemes: z.array(CustomScheme).max(MAX_CUSTOM_SCHEMES),
   /** how much of the desktop shows blurred through the background of the windows (where the system can do it) */
   transparency: Transparency,
+  /** for slow computers: no blur, solid windows, pictures stand still. Everything works as always. Only for this computer */
+  lowPower: z.boolean(),
   /** the user saw the notice about the design settings; installations from before them get it once */
   designAsked: z.boolean(),
   /** other AI providers Claude can hand work to */

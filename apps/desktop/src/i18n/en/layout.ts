@@ -447,6 +447,7 @@ export const layout: typeof De = {
       uiCompare: "Before and after images for UI changes",
       updateChecks: "Check for updates automatically",
       usageStats: "Anonymous usage statistics",
+      lowPower: "Low power mode",
       syncEnabled: "Sync via GitHub",
     },
     options: {

@@ -46,7 +46,8 @@ describe.skipIf(!enabled)("E2E: sidecar with real Claude Code", () => {
     expect(u.error).toBeNull();
     if (d.auth.subscriptionType) {
       expect(u.available).toBe(true);
-      expect(u.windows.some((w) => w.key === "five_hour")).toBe(true);
+      // Not five_hour: the Ultra plan has no such window.
+      expect(u.windows.some((w) => w.key === "seven_day")).toBe(true);
     }
     console.log("[e2e] usage", u.windows.map((w) => `${w.label} ${w.utilization}%`).join(", "));
     console.log("[e2e] claude", d.claude.version, "auth", d.auth.authMethod, d.auth.subscriptionType, "apiKeyEnv", d.agents[0]!.keysStripped.length > 0);

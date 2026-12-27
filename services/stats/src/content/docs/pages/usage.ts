@@ -71,7 +71,7 @@ export default definePage({
         keywords: "limit fast erreicht hinweis nervt ausschalten warnung abschalten vor dem nutzungslimit warnen ki prüft limit",
         body: [
           "FORGE zeigt **Limit fast erreicht** im Eingabefeld und warnt vor dem Start eines Agenten, wenn ein Limit bei deinem Tempo vor dem Reset voll ist. Die KI bekommt außerdem den Hinweis, das Limit vor großem Aufwand zu prüfen.",
-          "Ausschalten: **Einstellungen > Nutzung**, Abschnitt **Am Limit**, Schalter **Vor dem Nutzungslimit warnen**. Danach zeigt FORGE nur noch ein erreichtes Limit. Standardmäßig ist er an.",
+          "Ein- und ausschalten: **Einstellungen > Nutzung**, Abschnitt **Am Limit**, Schalter **Vor dem Nutzungslimit warnen**. Bei neuen Installationen ist er aus, dann zeigt FORGE nur ein erreichtes Limit.",
         ],
       },
       en: {
@@ -79,7 +79,7 @@ export default definePage({
         keywords: "limit almost reached notice annoying switch off turn off warning warn before the usage limit ai checks limit",
         body: [
           "FORGE shows **Limit almost reached** in the input field and warns before an agent starts if a limit runs full before the reset at your pace. The AI also gets the hint to check the limit before big efforts.",
-          "To switch it off: **Settings > Usage**, section **At the limit**, switch **Warn before the usage limit**. After that FORGE only shows a reached limit. It is on by default.",
+          "To switch it on or off: **Settings > Usage**, section **At the limit**, switch **Warn before the usage limit**. On new installations it is off, then FORGE only shows a reached limit.",
         ],
       },
     },
@@ -170,7 +170,7 @@ export default definePage({
               ["Große Ausgaben von Werkzeugen", "Lange Logs begrenzen."],
             ],
           },
-          "Auch **Volles Kontextfenster bei 1M-Modellen** unter **Einstellungen > Sessions** verbraucht das Abo schneller. Es ist standardmäßig aus.",
+          "Auch **Volles Kontextfenster bei 1M-Modellen** unter **Einstellungen > Sessions** verbraucht das Abo schneller. Bei neuen Installationen ist es an.",
         ],
       },
       en: {
@@ -190,7 +190,7 @@ export default definePage({
               ["Large tool results", "Limit long logs."],
             ],
           },
-          "**Full context window for 1M models** under **Settings > Sessions** also uses the plan faster. It is off by default.",
+          "**Full context window for 1M models** under **Settings > Sessions** also uses the plan faster. On new installations it is on.",
         ],
       },
     },

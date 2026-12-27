@@ -8,7 +8,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Group, Row } from "@/components/settings/layout";
+import { Group, Row, SwitchRow } from "@/components/settings/layout";
 import { SchemePicker, SchemePreview, TransparencyChoice } from "./SchemePicker";
 import { ColorPicker } from "@/components/ui/color-picker";
 import { t } from "@/i18n";
@@ -32,7 +32,7 @@ function newId(): string {
   return `${CUSTOM_SCHEME_PREFIX}${Math.random().toString(36).slice(2, 10).padEnd(8, "0")}`;
 }
 
-/** Settings, Design: the color scheme (presets and the user's own) and the transparency of the windows. */
+/** Settings, Design: the color scheme (presets and the user's own), the transparency of the windows and the low power mode. */
 export function DesignSettings({ s, save }: { s: Settings; save: Save }) {
   const openSettings = useUi((u) => u.openSettings);
   const request = useUi((u) => u.designRequest);
@@ -85,11 +85,15 @@ export function DesignSettings({ s, save }: { s: Settings; save: Save }) {
 
       {transparent && (
         <Group title={td.windowTitle}>
-          <Row label={td.transparencyLabel} description={td.transparencyDescription}>
-            <TransparencyChoice value={s.transparency} onSave={(v) => void save({ transparency: v })} />
+          <Row label={td.transparencyLabel} description={s.lowPower ? td.transparencyOff : td.transparencyDescription}>
+            <TransparencyChoice value={s.transparency} disabled={s.lowPower} onSave={(v) => void save({ transparency: v })} />
           </Row>
         </Group>
       )}
+
+      <Group title={td.performanceTitle}>
+        <SwitchRow label={td.lowPowerLabel} description={td.lowPowerDescription} checked={s.lowPower} onChange={(v) => void save({ lowPower: v })} />
+      </Group>
 
       <p className="px-1 text-small text-subtle">
         {s.syncEnabled ? td.syncOn : td.syncOff}{" "}

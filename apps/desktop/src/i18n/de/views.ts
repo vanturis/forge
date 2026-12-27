@@ -168,7 +168,7 @@ export const views = {
     groups: { app: "Anwendung", ai: "KI", safety: "Sicherheit", connections: "Verbindungen", forge: "FORGE" },
     sections: {
       general: { label: "Allgemein", hint: "Sprache, Eingabe, Fenster" },
-      design: { label: "Design", hint: "Farbschema, eigene Farben, Transparenz" },
+      design: { label: "Design", hint: "Farbschema, eigene Farben, Transparenz, Sparmodus" },
       notifications: { label: "Hinweise und Töne", hint: "Benachrichtigungen, Signaltöne" },
       providers: { label: "Anbieter", hint: "Claude Code, Antigravity, Codex: Anmeldung und Modelle" },
       sessions: { label: "Sessions", hint: "Modell, Profil, Kontext, Hintergrund" },

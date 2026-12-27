@@ -867,8 +867,8 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
       ui.setDesignRequest("new");
       ui.openSettings("design");
     }, { keywords: "farbschema eigenes schema farben design theme erstellen anlegen bearbeiten color scheme own custom create edit" });
-    // Only where the system can blur behind a window; elsewhere the setting does nothing.
-    if (useDesign.getState().transparencySupported) {
+    // Only where the system can blur behind a window; elsewhere, and in low power mode, the setting does nothing.
+    if (useDesign.getState().transparencySupported && !settings.lowPower) {
       for (const level of TRANSPARENCY_LEVELS) {
         if (level === settings.transparency) continue;
         const label = t.layout.actions.transparency(t.settings.design.levels[level]);

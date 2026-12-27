@@ -448,6 +448,7 @@ export const layout = {
       uiCompare: "Vorher-Nachher-Bilder bei UI-Änderungen",
       updateChecks: "Automatisch nach Updates suchen",
       usageStats: "Anonyme Nutzungsstatistik",
+      lowPower: "Sparmodus",
       syncEnabled: "Synchronisierung über GitHub",
     },
     options: {

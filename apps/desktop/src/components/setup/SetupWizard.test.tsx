@@ -89,6 +89,7 @@ beforeEach(() => {
     colorScheme: "default",
     customSchemes: [],
     transparency: "light",
+    lowPower: false,
     designAsked: false,
     providers: { antigravity: { enabled: false, path: null, model: null }, codex: { enabled: false, path: null, model: null } },
   };

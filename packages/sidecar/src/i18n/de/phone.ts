@@ -1016,6 +1016,7 @@ Sicherheit:
     knowledgeCare: (v: boolean) => `Projektwissen selbst korrigieren ${on(v)}`,
     askPushOnClose: (v: boolean) => `beim Schließen nach ungepushter Arbeit fragen ${on(v)}`,
     usageStats: (v: boolean) => `anonyme Nutzungsstatistik ${on(v)}`,
+    lowPower: (v: boolean) => `Sparmodus ${on(v)}`,
     debugLogs: (v: boolean) => `Debug-Logs ${on(v)}`,
     uiCompare: (v: boolean) => `Vorher-Nachher-Bilder bei UI-Änderungen ${on(v)}`,
     alwaysOnTop: (v: boolean) => `im Vordergrund bleiben ${on(v)}`,

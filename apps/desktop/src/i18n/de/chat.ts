@@ -474,6 +474,14 @@ export const chat = {
       toBackground: "In den Hintergrund",
     },
   },
+  policy: {
+    turnOff: "Regel ausschalten",
+    turnOn: "Regel wieder einschalten",
+    openList: "Sperrliste öffnen",
+    scope: "Gilt sofort, für alle Projekte.",
+    isOff: "Die Regel ist aus. Sag der KI, dass sie es noch einmal versuchen soll.",
+    notSwitched: "Regel nicht geändert",
+  },
   tool: {
     wakeupStop: "Beendet die Schleife",
     wakeupIn: (minutes: number) => (minutes === 1 ? "in 1 Minute" : `in ${minutes} Minuten`),

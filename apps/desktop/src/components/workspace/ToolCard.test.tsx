@@ -66,6 +66,29 @@ describe("ToolCard", () => {
     expect(screen.getByText(/Von der FORGE-Policy blockiert/)).toBeTruthy();
   });
 
+  it("switches off the rule that blocked a call, and back on", async () => {
+    let disabledPolicyRules = ["git-branch-delete"];
+    callMock.mockImplementation(async (method: string, patch: { disabledPolicyRules?: string[] }) => {
+      if (method === "settings.update") disabledPolicyRules = patch.disabledPolicyRules!;
+      return { disabledPolicyRules };
+    });
+    const blocked = (rule: string, by?: "auto") => ({ type: "policy.blocked" as const, toolUseId: null, toolName: "Bash", rule, message: "Gesperrt.", ...(by ? { by } : {}) });
+    show(tool("Bash", { command: "git reset --hard" }, { text: "denied", isError: true }, { blocked: blocked("git-reset-hard") }));
+    fireEvent.click(await screen.findByRole("button", { name: "Regel ausschalten" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Regel wieder einschalten" }));
+    await screen.findByRole("button", { name: "Regel ausschalten" });
+    const saved = callMock.mock.calls.filter(([m]) => m === "settings.update").map(([, p]) => (p as { disabledPolicyRules: string[] }).disabledPolicyRules);
+    expect(saved).toEqual([["git-branch-delete", "git-reset-hard"], ["git-branch-delete"]]);
+    cleanup();
+
+    // No rule of the blocklist: nothing to switch.
+    show(tool("Bash", { command: "x" }, { text: "denied", isError: true }, { blocked: blocked("auto-mode", "auto") }));
+    show(tool("Bash", { command: "y" }, { text: "denied", isError: true }, { blocked: blocked("dev-server") }));
+    await waitFor(() => expect(screen.getAllByText(/Gesperrt/)).toHaveLength(2));
+    expect(screen.queryByRole("button", { name: "Regel ausschalten" })).toBeNull();
+    callMock.mockReset();
+  });
+
   it("counts the lines of a Read instead of showing the file", () => {
     show(tool("Read", { file_path: "C:\\p1\\README.md" }, { text: "     1\t# Titel\n     2\tText\n     3\tMehr" }));
     expect(screen.getByText("README.md")).toBeTruthy();

@@ -76,7 +76,7 @@ export default definePage({
               ["Menü im Eingabefeld", "Nur diese Session"],
             ],
           },
-          "Die engere Einstellung gewinnt. Hast du nichts gewählt, nimmt das Programm des Anbieters sein eigenes Standardmodell.",
+          "Die engere Einstellung gewinnt. Bei Claude Code ist Opus mit hohem Aufwand voreingestellt. Die anderen Anbieter nehmen ihr eigenes Standardmodell, solange du nichts wählst.",
         ],
       },
       en: {
@@ -91,7 +91,7 @@ export default definePage({
               ["Menu in the input", "Only this session"],
             ],
           },
-          "The narrower setting wins. If you have chosen nothing, the provider's program takes its own default model.",
+          "The narrower setting wins. Claude Code starts with Opus at high effort. The other providers take their own default model until you choose one.",
         ],
       },
     },
@@ -191,7 +191,7 @@ export default definePage({
           {
             head: ["Einstellung unter **Einstellungen > Sessions**", "Standard", "Wirkung"],
             rows: [
-              ["**Volles Kontextfenster bei 1M-Modellen**", "Aus", "An: Claude Code komprimiert erst kurz vor 1 Million Tokens statt bei etwa 400.000. Das verbraucht das Abo schneller."],
+              ["**Volles Kontextfenster bei 1M-Modellen**", "An", "Claude Code komprimiert erst kurz vor 1 Million Tokens statt bei etwa 400.000. Das verbraucht das Abo schneller."],
               ["**Lange Sessions im Leerlauf komprimieren**", "An", "Claude Code fasst ein Gespräch ab 200.000 Tokens nach etwa 54 Minuten Leerlauf zusammen. Die nächste Nachricht wird dadurch günstiger."],
             ],
           },
@@ -206,7 +206,7 @@ export default definePage({
           {
             head: ["Setting under **Settings > Sessions**", "Default", "Effect"],
             rows: [
-              ["**Full context window for 1M models**", "Off", "On: Claude Code compacts only shortly before 1 million tokens instead of at about 400,000. This uses up the plan faster."],
+              ["**Full context window for 1M models**", "On", "Claude Code compacts only shortly before 1 million tokens instead of at about 400,000. This uses up the plan faster."],
               ["**Compact long idle sessions**", "On", "Claude Code summarizes a conversation of 200,000 tokens or more after about 54 idle minutes. That makes the next message cheaper."],
             ],
           },

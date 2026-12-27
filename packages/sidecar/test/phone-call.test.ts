@@ -1364,6 +1364,7 @@ describe("PhoneService end to end with a test PBX", () => {
 
     // "Reicht mein Limit noch?": the usage names the forecast, and a new agent comes with a hint.
     failStart = false;
+    db.updateSettings({ limitWarnings: true });
     const resetsAt = new Date(Date.now() + 2 * 3_600_000).toISOString();
     const limitAt = new Date(Date.now() + 3_600_000).toISOString();
     planUsage = {
@@ -2209,6 +2210,8 @@ describe("PhoneService end to end with a test PBX", () => {
     expect(await conv.tools.forgeSettings({ colorScheme: "Tokyo" })).toBe("Gespeichert: Farbschema Tokyo Night.");
     expect(await conv.tools.forgeSettings({ transparency: "off" })).toBe("Gespeichert: Fensterhintergrund nicht transparent.");
     expect(db.getSettings().transparency).toBe("off");
+    expect(await conv.tools.forgeSettings({ lowPower: true })).toBe("Gespeichert: Sparmodus an.");
+    expect(db.getSettings().lowPower).toBe(true);
     expect(await conv.tools.forgeSettings({ colorScheme: "neon" })).toMatch(/^Fehler: Ein Farbschema .*neon.* gibt es nicht\. Es gibt: FORGE, Gruvbox, /);
     expect(db.getSettings().colorScheme).toBe("tokyo-night");
 

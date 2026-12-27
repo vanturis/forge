@@ -187,7 +187,7 @@ export function Sidebar() {
         {/* While these load, OpenSessions shows its skeleton in place of the hint. */}
         {!hasOpen && !live.isPending && !projects.isPending && (
           // Adding a project and a temporary chat are the two buttons right above.
-          <p className="px-2.5 pb-3 text-small text-subtle">{t.layout.sidebar.noneOpen}</p>
+          <p className="animate-fade-in px-2.5 pb-3 text-small text-subtle [animation-delay:140ms]">{t.layout.sidebar.noneOpen}</p>
         )}
       </div>
 

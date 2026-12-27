@@ -49,6 +49,26 @@ describe("transparency", () => {
   });
 });
 
+describe("model, effort, context and limit hints", () => {
+  const migrate = (db: Db) => db.sql.exec(MIGRATIONS.find((m) => m.includes("'fullContextWindow'"))!);
+  const chosen = { defaultModel: "opus", defaultEffort: "high", subagentEffort: "high", fullContextWindow: true, limitWarnings: false, longSessionTokens: 800_000 };
+
+  it("starts a new install with the owner's choices", () => {
+    const db = new Db(file);
+    migrate(db);
+    expect(db.getSettings()).toMatchObject({ ...chosen, focusChat: false, transparency: "medium" });
+    db.close();
+  });
+
+  it("changes nothing for installs that were set up before", () => {
+    const db = new Db(file);
+    db.updateSettings({ setupDone: true, defaultModel: "sonnet" });
+    migrate(db);
+    expect(db.getSettings()).toMatchObject({ defaultModel: "sonnet", defaultEffort: null, subagentEffort: null, fullContextWindow: false, limitWarnings: true, longSessionTokens: 600_000 });
+    db.close();
+  });
+});
+
 describe("push to main/master", () => {
   it("is allowed by default on a new install", () => {
     const db = new Db(file);

@@ -4,6 +4,11 @@
  */
 
 export const FPS = 24;
+/**
+ * Pause between two pictures. A frame is asked for only after it: asked for at once, the browser works through every
+ * frame of the screen, 144 a second on some, to draw 24. A little shorter than a picture, the frame itself is waited for too.
+ */
+const PAUSE_MS = 1000 / FPS - 6;
 
 export type RGB = readonly [number, number, number];
 
@@ -238,7 +243,6 @@ export interface Scene {
   pointer: PointerLight;
 }
 
-/** Runs a scene while it is on screen; `still` draws it once. Returns the clean-up. */
 /** Text and background colour of the canvas, read anew twice a second: asking in every frame makes the browser work out the styles of a page that is just being built. */
 export function inks(canvas: HTMLCanvasElement): () => { color: RGB; back: RGB } {
   let known: { color: RGB; back: RGB } | null = null;
@@ -254,16 +258,21 @@ export function inks(canvas: HTMLCanvasElement): () => { color: RGB; back: RGB }
   };
 }
 
+/** Runs a scene while it is on screen; `still` draws it once. Returns the clean-up. */
 export function play(canvas: HTMLCanvasElement, scene: Scene, still: boolean): () => void {
   let frame = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let last = 0;
   const loop = (now: number) => {
-    frame = requestAnimationFrame(loop);
-    const dt = (now - last) / 1000;
-    if (dt < 1 / FPS) return;
+    const dt = Math.max(0, now - last) / 1000;
     last = now;
     scene.step(Math.min(0.1, dt));
     scene.draw();
+    timer = setTimeout(() => (frame = requestAnimationFrame(loop)), PAUSE_MS);
+  };
+  const pause = () => {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
   };
   const move = (e: PointerEvent) => {
     if (e.pointerType === "touch") return;
@@ -274,7 +283,7 @@ export function play(canvas: HTMLCanvasElement, scene: Scene, still: boolean): (
     p.to = p.y > -14 && p.y < canvas.height + 6 ? 0.85 : 0;
   };
   const io = new IntersectionObserver(([entry]) => {
-    cancelAnimationFrame(frame);
+    pause();
     if (entry?.isIntersecting && !still) {
       last = performance.now();
       frame = requestAnimationFrame(loop);
@@ -293,7 +302,7 @@ export function play(canvas: HTMLCanvasElement, scene: Scene, still: boolean): (
   ro.observe(canvas);
   window.addEventListener("pointermove", move, { passive: true });
   return () => {
-    cancelAnimationFrame(frame);
+    pause();
     io.disconnect();
     ro.disconnect();
     window.removeEventListener("pointermove", move);

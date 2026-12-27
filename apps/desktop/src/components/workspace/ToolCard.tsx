@@ -18,7 +18,6 @@ import {
   MessageCircleQuestion,
   MessagesSquare,
   Search,
-  ShieldAlert,
   ShieldQuestion,
   Sparkles,
   SquareTerminal,
@@ -43,6 +42,7 @@ import { WorkflowCard } from "./WorkflowCard";
 import { SkillProposalsCard } from "./SkillProposalsCard";
 import { ForgeToolCard } from "./ForgeToolCard";
 import { forgeToolName, forgeToolView, previewShot, PROVIDER_TOOLS, providerApproval } from "./forge-tool";
+import { PolicyNote } from "./PolicyBlock";
 import { ProviderCard } from "./ProviderCard";
 import { PreviewShot, ToolImages } from "./PreviewShot";
 import { ChatRow, Dot, Guide } from "./ChatRow";
@@ -145,18 +145,7 @@ export function ToolCard({ item, sessionId, sessionLive, projectDir }: { item: T
 
   const blockedNote = blocked && (
     <Guide className="mt-1">
-      <div className="flex items-start gap-1.5 text-small text-danger">
-        <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        <span className="min-w-0 break-words">
-          {blocked.by === "auto" ? (
-            blocked.message
-          ) : (
-            <>
-              {t.chat.tool.blockedByPolicy} {blocked.message} <span className="font-mono text-subtle">({blocked.rule})</span>
-            </>
-          )}
-        </span>
-      </div>
+      <PolicyNote blocked={blocked} />
     </Guide>
   );
   const approvalNote =
