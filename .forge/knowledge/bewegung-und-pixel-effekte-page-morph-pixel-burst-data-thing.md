@@ -1,8 +1,8 @@
 ---
-title: "Bewegung und Pixel-Effekte (page-morph, pixel-burst, PICK_FRAME, pixel-frame, Toaster-Lunte, ImageForge, typed-letters)"
-summary: "Wie Seitenwechsel ruckelfrei morphen, wie Pixel-Bilder, Meldungen mit Lunte, das Bildfeld beim Generieren und getippte Buchstaben gebaut sind, wie Auswahl und Diagramme aussehen; lesen, bevor man Löschen, Auswahl, Meldungen, Seitenwechsel, Karten, Diagramme oder Pixel-Bilder baut."
+title: "Bewegung und Pixel-Effekte (page-morph, pixel-burst, PICK_FRAME, pixel-frame, Toaster-Lunte, ImageForge, smooth-caret)"
+summary: "Wie Seitenwechsel ruckelfrei morphen, wie Pixel-Bilder, Meldungen mit Lunte, das Bildfeld beim Generieren und der gleitende Cursor gebaut sind, wie Auswahl und Diagramme aussehen; lesen, bevor man Löschen, Auswahl, Meldungen, Tippen, Seitenwechsel, Karten, Diagramme oder Pixel-Bilder baut."
 tags: ["ui","konvention","stolperfalle","preview","performance","composer"]
-updated: "2026-12-26T23:18:44.675Z"
+updated: "2026-12-27T08:25:22.914Z"
 ---
 
 Auftrag des Besitzers (2026-12-25): kein bloßes Einblenden, sondern Morphs; Pixel-Art auch im Programm, aber „nicht zu viel und nicht übertrieben, professionell und clean“; Gelöschtes verschwindet mit Pixel-Splash. Die Oberfläche muss dabei ohne Ruckeln laufen, jeder Klick zählt sofort.
@@ -27,8 +27,12 @@ Auftrag des Besitzers (2026-12-25): kein bloßes Einblenden, sondern Morphs; Pix
 ## Bild generieren (`ImageDialog.tsx`, `ImageForge.tsx`, `image-forge.ts`, neu 2026-12-27)
 Drei Ansichten statt alles untereinander (Vorgabe): Beschreibung, nur das Feld beim Generieren, Ergebnis. `ImageForge` zeichnet Tropfen aus glühendem Eisen, `PixelReveal` holt das fertige Bild aus groben Quadraten. Kein erfundener Fortschritt in Prozent, nur die vergangene Zeit. Beschreibung und Format liegen im Store, damit ein Fehlschlag sie nicht verliert. Dasselbe Feld steht im Chat (`ProviderCard`).
 
-## Getippte Buchstaben (`typed-letters.ts`, neu 2026-12-27)
-Wunsch: Buchstaben erscheinen flüssig, ohne dass sich Tippen langsam anfühlt. Ein `textarea` kann das nicht, deshalb blendet die farbige Kopie dahinter (`mirror` im Composer) neue Zeichen in 200 ms ein; danach zeigt das Feld seinen Text wieder selbst. Nur `opacity`, `filter`, `color`: nichts, was die Breite eines Buchstabens ändert, sonst passt die Kopie nicht mehr zum Cursor. Aus bei Eingabemethoden (IME), Entwurfswechsel, langen Einfügungen und Texten über 6.000 Zeichen.
+## Tippen im Chat: gleitender Cursor (`smooth-caret.ts`, neu 2026-12-27)
+- **Abgelehnt: Buchstaben einblenden** (Deckkraft, Unschärfe, 200 ms): „sieht extrem scheiße aus“. Buchstaben sind immer sofort scharf.
+- Stattdessen gleitet der Cursor wie in Word und zieht die Buchstaben auf: `clip-path` auf Feld und farbiger Kopie verdeckt am Zeilenende, was er noch nicht erreicht hat. Er folgt exponentiell (`FOLLOW_MS`), statt je Taste neu zu starten, sonst wirkt schnelles Tippen abgehackt.
+- Ein `textarea` verrät die Position des Cursors nicht. Eine unsichtbare Kopie mit denselben Klassen wird per `Range` vermessen; ändert man Abstand oder Schrift des Feldes, müssen Kopie und `mirror` mitziehen.
+- Wo die Position unsicher ist (Eingabemethode, Schrift von rechts nach links, Auswahl, über 6.000 Zeichen, jsdom), bleibt der Cursor des Browsers (`release`). Nie den eigenen verstecken, ohne `caretColor` zurückzusetzen.
+- Prüfen: den Cursor des Browsers und den eigenen in zwei Farben übereinander aufnehmen, bei Umbruch, Leerzeilen, mitten im Text und gescrollt.
 
 ## Pixel-Bilder im Kopf der Seiten (`components/ui/page-scenes.ts`, Möbel in `page-props.ts`, neu 2026-12-26)
 - Eigene Bilder für das Programm, **nicht die Räume der Website**: `start` (Werkstatt, Himmel und Uhr nach echter Zeit), `store` (Lager am Hafen, Projekte), `desks` (Büro der Roboter, Sessions), `chronicle` (Uhrenturm mit Papierstreifen, Tagesbericht). Neue Seite: neues Bild.

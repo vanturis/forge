@@ -1,8 +1,8 @@
 ---
-title: "Claude Code und Agent SDK aktuell halten: Neuerungen prüfen und einbauen (Dependabot, Changelog, MCP-Rückfragen, Probe)"
+title: "Claude Code und Agent SDK aktuell halten: Neuerungen prüfen (Dependabot, Changelog, MCP, Probe)"
 summary: "Wie FORGE Claude-Code-Neuerungen nachzieht, Stand 2.1.355 (Opus 5.6, ältere Modelle, askWhenAutoModeCannotCheck), was bewusst fehlt (prewarm, taskBudget, settingsDelivery), offene Ideen, MCP-Rückfragen und Probe mit der echten CLI."
 tags: ["sdk","update","sidecar","konvention","telefon"]
-updated: "2026-12-22T07:43:33.272Z"
+updated: "2026-12-26T23:20:46.832Z"
 ---
 
 Wunsch des Besitzers: FORGE soll immer auf dem neuesten Stand von Claude Code sein und gute Funktionen vereinfacht zeigen.
@@ -30,7 +30,7 @@ Changelogs gesichtet bis Claude Code 2.1.355 / Agent SDK 0.3.355 (2026-12-22, di
 - E2E: `pnpm vitest run -c vitest.e2e.config.ts -t "imports the project|starts a real session|shows the real git status|Autonomous \(bypassPermissions\)|switches a running session|answers a question from Claude|plan mode in Autonomous|stops a running turn|files a subagent|side question"` in `packages/sidecar` (echte CLI, Haiku; die ersten drei immer mitnehmen). „diagnostics“ erwartet ein `five_hour`-Fenster und schlägt mit einem Ultra-Konto fehl.
 
 ## Offene Ideen (nicht gebaut)
-- `task_notification`: `duration_ms`, `reason: "unfinished_at_resume"`. `get_usage`: `utilization_precise`. `PreSkillShellCommand`.
+- `get_usage`: `utilization_precise`. `PreSkillShellCommand`.
 - Fast Mode schon vor dem Start einer Session wählen.
 - Workflow-Karte: Fortschritt aus `task_progress.workflow_progress`.
 - Assistant-Meldungen mit `aborted: true` (abgebrochene Verbindung) kennzeichnen.

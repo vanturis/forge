@@ -35,7 +35,7 @@ import { EffortSlider } from "./EffortSlider";
 import { AddMenu, PlanSwitch, SendButton, StopButton } from "./ComposerControls";
 import { ModelPicker } from "./ModelPicker";
 import { ProfileMenu } from "./ProfileMenu";
-import { useFreshText, withFresh } from "./typed-letters";
+import { useSmoothCaret } from "./smooth-caret";
 import { FastModeDialog, fastModeItem, FastModeRow, useFastMode } from "./FastMode";
 import { useModelChoice } from "./useModelChoice";
 import { agentText } from "@/lib/agents";
@@ -284,18 +284,13 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
 
   /**
    * A textarea cannot color a single word. With "ultrathink" in the text its own letters turn transparent
-   * and a copy behind it, laid out the same way, shows the text with the colored word. The same copy lets the
-   * letters just typed fade in; between two strokes the field shows its text itself again.
+   * and a copy behind it, laid out the same way, shows the text with the colored word.
    */
   const mirror = useRef<HTMLDivElement>(null);
   const imageMarks = useMemo(() => findImageMarks(text, attachments.images.length), [text, attachments.images.length]);
   const names = useMemo(() => (plain.length ? [...mentions, ...plain.filter((p) => p.end <= text.length && !mentions.some((m) => m.start < p.end && p.start < m.end)).map((p) => ({ ...p, plain: true as const }))].sort((a, b) => a.start - b.start) : mentions), [mentions, plain, text.length]);
   const marked = useMemo(() => (imageMarks.length ? [...names, ...imageMarks].sort((a, b) => a.start - b.start) : names), [names, imageMarks]);
-  const fresh = useFreshText(text, key);
-  /** an input method is putting a letter together: the field draws it itself */
-  const [composing, setComposing] = useState(false);
-  const shownMarks = useMemo(() => (composing ? marked : withFresh(marked, fresh)), [marked, fresh, composing]);
-  const decorated = hasUltrathink(text) || shownMarks.length > 0;
+  const decorated = hasUltrathink(text) || marked.length > 0;
 
   useEffect(() => {
     const el = ref.current;
@@ -304,6 +299,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
     el.style.height = Math.min(el.scrollHeight, 260) + "px";
     if (mirror.current) mirror.current.scrollTop = el.scrollTop;
   }, [text]);
+  const smooth = useSmoothCaret(ref, mirror, text);
 
   /**
    * Like Claude Code, the words appear in the field while they are spoken and get corrected in place.
@@ -645,7 +641,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
         <div className="relative">
         {decorated && (
           <div ref={mirror} aria-hidden className="pointer-events-none absolute inset-0 overflow-y-auto whitespace-pre-wrap break-words px-5 pt-4 text-ui text-fg">
-            {withMentions(text, shownMarks, (label, m) => ("fresh" in m ? <span key={m.id} className="typed-letter">{label}</span> : "image" in m ? composerImageMark(label, m.image, marks.hot === m.image) : "provider" in m ? providerMark(label, m) : "projectId" in m ? composerMention(label) : plainMark(label, m)))}
+            {withMentions(text, marked, (label, m) => ("image" in m ? composerImageMark(label, m.image, marks.hot === m.image) : "provider" in m ? providerMark(label, m) : "projectId" in m ? composerMention(label) : plainMark(label, m)))}
             {"​"}
           </div>
         )}
@@ -659,8 +655,6 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
             noteCursor(e.target);
           }}
           onSelect={(e) => noteCursor(e.currentTarget)}
-          onCompositionStart={() => setComposing(true)}
-          onCompositionEnd={() => setComposing(false)}
           onContextMenu={(e) => addContextItems(e, nameMenu(e, mirror.current, text, named.mentions, plain, setPlain))}
           onMouseMove={imageMarks.length ? (e) => marks.setHot(imageMarkAt(e, mirror.current)) : undefined}
           onMouseLeave={imageMarks.length ? () => marks.setHot(null) : undefined}
@@ -856,6 +850,10 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
             }
           }}
         />
+        <div ref={smooth.copy} aria-hidden className="pointer-events-none invisible absolute inset-0 overflow-y-auto whitespace-pre-wrap break-words px-5 pt-4 text-ui" />
+        <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+          <span ref={smooth.caret} hidden className="smooth-caret" />
+        </span>
         {/* The shortcuts in the empty second line while the field has focus; absolute, so nothing moves. */}
         {!text && placeholder === say(t.chat.composer.placeholder.idle) && (
           <div aria-hidden className="pointer-events-none absolute left-5 right-5 top-[39px] flex items-center gap-3 overflow-hidden whitespace-nowrap text-caption text-subtle opacity-0 transition-opacity duration-150 peer-focus:opacity-100">

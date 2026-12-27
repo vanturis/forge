@@ -2,7 +2,7 @@
 title: "UI-Design: Cento-Stil, neutrale Grautöne, eigene Titelleiste (TitleBar, hasTitleBar, InTitleBar)"
 summary: "Gestaltungsregeln seit dem Redesign vom 2026-11-14 für App, Setup und Website: neutrale Grautöne ohne Blaustich, Orange sparsam, Formen wie im Projekt Cento, eigene Titelleiste unter Windows. Vor jeder neuen Oberfläche lesen."
 tags: ["ui","konvention","tauri","windows","preview"]
-updated: "2026-12-26T18:38:28.732Z"
+updated: "2026-12-26T23:20:09.382Z"
 ---
 
 # UI-Design: Formensprache im Cento-Stil, neutrale Grautöne, eigene Titelleiste
@@ -32,7 +32,7 @@ Am 2026-11-14 hat der Besitzer ein komplettes Redesign verlangt: Formen wie im P
 - Geprüft im echten Fenster über `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9334` und CDP (`plugin:window|is_decorated`, `toggle_maximize`, Schließen des Chat-Fensters). Nicht prüfbar per CDP: Ziehen und Einrasten (Snap) mit der Maus.
 
 ## Werkzeugleiste
-Die Reiterzeile des Projekts ist standardmäßig offen (`toolbarOpen: true` in `stores/ui.ts`). Gespeichert wird unter `toolbarShown`; das alte Feld `toolbarOpen` in `forge.ui` wird nicht mehr gelesen, weil es bei allen den früheren Standard (zu) enthält.
+Die Reiterzeile des Projekts (Chat, Agenten, Git …) ist immer da und lässt sich nicht mehr ausblenden. Ausnahmen: Nebenbereiche der geteilten Ansicht (die Werkzeuge gehören zum Hauptbereich) und temporäre Chats (nur der Chat).
 
 ## Desktop-UI ohne Tauri ansehen (eine Datei, nichts im Git)
 Eine `vite.config.mjs` unter `apps/desktop/node_modules/.cache/forge-preview/` (ignoriert): `root` ist `apps/desktop`; ein Plugin startet `packages/sidecar/dist/sidecar.mjs` mit `FORGE_DATA_DIR` auf eine Kopie von `.forge-demo/data/forge.db` und liefert `/preview.html` (setzt `__TAURI_INTERNALS__`, dann `import("/src/main.tsx")`), `/bridge/send`, `/bridge/events` (SSE), `/bridge/rpc`. Stubs: `sidecar_status` true, `chat_windows` `{sessions: [], pinned: []}`, `install_check` `{release: false, missing: []}`, `plugin:window|is_*` false. Start: `pnpm exec vite --config node_modules/.cache/forge-preview/vite.config.mjs` in `apps/desktop` (Port 1430), vorher `pnpm --filter @forge/sidecar build`. Der Browser meldet Windows, also erscheint dort auch die Titelleiste.

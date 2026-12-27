@@ -2,14 +2,16 @@
 title: "Shell-Redesign: Projektleiste, Bereichsmenü, Entwürfe, Eingabeleiste, Maße, Fenstergrößen (Bar, narrow-window)"
 summary: "Aufbau der Desktop-Oberfläche, zuletzt geändert am 2026-12-27: was wo liegt, welche Höhen, Ecken, Trennlinien und Fenstergrößen gelten. Vor jeder Änderung an Shell, Startseite, Projektseite, Eingabeleiste, Seitenleiste oder Einstellungen lesen."
 tags: ["ui","konvention","stolperfalle","einstellungen","preview"]
-updated: "2026-12-26T23:18:14.057Z"
+updated: "2026-12-26T23:19:44.191Z"
 ---
+
+# Shell-Redesign: Projektleiste, Bereichsmenü, Entwürfe, Eingabeleiste, Maße, Fenstergrößen (Bar, narrow-window)
 
 Auftrag des Besitzers: modern und ruhig wie T3 Code, dazu Pixel-Art; der Chat bleibt groß. Dieser Eintrag geht älteren UI-Einträgen vor. Bewegung, Auswahl, Pixel-Effekte, Diagramme: eigener Eintrag (page-morph, pixel-burst, PICK_FRAME, iron-up).
 
 ## Projektleiste (`WorkspaceHeader.tsx`)
 - **Links nur, wo man ist**: Projekt, Session. Ein Statuswort steht nur da, wenn etwas läuft oder klemmt; sonst im Tooltip des Titels.
-- **Rechts der offene Bereich als ein Knopf mit Menü** (Chat, Agenten, Git, Dateien, Dev-Tools, Wissen), bei jeder Breite. Vorgabe des Besitzers (2026-12-26): „auf jeden Fall so“, **nie wieder alle Bereiche als Reihe**. Unter `@3xl` bleibt nur das Symbol. Die Punkte von Dev-Server und Testdatenbank stehen am Knopf, damit ein Absturz überall auffällt. **Immer da, nicht abschaltbar** (Vorgabe 2026-12-27): Der Schalter „Werkzeugleiste“ und `toolbarOpen` sind entfernt.
+- **Rechts der offene Bereich als ein Knopf mit Menü** (Chat, Agenten, Git, Dateien, Dev-Tools, Wissen), bei jeder Breite. Vorgabe des Besitzers (2026-12-26): „auf jeden Fall so“, **nie wieder alle Bereiche als Reihe**. Unter `@3xl` bleibt nur das Symbol. Die Punkte von Dev-Server und Testdatenbank stehen am Knopf, damit ein Absturz überall auffällt. **Immer da, nicht abschaltbar** (Vorgabe 2026-12-27): Der Schalter „Werkzeugleiste“ ist entfernt.
 - **Daneben höchstens drei Aktionen**: „⋯“, Fokus, „+“.
 - Die Projekteinstellungen stecken im Menü des Projektnamens; im Bereichsmenü nur, solange sie offen sind.
 - Das Rechteprofil sitzt an der Eingabe (`ProfileMenu.tsx`).
