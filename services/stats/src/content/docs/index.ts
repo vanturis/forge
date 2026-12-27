@@ -23,7 +23,6 @@ import knowledge from "./pages/knowledge";
 import models from "./pages/models";
 import notifications from "./pages/notifications";
 import permissions from "./pages/permissions";
-import phone from "./pages/phone";
 import preview from "./pages/preview";
 import privacy from "./pages/privacy";
 import projects from "./pages/projects";
@@ -37,7 +36,6 @@ import settings from "./pages/settings";
 import setup from "./pages/setup";
 import shortcuts from "./pages/shortcuts";
 import sync from "./pages/sync";
-import templates from "./pages/templates";
 import temporaryChat from "./pages/temporary-chat";
 import troubleshooting from "./pages/troubleshooting";
 import updates from "./pages/updates";
@@ -54,7 +52,6 @@ const PAGES = {
   models,
   agents,
   delegation,
-  templates,
   "temporary-chat": temporaryChat,
   providers,
   "claude-code": claudeCode,
@@ -77,7 +74,6 @@ const PAGES = {
   backup,
   sync,
   remote,
-  phone,
   notifications,
   report,
   search,
@@ -94,11 +90,11 @@ export const DOCS: Record<DocSlug, DocPage> = PAGES;
 /** The menu, in the order one gets to know FORGE; it also gives the order of "previous" and "next". */
 export const DOC_GROUPS: ReadonlyArray<{ id: string; title: Record<Locale, string>; pages: readonly DocSlug[] }> = [
   { id: "start", title: { de: "Loslegen", en: "Get started" }, pages: ["introduction", "installation", "setup", "first-session", "interface"] },
-  { id: "ai", title: { de: "Mit der KI arbeiten", en: "Work with the AI" }, pages: ["sessions", "composer", "models", "agents", "delegation", "templates", "temporary-chat"] },
+  { id: "ai", title: { de: "Mit der KI arbeiten", en: "Work with the AI" }, pages: ["sessions", "composer", "models", "agents", "delegation", "temporary-chat"] },
   { id: "providers", title: { de: "Anbieter", en: "Providers" }, pages: ["providers", "claude-code", "codex", "antigravity", "usage"] },
   { id: "code", title: { de: "Projekte und Code", en: "Projects and code" }, pages: ["projects", "files", "git", "github", "dev-tools", "preview", "knowledge", "automation", "extensions", "rules"] },
   { id: "control", title: { de: "Kontrolle und Daten", en: "Control and data" }, pages: ["permissions", "blocklist", "privacy", "backup", "sync"] },
-  { id: "everywhere", title: { de: "Von überall", en: "From anywhere" }, pages: ["remote", "phone", "notifications", "report"] },
+  { id: "everywhere", title: { de: "Von überall", en: "From anywhere" }, pages: ["remote", "notifications", "report"] },
   { id: "reference", title: { de: "Nachschlagen", en: "Reference" }, pages: ["search", "shortcuts", "settings", "design", "updates", "troubleshooting"] },
 ];
 

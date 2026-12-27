@@ -277,7 +277,7 @@ function setLowPower(on: boolean) {
 
 /**
  * Every window follows the design settings: colors as CSS tokens, the blur behind the window through
- * the shell. Changes from the settings, the palette, the phone or the sync all arrive as settings.updated.
+ * the shell. Changes from the settings, the palette, forge_control or the sync all arrive as settings.updated.
  */
 export function useDesignSync(): void {
   const s = useSettings().data;

@@ -14,7 +14,7 @@ describe("search on the settings page", () => {
     expect(ids("limit")).toContain("toggle-limitWarnings");
     expect(ids("sound")).toContain("toggle-sounds");
     expect(ids("autor commit")).toContain("option-git-identity");
-    expect(ids("telefon")[0]).toBe("section-phone");
+    expect(ids("abgleich andere pc")).toContain("toggle-syncEnabled");
     expect(ids("  ")).toEqual([]);
   });
 

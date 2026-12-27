@@ -52,9 +52,9 @@ Body of the report:
   "counters": {
     "tokensInput": 0, "tokensOutput": 0, "tokensCacheRead": 0, "tokensCacheWrite": 0,
     "claudeTurns": 0, "claudeWorkMs": 0, "sessions": 0, "projectsCreated": 0,
-    "agentsStarted": 0, "agentsMerged": 0, "phoneCalls": 0,
+    "agentsStarted": 0, "agentsMerged": 0,
     "userTurns": 0, "costUsdCents": 0,
-    "toolCalls": 0, "commits": 0, "phoneMs": 0,
+    "toolCalls": 0, "commits": 0,
     "codexTurns": 0, "antigravityTurns": 0
   },
   "models": {
@@ -66,12 +66,12 @@ Body of the report:
 }
 ```
 
-`claudeTurns` are the runs of all providers (the name is from when only Claude Code led sessions), `codexTurns` and `antigravityTurns` the part of them led by those. `userTurns` are the runs that users started themselves, `costUsdCents` the estimated API cost of all Claude calls in US cents. `toolCalls` are Claude's tool calls in sessions, `commits` the commits FORGE itself created (auto-commit, commit dialog, phone), `phoneMs` the duration of all answered phone calls; the first two count from the app version that brought them. `models` contains, per model ID, all four token types combined and the estimated cost, cumulative since the cutoff date. `plan` is the subscription of the account logged in to Claude Code (`ultra`, `max`, `pro`, `team`, `enterprise` ...), read from `organizationType` and the rate limit tier in `.claude.json`; `null` without a claude.ai login. Older app versions send `max_20x` and `max_5x`; the totals count them as `ultra` and `max`. `language` is the language of the FORGE interface (`de`, `en`). Older app versions do not send these fields; then 0, `{}` and `null` apply.
+`claudeTurns` are the runs of all providers (the name is from when only Claude Code led sessions), `codexTurns` and `antigravityTurns` the part of them led by those. `userTurns` are the runs that users started themselves, `costUsdCents` the estimated API cost of all Claude calls in US cents. `toolCalls` are Claude's tool calls in sessions, `commits` the commits FORGE itself created (auto-commit, commit dialog); both count from the app version that brought them. `models` contains, per model ID, all four token types combined and the estimated cost, cumulative since the cutoff date. `plan` is the subscription of the account logged in to Claude Code (`ultra`, `max`, `pro`, `team`, `enterprise` ...), read from `organizationType` and the rate limit tier in `.claude.json`; `null` without a claude.ai login. Older app versions send `max_20x` and `max_5x`; the totals count them as `ultra` and `max`. `language` is the language of the FORGE interface (`de`, `en`). Older app versions do not send these fields; then 0, `{}` and `null` apply.
 
 Rules (see `src/lib/report.ts`):
 
 - Counters are integers from 0. Unknown keys are ignored, missing ones count as 0.
-- Upper limits per installation: token fields 10^12, `claudeWorkMs` and `phoneMs` 10^11, `costUsdCents` 10^10, `toolCalls` 10^9, all others 10^7. Above that: 400.
+- Upper limits per installation: token fields 10^12, `claudeWorkMs` 10^11, `costUsdCents` 10^10, `toolCalls` 10^9, all others 10^7. Above that: 400.
 - `models`: at most 20 entries, keys 1 to 64 characters from `[A-Za-z0-9._:[]-]`, values `tokens` (integer, 0 to 4·10^12) and `costUsdCents` (integer, 0 to 10^10), both required.
 - `plan`: `null` or 1 to 24 characters from `[a-z0-9_]`.
 - `plans`: plans at the other providers in the same form, `{ "codex": "plus" }`; keys `codex` and `antigravity`. Antigravity's program does not name the plan, so it stays out.

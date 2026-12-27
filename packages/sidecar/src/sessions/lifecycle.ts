@@ -122,7 +122,7 @@ export class SessionLifecycle {
     return this.agents.ready(agent);
   }
 
-  /** Who leads sessions FORGE starts by itself (a merge conflict, a task from the phone): the same as new ones of the user. */
+  /** Who leads sessions FORGE starts by itself (a merge conflict, failed checks): the same as new ones of the user. */
   private defaultAgent(): AgentId {
     return this.agents ? leadAgent(this.core.db.getSettings()) : "claude";
   }
@@ -206,7 +206,7 @@ export class SessionLifecycle {
     // A message to a running process starts nothing and goes through.
     const held = this.core.live.has(sessionId) ? null : this.startHold?.(this.core.db.getSession(sessionId)?.agent ?? "claude");
     if (held) await held;
-    // A start/resume of this session is in flight (double Enter, UI and phone): wait for it, then send to it.
+    // A start/resume of this session is in flight (double Enter, UI and forge_control): wait for it, then send to it.
     for (let p = this.attaching.get(sessionId); p; p = this.attaching.get(sessionId)) await p.catch(() => {});
     if (this.core.live.has(sessionId)) return prompt === null ? this.core.get(sessionId) : this.turns.send(sessionId, prompt, attachments, source, task);
     const { db } = this.core;

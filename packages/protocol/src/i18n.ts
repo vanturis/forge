@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Language of FORGE's interface, the texts of the sidecar and what the phone speaks. */
+/** Language of FORGE's interface, and of the texts of the sidecar. */
 export const Language = z.enum(["en", "de"]);
 export type Language = z.infer<typeof Language>;
 

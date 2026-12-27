@@ -39,7 +39,6 @@ export const reports = {
     error: "Fehler",
     autoContinue: "Weiter nach Nutzungslimit",
   },
-  callResult: { answered: "angenommen", rejected: "abgelehnt", missed: "verpasst", failed: "fehlgeschlagen" } as Record<string, string>,
   today: (long: string) => `heute, ${long}`,
   yesterday: (long: string) => `gestern, ${long}`,
   untitled: "ohne Titel",
@@ -70,9 +69,6 @@ export const reports = {
   openLine: (n: number) => `Jetzt offen: ${n || "nichts"}`,
   planned: (time: string) => `, geplant ${time}`,
   openItem: (kind: string, where: string, when: string, text: string) => `- ${kind} in ${where}${when}: ${text}`,
-  callsLine: (n: number) => `Telefonate: ${n}`,
-  incoming: "eingehend",
-  outgoing: "ausgehend",
   reason: (r: string) => `, Anlass: ${r}`,
   truncated: "Gekürzt: Es gab mehr Sessions oder Commits, als hier stehen.",
 

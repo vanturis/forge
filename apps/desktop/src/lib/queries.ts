@@ -64,9 +64,6 @@ export const keys = {
   /** colon: entry ids never contain one, so this cannot clash with an entry */
   knowledgeCleanup: (id: string) => ["knowledge", id, ":cleanup"] as const,
   knowledgeStale: (id: string) => ["knowledge", id, ":stale"] as const,
-  phoneState: ["phoneState"] as const,
-  phoneConfig: ["phoneConfig"] as const,
-  phoneCalls: ["phoneCalls"] as const,
   appUpdate: ["appUpdate"] as const,
   devChannel: ["devChannel"] as const,
   appInstall: ["appInstall"] as const,
@@ -96,8 +93,6 @@ export const keys = {
   providerImages: ["providerImages"] as const,
   providerImage: (imageId: string) => ["providerImage", imageId] as const,
   report: (date: string, projectId: string | null) => ["report", date, projectId] as const,
-  /** prompt templates: the global ones plus a project's (null: only global), or every template ("all") */
-  templates: (scope: string | null) => ["templates", scope] as const,
 };
 
 export function call<M extends MethodName>(method: M, params: ParamsOf<M>): Promise<ResultOf<M>> {
@@ -124,13 +119,6 @@ export const useProject = (id: string | null) =>
 export const useFolderInspect = (path: string) =>
   useQuery({ queryKey: keys.inspectFolder(path), queryFn: () => call("projects.inspectFolder", { path }), enabled: !!path, staleTime: 5_000 });
 
-/** Global templates plus those of the project (an agent's worktree has its project's); changes arrive as templates.updated. */
-export const useTemplates = (projectId: string | null) =>
-  useQuery({ queryKey: keys.templates(projectId), queryFn: () => call("templates.list", projectId ? { projectId } : {}), staleTime: Infinity });
-
-/** Every template of every project, for the settings page. */
-export const useAllTemplates = (enabled = true) =>
-  useQuery({ queryKey: keys.templates("all"), queryFn: () => call("templates.list", { all: true }), staleTime: Infinity, enabled });
 
 export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: () => call("settings.get", {}), staleTime: Infinity });
 
@@ -250,8 +238,6 @@ export const useSyncVersions = (enabled: boolean) =>
 export const useSyncProbe = (enabled: boolean) =>
   useQuery({ queryKey: keys.syncProbe, queryFn: () => call("sync.probe", {}), enabled, staleTime: 60_000, retry: false });
 
-export const usePhoneState = () => useQuery({ queryKey: keys.phoneState, queryFn: () => call("phone.state", {}), staleTime: Infinity });
-export const usePhoneConfig = () => useQuery({ queryKey: keys.phoneConfig, queryFn: () => call("phone.config", {}), staleTime: Infinity });
 
 export const useDevServer = (projectId: string) =>
   useQuery({ queryKey: keys.devServer(projectId), queryFn: () => call("devserver.state", { projectId }), staleTime: 30_000 });

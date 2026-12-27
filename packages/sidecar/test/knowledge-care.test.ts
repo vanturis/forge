@@ -13,7 +13,7 @@ function setup(over: Partial<KnowledgeCareDeps> = {}) {
   const drifted: string[] = [];
   const settled: string[] = [];
   const review = vi.fn(async (_p: string, ctx: { entry: { title: string; content: string } }) => ({ title: ctx.entry.title, summary: "s", tags: [], content: `${ctx.entry.content} Nach 30 Minuten.`, findings: ["stand 20 Minuten, es sind 30"] }));
-  const state = { now: 0, busy: false, project: { id: "p1", exists: true, parentId: null, tags: [] } as unknown as Project };
+  const state = { now: 0, busy: false, project: { id: "p1", exists: true, parentId: null, tags: [], knowledgeEnabled: true } as unknown as Project };
   const refs = (id: string) => ({ id, checked: 1, missing: missing[id]!.map((ref) => ({ ref, kind: "name" as const, hint: null })) });
   const care = new KnowledgeCare({
     store: {
@@ -99,5 +99,12 @@ describe("KnowledgeCare", () => {
     state.now = 30 * 60_000;
     await care.turnDone("s1");
     expect(fix).toHaveBeenCalledOnce();
+  });
+
+  it("does nothing in a project whose knowledge is switched off", async () => {
+    const { care, fix, state } = setup();
+    state.project = { ...state.project, knowledgeEnabled: false };
+    await care.turnDone("s1");
+    expect(fix).not.toHaveBeenCalled();
   });
 });

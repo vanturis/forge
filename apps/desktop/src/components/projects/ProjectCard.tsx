@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Bot, CalendarDays, Copy, FileStack, FolderInput, FolderMinus, FolderSearch, Folders, GitBranch, GitCompareArrows, History, Link, MessageSquarePlus, MoreHorizontal, Settings2, Shield, ShieldAlert, ShieldCheck, ShieldHalf, Star, Tag, Trash2 } from "lucide-react";
+import { AlertTriangle, BookOpen, Bot, CalendarDays, Copy, FolderInput, FolderMinus, FolderSearch, Folders, GitBranch, GitCompareArrows, History, Link, MessageSquarePlus, MoreHorizontal, Settings2, Shield, ShieldAlert, ShieldCheck, ShieldHalf, Star, Tag, Trash2 } from "lucide-react";
 import type { ProjectWithStatus } from "@forge/protocol";
 import { SessionMark } from "@/lib/agents";
 import { call, keys } from "@/lib/queries";
@@ -10,7 +10,6 @@ import { errorMessage } from "@/lib/rpc";
 import { relativeTime, cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { toast } from "@/stores/toast";
-import { useTemplateDialogs } from "@/stores/templates";
 import { useProjectGroupDialogs } from "@/stores/project-groups";
 import { useProjectFolderDialogs } from "@/stores/project-folders";
 import { useGitRemoteDialog } from "@/stores/git-remote";
@@ -21,6 +20,7 @@ import { PixelFire } from "@/components/ui/pixels";
 import { PixelPick } from "@/components/ui/pixel-pick";
 import { ProjectIcon, projectTileColor } from "./ProjectIcon";
 import { setProjectGroup } from "./ProjectGroupDialogs";
+import { switchProjectKnowledge } from "./KnowledgeSwitch";
 import { switchProjectAgents } from "./AgentsSwitch";
 import { checkRemote } from "@/stores/remote-check";
 import { startProjectDrag, useProjectDrag } from "./project-drag";
@@ -51,7 +51,6 @@ export function useProjectMenu(p: ProjectWithStatus, onRemove: (p: ProjectWithSt
     { label: t.projects.card.newSession, icon: <MessageSquarePlus className="h-3.5 w-3.5" />, onSelect: () => openProject(p.id, null) },
     ...(p.lastSession ? [{ label: t.projects.card.openLastSession, icon: <History className="h-3.5 w-3.5" />, onSelect: () => openProject(p.id, p.lastSession!.id) }] : []),
     { label: t.projects.card.dailyReport, icon: <CalendarDays className="h-3.5 w-3.5" />, onSelect: () => openReport(p.parentId ?? p.id) },
-    ...(p.exists ? [{ label: t.projects.card.applyTemplate, icon: <FileStack className="h-3.5 w-3.5" />, onSelect: () => useTemplateDialogs.getState().openApply({ projectId: p.id }) }] : []),
     ...(p.exists && p.gitEnabled && p.git?.remoteUrl
       ? [
           {
@@ -70,6 +69,9 @@ export function useProjectMenu(p: ProjectWithStatus, onRemove: (p: ProjectWithSt
     ...(!p.parentId && p.git?.isRepo ? [{ label: t.git.remote.menu, icon: <Link className="h-3.5 w-3.5" />, onSelect: () => useGitRemoteDialog.getState().open(p) }] : []),
     ...(!p.parentId && p.gitEnabled
       ? [{ label: p.agentsEnabled ? t.projects.agents.menuOff : t.projects.agents.menuOn, icon: <Bot className="h-3.5 w-3.5" />, onSelect: () => switchProjectAgents(qc, p, !p.agentsEnabled) }]
+      : []),
+    ...(!p.parentId
+      ? [{ label: p.knowledgeEnabled ? t.projects.knowledge.menuOff : t.projects.knowledge.menuOn, icon: <BookOpen className="h-3.5 w-3.5" />, onSelect: () => void switchProjectKnowledge(qc, p, !p.knowledgeEnabled) }]
       : []),
     {
       label: t.projects.card.tagsAndAutomation,

@@ -80,7 +80,6 @@ export default definePage({
               ["[[Strg+R]]", "frühere Nachrichten durchsuchen, noch einmal für die nächste"],
               ["[[Strg+V]]", "Text, Bild oder Datei einfügen"],
               ["`/`", "Befehle"],
-              ["`#`", "[Vorlagen](templates)"],
               ["`@`", "andere Projekte und Anbieter"],
             ],
           },
@@ -89,7 +88,7 @@ export default definePage({
       },
       en: {
         title: "In the input field",
-        keywords: "enter shift+enter send line break new line esc stop cancel ctrl+space dictation arrow up earlier message ctrl+r tab suggestion slash hash at",
+        keywords: "enter shift+enter send line break new line esc stop cancel ctrl+space dictation arrow up earlier message ctrl+r tab suggestion slash at",
         body: [
           {
             head: ["Key", "Effect"],
@@ -102,7 +101,6 @@ export default definePage({
               ["[[Ctrl+R]]", "search earlier messages, press again for the next one"],
               ["[[Ctrl+V]]", "paste text, an image or a file"],
               ["`/`", "commands"],
-              ["`#`", "[templates](templates)"],
               ["`@`", "other projects and providers"],
             ],
           },

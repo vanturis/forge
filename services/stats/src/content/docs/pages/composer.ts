@@ -3,12 +3,12 @@ import { definePage } from "../types";
 export default definePage({
   de: {
     title: "Eingabefeld",
-    lead: "Schreiben, diktieren, Dateien anhängen, Befehle und Vorlagen aufrufen, und der KI während der Arbeit weitere Anweisungen geben.",
+    lead: "Schreiben, diktieren, Dateien anhängen, Befehle aufrufen, und der KI während der Arbeit weitere Anweisungen geben.",
     keywords: "composer nachricht schreiben prompt eingabe textfeld",
   },
   en: {
     title: "The input",
-    lead: "Write, dictate, attach files, call commands and templates, and give the AI further instructions while it works.",
+    lead: "Write, dictate, attach files, call commands, and give the AI further instructions while it works.",
     keywords: "composer write message prompt input text field",
   },
   sections: [
@@ -222,28 +222,26 @@ export default definePage({
       id: "history",
       de: {
         title: "Frühere Nachrichten und Vorschläge",
-        keywords: "letzte nachricht wiederholen pfeil hoch strg+r prompt verlauf suchen vorschlag tab graue schrift nächste nachricht ausschalten vorlagen raute",
+        keywords: "letzte nachricht wiederholen pfeil hoch strg+r prompt verlauf suchen vorschlag tab graue schrift nächste nachricht ausschalten",
         body: [
           {
             list: [
               "**Zurückholen:** [[Pfeil hoch]] im leeren Feld holt frühere Nachrichten dieses Projekts zurück.",
               "**Suchen:** [[Strg+R]] sucht in ihnen. Tippen filtert, [[Enter]] übernimmt, [[Strg+R]] geht weiter.",
               "**Vorschlag:** Nach einem Durchlauf schlägt Claude Code grau vor, was du als Nächstes schreiben könntest. [[Tab]] übernimmt ihn. Ausschalten: **Einstellungen > Sessions > Nächste Nachricht vorschlagen**.",
-              "**Vorlagen:** `#` am Anfang listet deine [Prompt-Vorlagen](templates).",
             ],
           },
         ],
       },
       en: {
         title: "Earlier messages and suggestions",
-        keywords: "repeat last message arrow up ctrl+r search prompt history suggestion tab grey text next message switch off templates hash",
+        keywords: "repeat last message arrow up ctrl+r search prompt history suggestion tab grey text next message switch off",
         body: [
           {
             list: [
               "**Bring back:** [[Arrow up]] in the empty field brings back earlier messages of this project.",
               "**Search:** [[Ctrl+R]] searches them. Typing filters, [[Enter]] takes one over, [[Ctrl+R]] moves on.",
               "**Suggestion:** After a run, Claude Code suggests in gray what you could write next. [[Tab]] takes it over. Switch it off: **Settings > Sessions > Suggest the next message**.",
-              "**Templates:** `#` at the start lists your [prompt templates](templates).",
             ],
           },
         ],

@@ -694,7 +694,7 @@ describe("SessionService", () => {
     expect((await git(own.path, "log", "-1", "--format=%s")).trim()).toBe("CSV-Export");
     expect(existsSync(child.cwd)).toBe(false);
 
-    // Agents the session did not start (Agents tab, phone) show up and can be finished by branch.
+    // Agents the session did not start (Agents tab, other sessions) show up and can be finished by branch.
     const foreign = await new WorktreeService(new GitEngine(), projects).create(projects.get(projectId), "agent/fremd");
     expect(await tool("agent_status").run({})).toMatch(/Weitere Agenten dieses Projekts \(finish_agent mit dem Branch\):\n- agent\/fremd: ohne Session/);
     expect(await tool("finish_agent").run({ agent: "fremd", action: "discard" })).toBe("Agent verworfen, Branch agent/fremd gelöscht.");
@@ -1670,7 +1670,6 @@ describe("policy inside the session", () => {
     projects.update(projectId, { profile: "autonomous" });
     await svc.start({ projectId, prompt: "x" });
     const sink = rt.sinks[0]!;
-    expect((await sink.preToolUse("Write", { file_path: "~/.claude/settings.json", content: "{}" }, "t1"))?.rule).toBe("write-outside-project");
     expect((await sink.preToolUse("Read", { file_path: "~/.npmrc" }, "t2"))?.rule).toBe("sensitive-path");
     expect((await sink.preToolUse("Grep", { pattern: "KEY", path: os.homedir(), glob: ".ssh/*" }, "t3"))?.rule).toBe("sensitive-path");
     expect((await sink.preToolUse("Glob", { pattern: path.join(os.homedir(), ".ssh", "*") }, "t4"))?.rule).toBe("sensitive-path");
@@ -2662,12 +2661,6 @@ describe("closing idle sessions", () => {
     hours();
     expect(svc2.checkIdle()).toEqual([]);
     db.clearAutoContinue(s.id);
-
-    let focus: string | null = s.id;
-    svc2.useCallFocus(() => focus);
-    hours();
-    expect(svc2.checkIdle()).toEqual([]);
-    focus = null;
 
     // The last check that found it in use starts the idle time anew.
     clock += 59 * MIN;

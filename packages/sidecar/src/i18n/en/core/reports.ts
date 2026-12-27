@@ -40,7 +40,6 @@ export const reports: typeof De = {
     error: "Error",
     autoContinue: "Continue after usage limit",
   },
-  callResult: { answered: "answered", rejected: "rejected", missed: "missed", failed: "failed" },
   today: (long) => `today, ${long}`,
   yesterday: (long) => `yesterday, ${long}`,
   untitled: "untitled",
@@ -70,9 +69,6 @@ export const reports: typeof De = {
   openLine: (n) => `Open now: ${n || "nothing"}`,
   planned: (time) => `, scheduled ${time}`,
   openItem: (kind, where, when, text) => `- ${kind} in ${where}${when}: ${text}`,
-  callsLine: (n) => `Phone calls: ${n}`,
-  incoming: "incoming",
-  outgoing: "outgoing",
   reason: (r) => `, reason: ${r}`,
   truncated: "Truncated: there were more sessions or commits than listed here.",
 

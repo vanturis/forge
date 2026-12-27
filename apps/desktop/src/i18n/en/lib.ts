@@ -116,13 +116,6 @@ export const lib: typeof De = {
     newModels: "New models available",
     newModelsBody: (names: string) => `${names} can now be selected in the composer and in the settings.`,
   },
-  templates: {
-    learned: (n: number) => (n === 1 ? "Template learned" : `${n} templates learned`),
-    nothingNew: "Nothing new learned",
-    notLearned: "Templates not learned",
-    newLearned: (n: number) => (n === 1 ? "New template learned" : `${n} new templates learned`),
-    newLearnedBody: (names: string) => `${names}. FORGE suggests them in the chat as you type.`,
-  },
   terminal: {
     exited: "[Process exited]",
     startFailed: (error: string) => `Could not start the terminal: ${error}`,

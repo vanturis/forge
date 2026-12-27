@@ -6,13 +6,13 @@ Please report vulnerabilities confidentially, as described in [SECURITY.md](../S
 
 ## Principles
 
-1. **No local interface for the UI.** UI and sidecar talk over stdin/stdout. There is no localhost port. The only network exception is the phone (phase 5): SIP and RTP over UDP on the interface to the PBX, only packets from the PBX, and with a connected desk phone an HTTP port that answers only that phone (see section Phone).
+1. **No local interface for the UI.** UI and sidecar talk over stdin/stdout. There is no localhost port.
 2. **Webview with minimal rights.** Tauri capabilities: `core:default`, `dialog:allow-open`, `opener:allow-open-url` for `https://` as well as `http://localhost:*` and `http://127.0.0.1:*` (dev servers). No shell, FS or HTTP plugin. CSP without external sources (only GitHub avatars as images). `freezePrototype` is off because the editor and terminal libraries set prototype methods while loading; no third-party content is loaded.
 3. **No shell interpolation.** All processes (`git`, `gh`, `claude`) start with `spawn(cmd, args[], {shell:false})` and an explicit `cwd`.
 4. **Validation at the boundary.** The sidecar checks every RPC request with Zod. Paths are canonicalized, including across symlinks and junctions (`projects.readFile`, `projects.listFiles`); file and Git operations outside the project folder are rejected. Git receives paths as literal pathspecs (`GIT_LITERAL_PATHSPECS=1`), so characters such as `[` or `*` in a file name do not select further files. `FORGE_NODE` and `FORGE_SIDECAR` only take effect in debug builds; `term_open` only accepts an existing directory and a file named `claude`, `claude.exe` or `claude.cmd`.
 5. **No credentials in FORGE.** The CLI handles the Claude login, `gh auth` the GitHub login. FORGE does not read `~/.claude/.credentials.json` and stores no tokens. Single exception: if GitHub rejects the anonymous update check (rate limit), FORGE fetches the token of the gh login via `gh auth token` for that one request (see ADR 0013). `ANTHROPIC_API_KEY` is detected, never shown, and removed from session environments by default.
 6. **What FORGE itself sends over the network.** Project data stays local. Requests FORGE makes on its own:
-   - **Usage statistics (on by default, Settings > About FORGE > Privacy):** Nothing is sent before the setup assistant is through. After it and the sync question, FORGE tells once about them and offers to turn them off; closing the dialog shows it again at the next start. An earlier "no" stays in place. When on, FORGE sends anonymous totals to `https://forge.vanturis.de` every 5 minutes (random installation ID, version, operating system, interface language, type of the plans at Claude and ChatGPT, counter values such as tokens per model, runs per provider, sessions, tool calls, commits made by FORGE, projects, agents and the duration of phone calls). No content, names or paths; of tool calls and commits only the number. Switching them off deletes the record at the service. Details in `packages/sidecar/src/stats/usage-stats.ts`.
+   - **Usage statistics (on by default, Settings > About FORGE > Privacy):** Nothing is sent before the setup assistant is through. After it and the sync question, FORGE tells once about them and offers to turn them off; closing the dialog shows it again at the next start. An earlier "no" stays in place. When on, FORGE sends anonymous totals to `https://forge.vanturis.de` every 5 minutes (random installation ID, version, operating system, interface language, type of the plans at Claude and ChatGPT, counter values such as tokens per model, runs per provider, sessions, tool calls, commits made by FORGE, projects and agents). No content, names or paths; of tool calls and commits only the number. Switching them off deletes the record at the service. Details in `packages/sidecar/src/stats/usage-stats.ts`.
    - **Updates:** release list and files from the GitHub API, every file verified with an Ed25519 signature (ADR 0013).
    - **Claude Code version:** at startup and every six hours after that, the version number from `https://downloads.claude.ai/claude-code-releases/<latest|stable>` (the same endpoint the official installer uses, channel from `autoUpdatesChannel`), without sending any data. The update itself runs `claude update`.
    - **Codex and Antigravity, if installed:** at startup FORGE lets the programs look for updates themselves and install them (`codex doctor`, `codex update`, `agy update`). What they send is up to them.
@@ -35,27 +35,25 @@ checks with the real CLI that Safe requests an approval and that a denial preven
 Implemented as a `PreToolUse` hook (`policy/guard.ts`). It also applies with `bypassPermissions`, because hooks run before
 the permission check. Blocked are, among others:
 
-- `git push --force` / `-f` / `--force-with-lease` / `+refspec`, push to `main`/`master` (also as `refs/heads/main`, `HEAD:main` or in quotes) and push from the protected branch (both off by default, see below), `git push --mirror`/`--prune`, deleting remote branches (`--delete`, `-d`, `:branch`)
-- `git reset --hard`, `git branch -d/-D/--delete`, `git clean -f…`
+- `git push --force` / `-f` / `--force-with-lease` / `+refspec` / `--mirror` / `--prune`
+- `git reset --hard`, `git clean -f…`
 - recursive deletion of `/`, `~`, `$HOME`/`${HOME}`, drive roots (also `/c/`, `/mnt/c`), with `--`, long options or an appended `/*` or `\*`; `Remove-Item`/`rd /s` on drive roots and `$env:USERPROFILE`; formatting drives
 - file tools and commands on `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.config/gh`, `~/.git-credentials`, `~/.npmrc`, `~/.netrc`, `~/.pgpass`, `~/.docker/config.json`, `~/.claude/.credentials.json`, browser profiles, the Windows credential store. `~` is always resolved against the real user directory.
 - Grep and Glob, if their pattern or search folder can reach one of these folders
-- in the Autonomous profile: writes by the file tools (Write, Edit, MultiEdit, NotebookEdit) outside the project
 - a permission mode above the profile: if Claude Code reports a higher mode (for example after a switch via Remote Control), FORGE resets it (rule `permission-mode`); if that fails, the session is ended
 
 Under Settings → Blocklist each rule can be switched off individually (setting `disabledPolicyRules`, applies globally
-to all projects and profiles from the next tool call). Default: all rules on except `git-push-protected`
-(push to `main`/`master` is allowed; force push, `--mirror`/`--prune` and deleting remote branches stay
-blocked) and `git-branch-delete` (deleting local branches of finished agents). Existing installations get
-these rules switched off once during the update (DB migration); anyone who switches them back on afterwards keeps that. The
+to all projects and profiles from the next tool call). All six rules are on by
+default. They only cover what cannot be undone, plus credentials: more rules stopped work that was meant (decision of the
+owner, 2026-12-27). Ordinary pushes, deleting branches and writing outside the project are allowed; to keep the file tools
+inside a project, use the tag `project-files-only`. Rules of older versions in the stored list are ignored. The
 profile rules (`profile-tool`, `permission-mode`) and `guard-error` cannot be switched off.
 
 Every block is shown as a `policy.blocked` event and audited in `approvals`. If the check itself
 or the logging fails, the call is denied (rule `guard-error`).
 
 **Limits:** The blocklist works with patterns on command text. It is a guardrail, not a sandbox.
-An obfuscated command (for example via a script file) can get around it. Writes by Bash and PowerShell
-outside the project are not restricted; the write block in the Autonomous profile only applies to the file tools. Autonomous is still the default
+An obfuscated command (for example via a script file) can get around it. Writes outside the project are not restricted. Autonomous is still the default
 (decision in ADR 0004). For projects with higher risk there is the tag `sandbox-only`.
 
 ## Commits
@@ -66,11 +64,9 @@ Before that it checks: no conflicts, the files actually have changes, no sensiti
 paths are checked, not the content: the content check needed one git call per file and made commits too slow.
 On a match FORGE asks whether to commit anyway and shows the affected files with the reason.
 It only commits after explicit confirmation.
-FORGE pushes on its own only in projects with the tag `auto-push`. Pushes by Claude to protected branches
-(`main`, `master`) can be blocked by the blocklist (rule `git-push-protected`, off by default).
+FORGE pushes on its own only in projects with the tag `auto-push`. Claude may push to `main` and `master`; force pushes are blocked.
 
-**Deleting branches** (`git.deleteBranch`) is an action in the Git area, not for Claude: the blocklist still blocks
-`git branch -d/-D` for Claude's shell. Branches are only deleted locally. The current branch, `main`, `master` and the
+**Deleting branches** (`git.deleteBranch`) is an action in the Git area. Branches are only deleted locally. The current branch, `main`, `master` and the
 default branch of `origin` are locked, as are branches checked out in a worktree. Branches with commits
 that are not in any other branch are deleted only after a second confirmation. When removing an agent,
 its branch can be deleted along with it without a merge, on explicit request.
@@ -201,51 +197,3 @@ email address or org data of the Claude login.
   run are done. If a file has changed since the end of the run, or a
   new run has started in the meantime (for example from the Claude app), the auto-commit is skipped. The content of the files is
   not checked for keys or passwords.
-
-## Phone (phase 5, ADR 0010)
-
-- **Who may call:** only numbers from the "Allowed callers" list. An empty list means: nobody. Short numbers
-  (extensions) must match exactly. Long numbers are normalized before comparison (+49…, 0049…, 0… with
-  country code 49) and must then be identical. FORGE rejects other calls with 403 and logs them.
-  FORGE accepts SIP only from the PBX address; packets from other senders are dropped and logged.
-  Requests within a call must carry FORGE's tag.
-- **PIN for control:** Everything except status, usage and hanging up requires the PIN by default. It is
-  entered on the phone keypad (DTMF, RFC 4733 or SIP INFO) and confirmed with #. It never passes through the
-  language model and is not read aloud. Only a scrypt hash is stored. After three wrong attempts
-  FORGE hangs up; after that no more digits are checked. Five failed attempts from one number or ten in total within
-  one hour lock PIN entry for one hour, also across restarts. Every failed attempt is answered
-  with a delay (1 s, doubled, at most 16 s). A new PIN in FORGE lifts the lock. Without the PIN,
-  `status` only gives counts, `details` is locked. Reason: caller numbers can be spoofed.
-- **No confirmation by key (since 2026-10-11):** After the PIN, FORGE runs controlling actions immediately when
-  the caller requests them. The earlier confirmation with key 1 was too cumbersome during a call and was removed at the
-  user's request. Claude still receives text from sessions as marked data, not as instructions, and the
-  system prompt forbids using tools because of it. Residual risk: if session text still gets Claude to
-  call a tool, there is no second hurdle anymore. The tools therefore have their own limits: commits
-  always leave out sensitive files and build artifacts, push never with force, pull only fast-forward.
-- **What Claude can do on the phone:** only the FORGE tools: status, details, send, start, answering
-  approvals, stop, close, model/thinking effort/mode of a session, cancelling automatic continuation,
-  Remote Control, dev servers, Git (status, commit, push, pull), projects, usage, hang up. No file, shell
-  or web tools (`tools: []`, own tools via in-process MCP). Started or resumed sessions
-  run as always with the project's profile, approvals and blocklist. Push to `main`/`master` works on the phone only
-  if the caller explicitly asks for it (parameter `allow_protected`); at the computer it requires typing the
-  branch name.
-- **Secrets:** SIP password, OpenAI and Gemini keys and the web password of the desk phone are stored under `<data folder>/secrets`, encrypted with DPAPI for the
-  Windows user account (PowerShell, passed via stdin). The UI only sees whether they are set.
-- **Data flow:** With Gemini Live (default) the call audio goes to Google; Gemini also receives the results
-  of the FORGE tools (session titles, summaries, open approvals), marked as data. With Claude as the
-  conversation partner, Claude (Haiku) conducts the call through the subscription; audio goes to OpenAI or Google for recognition and the reply texts for
-  speech output, depending on the setting. Transcripts are stored locally in the call log.
-- **Gemini as conversation partner (ADR 0011):** the same tools and limits as for Claude. Calls arrive as
-  JSON and are validated before execution; unknown tools and invalid arguments are returned as error text.
-  Here too the PIN only goes through the keypad. Gemini receives session text as marked data with the same prohibition
-  in the system prompt; the residual risk "no second hurdle after the PIN" applies equally.
-- **Desk phone (ADR 0011):** FORGE opens an HTTP port (default 8766) only on the interface to the phone.
-  It answers only the registered IP of the phone, and every URL contains a random token (96 bits) that only appears in
-  the provisioning file. Key presses (select session, call FORGE) and answers to
-  approval menus go this way; approvals on the desk phone need no PIN, just like approvals at the computer. Anyone on the LAN who takes over the phone's
-  IP and knows the token can grant approvals. The provisioning file contains no passwords.
-  For LEDs and display FORGE logs in to the phone with its web login (Basic or Digest, unencrypted on the LAN).
-- **Residual risks:** SIP over UDP and RTP are unencrypted (no TLS, no SRTP). Operate in your own network or over a
-  VPN to the PBX. Windows Firewall asks for access for Node.js on the first call. Anyone on the network who can spoof the
-  sender address of the PBX gets past the address check; only TLS helps against that. FORGE accepts audio
-  only from the SDP address or the PBX.

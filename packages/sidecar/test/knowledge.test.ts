@@ -92,6 +92,11 @@ describe("KnowledgeStore files", () => {
     const saved = await tool("knowledge_save").run({ title: "Kontextmenü erweitern", summary: "Neue Einträge anmelden", tags: ["ui"], content: "Neue Listen melden Einträge mit addContextItems an, ContextMenuHost zeigt sie statt des Browser-Menüs." });
     expect(saved).toMatch(/^Gespeichert: kontextmenue-erweitern .*Überschneidet sich stark mit: rechtsklick-menue-contextmenuhost/);
 
+    // Switched off for the project: no knowledge tool and no word about it, the dev tools stay.
+    const off = projectTools({ id: "s3", projectId, cwd: path.join(t.dir, "web") } as Parameters<typeof projectTools>[0], { knowledge: store, dev: {} as DevEnvironment }, () => {}, false);
+    expect(off.tools.map((x) => x.name).filter((n) => n.startsWith("knowledge_"))).toEqual([]);
+    expect(off.tools.map((x) => x.name)).toContain("dev_control");
+    expect(off.context.join("\n")).not.toContain("knowledge_");
     const later = projectTools({ id: "s2", projectId, cwd: path.join(t.dir, "web") } as Parameters<typeof projectTools>[0], { knowledge: store, dev: {} as DevEnvironment });
     expect(later.context.join("\n")).toContain("Aufräumen: Diese Einträge überschneiden sich wahrscheinlich: kontextmenue-erweitern + rechtsklick-menue-contextmenuhost");
 

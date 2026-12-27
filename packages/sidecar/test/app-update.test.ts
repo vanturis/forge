@@ -250,7 +250,7 @@ describe("app updates", () => {
       currentVersion: "0.1.0",
       installable: true,
       chainFile: chainFile(),
-      source: fakeSource(() => [rel("v0.2.0")], { commits: ["feat: Backups", "fix: Telefon"] }).source,
+      source: fakeSource(() => [rel("v0.2.0")], { commits: ["feat: Backups", "fix: Suche"] }).source,
       claudeReady: async () => ready,
       writeChangelog: async (prompt) => {
         prompts.push(prompt);
@@ -261,7 +261,7 @@ describe("app updates", () => {
     await svc.check();
     // Returns at once while Claude writes; the commit messages are there right away.
     expect(svc.changelog()).toMatchObject({ tag: "v0.2.0", status: "writing", text: null });
-    expect(await svc.changelogDone()).toMatchObject({ status: "unavailable", unavailable: "no-login", commits: ["feat: Backups", "fix: Telefon"] });
+    expect(await svc.changelogDone()).toMatchObject({ status: "unavailable", unavailable: "no-login", commits: ["feat: Backups", "fix: Suche"] });
     // Reported once, then tried again: signing in later works.
     expect(svc.changelog()).toMatchObject({ unavailable: "no-login" });
     ready = "ok";
@@ -419,7 +419,7 @@ describe("app updates", () => {
     expect(svc.holdsResume()).toBe(false);
   });
 
-  it("asks the main window to install an offered update (for the phone)", async () => {
+  it("asks the main window to install an offered update (for forge_control)", async () => {
     let asked = 0;
     const { svc } = service(() => [rel("v0.1.7")], "0.1.0", { requestInstall: () => asked++ });
     expect(() => svc.requestInstall()).toThrow(/kein Update bereit/);

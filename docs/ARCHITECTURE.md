@@ -20,7 +20,7 @@
 │  claude/            ClaudeRuntime interface, AgentSdkRuntime, normalizer, diagnostics         │
 │  policy/            profiles, hard blocklist (PreToolUse), secret redactor                    │
 │  git/               GitEngine (git CLI, argument arrays), parsers                              │
-│  projects/          ProjectManager, technology detection, templates                           │
+│  projects/          ProjectManager, technology detection                                      │
 │  persistence/       SQLite (node:sqlite), migrations                                          │
 └────────┬───────────────────────────────┬────────────────────────────────────────────────────┘
          ▼                               ▼
@@ -40,6 +40,7 @@
 | providers | `packages/sidecar/src/providers` | Antigravity and Codex as helpers: install, sign-in, runs, images (ADR 0016) |
 | agents | `packages/sidecar/src/agents` | Sessions led by Codex (`codex app-server`) or Antigravity (`agy acp`), translated into the messages of Claude Code (ADR 0016) |
 | project-manager | `packages/sidecar/src/projects` | Import, creation, cloning, metadata |
+| control | `packages/sidecar/src/control` | What the user can do in FORGE as functions for the AI of a session (`forge_info`, `forge_control`); `coverage.ts` lists every RPC method |
 | git-engine | `packages/sidecar/src/git` | Status, diff, stage, commit, branches |
 | security/policy | `packages/sidecar/src/policy` | Profiles, blocklist, redaction |
 | persistence | `packages/sidecar/src/persistence` | SQLite schema, repositories |
@@ -77,7 +78,7 @@ starting ─► running ◄──► waiting_approval
 
 Stop on an idle session does nothing. Starting and resuming a session run one after the other; a
 second resume or send waits for the process started by the first. When the app exits, the sidecar
-waits up to 5 seconds for follow-up work (tests, auto-commit) and the phone, then sets open sessions
+waits up to 5 seconds for follow-up work (tests, auto-commit), then sets open sessions
 to `interrupted`.
 
 Each session stores its `cwd` at start. Resume always uses this `cwd`, even if the project was
@@ -102,7 +103,7 @@ clock with the due schedules. There is no long timer that would stall during sta
 up, a schedule is overdue and runs at the next check. Due means: check the session (if there has been a
 user message or another result since the limit, or a turn is currently running, the schedule is
 dropped), then send `AUTO_CONTINUE_PROMPT` through the normal resume path, as a `user.message` with
-`source: "auto"`. Any user message (FORGE, phone, Claude app), `sessions.stop`,
+`source: "auto"`. Any user message (FORGE, Claude app), `sessions.stop`,
 `sessions.cancelAutoContinue`, deleting the session and the `autoContinueAfterLimit` setting cancel
 the schedule. Without user input, FORGE continues automatically at most three times in a row.
 The timeline shows this through `auto_continue` events (`scheduled`, `resumed`, `cancelled`, `exhausted`,
@@ -116,7 +117,7 @@ permanently; warnings no longer appear in the chat.
 ### Session titles
 
 At start, the title is the first line of the first prompt. After that, `sessions/titles.ts` keeps it
-in line with the latest prompts. Every user message from FORGE, the phone or the Claude app triggers
+in line with the latest prompts. Every user message from FORGE or the Claude app triggers
 an update. These do not count: automatic messages (`source: "auto"`), slash commands, messages under
 12 characters and pure filler replies ("ok", "yes, go on", "thanks, looks good"; German fillers are
 recognized too). Per session, FORGE waits 2 seconds for further messages, renews at most once per

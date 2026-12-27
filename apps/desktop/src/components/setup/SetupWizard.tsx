@@ -13,7 +13,6 @@ import {
   FolderPlus,
   GitBranch,
   Palette,
-  Phone,
   Rocket,
   SlidersHorizontal,
   Sparkles,
@@ -287,7 +286,6 @@ const FEATURES = [
   { Icon: FolderKanban, ...ts.features.projects },
   { Icon: GitBranch, ...ts.features.git },
   { Icon: Bot, ...ts.features.agents },
-  { Icon: Phone, ...ts.features.phone },
 ];
 
 function WelcomeStep() {

@@ -32,7 +32,7 @@ const project = {
   path: "C:/forge",
   parentId: null,
   gitEnabled: true,
-  agentsEnabled: true,
+  agentsEnabled: true, knowledgeEnabled: true,
   group: null,
   exists: true,
   profile: "balanced",
@@ -61,13 +61,8 @@ function fullContext(): ActionContext {
     models: [{ value: "opus", displayName: "Opus", description: "" }],
     devServer: { status: "stopped", effectiveCommand: "pnpm dev" } as ActionContext["devServer"],
     testDb: { status: "stopped" } as ActionContext["testDb"],
-    phone: { enabled: false, registration: "registered" } as ActionContext["phone"],
     remote: { enabled: false, sessions: [] },
     githubConnected: true,
-    templates: [
-      { id: "t1", projectId: null, name: "Review vor Release", description: null, text: "Review", sortOrder: 0, createdAt: "", updatedAt: "" },
-      { id: "t2", projectId: "p1", name: "Tests schreiben", description: "für die geänderten Dateien", text: "Tests für {datei}", sortOrder: 0, createdAt: "", updatedAt: "" },
-    ],
     openDialog: () => {},
   };
 }
@@ -146,21 +141,8 @@ describe("command palette covers all of FORGE", () => {
     expect(missing("policy-", PolicyRuleId.options, ids), hint("Regel der Sperrliste", "RULE_GROUPS (PolicySettings.tsx)")).toEqual([]);
   });
 
-  it("runs every prompt template and opens their management", async () => {
-    const { useTemplateDialogs } = await import("@/stores/templates");
-    const t2 = entries.find((e) => e.id === "template-t2")!;
-    expect(t2).toMatchObject({ label: "Vorlage: Tests schreiben", hint: "Forge" });
-    expect(entries.find((e) => e.id === "template-t1")?.hint).toBe("global");
-    t2.run();
-    expect(useTemplateDialogs.getState().apply).toEqual({ projectId: "p1", templateId: "t2", values: {} });
-    entries.find((e) => e.id === "templates-manage")!.run();
-    expect(useUi.getState()).toMatchObject({ settingsOpen: true, settingsSection: "templates" });
-    entries.find((e) => e.id === "template-new")!.run();
-    expect(useTemplateDialogs.getState().edit).toEqual({ id: null, projectId: null });
-  });
-
   it("offers the actions of the open project and session", () => {
-    for (const id of ["chat-find", "session-delete", "session-summary", "session-fork", "session-close", "session-mode", "session-model-opus", "git-commit", "git-push", "git-pull", "git-fetch", "git-pr", "git-new-branch", "agent-new", "remote", "phone", "phone-test", "backup", "update-check", "update-install", "install-check", "install-full", "install-file", "testdb-start", "dev-start", "project-git", "project-agents"]) {
+    for (const id of ["chat-find", "session-delete", "session-summary", "session-fork", "session-close", "session-mode", "session-model-opus", "git-commit", "git-push", "git-pull", "git-fetch", "git-pr", "git-new-branch", "agent-new", "remote", "backup", "update-check", "update-install", "install-check", "install-full", "install-file", "testdb-start", "dev-start", "project-git", "project-agents"]) {
       expect(ids, id).toContain(id);
     }
   });
@@ -291,7 +273,7 @@ describe("macOS menu bar", () => {
   it("greys out what the palette does not offer and shows the current label of switches", () => {
     const entries = new Map(buildActions(fullContext()).map((e) => [e.id, e]));
     const items = new Map(menuActions().map((n) => [n.action, n]));
-    expect(menuItemState(items.get("phone")!, entries)).toMatchObject({ text: "Telefon einschalten", enabled: true });
+    expect(menuItemState(items.get("remote")!, entries)).toMatchObject({ enabled: true });
     expect(menuItemState(items.get("dev-start")!, entries)).toMatchObject({ text: "Dev-Server starten", enabled: true });
     expect(menuItemState(items.get("session-stop")!, entries)).toMatchObject({ text: "Session stoppen", enabled: false });
     const none = new Map(buildActions({ ...fullContext(), project: null, root: null, session: null }).map((e) => [e.id, e]));

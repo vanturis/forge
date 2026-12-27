@@ -33,6 +33,7 @@ export const knowledge: typeof De = {
     notMarked: "Not marked",
   },
   tab: {
+    off: "Project knowledge is off for this project. Sessions neither read nor write it.",
     search: "Search knowledge",
     mergeEntries: "Merge entries",
     mergeHintWithOverlaps: (n) => `The AI merges entries on the same topic: ${n === 1 ? "1 overlap" : `${n} overlaps`} found`,
@@ -49,7 +50,7 @@ export const knowledge: typeof De = {
     emptyTitle: "No project knowledge yet",
     createFirst: "Create first entry",
     emptyHint:
-      "The AI stores here what it finds out about the project: decisions, pitfalls, procedures such as setup, tests and deploy. Every new session gets the index and reads up when needed.",
+      "The AI stores here what it finds out about the project: decisions with their reason and pitfalls with their fix. Every new session gets the index and reads up when needed.",
     discardTitle: "Discard changes?",
     discardDescription: "The open entry has unsaved changes. Switching loses them.",
     loadingEntries: "Loading entries",

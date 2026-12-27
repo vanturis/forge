@@ -24,7 +24,7 @@ export function longSessionLabel(tokens: number): string {
   return tokens <= 0 ? t.chat.handoff.off : t.chat.handoff.threshold((tokens / 1000).toLocaleString(locale, { maximumFractionDigits: 0 }));
 }
 
-/** The fixed choices, plus the current value when it was set elsewhere (the phone takes any number). */
+/** The fixed choices, plus the current value when it was set elsewhere (forge_control takes any number). */
 export function longSessionOptions(current: number): SelectOption<string>[] {
   const values: number[] = [...LONG_SESSION_CHOICES];
   if (!values.includes(current)) values.push(current);

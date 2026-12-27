@@ -1,13 +1,12 @@
 import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { providerOf, type ProjectWithStatus, type PromptTemplate } from "@forge/protocol";
+import { providerOf, type ProjectWithStatus } from "@forge/protocol";
 import { asModelInfo, useAgentModels } from "@/lib/agents";
-import { call, keys, useDevChannel, useGitHubAccount, usePhoneState, useProjects, useRuntimeInfo, useSession, useSettings, useTemplates } from "@/lib/queries";
+import { call, keys, useDevChannel, useGitHubAccount, useProjects, useRuntimeInfo, useSession, useSettings } from "@/lib/queries";
 import { useChatWindows } from "@/lib/chat-windows";
 import { splitActive, useUi } from "@/stores/ui";
 import type { ActionContext, PaletteDialog } from "./palette-actions";
 
-const NO_TEMPLATES: PromptTemplate[] = [];
 const NO_AGENTS: ProjectWithStatus[] = [];
 
 /** Everything buildActions needs, for the command palette and the macOS menu bar alike. */
@@ -19,7 +18,6 @@ export function useActionContext(openDialog: (d: PaletteDialog) => void): Action
   const projects = useProjects();
   const settings = useSettings().data;
   const models = useRuntimeInfo().data?.models;
-  const phone = usePhoneState().data;
   const githubConnected = !!useGitHubAccount().data;
   const devChannel = useDevChannel(githubConnected).data;
   const remote = useQuery({ queryKey: keys.remote, queryFn: () => call("remote.state", {}) }).data;
@@ -35,13 +33,12 @@ export function useActionContext(openDialog: (d: PaletteDialog) => void): Action
   const lead = providerOf(session?.agent);
   const leadList = useAgentModels(lead ?? "codex", !!lead).data;
   const leadModels = useMemo(() => (lead ? (leadList ?? []).map(asModelInfo) : []), [lead, leadList]);
-  const templates = useTemplates(projectId).data ?? NO_TEMPLATES;
   const chatSessions = useChatWindows((s) => s.sessions);
   const chatPinned = useChatWindows((s) => s.pinned);
   const chatWindows = useMemo(() => ({ sessions: chatSessions, pinned: chatPinned }), [chatSessions, chatPinned]);
 
   return useMemo(
-    () => ({ projectId, qc, project, root, agents, session, settings, models: models ?? [], leadModels, devServer, devServices, testDb, phone, remote, githubConnected, devChannel, templates, chatWindows, openDialog }),
-    [projectId, qc, project, root, agents, session, settings, models, leadModels, devServer, devServices, testDb, phone, remote, githubConnected, devChannel, templates, chatWindows, openDialog],
+    () => ({ projectId, qc, project, root, agents, session, settings, models: models ?? [], leadModels, devServer, devServices, testDb, remote, githubConnected, devChannel, chatWindows, openDialog }),
+    [projectId, qc, project, root, agents, session, settings, models, leadModels, devServer, devServices, testDb, remote, githubConnected, devChannel, chatWindows, openDialog],
   );
 }

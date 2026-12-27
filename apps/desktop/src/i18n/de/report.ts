@@ -1,6 +1,5 @@
 /** German texts (report). Source of the keys: the English file is typed against this one. */
 export const report = {
-  title: "Tagesbericht",
   subtitle: (day: string, scope: string | null) => `${day}${scope ? `, ${scope}` : ", alle Projekte"}`,
   today: "Heute",
   yesterday: "Gestern",
@@ -18,7 +17,7 @@ export const report = {
   loadError: "Bericht konnte nicht geladen werden",
   gitError: (project: string) => `Commits von ${project} nicht lesbar`,
   nothingHappened: (day: string) => `${day} ist nichts passiert`,
-  nothingDetail: (scope: string | null) => `Keine Sessions, Agenten, Commits oder Anrufe${scope ? ` in ${scope}` : ""}.`,
+  nothingDetail: (scope: string | null) => `Keine Sessions, Agenten oder Commits${scope ? ` in ${scope}` : ""}.`,
   truncated: "Gekürzt: An diesem Tag gab es mehr Sessions oder Commits, als hier stehen.",
   skeletonLabel: "Lädt Tagesbericht",
   untitled: "Ohne Titel",
@@ -42,12 +41,6 @@ export const report = {
     error: "Fehler",
     autoContinue: "Weiter nach Nutzungslimit",
   },
-  callResult: {
-    answered: "Angenommen",
-    rejected: "Abgelehnt",
-    missed: "Verpasst",
-    failed: "Fehlgeschlagen",
-  },
   summary: {
     label: "Zusammenfassung",
     close: "Zusammenfassung schließen",
@@ -60,12 +53,10 @@ export const report = {
     agents: "Agenten",
     commits: "Commits",
     open: "Offen",
-    calls: "Anrufe",
     mergedCount: (n: number) => `${n} zusammengeführt`,
     autoCommits: (n: number) => `${n} ${n === 1 ? "Auto-Commit" : "Auto-Commits"}`,
     waitingForYou: "wartet auf dich",
     nothingOpen: "nichts offen",
-    answeredCount: (n: number) => `${n} angenommen`,
   },
   open: {
     title: "Jetzt offen",
@@ -104,15 +95,6 @@ export const report = {
     openInGit: "Im Git-Reiter öffnen",
     copyHash: "Hash kopieren",
     copyMessage: "Nachricht kopieren",
-  },
-  calls: {
-    title: "Anrufe",
-    empty: "Keine Anrufe an diesem Tag.",
-    label: (incoming: boolean, number: string) => `Anruf ${incoming ? "von" : "an"} ${number}`,
-    heading: (incoming: boolean, number: string) => `${incoming ? "Eingehend von" : "Ausgehend an"} ${number}`,
-    linesInCall: (n: number) => `${n} ${n === 1 ? "Zeile" : "Zeilen"} im Gespräch`,
-    phoneSettings: "Telefon-Einstellungen",
-    copyNumber: "Nummer kopieren",
   },
   charts: {
     showAsChart: "Als Diagramm anzeigen",

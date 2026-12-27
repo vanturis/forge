@@ -1,4 +1,4 @@
-import { Blocks, CalendarDays, FolderKanban, History, Home, Settings, type LucideIcon } from "lucide-react";
+import { Blocks, FolderKanban, History, Home, Settings, type LucideIcon } from "lucide-react";
 import { useUi, type View } from "@/stores/ui";
 import { t } from "@/i18n";
 
@@ -10,7 +10,6 @@ export const NAV: ReadonlyArray<{ view: NavTarget; label: string; Icon: LucideIc
   { view: "home", label: t.layout.nav.home, Icon: Home },
   { view: "projects", label: t.layout.nav.projects, Icon: FolderKanban },
   { view: "sessions", label: t.layout.nav.sessions, Icon: History },
-  { view: "report", label: t.layout.nav.report, Icon: CalendarDays },
   { view: "extensions", label: t.layout.nav.extensions, Icon: Blocks },
   { view: "settings", label: t.layout.nav.settings, Icon: Settings },
 ];

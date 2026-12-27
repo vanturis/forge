@@ -17,7 +17,7 @@ export const ASSIST_MODEL = "haiku";
 /** Merging knowledge must not lose anything; that is worth a stronger model than for commit messages. */
 export const MERGE_MODEL = "sonnet";
 
-/** characters of history for a question on the phone, over all sessions asked; keeps the answer within seconds */
+/** characters of history for a question about sessions, over all sessions asked; keeps the answer within seconds */
 const ANSWER_BUDGET = 24_000;
 
 const MergeDraft = z.object({ title: z.string(), summary: z.string(), tags: z.array(z.string()), content: z.string() });
@@ -86,7 +86,7 @@ export class ClaudeAssist {
   }
 
   /**
-   * Answers a question of the user from the recorded history of the given sessions (phone: "what
+   * Answers a question of the user from the recorded history of the given sessions (forge_info ask: "what
    * is the concept behind X?"). `label` is how the answer may name a session, e.g. "S2 Login".
    */
   async answerQuestion(question: string, sessions: Array<{ id: string; label: string }>) {
@@ -100,8 +100,8 @@ export class ClaudeAssist {
     if (!parts.length) throw new ForgeError("VALIDATION", m.noHistory);
     const cwd = this.db.getSession(sessions[0]!.id)?.cwd ?? process.cwd();
     const prompt = [...m.answerPrompt, "", `${m.answerQuestion}: ${question}`, "", ...parts].join("\n");
-    // The caller waits in silence: low effort halves the time (measured 5.8 s to 2.7 s) with the same answer.
-    const { text, model } = await this.tasks.complete(prompt, { cwd, model: ASSIST_MODEL, purpose: "phone", effort: "low" });
+    // Whoever asks waits for it in the middle of a turn: low effort halves the time (measured 5.8 s to 2.7 s) with the same answer.
+    const { text, model } = await this.tasks.complete(prompt, { cwd, model: ASSIST_MODEL, purpose: "ask", effort: "low" });
     return { answer: text.trim(), model };
   }
 

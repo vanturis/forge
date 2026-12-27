@@ -44,12 +44,12 @@ describe("usePageMorph", () => {
 
   it("builds only the last of several quick choices", async () => {
     const { rerender } = render(<Main view="home" />);
-    for (const view of ["projects", "sessions", "report"] as const) {
+    for (const view of ["projects", "sessions", "workspace"] as const) {
       rerender(<Main view={view} />);
       await wait(20);
     }
     await wait(100);
-    expect(built).toEqual(["home", "report"]);
+    expect(built).toEqual(["home", "workspace"]);
   });
 
   it("stays when the reader returns at once", async () => {
@@ -90,7 +90,7 @@ describe("usePageMorph", () => {
   it("switches at once where nothing can move", () => {
     delete (Element.prototype as { animate?: unknown }).animate;
     const { rerender } = render(<Main view="home" />);
-    rerender(<Main view="report" />);
-    expect(screen.getByText("report")).toBeTruthy();
+    rerender(<Main view="workspace" />);
+    expect(screen.getByText("workspace")).toBeTruthy();
   });
 });

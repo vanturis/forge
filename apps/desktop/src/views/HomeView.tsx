@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { CheckCircle2, ChevronRight, Database, Download, ExternalLink, FolderOpen, FolderPlus, GitBranch, GitPullRequestArrow, MessageSquare, MessageSquareDashed, Phone, Play, RotateCcw, Server, ShieldQuestion, Sparkles, SquareTerminal } from "lucide-react";
+import { CheckCircle2, ChevronRight, Database, Download, ExternalLink, FolderOpen, FolderPlus, GitBranch, GitPullRequestArrow, MessageSquare, MessageSquareDashed, Play, RotateCcw, Server, ShieldQuestion, Sparkles, SquareTerminal } from "lucide-react";
 import type { ResultOf } from "@forge/protocol";
 import { SessionMark, useOtherAgentReady } from "@/lib/agents";
-import { call, keys, useAppUpdate, useClaudeSetup, useDiagnostics, useLiveSessions, usePhoneState, useProjects } from "@/lib/queries";
+import { call, keys, useAppUpdate, useClaudeSetup, useDiagnostics, useLiveSessions, useProjects } from "@/lib/queries";
 import { useModelLabel } from "@/lib/models";
 import { splitProjects } from "@/lib/project-tree";
 import { openExternal } from "@/lib/native";
@@ -135,7 +135,6 @@ function RunningNow() {
   const openProject = useUi((s) => s.openProject);
   const openDevTools = useUi((s) => s.openDevTools);
   const label = useModelLabel();
-  const phone = usePhoneState().data;
   const live = useLiveSessions().data ?? [];
   const ops = useActivity((s) => s.ops);
   const appUpdate = useAppUpdate().data;
@@ -151,7 +150,6 @@ function RunningNow() {
   const working = live.filter((s) => WORKING.has(s.status));
   const servers = devServers.map((q) => q.data).filter((d) => d?.status === "running");
   const dbs = testDbs.map((q) => q.data).filter((d) => d && d.status !== "stopped" && d.status !== "failed");
-  const call_ = phone?.call ?? null;
   const updating = appUpdate?.phase === "downloading" || appUpdate?.phase === "ready" || setup?.phase === "running";
 
   const devTools = (projectId: string, section: "server" | "database") => {
@@ -176,21 +174,10 @@ function RunningNow() {
   );
 
   // Nothing runs, or it is not known yet: the page then starts with what can be picked up.
-  if (!call_ && !working.length && !ops.length && !servers.length && !dbs.length && !updating) return null;
+  if (!working.length && !ops.length && !servers.length && !dbs.length && !updating) return null;
 
   return (
     <div className="stagger flex flex-col gap-6">
-      {call_ && (
-        <StatusGroup title={h.phone}>
-          <StatusRow
-            icon={<Phone className="h-4 w-4" />}
-            tone="accent"
-            pulse
-            title={call_.state === "ringing" ? (call_.direction === "in" ? h.callFrom(call_.number) : h.callingTo(call_.number)) : call_.direction === "in" ? h.callWith(call_.number) : h.callTo(call_.number)}
-            detail={[call_.state === "active" ? h.since(clockTime(call_.startedAt)) : h.ringing, call_.reason, call_.unlocked ? h.controlUnlocked : null].filter(Boolean).join(" · ")}
-          />
-        </StatusGroup>
-      )}
       {working.length > 0 && <StatusGroup title={h.sessionsWorking}>{working.map(sessionRow)}</StatusGroup>}
       {ops.length > 0 && (
         <StatusGroup title="Git">

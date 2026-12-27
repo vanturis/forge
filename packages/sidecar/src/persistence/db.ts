@@ -2,7 +2,7 @@ import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { AGENT_TOOLS, HISTORY_TYPES } from "./event-types.js";
 import type { SessionTotals, UsageCall } from "../claude/session-usage.js";
 import type { UsageSample } from "../claude/usage-forecast.js";
-import { DEFAULT_DISABLED_POLICY_RULES, DEFAULT_SCHEME_ID,SEARCH_MARK_END, SEARCH_MARK_START, type AgentId, type ContextUsage, type EffortLevel, type ModelTokens, type ForgeUsagePurpose, type PermissionMode, type ProfileId, type Project, type ProjectProviders, type PhoneCallRecord, type PromptTemplate, type SearchFilter, type SearchHit, type Session, type SessionEvent, type SessionEventBody, type SessionStatus, type Settings } from "@forge/protocol";
+import { DEFAULT_SCHEME_ID, knownPolicyRules, SEARCH_MARK_END, SEARCH_MARK_START, type AgentId, type ContextUsage, type EffortLevel, type ModelTokens, type ForgeUsagePurpose, type PermissionMode, type ProfileId, type Project, type ProjectProviders, type SearchFilter, type SearchHit, type Session, type SessionEvent, type SessionEventBody, type SessionStatus, type Settings } from "@forge/protocol";
 
 // Append only: an install stores how many it ran (user_version), so inserting one shifts the rest.
 export const MIGRATIONS: string[] = [
@@ -480,6 +480,17 @@ export const MIGRATIONS: string[] = [
     FROM (VALUES ('defaultModel', 'null'), ('defaultEffort', 'null'), ('subagentEffort', 'null'), ('fullContextWindow', 'false'), ('limitWarnings', 'true'), ('longSessionTokens', '600000')) AS old
     WHERE EXISTS (SELECT 1 FROM settings WHERE key = 'setupDone' AND value = 'true');
   `,
+  // The phone and the prompt templates are gone, with their settings and what FORGE used for them.
+  `
+  DROP TABLE IF EXISTS phone_calls;
+  DROP TABLE IF EXISTS prompt_templates;
+  DELETE FROM settings WHERE key IN ('phone', 'templateLearning', 'learnTemplates');
+  UPDATE claude_usage SET kind = 'assist', purpose = 'other' WHERE kind = 'phone' OR purpose IN ('phone', 'templates');
+  `,
+  // Project knowledge can be switched off per project.
+  `
+  ALTER TABLE projects ADD COLUMN knowledge_enabled INTEGER NOT NULL DEFAULT 1;
+  `,
 ];
 
 /** user_version once the agents_enabled migration ran */
@@ -550,9 +561,6 @@ export interface UsageTotals {
   projectsCreated: number;
   agentsStarted: number;
   agentsMerged: number;
-  phoneCalls: number;
-  /** duration of the answered phone calls that ended */
-  phoneMs: number;
   /** tool calls of Claude in live sessions, subagents included; counted since the version that added the counter */
   toolCalls: number;
   /** commits FORGE made itself (GitEngine.commit), not Claude's own and no merge commits; counted like toolCalls */
@@ -595,10 +603,9 @@ export const DEFAULT_SETTINGS: Settings = {
   desktopNotifications: true,
   alwaysOnTop: false,
   uiCompare: true,
-  learnTemplates: true,
   knowledgeCare: true,
   askPushOnClose: true,
-  disabledPolicyRules: [...DEFAULT_DISABLED_POLICY_RULES],
+  disabledPolicyRules: [],
   setupDone: false,
   syncEnabled: false,
   syncAsked: false,
@@ -612,12 +619,6 @@ export const DEFAULT_SETTINGS: Settings = {
   designAsked: false,
   providers: { antigravity: { enabled: false, path: null, model: null }, codex: { enabled: false, path: null, model: null } },
 };
-
-/** When FORGE last looked for repeated messages, and the learned templates the user deleted (normalized text). */
-export interface TemplateLearningState {
-  lastRunAt: string | null;
-  dismissed: string[];
-}
 
 interface ProjectRow {
   id: string;
@@ -639,6 +640,7 @@ interface ProjectRow {
   parent_id: string | null;
   git_enabled: number;
   agents_enabled: number;
+  knowledge_enabled: number;
 }
 
 interface SessionRow {
@@ -699,7 +701,7 @@ export type AgentOutcome = "merged" | "discarded" | "conflict" | "waiting" | "sk
 
 export interface ClaudeUsageRow {
   ts: string;
-  kind: "session" | "assist" | "phone";
+  kind: "session" | "assist";
   /** what FORGE caused; null: the user's own turn */
   purpose: ForgeUsagePurpose | null;
   projectId: string | null;
@@ -782,36 +784,6 @@ function toAgentLog(r: AgentLogRow): AgentLogEntry {
   };
 }
 
-interface TemplateRow {
-  id: string;
-  project_id: string | null;
-  name: string;
-  description: string | null;
-  text: string;
-  sort_order: number;
-  created_at: string;
-  updated_at: string;
-  learned: number;
-}
-
-function toTemplate(r: TemplateRow): PromptTemplate {
-  return { id: r.id, projectId: r.project_id, name: r.name, description: r.description, text: r.text, sortOrder: Number(r.sort_order), createdAt: r.created_at, updatedAt: r.updated_at, ...(r.learned ? { learned: true } : {}) };
-}
-
-function toPhoneCall(r: Record<string, string | null>): PhoneCallRecord {
-  return {
-    id: r.id!,
-    direction: r.direction as PhoneCallRecord["direction"],
-    number: r.number!,
-    reason: r.reason ?? null,
-    startedAt: r.started_at!,
-    endedAt: r.ended_at ?? null,
-    result: r.result as PhoneCallRecord["result"],
-    detail: r.detail ?? null,
-    transcript: JSON.parse(r.transcript ?? "[]") as PhoneCallRecord["transcript"],
-  };
-}
-
 function toAutoContinue(r: AutoContinueRow): AutoContinueRecord {
   return { sessionId: r.session_id, dueAt: r.due_at, resetsAt: r.resets_at, afterSeq: r.after_seq, attempts: r.attempts, probes: r.probes };
 }
@@ -846,6 +818,7 @@ function toProject(r: ProjectRow): ProjectRecord {
     parentId: r.parent_id,
     gitEnabled: r.git_enabled !== 0,
     agentsEnabled: r.agents_enabled !== 0,
+    knowledgeEnabled: r.knowledge_enabled !== 0,
   };
 }
 
@@ -996,6 +969,7 @@ export class Db {
     const rows = this.sql.prepare("SELECT key, value FROM settings").all() as Array<{ key: string; value: string }>;
     const out: Record<string, unknown> = { ...DEFAULT_SETTINGS };
     for (const r of rows) if (r.key in DEFAULT_SETTINGS) out[r.key] = JSON.parse(r.value);
+    out.disabledPolicyRules = knownPolicyRules(out.disabledPolicyRules);
     // Sync and backups copy every setting, also the old default "off" of someone who never answered. Only an
     // answer counts as off, so whatever switches the statistics off has to set usageStatsAsked as well.
     if (out.usageStats === false && out.usageStatsAsked !== true) out.usageStats = true;
@@ -1037,17 +1011,6 @@ export class Db {
     this.stmt("INSERT INTO settings(key, value) VALUES('loginExpiry', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(iso));
   }
 
-  /** State of the template learning (TemplateLearner); not a setting, so not in getSettings. */
-  getTemplateLearning(): TemplateLearningState {
-    const r = this.stmt("SELECT value FROM settings WHERE key = 'templateLearning'").get() as { value: string } | undefined;
-    const v = r ? (JSON.parse(r.value) as Partial<TemplateLearningState>) : {};
-    return { lastRunAt: v.lastRunAt ?? null, dismissed: Array.isArray(v.dismissed) ? v.dismissed : [] };
-  }
-
-  setTemplateLearning(state: TemplateLearningState) {
-    this.stmt("INSERT INTO settings(key, value) VALUES('templateLearning', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(state));
-  }
-
   /**
    * The newest user messages of all sessions with their session's project, newest first. Walks the
    * events back from the last one (rowids grow with time) and stops at the limit: there is no index on
@@ -1075,7 +1038,7 @@ export class Db {
     return Number(r.n);
   }
 
-  /** Every stored setting as raw JSON text (the phone settings included), for backups. */
+  /** Every stored setting as raw JSON text for backups. */
   rawSettings(): Record<string, string> {
     const rows = this.sql.prepare("SELECT key, value FROM settings ORDER BY key").all() as Array<{ key: string; value: string }>;
     return Object.fromEntries(rows.map((r) => [r.key, r.value]));
@@ -1135,8 +1098,8 @@ export class Db {
   insertProject(p: ProjectRecord, pathKey: string, restored = false) {
     this.sql
       .prepare(
-        `INSERT INTO projects(id, name, path, path_key, favorite, tags, technologies, profile, default_model, default_effort, created_at, last_opened_at, test_command, dev_command, parent_id, git_enabled, group_name, agents_enabled, provider_models)
-         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO projects(id, name, path, path_key, favorite, tags, technologies, profile, default_model, default_effort, created_at, last_opened_at, test_command, dev_command, parent_id, git_enabled, group_name, agents_enabled, knowledge_enabled, provider_models)
+         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         p.id,
@@ -1157,6 +1120,7 @@ export class Db {
         p.gitEnabled ? 1 : 0,
         p.group,
         p.agentsEnabled ? 1 : 0,
+        p.knowledgeEnabled ? 1 : 0,
         JSON.stringify(p.providerModels ?? {}),
       );
     // Agent worktrees are projects too, but they count as agents.
@@ -1197,15 +1161,6 @@ export class Db {
       )
       .get(since) as { agentsStarted: number; agentsMerged: number };
     const counters = new Map((this.sql.prepare("SELECT key, value FROM stats_counters").all() as Array<{ key: string; value: number }>).map((r) => [r.key, r.value]));
-    // A call is stored when it ends, so one still running is in neither number. Its time counts when somebody
-    // talked: a missed or rejected call only rang.
-    const calls = this.sql
-      .prepare(
-        `SELECT COUNT(*) AS n,
-                COALESCE(SUM(CASE WHEN result = 'answered' THEN MAX(0, CAST(ROUND((julianday(ended_at) - julianday(started_at)) * 86400000) AS INTEGER)) END), 0) AS ms
-         FROM phone_calls WHERE started_at >= ?`,
-      )
-      .get(since) as { n: number; ms: number };
     const userTurns = this.sql.prepare("SELECT COUNT(*) AS n FROM claude_usage WHERE kind = 'session' AND purpose IS NULL AND ts >= ?").get(since) as { n: number };
     // Cost and models only exist for calls recorded with modelUsage; older ones count in the token sums above only.
     const cost = this.sql.prepare("SELECT COALESCE(SUM(cost_usd), 0) AS c FROM claude_usage WHERE ts >= ?").get(since) as { c: number };
@@ -1223,8 +1178,6 @@ export class Db {
       ...u,
       ...a,
       projectsCreated: counters.get("projectsCreated") ?? 0,
-      phoneCalls: calls.n,
-      phoneMs: calls.ms,
       toolCalls: counters.get("toolCalls") ?? 0,
       commits: counters.get("commits") ?? 0,
       userTurns: userTurns.n,
@@ -1248,6 +1201,7 @@ export class Db {
     if (patch.devCommand !== undefined) cols.dev_command = patch.devCommand;
     if (patch.gitEnabled !== undefined) cols.git_enabled = patch.gitEnabled ? 1 : 0;
     if (patch.agentsEnabled !== undefined) cols.agents_enabled = patch.agentsEnabled ? 1 : 0;
+    if (patch.knowledgeEnabled !== undefined) cols.knowledge_enabled = patch.knowledgeEnabled ? 1 : 0;
     if (patch.group !== undefined) cols.group_name = patch.group;
     const keys = Object.keys(cols);
     if (!keys.length) return;
@@ -1667,10 +1621,10 @@ export class Db {
   }
 
   /**
-   * A call outside a session (titles, commit messages, summaries, jobs handed on, the phone). With `models` (modelUsage of
+   * A call outside a session (titles, commit messages, summaries, jobs handed on). With `models` (modelUsage of
    * the one-shot query, which is its total) the tokens come from there, subagents and all.
    */
-  recordClaudeUsage(u: { kind: "assist" | "phone"; purpose: ForgeUsagePurpose; durationMs: number; apiCalls: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number; isError: boolean; models?: Record<string, ModelTokens>; agent?: AgentId }) {
+  recordClaudeUsage(u: { kind: "assist"; purpose: ForgeUsagePurpose; durationMs: number; apiCalls: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number; isError: boolean; models?: Record<string, ModelTokens>; agent?: AgentId }) {
     const t = u.models ? sumModels(u.models) : null;
     this.stmt(
       `INSERT INTO claude_usage(ts, kind, purpose, duration_ms, api_calls, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, is_error, models, cost_usd, agent) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -1918,44 +1872,6 @@ export class Db {
     return [...new Set(rows.map((r) => r.id))];
   }
 
-  // ---- phone
-
-  /** Raw stored phone settings; the phone service fills in defaults. */
-  getPhoneSettings(): Record<string, unknown> {
-    const r = this.sql.prepare("SELECT value FROM settings WHERE key = 'phone'").get() as { value: string } | undefined;
-    try {
-      return r ? (JSON.parse(r.value) as Record<string, unknown>) : {};
-    } catch {
-      return {};
-    }
-  }
-
-  setPhoneSettings(value: Record<string, unknown>) {
-    this.sql
-      .prepare("INSERT INTO settings(key, value) VALUES('phone', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
-      .run(JSON.stringify(value));
-  }
-
-  savePhoneCall(c: PhoneCallRecord) {
-    this.sql
-      .prepare(
-        `INSERT INTO phone_calls(id, direction, number, reason, started_at, ended_at, result, detail, transcript) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET ended_at = excluded.ended_at, result = excluded.result, detail = excluded.detail, transcript = excluded.transcript`,
-      )
-      .run(c.id, c.direction, c.number, c.reason, c.startedAt, c.endedAt, c.result, c.detail, JSON.stringify(c.transcript));
-  }
-
-  listPhoneCalls(limit: number): PhoneCallRecord[] {
-    const rows = this.sql.prepare("SELECT * FROM phone_calls ORDER BY started_at DESC LIMIT ?").all(limit) as Array<Record<string, string | null>>;
-    return rows.map(toPhoneCall);
-  }
-
-  /** Calls that started in [from, to), newest first. */
-  listPhoneCallsBetween(from: string, to: string, limit = 200): PhoneCallRecord[] {
-    const rows = this.stmt("SELECT * FROM phone_calls WHERE started_at >= ? AND started_at < ? ORDER BY started_at DESC LIMIT ?").all(from, to, limit) as Array<Record<string, string | null>>;
-    return rows.map(toPhoneCall);
-  }
-
   // ---- daily report
 
   /**
@@ -2045,57 +1961,6 @@ export class Db {
       if (r) out.set(id, toAgentLog(r));
     }
     return out;
-  }
-
-  // ---- prompt templates
-
-  /** null: only the global ones; a project id: the global ones and that project's; "all": every template. Globals first, then by order. */
-  listTemplates(scope: string | null | "all"): PromptTemplate[] {
-    const order = "ORDER BY project_id IS NOT NULL, project_id, sort_order, created_at";
-    const rows = (
-      scope === "all"
-        ? this.stmt(`SELECT * FROM prompt_templates ${order}`).all()
-        : scope === null
-          ? this.stmt(`SELECT * FROM prompt_templates WHERE project_id IS NULL ${order}`).all()
-          : this.stmt(`SELECT * FROM prompt_templates WHERE project_id IS NULL OR project_id = ? ${order}`).all(scope)
-    ) as unknown as TemplateRow[];
-    return rows.map(toTemplate);
-  }
-
-  getTemplate(id: string): PromptTemplate | null {
-    const r = this.stmt("SELECT * FROM prompt_templates WHERE id = ?").get(id) as TemplateRow | undefined;
-    return r ? toTemplate(r) : null;
-  }
-
-  /** Inserts or replaces the whole row (also from the sync and backups, with their own times). */
-  putTemplate(t: PromptTemplate) {
-    this.stmt(
-      `INSERT INTO prompt_templates(id, project_id, name, description, text, sort_order, created_at, updated_at, learned) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET project_id = excluded.project_id, name = excluded.name, description = excluded.description, text = excluded.text,
-         sort_order = excluded.sort_order, updated_at = excluded.updated_at, learned = excluded.learned`,
-    ).run(t.id, t.projectId, t.name, t.description, t.text, t.sortOrder, t.createdAt, t.updatedAt, t.learned ? 1 : 0);
-  }
-
-  deleteTemplate(id: string): boolean {
-    return this.stmt("DELETE FROM prompt_templates WHERE id = ?").run(id).changes > 0;
-  }
-
-  /** The next free place at the end of a list (global or one project). */
-  nextTemplateOrder(projectId: string | null): number {
-    const r = this.stmt("SELECT MAX(sort_order) AS m FROM prompt_templates WHERE project_id IS ?").get(projectId) as { m: number | null };
-    return (r.m ?? -1) + 1;
-  }
-
-  setTemplateOrder(order: Array<{ id: string; sortOrder: number }>) {
-    const q = this.stmt("UPDATE prompt_templates SET sort_order = ? WHERE id = ?");
-    this.sql.exec("BEGIN");
-    try {
-      for (const o of order) q.run(o.sortOrder, o.id);
-      this.sql.exec("COMMIT");
-    } catch (e) {
-      this.sql.exec("ROLLBACK");
-      throw e;
-    }
   }
 
   // ---- approvals audit

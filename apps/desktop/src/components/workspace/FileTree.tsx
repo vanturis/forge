@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronRight,
   Copy,
-  FileStack,
   FileText,
   Folder,
   FolderOpen,
@@ -18,9 +17,7 @@ import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { activeDraftKey } from "@/stores/drafts";
 import { useImageDialog } from "@/stores/image-dialog";
-import { useTemplateDialogs } from "@/stores/templates";
 import { contextItems, copyText } from "@/lib/context-menu";
-import { fileValues } from "@/components/templates/template-values";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Collapse } from "@/components/ui/collapse";
@@ -120,7 +117,6 @@ function Level({ project, dir, depth, status }: { project: Project; dir: string;
               }}
               onContextMenu={contextItems(() => [
                 ...(!e.isDir ? [{ label: t.workspace.fileTree.open, icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => useUi.getState().openFile(project.id, e.path) }] : []),
-                { label: t.workspace.fileTree.applyTemplate, icon: <FileStack className="h-3.5 w-3.5" />, hint: e.name, onSelect: () => useTemplateDialogs.getState().openApply({ projectId: project.id, values: fileValues(e.path) }) },
                 ...(!e.isDir && IMAGE_FILE_EXTENSIONS.some((x) => e.path.toLowerCase().endsWith(x))
                   ? [{ label: t.providers.image.useAsReference, icon: <ImagePlus className="h-3.5 w-3.5" />, onSelect: () => useImageDialog.getState().show({ projectId: project.id, draftKey: activeDraftKey(project.id, useUi.getState().activeSession[project.id]), references: [{ ref: { kind: "file", projectId: project.id, path: e.path }, name: e.name }] }) }]
                   : []),

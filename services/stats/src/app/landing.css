@@ -254,7 +254,7 @@
   font-size: 13px;
 }
 
-/* ---- four parts to look at, of different width */
+/* ---- three parts to look at, of different width */
 
 .lits {
   display: grid;
@@ -263,14 +263,16 @@
   margin-top: 48px;
 }
 
-.lit-approval,
-.lit-phone {
+.lit-approval {
   grid-column: span 7;
 }
 
-.lit-profiles,
-.lit-search {
+.lit-profiles {
   grid-column: span 5;
+}
+
+.lit-search {
+  grid-column: 1 / -1;
 }
 
 .lit {
@@ -332,20 +334,6 @@
   width: 17px;
   height: 17px;
   flex-shrink: 0;
-}
-
-/* the one card in the accent colour */
-.lit-phone .lit {
-  background: var(--color-accent);
-  color: #160800;
-}
-
-.lit-phone .lit > p {
-  color: #160800cc;
-}
-
-.lit-phone .lit::before {
-  background: radial-gradient(460px circle at var(--mx, 50%) var(--my, 0), rgb(255 255 255 / 0.22), transparent);
 }
 
 /* the command, and beside it the question that becomes a yes */
@@ -482,101 +470,6 @@
   margin-left: auto;
   color: var(--color-subtle);
   font-size: 11.5px;
-}
-
-.call-head {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.call-icon {
-  display: grid;
-  width: 46px;
-  height: 46px;
-  flex-shrink: 0;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--color-success);
-  color: #0b0b0c;
-}
-
-.call-bars {
-  display: flex;
-  height: 38px;
-  flex: 1;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.call-bars i {
-  width: 3px;
-  border-radius: 2px;
-  background: var(--color-fg-soft);
-  opacity: 0.3;
-  transform: scaleY(0.15);
-  transition:
-    transform 500ms,
-    opacity 500ms;
-}
-
-.call-bars[data-on="true"] i {
-  opacity: 0.9;
-  animation: voice 900ms ease-in-out infinite alternate;
-}
-
-@keyframes voice {
-  from {
-    transform: scaleY(0.2);
-  }
-  to {
-    transform: scaleY(1);
-  }
-}
-
-.call-lines {
-  display: flex;
-  height: 88px;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 16px;
-  font-size: 14px;
-}
-
-.call-lines p {
-  max-width: 86%;
-  padding: 9px 14px;
-  border-radius: 14px;
-  background: var(--color-surface-3);
-}
-
-.call-lines .call-you {
-  align-self: flex-end;
-  border-bottom-right-radius: 4px;
-}
-
-.call-lines .call-forge {
-  align-self: flex-start;
-  border-bottom-left-radius: 4px;
-  background: var(--color-accent-soft);
-}
-
-.lit-phone .call-icon {
-  background: #160800;
-  color: var(--color-accent);
-}
-
-.lit-phone .call-bars i {
-  background: #160800;
-}
-
-.lit-phone .call-lines .call-you {
-  background: #160800;
-  color: #fff;
-}
-
-.lit-phone .call-lines .call-forge {
-  background: rgb(255 255 255 / 0.92);
 }
 
 /* ---- color schemes: their names in three columns; the chosen one in its colour, at the same size, so nothing moves */
@@ -849,7 +742,6 @@
 
 @media (max-width: 900px) {
   .lit-approval,
-  .lit-phone,
   .lit-profiles,
   .lit-search {
     grid-column: 1 / -1;

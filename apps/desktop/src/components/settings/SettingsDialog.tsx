@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { TemplatesSettings } from "@/components/templates/TemplatesSettings";
 import { FormSkeleton } from "@/components/ui/skeleton";
 import { call, keys, useSettings } from "@/lib/queries";
 import { errorMessage } from "@/lib/rpc";
 import { setAlwaysOnTop } from "@/lib/window-options";
 import { toast } from "@/stores/toast";
 import { useUi, type SettingsSection } from "@/stores/ui";
-import { BackupSettings } from "./BackupSettings";
+import { BackupPage } from "./pages/BackupPage";
 import { DesignSettings } from "./DesignSettings";
 import { Group } from "./layout";
 import { MenuDialog, type MenuGroup } from "./MenuDialog";
@@ -20,7 +19,6 @@ import { NotificationsPage } from "./pages/NotificationsPage";
 import { SessionsPage } from "./pages/SessionsPage";
 import { UpdatesPage } from "./pages/UpdatesPage";
 import { UsagePage } from "./pages/UsagePage";
-import { PhoneSettings } from "./PhoneSettings";
 import { PolicySettings } from "./PolicySettings";
 import { ProviderSettings } from "./ProviderSettings";
 import { SECTIONS, SETTINGS_GROUPS, type PageProps } from "./sections";
@@ -101,8 +99,6 @@ function Page({ id, s, save }: PageProps & { id: SettingsSection }) {
       return <SessionsPage s={s} save={save} />;
     case "usage":
       return <UsagePage s={s} save={save} />;
-    case "templates":
-      return <TemplatesSettings />;
     case "rules":
       return (
         <Group title={sv.rulesTitle} description={sv.rulesDescription}>
@@ -114,17 +110,9 @@ function Page({ id, s, save }: PageProps & { id: SettingsSection }) {
     case "policy":
       return <PolicySettings s={s} save={save} />;
     case "backup":
-      return (
-        <Group title={sv.backupTitle} description={sv.backupDescription}>
-          <div className="p-4">
-            <BackupSettings />
-          </div>
-        </Group>
-      );
+      return <BackupPage s={s} save={save} />;
     case "github":
-      return <GitHubPage s={s} save={save} />;
-    case "phone":
-      return <PhoneSettings />;
+      return <GitHubPage />;
     case "updates":
       return <UpdatesPage s={s} save={save} />;
     case "diagnostics":

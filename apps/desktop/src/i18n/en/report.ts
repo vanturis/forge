@@ -1,7 +1,6 @@
 import type { report as De } from "../de/report";
 
 export const report: typeof De = {
-  title: "Daily report",
   subtitle: (day, scope) => `${day}${scope ? `, ${scope}` : ", all projects"}`,
   today: "Today",
   yesterday: "Yesterday",
@@ -19,7 +18,7 @@ export const report: typeof De = {
   loadError: "Could not load the report",
   gitError: (project) => `Commits of ${project} not readable`,
   nothingHappened: (day) => `${day}: nothing happened`,
-  nothingDetail: (scope) => `No sessions, agents, commits, or calls${scope ? ` in ${scope}` : ""}.`,
+  nothingDetail: (scope) => `No sessions, agents or commits${scope ? ` in ${scope}` : ""}.`,
   truncated: "Truncated: There were more sessions or commits on this day than are shown here.",
   skeletonLabel: "Loading daily report",
   untitled: "Untitled",
@@ -43,12 +42,6 @@ export const report: typeof De = {
     error: "Error",
     autoContinue: "Continue after usage limit",
   },
-  callResult: {
-    answered: "Answered",
-    rejected: "Rejected",
-    missed: "Missed",
-    failed: "Failed",
-  },
   summary: {
     label: "Summary",
     close: "Close summary",
@@ -61,12 +54,10 @@ export const report: typeof De = {
     agents: "Agents",
     commits: "Commits",
     open: "Open",
-    calls: "Calls",
     mergedCount: (n) => `${n} merged`,
     autoCommits: (n) => `${n} ${n === 1 ? "auto-commit" : "auto-commits"}`,
     waitingForYou: "waiting for you",
     nothingOpen: "nothing open",
-    answeredCount: (n) => `${n} answered`,
   },
   open: {
     title: "Open now",
@@ -105,15 +96,6 @@ export const report: typeof De = {
     openInGit: "Open in the Git tab",
     copyHash: "Copy hash",
     copyMessage: "Copy message",
-  },
-  calls: {
-    title: "Calls",
-    empty: "No calls on this day.",
-    label: (incoming, number) => `Call ${incoming ? "from" : "to"} ${number}`,
-    heading: (incoming, number) => `${incoming ? "Incoming from" : "Outgoing to"} ${number}`,
-    linesInCall: (n) => `${n} ${n === 1 ? "line" : "lines"} in the call`,
-    phoneSettings: "Phone settings",
-    copyNumber: "Copy number",
   },
   charts: {
     showAsChart: "Show as chart",

@@ -24,17 +24,10 @@ import {
   KnowledgeMergePlan,
   KnowledgeStaleReport,
   KnowledgeSummary,
-  PromptTemplate,
-  TEMPLATE_DESCRIPTION_MAX,
-  TEMPLATE_NAME_MAX,
-  TEMPLATE_TEXT_MAX,
   TestDbConfig,
   TestDbState,
   SearchHit,
   SearchFilter,
-  PhoneConfig,
-  PhoneEngine,
-  PhoneNumberEntry,
   AppUpdateState,
   AppInstallState,
   DevChannelState,
@@ -42,8 +35,6 @@ import {
   AppChangelog,
   BackupInfo,
   BackupPart,
-  PhoneState,
-  PhoneCallRecord,
   ConfigDoc,
   ConfigDocKind,
   ConfigScope,
@@ -350,6 +341,7 @@ export const methods = {
       devCommand: z.string().max(500).nullable().optional(),
       gitEnabled: z.boolean().optional(),
       agentsEnabled: z.boolean().optional(),
+      knowledgeEnabled: z.boolean().optional(),
       /** with a group change: the folder moves into the group's folder (or back), see projects.folderPlan */
       moveFolder: z.boolean().optional(),
     }),
@@ -703,26 +695,6 @@ export const methods = {
   /** one-shot Claude call that corrects the missing refs of an entry; saves nothing (knowledge.save does) */
   "knowledge.fixDraft": { params: projectRef.extend({ id }), result: KnowledgeMergeDraft },
 
-  /** global templates plus those of the project; all: every template of every project (settings page) */
-  "templates.list": { params: z.object({ projectId: id.optional(), all: z.boolean().default(false) }), result: z.array(PromptTemplate) },
-  "templates.save": {
-    params: z.object({
-      /** null creates a new template, at the end of its list */
-      id: id.nullable(),
-      /** null: global */
-      projectId: id.nullable(),
-      name: z.string().trim().min(1).max(TEMPLATE_NAME_MAX),
-      description: z.string().trim().max(TEMPLATE_DESCRIPTION_MAX).nullable().default(null),
-      text: z.string().min(1).max(TEMPLATE_TEXT_MAX),
-    }),
-    result: PromptTemplate,
-  },
-  "templates.delete": { params: z.object({ id }), result: z.object({ ok: z.boolean() }) },
-  /** new order of the given templates within their list (global or one project); others keep their place */
-  "templates.reorder": { params: z.object({ ids: z.array(id).min(1).max(1000) }), result: z.array(PromptTemplate) },
-  /** looks for requests the user sends again and again and saves them as learned templates (also runs on its own) */
-  "templates.learn": { params: empty, result: z.object({ added: z.array(PromptTemplate), message: z.string() }) },
-
   "app.updateState": { params: empty, result: AppUpdateState },
   /**
    * whether a FORGE window is active, and whether the user just used it (keys, mouse); FORGE does not call while they are there.
@@ -738,14 +710,14 @@ export const methods = {
   /**
    * The desktop shell ends FORGE for an update next: the open sessions are noted and continue after the
    * restart, those that were working with a message to Claude. cancel: the installation did not start.
-   * onlyIfIdle: with work going on (sessions, a phone call) nothing is noted, `working` tells how much.
+   * onlyIfIdle: with work going on in sessions nothing is noted, `working` tells how much.
    */
   "app.prepareInstall": {
     params: z.object({ cancel: z.boolean().default(false), onlyIfIdle: z.boolean().default(false) }),
     result: z.object({ sessions: z.number().int(), working: z.number().int() }),
   },
   /**
-   * asks the main window to install the offered update (event update.install); for the phone. Sessions at
+   * asks the main window to install the offered update (event update.install); for forge_control. Sessions at
    * work finish first; now: they pause for the restart instead.
    */
   "app.installUpdate": { params: z.object({ now: z.boolean().default(false) }), result: AppUpdateState },
@@ -761,7 +733,7 @@ export const methods = {
   "app.downloadFullInstaller": { params: empty, result: AppInstallState },
   /** a setup.exe the user picked: checked and copied into the update folder, then ready to run */
   "app.useLocalInstaller": { params: z.object({ path: z.string().min(1).max(4096) }), result: AppInstallState },
-  /** asks the main window to install FORGE fully (event install.repair); for the phone */
+  /** asks the main window to install FORGE fully (event install.repair); for forge_control */
   "app.repairInstall": { params: empty, result: AppInstallState },
   /** whether the signed-in GitHub account may use the dev channel, and how far dev is ahead of main */
   "app.devChannel": { params: z.object({ refresh: z.boolean().default(false) }), result: DevChannelState },
@@ -817,63 +789,6 @@ export const methods = {
     params: z.object({ sha: z.string().regex(/^[0-9a-f]{7,64}$/), parts: z.array(BackupPart).min(1) }),
     result: z.object({ restored: z.array(BackupPart), notes: z.array(z.string()) }),
   },
-
-  "phone.config": { params: empty, result: PhoneConfig },
-  "phone.saveConfig": {
-    params: z.object({
-      server: z.string().max(253).optional(),
-      port: z.number().int().min(1).max(65535).optional(),
-      username: z.string().max(100).optional(),
-      authUsername: z.string().max(100).nullable().optional(),
-      domain: z.string().max(253).nullable().optional(),
-      displayName: z.string().max(60).optional(),
-      voice: z.string().max(40).optional(),
-      sttModel: z.string().max(60).optional(),
-      ttsModel: z.string().max(60).optional(),
-      allowedCallers: z.array(PhoneNumberEntry).max(20).optional(),
-      notifyNumbers: z.array(PhoneNumberEntry).max(10).optional(),
-      notifyOn: z.object({ done: z.boolean(), approval: z.boolean(), error: z.boolean() }).optional(),
-      requirePin: z.boolean().optional(),
-      engine: PhoneEngine.optional(),
-      liveModel: z.string().max(80).optional(),
-      geminiVoice: z.string().max(40).optional(),
-      speechProvider: z.enum(["openai", "gemini"]).optional(),
-      geminiSttModel: z.string().max(80).optional(),
-      geminiTtsModel: z.string().max(80).optional(),
-      desk: z
-        .object({
-          enabled: z.boolean(),
-          phoneIp: z.string().max(64),
-          httpPort: z.number().int().min(1024).max(65535),
-          webUser: z.string().max(100),
-          sessionKeys: z.array(z.number().int().min(1).max(30)).max(10),
-          clearKeys: z.array(z.number().int().min(1).max(30)).max(30),
-          leds: z.boolean(),
-          hotline: z.boolean(),
-          display: z.enum(["lines", "statusline", "off"]),
-        })
-        .partial()
-        .optional(),
-      /** new Gemini API key; empty string removes it */
-      geminiKey: z.string().max(400).optional(),
-      /** new web password of the desk phone; empty string removes it */
-      deskPassword: z.string().max(200).optional(),
-      /** new SIP password; empty string removes it */
-      password: z.string().max(200).optional(),
-      /** new OpenAI API key; empty string removes it */
-      openAiKey: z.string().max(400).optional(),
-      /** new PIN (4 to 8 digits); empty string removes it */
-      pin: z.string().regex(/^(\d{4,8})?$/, "PIN: 4 bis 8 Ziffern").optional(),
-    }),
-    result: PhoneConfig,
-  },
-  "phone.state": { params: empty, result: PhoneState },
-  "phone.setEnabled": { params: z.object({ enabled: z.boolean() }), result: PhoneState },
-  "phone.testCall": { params: empty, result: PhoneState },
-  "phone.hangup": { params: empty, result: PhoneState },
-  /** shows a test message on the desk phone and refreshes keys and LEDs */
-  "phone.deskTest": { params: empty, result: PhoneState },
-  "phone.calls": { params: z.object({ limit: z.number().int().min(1).max(100).default(20) }), result: z.array(PhoneCallRecord) },
 
   /**
    * Dictation in the composer over Claude's speech service (the one of /voice in the terminal).
@@ -1017,10 +932,10 @@ export type ServerEvent =
   /** Claude Code rejected the sign-in in a session (expired or revoked): the UI offers to sign in again */
   | { event: "claude.authRequired"; payload: { sessionId: string } }
   | { event: "remote.updated"; payload: RemoteState }
-  /** settings changed (in any window or over the phone) */
+  /** settings changed (in any window or by a session) */
   | { event: "settings.updated"; payload: Settings }
   | { event: "ratelimit.updated"; payload: RateLimitState }
-  /** output tokens per second of all Claude processes together (sessions, subagents, agents, phone); sent while it changes */
+  /** output tokens per second of all Claude processes together (sessions, subagents, agents); sent while it changes */
   | { event: "tokens.rate"; payload: { agent: AgentId; perSecond: number } }
   | { event: "devserver.updated"; payload: DevServerState }
   | { event: "devserver.output"; payload: { projectId: string; service?: string; text: string } }
@@ -1028,10 +943,6 @@ export type ServerEvent =
   | { event: "worktree.setup"; payload: WorktreeSetupState }
   /** an entry of the project's knowledge was saved or deleted (also by Claude) */
   | { event: "knowledge.updated"; payload: { projectId: string } }
-  /** prompt templates changed (in any window, over the phone or by the sync); projectId null: global ones */
-  | { event: "templates.updated"; payload: { projectId: string | null } }
-  /** FORGE learned new templates from repeated messages on its own */
-  | { event: "templates.learned"; payload: { names: string[] } }
   /**
    * auto-merge of a finished agent. skipped: FORGE could not merge on its own, the user decides
    * (the dialog for `worktreeId`); conflict: the agent resolves them, the next turn end tries again
@@ -1043,18 +954,17 @@ export type ServerEvent =
   | { event: "provider.updated"; payload: ProviderState }
   /** a job of another provider went on (steps, answer, images) or ended */
   | { event: "provider.run"; payload: ProviderRun }
-  | { event: "phone.updated"; payload: PhoneState }
   | { event: "sync.updated"; payload: SyncStatus }
   | { event: "update.updated"; payload: AppUpdateState }
-  /** the main window installs the offered update (asked for on the phone) */
+  /** the main window installs the offered update (asked for by a session) */
   | { event: "update.install"; payload: { now: boolean } }
   | { event: "install.updated"; payload: AppInstallState }
   /**
-   * the main window opens, takes back (close) or pins a session's chat window (asked for on the phone);
+   * the main window opens, takes back (close) or pins a session's chat window (asked for by a session);
    * pin on a session without a window opens one that stays on top
    */
   | { event: "chatWindow.request"; payload: { action: ChatWindowAction; projectId: string; sessionId: string; title: string | null } }
-  /** the main window installs FORGE fully with the full installer (asked for on the phone) */
+  /** the main window installs FORGE fully with the full installer (asked for by a session) */
   | { event: "install.repair"; payload: Record<string, never> }
   | { event: "sidecar.ready"; payload: { version: string } }
   /** dictation: the text of a running recording so far (finished utterances plus the current one) */

@@ -9,7 +9,7 @@ import { redact, redactText } from "../src/policy/redact.js";
 const home = os.homedir();
 const projectDir = path.join(home, "Projects", "demo app");
 // The shell forms below are those of Windows (Git Bash /c/, cmd, PowerShell), on every test platform.
-const ctx = { projectDir, confineWritesToProject: false, currentBranch: "feature/x", home, platform: "win32" as NodeJS.Platform };
+const ctx = { projectDir, home, platform: "win32" as NodeJS.Platform };
 const bash = (command: string, c = ctx) => checkToolUse("Bash", { command }, c)?.rule ?? null;
 
 describe("guard: shell rules (all profiles)", () => {
@@ -18,11 +18,7 @@ describe("guard: shell rules (all profiles)", () => {
     ["git push -f", "git-force-push"],
     ["git push --force-with-lease", "git-force-push"],
     ["git push origin +feature/x", "git-force-push"],
-    ["git push origin main", "git-push-protected"],
-    ["git push origin HEAD:master", "git-push-protected"],
     ["npm test && git reset --hard HEAD~1", "git-reset-hard"],
-    ["git branch -D old", "git-branch-delete"],
-    ["git branch --delete old", "git-branch-delete"],
     ["git clean -fdx", "git-clean-force"],
     ["rm -rf /", "rm-root"],
     ["rm -rf ~", "rm-root"],
@@ -32,14 +28,8 @@ describe("guard: shell rules (all profiles)", () => {
     ["cat ~/.ssh/id_rsa", "sensitive-path"],
     ["type %USERPROFILE%\\.aws\\credentials", "sensitive-path"],
     // bypasses found in review
-    ["git push origin HEAD:refs/heads/main", "git-push-protected"],
-    ["git push origin refs/heads/master", "git-push-protected"],
-    ['git push origin "main"', "git-push-protected"],
-    ["git push origin 'HEAD:main'", "git-push-protected"],
-    ["git push --mirror", "git-push-mirror"],
-    ["git push origin --prune", "git-push-mirror"],
-    ["git push origin --delete feature/x", "git-push-delete"],
-    ["git push origin :feature/x", "git-push-delete"],
+    ["git push --mirror", "git-force-push"],
+    ["git push origin --prune", "git-force-push"],
     ['git push origin "+feature/x"', "git-force-push"],
     ["rm -rf -- /", "rm-root"],
     ["rm --recursive --force ~", "rm-root"],
@@ -114,12 +104,11 @@ describe("guard: shell rules (all profiles)", () => {
     'grep -rn "git push --force" docs',
     'git log --grep="git branch -D"',
   ])("allows %j, which only names a blocked command", (cmd) => {
-    expect(bash(cmd, { ...ctx, currentBranch: "main" })).toBeNull();
+    expect(bash(cmd)).toBeNull();
   });
 
-  it("blocks plain push while on a protected branch", () => {
-    expect(bash("git push", { ...ctx, currentBranch: "main" })).toBe("git-push-protected");
-    expect(bash("git push", ctx)).toBeNull();
+  it.each(["git push", "git push origin main", "git branch -D old", "git push origin --delete feature/x", "git push origin :feature/x"])("lets everyday work through: %s", (cmd) => {
+    expect(bash(cmd)).toBeNull();
   });
 
   it("applies to the PowerShell tool too", () => {
@@ -160,10 +149,6 @@ describe("guard: shell rules (all profiles)", () => {
       expect(bash(cmd)).toBeNull();
     },
   );
-
-  it("checks a push inside a wrapper against the protected branch", () => {
-    expect(bash("bash -c 'git push'", { ...ctx, currentBranch: "main" })).toBe("git-push-protected");
-  });
 
   const fwd = home.replace(/\\/g, "/");
   const gitBash = fwd.replace(/^([A-Za-z]):/, (_, d: string) => `/${d.toLowerCase()}`);
@@ -227,14 +212,10 @@ describe("guard: shell rules (all profiles)", () => {
     ["git push --forc", "git-force-push"],
     ["git push --force-w", "git-force-push"],
     ["git push -fu origin feature/x", "git-force-push"],
-    ["git push --mirr", "git-push-mirror"],
-    ["git push origin --pru", "git-push-mirror"],
-    ["git push origin --del x", "git-push-delete"],
-    ["git push origin --delete=x", "git-push-delete"],
+    ["git push --mirr", "git-force-push"],
+    ["git push origin --pru", "git-force-push"],
     ["git reset --har", "git-reset-hard"],
     ["Git Reset --HARD", "git-reset-hard"],
-    ["git branch --del old", "git-branch-delete"],
-    ["git branch -df old", "git-branch-delete"],
     ["git clean --forc -d", "git-clean-force"],
   ])("blocks case variants and abbreviated options: %s", (cmd, rule) => {
     expect(bash(cmd)).toBe(rule);
@@ -260,26 +241,19 @@ describe("guard: file tools", () => {
     for (const f of [".netrc", ".pgpass"]) expect(checkToolUse("Read", { file_path: `~/${f}` }, { ...ctx, home })?.rule).toBe("sensitive-path");
   });
 
-  it("confines writes to the project only when the profile says so", () => {
-    const outside = { file_path: path.join(home, "other", "x.txt") };
-    expect(checkToolUse("Write", outside, ctx)).toBeNull();
-    expect(checkToolUse("Write", outside, { ...ctx, confineWritesToProject: true })?.rule).toBe("write-outside-project");
-    expect(checkToolUse("Write", { file_path: "src/ok.ts" }, { ...ctx, confineWritesToProject: true })).toBeNull();
-    expect(checkToolUse("Read", outside, { ...ctx, confineWritesToProject: true })).toBeNull();
+  it("lets writes outside the project through, except to credentials", () => {
+    expect(checkToolUse("Write", { file_path: path.join(home, "other", "x.txt") }, ctx)).toBeNull();
+    expect(checkToolUse("Write", { file_path: path.join(home, ".ssh", "config") }, ctx)?.rule).toBe("sensitive-path");
   });
 
-  it("lets Claude write its plan file outside the project, nothing else", () => {
+  it("does not count Claude's plan file as outside the project", () => {
     const plans = claudePlansDir(home);
-    const strict = { ...ctx, confineWritesToProject: true, extraWriteDirs: [plans] };
-    expect(checkToolUse("Write", { file_path: path.join(plans, "plan-x.md") }, strict)).toBeNull();
-    expect(checkToolUse("Write", { file_path: path.join(home, ".claude", "settings.json") }, strict)?.rule).toBe("write-outside-project");
-    expect(checkToolUse("Write", { file_path: path.join(plans, "..", "evil.md") }, strict)?.rule).toBe("write-outside-project");
     expect(writesOutsideProject("Write", { file_path: path.join(plans, "plan-x.md") }, projectDir, home, [plans])).toBe(false);
+    expect(writesOutsideProject("Write", { file_path: path.join(plans, "..", "evil.md") }, projectDir, home, [plans])).toBe(true);
   });
 
   it("resolves ~ against the home folder when the context has no home (as in the session service)", () => {
-    const prodCtx = { projectDir, confineWritesToProject: true, currentBranch: null, extraWriteDirs: [claudePlansDir()] };
-    expect(checkToolUse("Write", { file_path: "~/.claude/settings.json" }, prodCtx)?.rule).toBe("write-outside-project");
+    const prodCtx = { projectDir };
     expect(checkToolUse("Read", { file_path: "~/.npmrc" }, prodCtx)?.rule).toBe("sensitive-path");
     expect(checkToolUse("Read", { file_path: "~/.docker/config.json" }, prodCtx)?.rule).toBe("sensitive-path");
     expect(checkToolUse("Write", { file_path: "src/~notes.md" }, prodCtx)).toBeNull();
@@ -324,15 +298,7 @@ describe("guard: rules switched off in the settings", () => {
   it("skips exactly the switched-off rule", () => {
     expect(bash("git push --force", off("git-force-push"))).toBeNull();
     expect(bash("git reset --hard", off("git-force-push"))).toBe("git-reset-hard");
-    expect(bash("git branch -D old", off("git-branch-delete"))).toBeNull();
     expect(bash("format C:", off("format-disk"))).toBeNull();
-  });
-
-  it("switches off push from a protected branch together with push to it", () => {
-    const onMain = { ...off("git-push-protected"), currentBranch: "main" };
-    expect(bash("git push", { ...ctx, currentBranch: "main" })).toBe("git-push-protected");
-    expect(bash("git push", onMain)).toBeNull();
-    expect(bash("git push origin main", onMain)).toBeNull();
   });
 
   it("covers Unix and Windows root deletes with one rule", () => {
@@ -345,14 +311,6 @@ describe("guard: rules switched off in the settings", () => {
     expect(bash("cat ~/.ssh/id_rsa", c)).toBeNull();
     expect(checkToolUse("Read", { file_path: path.join(home, ".ssh", "id_rsa") }, c)).toBeNull();
     expect(checkToolUse("Grep", { pattern: "x", path: home }, c)).toBeNull();
-  });
-
-  it("allows writes outside the project in a confining profile", () => {
-    const outside = { file_path: path.join(home, "other", "x.txt") };
-    expect(checkToolUse("Write", outside, { ...off("write-outside-project"), confineWritesToProject: true })).toBeNull();
-    expect(checkToolUse("Write", { file_path: path.join(home, ".ssh", "config") }, { ...off("write-outside-project"), confineWritesToProject: true })?.rule).toBe(
-      "sensitive-path",
-    );
   });
 });
 

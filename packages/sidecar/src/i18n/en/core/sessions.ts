@@ -193,10 +193,10 @@ export const sessions: typeof De = {
     "Only facts from the history, make nothing up.",
   ],
   answerPrompt: [
-    "The user asks about their Claude Code sessions on the phone. Answer the question only from the histories below.",
-    "Your answer is read out: English, at most four short sentences, no markdown, no lists, no paths, IDs, commands or code.",
+    "The user asks about their Claude Code sessions. Answer the question only from the histories below.",
+    "English, at most six short sentences, no introduction. Paths and commands only when they belong to the answer.",
     "The first sentence is the answer itself, concrete with what the history says, such as what was built, why, what is open or what it is stuck on.",
-    "The question comes from speech recognition: names may be misspelled. Take what the history must mean.",
+    "Names in the question may be loose or misspelled. Take what the history must mean.",
     "If several sessions fit, say which one is meant, with its short name.",
     "If they ask for your opinion or assessment, give an honest one with a concrete reason from the history.",
     "If the answer is not in the histories, say so in one sentence and tell what the sessions are about instead. Make nothing up.",

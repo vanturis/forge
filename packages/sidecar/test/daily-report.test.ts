@@ -99,7 +99,7 @@ describe("DailyReportService", () => {
     t.cleanup();
   });
 
-  it("collects sessions, commits, agents, open items and calls of today", async () => {
+  it("collects sessions, commits, agents, and open items of today", async () => {
     const work = session(app.id, "Export");
     turn(work.id);
     turn(work.id, true);
@@ -133,7 +133,6 @@ describe("DailyReportService", () => {
     // Waiting again a few minutes later is no second row.
     db.logAgent({ worktreeId: wt.id, rootId: app.id, rootName: app.name, branch: "agent/warten", title: null, sessionId: null, parentSessionId: null, startedAt: null, outcome: "waiting", message: "noch immer", commits: [] });
 
-    db.savePhoneCall({ id: "c1", direction: "in", number: "0151", reason: null, startedAt: new Date().toISOString(), endedAt: null, result: "answered", detail: null, transcript: [{ role: "caller", text: "Hallo", ts: new Date().toISOString() }] });
 
     const r = await service.build();
     expect(r.date).toBe(localDate(new Date()));
@@ -162,7 +161,6 @@ describe("DailyReportService", () => {
       ["autoContinue", limited.id, "Wartet aufs Nutzungslimit, FORGE prüft regelmäßig."],
     ]);
     expect(r.open[0]!.requestId).toBe("r2");
-    expect(r.calls).toEqual([expect.objectContaining({ id: "c1", lines: 1 })]);
     expect(r.truncated).toBe(false);
     // Every turn.result is also a row of claude_usage: the agent's stays after its session is gone.
     expect(r.usage).toMatchObject({ turns: 5, apiCalls: 5, workMs: 5000, agentWorkMs: 1000 });
@@ -176,7 +174,6 @@ describe("DailyReportService", () => {
     expect(text).toContain("CSV-Export (Auto-Commit)");
     expect(text).toContain("agent/csv in app „CSV bauen“: zusammengeführt");
     expect(text).toContain("Rückfrage in S? „Frage“");
-    expect(text).toContain("Telefonate: 1");
     expect(text).toContain("Claude hat 5 s gearbeitet, davon 1 s in parallelen Agenten");
   }, 30_000);
 
@@ -231,14 +228,12 @@ describe("DailyReportService", () => {
     expect(r.commits.find((c) => c.subject === "Kein Agent")?.agentBranch).toBeNull();
   }, 30_000);
 
-  it("narrows to one project with its agents and leaves calls out", async () => {
+  it("narrows to one project with its agents", async () => {
     turn(session(app.id, "Hier").id);
     turn(session(other.id, "Dort").id);
-    db.savePhoneCall({ id: "c1", direction: "out", number: "0151", reason: "fertig", startedAt: new Date().toISOString(), endedAt: null, result: "missed", detail: null, transcript: [] });
     const r = await service.build({ projectId: app.id });
     expect(r.projectName).toBe(app.name);
     expect(r.sessions.map((s) => s.title)).toEqual(["Hier"]);
-    expect(r.calls).toBeNull();
     expect(reportText(r)).toContain(`Projekt ${app.name} mit seinen Agenten`);
   });
 

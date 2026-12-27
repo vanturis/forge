@@ -105,11 +105,10 @@ The main window remembers open chat windows (`localStorage`) and reopens them af
 (`holdsResume`, at most 5 minutes) until it is clear whether it will be installed; otherwise they would start up and
 be paused again immediately. If it starts, the markers remain for the next startup.
 
-**Phone:** `forge_system update_install` (RPC `app.installUpdate`) asks the main window via the event
-`update.install` to install; the call ends with the restart. Command palette: "FORGE … installieren".
+**From a session:** `forge_system update_install` (RPC `app.installUpdate`) asks the main window via the event
+`update.install` to install. Command palette: "FORGE … installieren".
 
-Not covered: terminals in the bottom panel and dev servers do not restart by themselves after the update; a running
-call ends.
+Not covered: terminals in the bottom panel and dev servers do not restart by themselves after the update.
 
 ## Tests
 

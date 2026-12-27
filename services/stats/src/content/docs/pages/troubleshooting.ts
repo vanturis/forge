@@ -470,7 +470,7 @@ export default definePage({
         body: [
           "FORGE kann das Sync-Passwort nicht wiederherstellen. Läuft die Synchronisierung noch auf einem anderen PC, nimm dort **GitHub mit diesem PC überschreiben** und lege ein neues Passwort fest. Sonst klickst du auf diesem PC auf **Passwort vergessen**.",
           { warn: "Dabei ersetzt der Stand dieses PCs alles auf GitHub. Die anderen PCs brauchen danach das neue Passwort." },
-          "Schlägt der Abgleich fehl, prüfe unter **Einstellungen > GitHub** die Anmeldung und klicke auf **Jetzt abgleichen**. Hast du `forge-data` auf öffentlich gestellt, stell es auf GitHub wieder auf privat: FORGE schreibt nur in ein privates Repository.",
+          "Schlägt der Abgleich fehl, prüfe unter **Einstellungen > GitHub** die Anmeldung und klicke unter **Einstellungen > Sicherung und Sync** auf **Jetzt abgleichen**. Hast du `forge-data` auf öffentlich gestellt, stell es auf GitHub wieder auf privat: FORGE schreibt nur in ein privates Repository.",
           "Mehr dazu unter [Synchronisierung](sync).",
         ],
       },
@@ -480,7 +480,7 @@ export default definePage({
         body: [
           "FORGE cannot recover the sync password. If sync still runs on another PC, use **Overwrite GitHub with this PC** there and set a new password. Otherwise click **Forgot password** on this PC.",
           { warn: "This PC's state then replaces everything on GitHub. The other PCs need the new password afterwards." },
-          "If the sync fails, check the sign-in under **Settings > GitHub** and click **Sync now**. If you made `forge-data` public, set it back to private on GitHub: FORGE only writes to a private repository.",
+          "If the sync fails, check the sign-in under **Settings > GitHub** and click **Sync now** under **Settings > Backup and sync**. If you made `forge-data` public, set it back to private on GitHub: FORGE only writes to a private repository.",
           "More under [Sync](sync).",
         ],
       },

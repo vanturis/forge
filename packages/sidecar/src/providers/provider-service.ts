@@ -14,8 +14,8 @@ import { claude } from "./claude.js";
 import type { ProviderAdapter, RunAdapter } from "./types.js";
 
 /**
- * Keys that would bill the vendor's API instead of the user's plan. The key for phone calls (phone settings)
- * never gets here either: other providers work with the sign-in of their own tool only.
+ * Keys that would bill the vendor's API instead of the user's plan: other providers work with the sign-in of
+ * their own tool only.
  */
 const API_KEYS: Record<AgentId, readonly string[]> = {
   claude: API_KEY_VARS,

@@ -16,7 +16,7 @@ import type { View } from "@/stores/ui";
  * `data-open-name` (header of the open project).
  */
 
-const ORDER: Record<View, number> = { home: 0, projects: 1, sessions: 2, report: 3, workspace: 4 };
+const ORDER: Record<View, number> = { home: 0, projects: 1, sessions: 2, workspace: 3 };
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 /** The way out. The next view is built after it, so quick clicks through the menu only build the last one. */
 const OUT_MS = 80;

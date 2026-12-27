@@ -6,7 +6,7 @@ import { forecastWindow, samplesOf, withForecasts, type UsageSample } from "../s
 import { describeUsage, limitWarning } from "../src/claude/usage.js";
 import { setLanguage } from "../src/i18n/index.js";
 import { Db } from "../src/persistence/db.js";
-import { spokenForecast } from "../src/phone/phone-service.js";
+import { forecastText } from "../src/control/control-service.js";
 import { tempDir } from "./helpers.js";
 
 const T0 = Date.parse("2026-10-16T10:00:00Z");
@@ -143,12 +143,12 @@ describe("forecast texts", () => {
     const limit = usage({ outcome: "limit", limitAt: iso(T0 + 100 * MIN), perHour: 30 });
     expect(describeUsage(limit, ok, T0)).toMatch(/^5 Stunden: 50 % genutzt, Reset .+\. Prognose: bei diesem Tempo ist das Limit gegen .+\d\d:\d\d erreicht, vor dem Reset\nAbo: Max$/);
     expect(limitWarning(limit, T0)).toMatch(/^Bei diesem Tempo ist das Nutzungslimit vor dem Reset erreicht: 5 Stunden gegen .+ \(Reset .+\)\. Weitere Agenten verbrauchen es schneller\.$/);
-    expect(spokenForecast(limit.windows[0]!)).toMatch(/^Bei diesem Tempo ist das Limit .+ um \d\d:\d\d erreicht, vor dem Reset\.$/);
+    expect(forecastText(limit.windows[0]!)).toMatch(/^Bei diesem Tempo ist das Limit .+ um \d\d:\d\d erreicht, vor dem Reset\.$/);
 
     const enough = usage({ outcome: "enough", limitAt: null, perHour: 5 });
     expect(describeUsage(enough, ok, T0)).toMatch(/Prognose: reicht bis zum Reset\nAbo: Max$/);
     expect(limitWarning(enough, T0)).toBeNull();
-    expect(spokenForecast(enough.windows[0]!)).toBe("Bei diesem Tempo reicht es bis zum Reset.");
+    expect(forecastText(enough.windows[0]!)).toBe("Bei diesem Tempo reicht es bis zum Reset.");
 
     const none = usage(undefined);
     expect(describeUsage(none, ok, T0)).toMatch(/\nPrognose: noch zu wenig Messwerte oder kein Anstieg\.\nAbo: Max$/);

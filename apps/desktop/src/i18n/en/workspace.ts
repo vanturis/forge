@@ -229,7 +229,6 @@ export const workspace: typeof De = {
     revealFolder: `Open project folder in ${fm}`,
     loading: "Loading",
     open: "Open",
-    applyTemplate: "Apply template",
     reveal: `Show in ${fm}`,
     copyPath: "Copy path",
   },

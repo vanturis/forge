@@ -6,13 +6,8 @@ import { isInside, sensitivePaths } from "../util/paths.js";
 
 export interface GuardContext {
   projectDir: string;
-  confineWritesToProject: boolean;
-  /** current branch of the project, if known; used for push-to-protected checks */
-  currentBranch: string | null;
   /** defaults to os.homedir(); `~` in tool paths resolves against it */
   home?: string;
-  /** folders outside the project that may still be written to (Claude Code's plan files) */
-  extraWriteDirs?: string[];
   /** rules the user switched off in the settings */
   disabledRules?: ReadonlySet<PolicyRuleId>;
   /** defaults to process.platform; decides which shell forms of home and root folders count */
@@ -30,14 +25,12 @@ const READ_TOOLS = new Set(["Read", "Glob", "Grep", "LS"]);
 const FILE_TOOLS = new Set([...WRITE_TOOLS, ...READ_TOOLS]);
 /** Tools that walk a directory tree; a root above a credentials folder can reach it. */
 const SEARCH_TOOLS = new Set(["Glob", "Grep"]);
-const PROTECTED_BRANCHES = new Set(["main", "master"]);
 
 // Segments are separated by shell control operators so one command can't hide behind another.
 const SEP = String.raw`[^;&|\n]*`;
 // git.exe is found case-insensitively on Windows, so `Git push` is the same command.
 const GIT = String.raw`\bgit\b`;
 const GIT_PUSH = String.raw`${GIT}${SEP}\bpush\b${SEP}`;
-const ANY_PUSH = new RegExp(String.raw`${GIT}${SEP}\bpush\b`, "i");
 
 /**
  * `--name` or any abbreviation of it: git accepts unique prefixes of long options (`--forc`, `--del`).
@@ -51,34 +44,14 @@ function longOption(name: string): string {
 const GIT_RULES: Array<{ rule: PolicyRuleId; re: RegExp; message: () => string }> = [
   {
     rule: "git-force-push",
-    re: new RegExp(String.raw`${GIT_PUSH}(${longOption("force")}|${longOption("force-with-lease")}|\s-[a-z]*f[a-z]*\b|\s["']?\+[^\s]+)`, "i"),
-    message: () => tr().system.policy.gitForcePush,
-  },
-  {
-    rule: "git-push-mirror",
     // --mirror and --prune delete remote refs that do not exist locally.
-    re: new RegExp(String.raw`${GIT_PUSH}(${longOption("mirror")}|${longOption("prune")})`, "i"),
-    message: () => tr().system.policy.gitPushMirror,
-  },
-  {
-    rule: "git-push-protected",
-    re: new RegExp(String.raw`${GIT_PUSH}(?:\s|:)["']?(?:refs/heads/)?(main|master)["']?(?=$|[\s;&|])`, "i"),
-    message: () => tr().system.policy.gitPushProtected,
-  },
-  {
-    rule: "git-push-delete",
-    re: new RegExp(String.raw`${GIT_PUSH}(${longOption("delete")}|\s-[a-z]*d[a-z]*\b|\s["']?:[^\s]+)`, "i"),
-    message: () => tr().system.policy.gitPushDelete,
+    re: new RegExp(String.raw`${GIT_PUSH}(${longOption("force")}|${longOption("force-with-lease")}|${longOption("mirror")}|${longOption("prune")}|\s-[a-z]*f[a-z]*\b|\s["']?\+[^\s]+)`, "i"),
+    message: () => tr().system.policy.gitForcePush,
   },
   {
     rule: "git-reset-hard",
     re: new RegExp(String.raw`${GIT}${SEP}\breset\b${SEP}${longOption("hard")}`, "i"),
     message: () => tr().system.policy.gitResetHard,
-  },
-  {
-    rule: "git-branch-delete",
-    re: new RegExp(String.raw`${GIT}${SEP}\bbranch\b${SEP}(\s-[a-z]*d[a-z]*\b|${longOption("delete")})`, "i"),
-    message: () => tr().system.policy.gitBranchDelete,
   },
   {
     rule: "git-clean-force",
@@ -396,9 +369,6 @@ function shellViolation(command: string, ctx: GuardContext, home: string, on: (r
     if (on("sensitive-path") && (SENSITIVE_SEGMENTS.test(line) || secret.test(line))) {
       return { rule: "sensitive-path", message: tr().system.policy.sensitivePath };
     }
-    if (on("git-push-protected") && ctx.currentBranch && PROTECTED_BRANCHES.has(ctx.currentBranch) && ANY_PUSH.test(acting)) {
-      return { rule: "git-push-protected", message: tr().system.policy.pushFromProtected(ctx.currentBranch) };
-    }
   }
   return null;
 }
@@ -430,15 +400,6 @@ export function checkToolUse(toolName: string, input: Record<string, unknown>, c
       const v = searchViolation(toolName, input, ctx, home);
       if (v) return v;
     }
-    if (on("write-outside-project") && ctx.confineWritesToProject && writesOutsideProject(toolName, input, ctx.projectDir, home, ctx.extraWriteDirs)) {
-      return { rule: "write-outside-project", message: tr().system.policy.writeOutside };
-    }
   }
   return null;
-}
-
-/** True if the shell command's push needs the current branch (the only check that runs git). */
-export function needsBranch(toolName: string, input: Record<string, unknown>): boolean {
-  const command = shellCommand(toolName, input);
-  return !!command && commandLines(command).some((line) => ANY_PUSH.test(withoutTexts(line)));
 }

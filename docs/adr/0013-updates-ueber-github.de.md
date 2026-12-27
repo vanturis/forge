@@ -105,11 +105,10 @@ Offene Chat-Fenster merkt sich das Hauptfenster (`localStorage`) und öffnet sie
 dann (`holdsResume`, höchstens 5 Minuten), bis klar ist, ob er installiert wird; sonst würden sie anlaufen und
 sofort wieder angehalten. Startet er, bleiben die Marken für den nächsten Start stehen.
 
-**Telefon:** `forge_system update_install` (RPC `app.installUpdate`) bittet das Hauptfenster per Ereignis
-`update.install`, zu installieren; das Gespräch endet mit dem Neustart. Befehlspalette: „FORGE … installieren“.
+**Aus einer Session:** `forge_system update_install` (RPC `app.installUpdate`) bittet das Hauptfenster per Ereignis
+`update.install`, zu installieren. Befehlspalette: „FORGE … installieren“.
 
-Nicht abgedeckt: Terminals im unteren Panel und Dev-Server starten nach dem Update nicht von selbst neu; ein laufender
-Anruf endet.
+Nicht abgedeckt: Terminals im unteren Panel und Dev-Server starten nach dem Update nicht von selbst neu.
 
 ## Tests
 

@@ -129,7 +129,7 @@ export default definePage({
           {
             list: [
               "Anleitungen für einzelne Aufgaben gehören in einen Skill. Siehe [Erweiterungen](extensions).",
-              "Entscheidungen, Abläufe und Stolperfallen gehören ins [Projektwissen](knowledge).",
+              "Entscheidungen und Stolperfallen gehören ins [Projektwissen](knowledge).",
               "Was die KI auf keinen Fall tun darf, sperrst du in der [Sperrliste](blocklist). Regeln sind Anweisungen, keine Sperre.",
             ],
           },
@@ -145,7 +145,7 @@ export default definePage({
           {
             list: [
               "Instructions for single tasks belong in a skill. See [Extensions](extensions).",
-              "Decisions, procedures and pitfalls belong in the [project knowledge](knowledge).",
+              "Decisions and pitfalls belong in the [project knowledge](knowledge).",
               "What the AI must never do is blocked in the [blocklist](blocklist). Rules are instructions, not a block.",
             ],
           },

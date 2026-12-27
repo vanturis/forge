@@ -32,7 +32,7 @@ export const IDLE_POLL_MS = 3_000;
 const IDLE_POLLS = 3;
 
 /**
- * One installation at a time, whether started by a click, the palette or the phone.
+ * One installation at a time, whether started by a click, the palette or a session.
  * waiting: the update is downloaded and installs once no session works any more.
  * oldSidecar: the window is updated already, the background service goes on until its sessions are done.
  */

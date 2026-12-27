@@ -16,7 +16,7 @@ import {
 } from "@forge/protocol";
 import type { GitEngine } from "../git/git.js";
 import type { AgentLogEntry, Db, SessionActivity } from "../persistence/db.js";
-import { questionTexts, requestSubject } from "../phone/session-info.js";
+import { questionTexts, requestSubject } from "../control/session-info.js";
 import type { ProjectManager } from "../projects/project-manager.js";
 import { redactText } from "../policy/redact.js";
 import { language, tr } from "../i18n/index.js";
@@ -116,7 +116,7 @@ function firstLine(text: string, max = 200): string {
 }
 
 /**
- * The daily report: sessions, agents, commits, what is open and the phone calls of a day. Everything
+ * The daily report: sessions, agents, commits and what is open of a day. Everything
  * comes from the database and git; only the summary asks Claude.
  */
 export class DailyReportService {
@@ -174,9 +174,6 @@ export class DailyReportService {
     const agents = this.agents(all, activity, from, to, isToday, root, merges);
     const { commits, truncated: truncatedCommits } = await this.commits(repos, activity, range.from, to, merges, gitErrors);
     const open = this.open(all, activity, inScope);
-    const calls = root
-      ? null
-      : db.listPhoneCallsBetween(from, to).map(({ transcript, ...c }) => ({ ...c, lines: transcript.length }));
     const trend = Array.from({ length: TREND_DAYS }, (_, i) => dayRange(localDate(new Date(range.from.getFullYear(), range.from.getMonth(), range.from.getDate() - (TREND_DAYS - 1 - i))), now));
     // A day earlier, for turns that started before midnight.
     const usageFrom = new Date(trend[0]!.from.getTime() - 24 * 3600_000).toISOString();
@@ -192,7 +189,6 @@ export class DailyReportService {
       agents,
       commits,
       open,
-      calls,
       usage,
       gitErrors,
       truncated: truncatedSessions || truncatedCommits,
@@ -397,7 +393,7 @@ export class DailyReportService {
   /** Short summary by Claude (small model) of the report's facts. */
   async summarize(params: DailyReportParams = {}): Promise<{ summary: string; model: string }> {
     const report = await this.build(params);
-    if (!report.sessions.length && !report.agents.length && !report.commits.length && !report.open.length && !report.calls?.length) {
+    if (!report.sessions.length && !report.agents.length && !report.commits.length && !report.open.length) {
       throw new ForgeError("VALIDATION", tr().core.reports.nothingToSummarize);
     }
     const root = report.projectId ? this.d.projects.all().find((p) => p.id === report.projectId) : null;
@@ -428,13 +424,13 @@ function dayLabel(date: string, now: Date): string {
 
 export interface ReportTextOptions {
   now?: Date;
-  /** short handle of a session for later tools (the phone's S1, S2 ...) */
+  /** short handle of a session for later tools (S1, S2 ...) */
   ref?: (sessionId: string) => string;
 }
 
 const fresh = (u: DailyReport["usage"]) => u.inputTokens + u.outputTokens + u.cacheWriteTokens;
 
-/** The report as plain text: for Claude in a session, the phone and the summary prompt. */
+/** The report as plain text: for Claude in a session and the summary prompt. */
 export function reportText(r: DailyReport, o: ReportTextOptions = {}): string {
   const t = tr().core.reports;
   const now = o.now ?? new Date();
@@ -486,12 +482,6 @@ export function reportText(r: DailyReport, o: ReportTextOptions = {}): string {
     lines.push(t.openItem(t.open[x.kind], `${ref(x.sessionId)}${title(x.sessionTitle)}${r.projectId ? "" : ` (${x.projectName})`}`, when, x.text));
   }
 
-  if (r.calls) {
-    lines.push("", t.callsLine(r.calls.length));
-    for (const c of r.calls) {
-      lines.push(`- ${clock(c.startedAt)} ${c.direction === "in" ? t.incoming : t.outgoing}, ${t.callResult[c.result] ?? c.result}${c.reason ? t.reason(c.reason) : ""}`);
-    }
-  }
   if (r.truncated) lines.push("", t.truncated);
   return lines.join("\n");
 }

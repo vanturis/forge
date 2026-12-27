@@ -8,8 +8,6 @@ export interface ProfileConfig {
   /** may the user grant "allow for this session" on an approval card */
   allowSessionScope: boolean;
   disallowedTools: string[];
-  /** writes outside the project are hard-denied by the guard */
-  confineWritesToProject: boolean;
 }
 
 export const PROFILES: Record<ProfileId, ProfileConfig> = {
@@ -19,7 +17,6 @@ export const PROFILES: Record<ProfileId, ProfileConfig> = {
     permissionMode: "default",
     allowSessionScope: false,
     disallowedTools: ["WebFetch", "WebSearch"],
-    confineWritesToProject: false,
   },
   balanced: {
     id: "balanced",
@@ -27,7 +24,6 @@ export const PROFILES: Record<ProfileId, ProfileConfig> = {
     permissionMode: "acceptEdits",
     allowSessionScope: true,
     disallowedTools: [],
-    confineWritesToProject: false,
   },
   // Claude Code's classifier decides instead of asking; what it cannot decide still comes as an approval.
   auto: {
@@ -36,7 +32,6 @@ export const PROFILES: Record<ProfileId, ProfileConfig> = {
     permissionMode: "auto",
     allowSessionScope: true,
     disallowedTools: [],
-    confineWritesToProject: true,
   },
   autonomous: {
     id: "autonomous",
@@ -44,7 +39,6 @@ export const PROFILES: Record<ProfileId, ProfileConfig> = {
     permissionMode: "bypassPermissions",
     allowSessionScope: true,
     disallowedTools: [],
-    confineWritesToProject: true,
   },
 };
 

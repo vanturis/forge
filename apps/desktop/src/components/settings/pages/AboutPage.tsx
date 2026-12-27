@@ -61,7 +61,6 @@ export function AboutPage({ s, save }: PageProps) {
         />
         <ul className="list-disc space-y-1.5 py-3.5 pl-9 pr-4 text-body text-muted">
           <li>{sv.privacyLocal}</li>
-          <li>{sv.privacyPhone}</li>
           <li>{sv.privacySecrets}</li>
           <li>{sv.privacyCredentials}</li>
         </ul>

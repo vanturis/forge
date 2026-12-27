@@ -26,7 +26,7 @@ const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0
 
 /**
  * Output tokens per second of every process of one provider: sessions, their subagents (also in
- * the background), parallel agents, the phone and one-shot calls (titles, commit messages …).
+ * the background), parallel agents and one-shot calls (titles, commit messages …).
  * While a message streams, its deltas are estimated by length; its final usage corrects the
  * estimate, so the total is exact and the rate still moves live. Claude Code's messages go through
  * `observe`; what drives Codex and Antigravity says it with `resume`, `wrote`, `settle` and `finish`.
@@ -51,7 +51,7 @@ export class TokenMeter {
     this.listener = listener;
   }
 
-  /** Called with the result message of every query; `kind` is the prefix of its key (session, complete, phone). */
+  /** Called with the result message of every query; `kind` is the prefix of its key (session, complete). */
   onResult(listener: (kind: string, result: Msg) => void) {
     this.resultListener = listener;
   }

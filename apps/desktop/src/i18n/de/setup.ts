@@ -40,7 +40,6 @@ export const setup = {
     projects: { title: "Projekte und Sessions", text: "Jedes Projekt mit eigenen Chats, Einstellungen und Projektwissen." },
     git: { title: "Git im Projekt", text: "Änderungen, Commits, Branches und Pull Requests ohne Terminal." },
     agents: { title: "Parallele Agenten", text: "Teilaufgaben laufen gleichzeitig, jede auf einem eigenen Branch." },
-    phone: { title: "Telefon", text: "FORGE per Anruf steuern und bei Rückfragen anrufen lassen." },
   },
   nextUp: "Als Nächstes: beim Anbieter anmelden, GitHub verbinden, Ordner und Standards festlegen.",
   githubMissing: "Die GitHub-Anbindung fehlt in dieser Installation. Bitte FORGE neu installieren.",
@@ -101,7 +100,7 @@ export const setup = {
   },
 
   syncPrompt: {
-    enabledDetail: "Ein- und ausschalten unter Einstellungen, GitHub.",
+    enabledDetail: "Ein- und ausschalten unter Einstellungen, Sicherung und Sync.",
     title: "FORGE-Daten über GitHub synchronisieren?",
     description: "Dann hat FORGE auf jedem PC, auf dem du dich mit demselben GitHub-Konto anmeldest, dieselben Projekte und Einstellungen.",
     later: "Später",
@@ -129,7 +128,7 @@ export const setup = {
     turnOff: "Ausschalten",
     keepOn: "Eingeschaltet lassen",
     sentTitle: "Gesendet wird",
-    sent: `Eine zufällige Kennung dieser Installation, die FORGE-Version, die ${osName}-Version, die Sprache der Oberfläche, die Art deiner Abos bei Claude und ChatGPT (z. B. Max oder Plus) und Zählerstände: verbrauchte Tokens je Modell, geschätzte API-Kosten von Claude, Arbeitszeit der KI, Durchläufe je Anbieter, Sessions, Werkzeugaufrufe, Commits durch FORGE, angelegte Projekte, gestartete und zusammengeführte Agenten, Telefonate und ihre Dauer.`,
+    sent: `Eine zufällige Kennung dieser Installation, die FORGE-Version, die ${osName}-Version, die Sprache der Oberfläche, die Art deiner Abos bei Claude und ChatGPT (z. B. Max oder Plus) und Zählerstände: verbrauchte Tokens je Modell, geschätzte API-Kosten von Claude, Arbeitszeit der KI, Durchläufe je Anbieter, Sessions, Werkzeugaufrufe, Commits durch FORGE, angelegte Projekte, gestartete und zusammengeführte Agenten.`,
     notSentTitle: "Nicht gesendet wird",
     notSent: "Keine Inhalte aus Chats oder Dateien, keine Projektnamen, keine Pfade, keine Namen oder E-Mail-Adressen deiner Konten bei Anthropic, OpenAI, Google oder GitHub. Der Dienst speichert keine IP-Adressen.",
     why: "Die öffentlichen Gesamtzahlen zeigen, wie FORGE genutzt wird, und helfen bei der Entscheidung, woran weiter gearbeitet wird.",

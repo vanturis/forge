@@ -71,6 +71,7 @@ export function projectAdminTools(sessionId: string, ownProjectId: string, host:
       favorite: p.favorite,
       git: p.gitEnabled,
       agents: p.agentsEnabled,
+      knowledge: p.knowledgeEnabled,
       profile: p.profile,
       model: p.defaultModel,
       effort: p.defaultEffort,
@@ -147,6 +148,11 @@ export function projectAdminTools(sessionId: string, ownProjectId: string, host:
         if (agents !== undefined && agents !== p.agentsEnabled) {
           patch.agentsEnabled = agents;
           said.push(c.agents(agents));
+        }
+        const knowledge = bool(a.knowledge);
+        if (knowledge !== undefined && knowledge !== p.knowledgeEnabled) {
+          patch.knowledgeEnabled = knowledge;
+          said.push(c.knowledge(knowledge));
         }
         const profile = ProfileId.options.find((x) => x === a.profile);
         if (profile && profile !== p.profile) {
@@ -260,6 +266,7 @@ export function projectAdminTools(sessionId: string, ownProjectId: string, host:
       github_owner: z.string().max(100).optional().describe(m.manageGitHubOwner),
       favorite: z.boolean().optional().describe(m.manageFavorite),
       agents: z.boolean().optional().describe(m.manageAgents),
+      knowledge: z.boolean().optional().describe(m.manageKnowledge),
       profile: ProfileId.optional().describe(m.manageProfile),
       default_model: z.string().max(100).optional().describe(m.manageModel),
       default_effort: z.string().regex(/^[a-z]{1,30}$/).optional().describe(m.manageEffort),

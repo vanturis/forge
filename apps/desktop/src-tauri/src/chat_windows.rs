@@ -40,7 +40,7 @@ pub struct ChatWindows {
 }
 
 /// The chat windows as every webview sees them: sessions shown in their own window, and those of
-/// them kept on top (the main window remembers them across an update restart, the phone asks).
+/// them kept on top (the main window remembers them across an update restart, forge_control asks).
 #[derive(Clone, Serialize)]
 pub struct ChatWindowList {
     sessions: Vec<String>,
@@ -247,7 +247,7 @@ impl ChatWindows {
 
 /// Shows the session in its own window, or brings the window that already shows it to the front.
 /// True when a new window took the draft; an existing window keeps its own.
-/// pinned: the new window stays above other apps (after an update restart, or pinned from the phone).
+/// pinned: the new window stays above other apps (after an update restart, or pinned by forge_control).
 /// Async: building a webview from a synchronous command deadlocks on Windows (WebView2).
 #[tauri::command]
 pub async fn open_chat_window(app: AppHandle, target: ChatTarget, title: String, position: Option<WindowPosition>, drag: Option<bool>, pinned: Option<bool>) -> Result<bool, String> {
@@ -393,7 +393,7 @@ pub fn set_always_on_top(app: AppHandle, on: bool) {
 
 /// Pins a chat window above other apps (Some(true)), lets it go (Some(false)) or only asks; returns
 /// whether it stays on top now. Without session_id the calling chat window means itself; the main
-/// window names the session (palette, phone).
+/// window names the session (palette, forge_control).
 #[tauri::command]
 pub fn chat_window_on_top(app: AppHandle, window: WebviewWindow, session_id: Option<String>, on: Option<bool>) -> Result<bool, String> {
     let state = app.state::<ChatWindows>();

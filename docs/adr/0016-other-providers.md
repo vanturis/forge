@@ -31,7 +31,7 @@ Antigravity (Google) and Codex (OpenAI), over the user's subscriptions.
 ## Sessions other providers lead
 
 - **One interface, several programs.** A session talks to `RuntimeSession`. Claude Code is one implementation, `agents/agent-session.ts`
-  the other. It emits the messages of Claude Code's SDK, so timeline, cards, approvals, tests, auto-commit and phone need no
+  the other. It emits the messages of Claude Code's SDK, so timeline, cards, approvals, tests and auto-commit need no
   second path.
 - **A driver per protocol**, not per vendor: `codex-driver.ts` for `codex app-server`, `acp-driver.ts` for the Agent Client
   Protocol (`agy acp`). Another program that speaks ACP is one line in `agents/index.ts` and an adapter in `providers/`.
@@ -40,7 +40,7 @@ Antigravity (Google) and Codex (OpenAI), over the user's subscriptions.
 - **Who leads can change** (since 2026-12-24; before that it was fixed at the start). `sessions.setAgent` hands a session to
   another program between two turns. A program without a conversation of its own gets the history as text; one that led before goes
   on in its old conversation and is told what happened since. The programs share no format, so nothing else carries over.
-- **One table says what each program can do:** `AGENT_FEATURES` in `packages/protocol/src/providers.ts`. Interface, sidecar and phone
+- **One table says what each program can do:** `AGENT_FEATURES` in `packages/protocol/src/providers.ts`. Interface and sidecar
   ask it instead of for a provider's name; `test/agent-features.test.ts` holds the drivers to it for every provider there is.
 - **FORGE's check in front of every call** (`agents/program-hooks.ts`), not only what the program asks about, and a watch over
   programs that stop asking (`verify` in `agents/agent-session.ts`): they update themselves, and measured once is not measured for good.

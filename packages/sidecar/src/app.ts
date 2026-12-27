@@ -30,7 +30,7 @@ import { pruneProfiles } from "./preview/browser.js";
 import { KnowledgeStore } from "./knowledge/knowledge.js";
 import { RefChecker } from "./knowledge/staleness.js";
 import { DriftChecker } from "./knowledge/drift.js";
-import { PhoneService } from "./phone/phone-service.js";
+import { ControlService } from "./control/control-service.js";
 import { JobWatcher } from "./sessions/job-done.js";
 import { tokenMeter, tokenMeters } from "./claude/token-meter.js";
 import { DictationService } from "./dictation/dictation.js";
@@ -42,28 +42,27 @@ import { DevChannelService } from "./update/dev-channel.js";
 import { FullInstallService } from "./update/full-install.js";
 import { UsageStatsService, usageStatsFile } from "./stats/usage-stats.js";
 import { modelTokens } from "./claude/normalize.js";
-import { SecretStore } from "./phone/secrets.js";
+import { SecretStore } from "./util/secrets.js";
 import { hasOwnClaude, locateClaude, sessionEnv } from "./claude/environment.js";
 import { readAuth, readPlanOrAuth } from "./claude/diagnostics.js";
 import { ASSIST_MODEL } from "./sessions/claude-assist.js";
 import { BackupService } from "./backup/backup.js";
 import { SyncService } from "./sync/sync.js";
 import { SyncKey } from "./sync/crypto.js";
-import { TemplateService } from "./templates/templates.js";
-import { TemplateLearner } from "./templates/learner.js";
 import { AgentRuntime } from "./agents/index.js";
 import { ToolImageStore } from "./agents/tool-images.js";
 import { ProviderService } from "./providers/provider-service.js";
 import { agentTokens } from "./providers/types.js";
 import { ProviderRuns } from "./providers/provider-runs.js";
 
-/** The key from the sync password, in the secret store (DPAPI) next to the phone's secrets. */
+/** The key from the sync password, in the secret store (DPAPI). */
 const SYNC_KEY_SECRET = "sync-key";
 
-/** Crew (live collaboration) was removed; its records and keys would otherwise stay forever. */
-async function removeCrewLeftovers(dataDir: string, secrets: SecretStore) {
+/** Crew (live collaboration) and the phone were removed; their records and keys would otherwise stay forever. */
+const isLeftoverSecret = (name: string) => name.startsWith("crew-") || ["sip-password", "openai-key", "gemini-key", "desk-password"].includes(name);
+async function removeLeftovers(dataDir: string, secrets: SecretStore) {
   await rm(path.join(dataDir, "crew"), { recursive: true, force: true }).catch(() => undefined);
-  for (const name of Object.keys(secrets.encrypted())) if (name.startsWith("crew-")) await secrets.set(name, null).catch(() => undefined);
+  for (const name of Object.keys(secrets.encrypted())) if (isLeftoverSecret(name)) await secrets.set(name, null).catch(() => undefined);
 }
 import { Db } from "./persistence/db.js";
 import { ProjectManager } from "./projects/project-manager.js";
@@ -78,9 +77,9 @@ export interface App {
   server: RpcServer;
   sessions: SessionService;
   db: Db;
-  /** sessions at work plus a running phone call: what must not be cut off without being asked for */
+  /** sessions at work: what must not be cut off without being asked for */
   working(): number;
-  /** Lets post-turn work and the phone finish (within limitMs), then ends all child processes and closes the DB. */
+  /** Lets post-turn work finish (within limitMs), then ends all child processes and closes the DB. */
   shutdown(limitMs?: number): Promise<void>;
 }
 
@@ -106,14 +105,12 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
   git.onCommit = () => db.countStat("commits");
   const projects = new ProjectManager(db, git, () => db.getSettings().defaultProfile, () => db.getSettings().defaultProjectDir, opts.dataDir);
   let server: RpcServer | null = null;
-  let phone: PhoneService | null = null;
   let jobs: JobWatcher | null = null;
   let sync: SyncService | null = null;
   const emit = (e: ServerEvent) => {
-    // Every path that changes the settings (RPC, phone, sync, backup) announces it here.
+    // Every path that changes the settings (RPC, forge_control, sync, backup) announces it here.
     if (e.event === "settings.updated") setLanguage(e.payload.language);
     server?.emit(e);
-    phone?.onServerEvent(e);
     jobs?.onServerEvent(e);
     sync?.onServerEvent(e);
   };
@@ -124,12 +121,12 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
   // Session turns are recorded with their turn.result event; this catches the calls outside a session.
   tokenMeter.onResult((kind, m) => {
     const [base, purpose] = kind.split(":");
-    if (base !== "complete" && base !== "phone") return;
+    if (base !== "complete") return;
     const usage = (m.usage ?? {}) as Record<string, unknown>;
     const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
     db.recordClaudeUsage({
-      kind: base === "phone" ? "phone" : "assist",
-      purpose: base === "phone" ? "phone" : (ForgeUsagePurpose.safeParse(purpose).data ?? "other"),
+      kind: "assist",
+      purpose: ForgeUsagePurpose.safeParse(purpose).data ?? "other",
       durationMs: n(m.duration_ms),
       apiCalls: n(m.num_turns),
       inputTokens: n(usage.input_tokens),
@@ -287,11 +284,6 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
   const notifyProject = (projectId: string) => emit({ event: "project.updated", payload: { projectId } });
   const agentFinish = new AgentFinisher({ db, git, projects, sessions, worktrees, devServers, notifyProject });
   sessions.useAgentFinisher(agentFinish);
-  const templates = new TemplateService({
-    db,
-    rootOf: (projectId) => projects.get(projectId).parentId ?? projectId,
-    emit: (projectId) => emit({ event: "templates.updated", payload: { projectId } }),
-  });
   const reports = new DailyReportService({
     db,
     git,
@@ -303,9 +295,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
   const presence = new Presence();
   const chatWindows = new ChatWindowState(emit);
   const secrets = new SecretStore(path.join(opts.dataDir, "secrets"));
-  /** Keys that belong to this installation alone: never in a backup or the GitHub sync. */
-  const localSecret = (name: string) => name === SYNC_KEY_SECRET;
-  void removeCrewLeftovers(opts.dataDir, secrets);
+  void removeLeftovers(opts.dataDir, secrets);
   const folders = new ProjectFolders({
     db,
     git,
@@ -317,7 +307,7 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     claudeJson: claudeJsonPath,
   });
   let handlers: Handlers | null = null;
-  phone = new PhoneService({
+  const control = new ControlService({
     rpc: (method, params) => {
       if (!handlers) throw new Error(tr().core.app.starting);
       return invokeHandler(handlers, method, params);
@@ -327,25 +317,16 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     sessions,
     devServers,
     testDb,
-    knowledge,
     git,
     worktrees,
     agentFinish,
     github,
     devTools,
-    secrets,
     emit,
-    claude: () => {
-      const settings = db.getSettings();
-      return { path: locateClaude(settings.claudePath), env: sessionEnv(), cwd: opts.dataDir };
-    },
     log: (m) => opts.log?.(m),
-    userPresent: () => presence.isPresent(),
     chatWindows,
   });
-  void phone.init();
-  sessions.useCallFocus(() => phone?.callFocus() ?? null);
-  sessions.useControl((o) => phone!.chatToolset(o));
+  sessions.useControl((o) => control.toolsetFor(o));
   const tmpChatCleanup = new TmpChatCleanup({
     projects: () => projects.all(),
     sessions: (projectId) => db.listSessions(projectId),
@@ -374,15 +355,6 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     const settings = db.getSettings();
     return { path: locateClaude(settings.claudePath), env: sessionEnv() };
   };
-  const templateLearner = new TemplateLearner({
-    db,
-    templates,
-    projects: () => projects.all(),
-    ask: async (prompt, schema) => (await sessions.tasks.completeJson(prompt, schema, { cwd: opts.dataDir, model: ASSIST_MODEL, purpose: "templates" })).value,
-    learned: (names) => emit({ event: "templates.learned", payload: { names } }),
-    log: (m) => opts.log?.(m),
-  });
-  sessions.useMessageListener((source) => templateLearner.noteMessage(source));
   const devChannel = new DevChannelService({ setting: () => db.getSettings().updateChannel, log: (m) => opts.log?.(m) });
   const updates = new AppUpdateService({
     channel: () => devChannel.effective(),
@@ -424,19 +396,12 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     db,
     appVersion: process.env.FORGE_APP_VERSION ?? "dev",
     git,
-    // The sync key belongs to the sync password, not to a backup.
-    secrets: {
-      encrypted: () => Object.fromEntries(Object.entries(secrets.encrypted()).filter(([n]) => !localSecret(n))),
-      restoreEncrypted: (files) => secrets.restoreEncrypted(files, Object.keys(secrets.encrypted()).filter(localSecret)),
-    },
     log: (m) => opts.log?.(m),
     afterRestore: async (parts) => {
       if (parts.includes("settings")) {
         sessions.settingsChanged();
         emit({ event: "settings.updated", payload: db.getSettings() });
       }
-      if (parts.includes("phone")) await phone?.reload();
-      if (parts.includes("templates")) emit({ event: "templates.updated", payload: { projectId: null } });
       for (const p of db.listProjects()) emit({ event: "project.updated", payload: { projectId: p.id } });
     },
   });
@@ -481,25 +446,6 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
         notifyProject(projectId);
       },
     },
-    templates: {
-      list: () => db.listTemplates("all"),
-      put: (t) => {
-        const now = new Date().toISOString();
-        db.putTemplate({ ...t, createdAt: db.getTemplate(t.id)?.createdAt ?? now, updatedAt: now });
-        emit({ event: "templates.updated", payload: { projectId: t.projectId } });
-      },
-      remove: (id) => void templates.delete(id),
-    },
-    phone: {
-      config: () => phone!.syncConfig(),
-      apply: (config) => phone!.applySyncConfig(config),
-      secretsChanged: () => phone!.secretsChanged(),
-    },
-    secrets: {
-      names: () => Object.keys(secrets.encrypted()).filter((n) => !localSecret(n)),
-      get: (name) => secrets.get(name),
-      set: (name, value) => secrets.set(name, value),
-    },
     key: {
       get: async () => {
         const raw = await secrets.get(SYNC_KEY_SECRET);
@@ -524,7 +470,6 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     installs.start();
     usageStats.start();
     sync.start();
-    templateLearner.start();
     void backups.createOnStart().catch((e: unknown) => opts.log?.(`Backup beim Start fehlgeschlagen: ${e instanceof Error ? e.message : String(e)}`));
     // FORGE fetches its own, self-updating Claude Code (official installer) when it has none of its own.
     // A claude only managed by Homebrew/npm is set aside this way, because `claude update` cannot update it.
@@ -550,8 +495,6 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     chatWindows,
     backups,
     sync,
-    templates,
-    templateLearner,
     updates,
     devChannel,
     installs,
@@ -575,7 +518,6 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     devTools,
     testDb,
     knowledge,
-    phone,
     folders,
     github,
     claudeSetup,
@@ -598,13 +540,13 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
     server,
     sessions,
     db,
-    working: () => sessions.workingCount() + (phone?.inCall ? 1 : 0),
+    working: () => sessions.workingCount(),
     async shutdown(limitMs = SHUTDOWN_LIMIT_MS) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const limit = new Promise<void>((r) => (timer = setTimeout(r, limitMs)));
-      // The phone hangs up and unregisters; tests and auto-commits of finished turns get a chance to land.
+      // Tests and auto-commits of finished turns get a chance to land.
       // The test databases go down meanwhile: after the drain there is no time left before the shell ends us.
-      await Promise.race([Promise.allSettled([sessions.drain(), Promise.resolve().then(() => phone?.shutdown()), testDb.stopAll(), preview.closeAll()]), limit]);
+      await Promise.race([Promise.allSettled([sessions.drain(), testDb.stopAll(), preview.closeAll()]), limit]);
       clearTimeout(timer);
       sessions.shutdown();
       tmpChatCleanup.stop();
@@ -613,7 +555,6 @@ export function createApp(opts: { dataDir: string; write: Writer; log?: (m: stri
       updates.stop();
       installs.stop();
       usageStats.stop();
-      templateLearner.stop();
       sync?.stop();
       devServers.shutdown();
       worktreeSetup.shutdown();

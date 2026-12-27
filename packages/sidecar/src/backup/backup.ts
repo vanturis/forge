@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { ForgeError, Project, PromptTemplate, type BackupInfo, type BackupPart } from "@forge/protocol";
+import { ForgeError, Project, type BackupInfo, type BackupPart } from "@forge/protocol";
 import type { Db } from "../persistence/db.js";
 import { claudeHome, writeAtomic } from "../config/claude-config.js";
 import { claudeRoot, ConfigFiles, MAX_FILE_BYTES, type ConfigRoot } from "../config/config-files.js";
@@ -18,11 +18,12 @@ const ID_RE = /^[\w.-]{1,120}$/;
 const KEEP_UNLESS_IN_BACKUP = ["setupDone", "syncEnabled", "syncAsked"];
 
 // Backups from before projects without git lack gitEnabled; those projects all used git.
-// Backups from before project groups lack group, those from before the agents switch lack agentsEnabled.
+// Backups from before project groups lack group, those from before the agents switch lack agentsEnabled, those from before the knowledge switch knowledgeEnabled.
 const ProjectEntry = Project.omit({ exists: true }).extend({
   gitEnabled: z.boolean().default(true),
   group: z.string().nullable().default(null),
   agentsEnabled: z.boolean().default(true),
+  knowledgeEnabled: z.boolean().default(true),
 });
 
 const BackupData = z.object({
@@ -31,16 +32,12 @@ const BackupData = z.object({
   createdAt: z.string(),
   reason: z.enum(["start", "manual", "before-restore", "import"]),
   appVersion: z.string(),
-  /** raw rows of the settings table, without the phone */
+  /** raw rows of the settings table */
   settings: z.record(z.string(), z.string()),
-  /** phone settings (raw JSON) and the DPAPI-encrypted secret files */
-  phone: z.object({ settings: z.string().nullable(), secrets: z.record(z.string(), z.string()) }),
   projects: z.array(ProjectEntry),
   git: z.object({ name: z.string().nullable(), email: z.string().nullable() }),
   /** files below the Claude config folder (forward slashes), those of other providers as "@codex/AGENTS.md", and the user's MCP servers from .claude.json */
   claude: z.object({ files: z.record(z.string(), z.string()), mcpServers: z.record(z.string(), z.unknown()).nullable() }),
-  /** prompt templates; backups from before them have none */
-  templates: z.array(PromptTemplate).default([]),
 });
 type BackupData = z.infer<typeof BackupData>;
 
@@ -49,8 +46,7 @@ export interface BackupDeps {
   db: Db;
   appVersion: string;
   git: { identity(): Promise<{ name: string | null; email: string | null }>; setIdentity(name: string, email: string): Promise<void> };
-  secrets: { encrypted(): Record<string, string>; restoreEncrypted(files: Record<string, string>): void };
-  /** runs after a restore, with the parts that were restored (reload the phone, tell sessions …) */
+  /** runs after a restore, with the parts that were restored (tell sessions …) */
   afterRestore(parts: BackupPart[]): Promise<void>;
   log(message: string): void;
   claudeDir?: string;
@@ -75,10 +71,10 @@ function contentKey(d: BackupData): string {
 }
 
 /**
- * Backups of FORGE's configuration: settings, projects, phone (secrets stay encrypted for this
- * Windows user), the global git identity and the Claude Code configuration the user edits in FORGE
- * (CLAUDE.md, settings.json with hooks, agents, commands, skills, user MCP servers) and the prompt
- * templates. Chat histories, project files and logins (Claude, GitHub) are not part of it.
+ * Backups of FORGE's configuration: settings, projects, the global git identity and the Claude Code
+ * configuration the user edits in FORGE (CLAUDE.md, settings.json with hooks, agents, commands, skills,
+ * user MCP servers). Phone settings and prompt templates in backups of older versions are ignored. Chat
+ * histories, project files and logins (Claude, GitHub) are not part of it.
  */
 export class BackupService {
   constructor(private readonly d: BackupDeps) {}
@@ -98,19 +94,16 @@ export class BackupService {
   }
 
   async snapshot(reason: BackupData["reason"]): Promise<BackupData> {
-    const { phone, ...settings } = this.d.db.rawSettings();
     return {
       format: "forge-backup",
       version: 1,
       createdAt: new Date().toISOString(),
       reason,
       appVersion: this.d.appVersion,
-      settings,
-      phone: { settings: phone ?? null, secrets: this.d.secrets.encrypted() },
+      settings: this.d.db.rawSettings(),
       projects: this.d.db.listProjects(),
       git: await this.d.git.identity().catch(() => ({ name: null, email: null })),
       claude: { files: await this.readClaudeFiles(), mcpServers: await this.readMcpServers() },
-      templates: this.d.db.listTemplates("all"),
     };
   }
 
@@ -140,12 +133,10 @@ export class BackupService {
       { part: "settings", label: m.partSettings(Object.keys(d.settings).length) },
       { part: "projects", label: m.partProjects(d.projects.length) },
     ];
-    if (d.phone.settings) parts.push({ part: "phone", label: m.partPhone });
     const files = Object.keys(d.claude.files).length;
     const mcp = Object.keys(d.claude.mcpServers ?? {}).length;
     if (files || mcp) parts.push({ part: "claude", label: m.partClaude(files, mcp) });
     if (d.git.name || d.git.email) parts.push({ part: "git", label: m.partGit });
-    if (d.templates.length) parts.push({ part: "templates", label: m.partTemplates(d.templates.length) });
     return { id, createdAt: d.createdAt, reason: d.reason, appVersion: d.appVersion, size, parts };
   }
 
@@ -257,7 +248,7 @@ export class BackupService {
 
     if (want.has("settings")) {
       // Older backups lack these; without them the setup assistant would come back.
-      const keep = ["phone", ...KEEP_UNLESS_IN_BACKUP.filter((k) => !(k in data.settings))];
+      const keep = KEEP_UNLESS_IN_BACKUP.filter((k) => !(k in data.settings));
       const skipped = this.d.db.replaceRawSettings(data.settings, keep);
       if (skipped.length) notes.push(tr().system.backup.skippedSettings(skipped));
       restored.push("settings");
@@ -267,12 +258,6 @@ export class BackupService {
       if (missing) notes.push(tr().system.backup.missingFolders(missing));
       restored.push("projects");
     }
-    if (want.has("phone") && data.phone.settings) {
-      this.d.db.setPhoneSettings(JSON.parse(data.phone.settings) as Record<string, unknown>);
-      this.d.secrets.restoreEncrypted(data.phone.secrets);
-      if (Object.keys(data.phone.secrets).length) notes.push(process.platform === "win32" ? tr().system.backup.phoneSecrets : tr().system.backup.phoneSecretsUnix);
-      restored.push("phone");
-    }
     if (want.has("claude")) {
       await this.restoreClaude(data, claudeJson);
       notes.push(tr().system.backup.restartSessions);
@@ -281,14 +266,6 @@ export class BackupService {
     if (want.has("git") && data.git.name && data.git.email) {
       await this.d.git.setIdentity(data.git.name, data.git.email);
       restored.push("git");
-    }
-
-    if (want.has("templates") && data.templates.length) {
-      // Templates of a project that is not in FORGE (any more) have nowhere to go.
-      const homeless = data.templates.filter((t) => t.projectId && !this.d.db.getProject(t.projectId));
-      for (const t of data.templates) if (!homeless.includes(t)) this.d.db.putTemplate(t);
-      if (homeless.length) notes.push(tr().system.backup.homelessTemplates(homeless.length));
-      restored.push("templates");
     }
 
     await this.d.afterRestore(restored);

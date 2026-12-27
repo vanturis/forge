@@ -44,7 +44,7 @@ const de = {
   docsMeta: {
     title: "FORGE Dokumentation: Einrichten, Funktionen und Hilfe",
     description:
-      "Anleitungen zu allen Funktionen von FORGE: Installation, Sessions, parallele Agenten, Git, Vorschau, Projektwissen, Rechte, Telefon und Sync. Mit Suche und Lösungen für häufige Probleme.",
+      "Anleitungen zu allen Funktionen von FORGE: Installation, Sessions, parallele Agenten, Git, Vorschau, Projektwissen, Rechte und Sync. Mit Suche und Lösungen für häufige Probleme.",
   },
   docs: {
     title: "Dokumentation",
@@ -133,12 +133,6 @@ const de = {
         { icon: "action" as SearchIcon, label: "Projekt von GitHub klonen", hint: "Aktion" },
         { icon: "git" as SearchIcon, label: "Einstellungen: GitHub", hint: "Einstellung" },
       ],
-    },
-    phone: {
-      title: "Ruf FORGE an",
-      text: "Aufträge per Telefon. Optional, über SIP.",
-      you: "Wie weit ist nimbus?",
-      forge: "Fertig und committet.",
     },
     schemes: { title: "Such dir eine Farbe aus.", text: "Klick eins an. Die Seite macht mit." },
     numbers: { title: "Jeden Tag im Einsatz.", tokens: "Tokens über FORGE", tools: "Werkzeugaufrufe", agents: "zusammengeführte Agenten" },
@@ -302,9 +296,6 @@ const de = {
         projectsSub: "angelegt oder hinzugefügt",
         agents: "Agenten gestartet",
         agentsSub: (merged: string): string => `${merged} zusammengeführt`,
-        phoneCalls: "Telefonate",
-        phoneCallsSub: "mit der Telefon-Funktion",
-        phoneMinutes: (minutes: string): string => `${minutes} Minuten gesamt`,
         toolCalls: "Werkzeugaufrufe",
         toolCallsSub: "der KI, neuer Zähler",
         commits: "Commits",
@@ -474,7 +465,7 @@ const en: Messages = {
   docsMeta: {
     title: "FORGE documentation: setup, features and help",
     description:
-      "Guides to every feature of FORGE: installation, sessions, parallel agents, Git, preview, project knowledge, permissions, phone and sync. With search and solutions to common problems.",
+      "Guides to every feature of FORGE: installation, sessions, parallel agents, Git, preview, project knowledge, permissions and sync. With search and solutions to common problems.",
   },
   docs: {
     title: "Documentation",
@@ -563,12 +554,6 @@ const en: Messages = {
         { icon: "action", label: "Clone project from GitHub", hint: "Action" },
         { icon: "git", label: "Settings: GitHub", hint: "Setting" },
       ],
-    },
-    phone: {
-      title: "Call FORGE",
-      text: "Hand out tasks by phone. Optional, over SIP.",
-      you: "How far is nimbus?",
-      forge: "Done and committed.",
     },
     schemes: { title: "Pick a color.", text: "Click one. The page follows." },
     numbers: { title: "In use every day.", tokens: "tokens through FORGE", tools: "tool calls", agents: "merged agents" },
@@ -732,9 +717,6 @@ const en: Messages = {
         projectsSub: "created or added",
         agents: "Agents started",
         agentsSub: (merged: string) => `${merged} merged`,
-        phoneCalls: "Phone calls",
-        phoneCallsSub: "with the phone feature",
-        phoneMinutes: (minutes: string) => `${minutes} minutes in total`,
         toolCalls: "Tool calls",
         toolCallsSub: "by the AI, new counter",
         commits: "Commits",

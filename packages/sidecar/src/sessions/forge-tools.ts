@@ -7,7 +7,7 @@ import { autoMergeOn } from "../automation/agent-auto-merge.js";
 import type { SessionTool } from "../claude/runtime.js";
 import type { Db, SessionRecord } from "../persistence/db.js";
 import type { ProjectManager } from "../projects/project-manager.js";
-import { lastAnswer } from "../phone/session-info.js";
+import { lastAnswer } from "../control/session-info.js";
 import type { StartParams } from "./lifecycle.js";
 import { KNOWLEDGE_DIR, type KnowledgeStore } from "../knowledge/knowledge.js";
 import type { DevAction, DevEnvironment, DevTarget } from "../devtools/environment.js";
@@ -92,8 +92,11 @@ export interface ForgeToolDeps {
 /** The daily report as text: projectId null covers all projects; date JJJJ-MM-TT, today without it. */
 export type DailyReportText = (projectId: string | null, date?: string) => Promise<string>;
 
-/** Knowledge and dev tools of the session's project, with the lines of start context that explain them. */
-export function projectTools(rec: SessionRecord, p: ProjectToolDeps, changed: (projectId: string) => void = () => {}): { tools: SessionTool[]; context: string[] } {
+/**
+ * Knowledge and dev tools of the session's project, with the lines of start context that explain them. `withKnowledge`
+ * false: the user switched the knowledge off for the project.
+ */
+export function projectTools(rec: SessionRecord, p: ProjectToolDeps, changed: (projectId: string) => void = () => {}, withKnowledge = true): { tools: SessionTool[]; context: string[] } {
   const projectId = rec.projectId;
   const m = tr().core.forgeTools;
   const inWorktree = p.knowledge.owner(projectId) !== projectId;
@@ -309,9 +312,9 @@ export function projectTools(rec: SessionRecord, p: ProjectToolDeps, changed: (p
 
   const preview = p.preview ? previewTools(projectId, p.preview, rec.id) : [];
 
-  const { lines, total, summaries } = p.knowledge.index(projectId);
+  const { lines, total, summaries } = withKnowledge ? p.knowledge.index(projectId) : { lines: [], total: 0, summaries: false };
   const cleanup = lines.length ? p.knowledge.cleanup(projectId) : { overlaps: [], long: [] };
-  const context = [
+  const knowledge = [
     m.knowledgeIntro,
     inWorktree ? m.knowledgeInWorktree(p.knowledge.dir(projectId)) : "",
     lines.length ? m.knowledgeIndex(total, lines.length, summaries, lines.join("\n")) : m.knowledgeEmpty,
@@ -336,11 +339,15 @@ export function projectTools(rec: SessionRecord, p: ProjectToolDeps, changed: (p
         )
       : "",
     m.knowledgeOnlyTools,
+  ];
+  const context = [
+    ...(withKnowledge ? knowledge : []),
     m.devIntro,
     inWorktree ? p.dev.setupContext(projectId) : "",
     preview.length ? m.previewIntro : "",
   ].filter(Boolean);
-  return { tools: [knowledgeSearch, knowledgeRead, knowledgeSave, knowledgeMerge, knowledgeDelete, knowledgeCheck, knowledgeMarkChecked, devEnvironment, devControl, devSettings, ...preview], context };
+  const knowledgeTools = withKnowledge ? [knowledgeSearch, knowledgeRead, knowledgeSave, knowledgeMerge, knowledgeDelete, knowledgeCheck, knowledgeMarkChecked] : [];
+  return { tools: [...knowledgeTools, devEnvironment, devControl, devSettings, ...preview], context };
 }
 
 type ForgeToolTexts = ReturnType<typeof tr>["core"]["forgeTools"];
@@ -438,10 +445,12 @@ function toolsFor(rec: SessionRecord, d: ForgeToolDeps): { tools: SessionTool[];
   const m = tr().core.forgeTools;
   const parent = d.agents.parent(rec);
   const project = d.projects.get(rec.projectId);
+  // An agent's worktree follows its main project.
+  const knowledgeOn = (p: Project) => ((p.parentId && d.projects.all().find((x) => x.id === p.parentId)) || p).knowledgeEnabled;
   let own: { tools: SessionTool[]; context: string[] } = { tools: [], context: [] };
   try {
     // A temporary chat has no project to know about: knowledge saved by one would reach every later one.
-    if (d.project && project.exists && !isTmpChat(project)) own = projectTools(rec, d.project, (projectId) => d.emit({ event: "project.updated", payload: { projectId } }));
+    if (d.project && project.exists && !isTmpChat(project)) own = projectTools(rec, d.project, (projectId) => d.emit({ event: "project.updated", payload: { projectId } }), knowledgeOn(project));
   } catch (e) {
     // Without knowledge and dev tools the session still gets the other FORGE tools; the timeline says why.
     d.record(sessionId, { type: "status", status: "starting", detail: m.projectToolsUnavailable(e instanceof Error ? e.message : String(e)) });
@@ -566,7 +575,7 @@ function toolsFor(rec: SessionRecord, d: ForgeToolDeps): { tools: SessionTool[];
     return hit;
   };
 
-  /** Agent worktrees of this project the session did not start: from the Agents tab, the phone or other sessions. */
+  /** Agent worktrees of this project the session did not start: from the Agents tab or other sessions. */
   const otherAgents = () => {
     const mine = new Set(d.agents.children(sessionId).map((c) => d.db.getSession(c)?.projectId));
     return d.projects.all().filter((p) => p.parentId === rootId && p.id !== project.id && !mine.has(p.id));

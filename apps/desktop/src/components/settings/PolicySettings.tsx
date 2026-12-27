@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { RotateCcw, ShieldAlert } from "lucide-react";
-import { DEFAULT_DISABLED_POLICY_RULES, type PolicyRuleId, type Settings } from "@forge/protocol";
+import { type PolicyRuleId, type Settings } from "@forge/protocol";
 import { keys } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
@@ -15,11 +15,7 @@ export const RULE_GROUPS: ReadonlyArray<{ title: string; description: string; ru
     description: p.git.description,
     rules: [
       { id: "git-force-push", ...p.git.forcePush },
-      { id: "git-push-protected", ...p.git.pushProtected },
-      { id: "git-push-delete", ...p.git.pushDelete },
-      { id: "git-push-mirror", ...p.git.pushMirror },
       { id: "git-reset-hard", ...p.git.resetHard },
-      { id: "git-branch-delete", ...p.git.branchDelete },
       { id: "git-clean-force", ...p.git.cleanForce },
     ],
   },
@@ -27,7 +23,6 @@ export const RULE_GROUPS: ReadonlyArray<{ title: string; description: string; ru
     title: p.files.title,
     description: p.files.description,
     rules: [
-      { id: "write-outside-project", ...p.files.writeOutside },
       { id: "rm-root", ...p.files.rmRoot },
       { id: "format-disk", ...p.files.formatDisk },
     ],
@@ -52,8 +47,7 @@ export function PolicySettings({ s, save }: { s: Settings; save: (patch: Partial
       return save({ disabledPolicyRules: active ? rest : [...rest, id] });
     });
   };
-  // Only rules switched off beyond the default are worth a warning.
-  const extraOff = s.disabledPolicyRules.filter((r) => !DEFAULT_DISABLED_POLICY_RULES.includes(r)).length;
+  const extraOff = s.disabledPolicyRules.length;
 
   return (
     <>
@@ -63,7 +57,7 @@ export function PolicySettings({ s, save }: { s: Settings; save: (patch: Partial
           <p className="min-w-0 flex-1 text-small text-muted">
             {p.extraOff(extraOff)}
           </p>
-          <Button size="sm" variant="ghost" onClick={() => void save({ disabledPolicyRules: [...DEFAULT_DISABLED_POLICY_RULES] })}>
+          <Button size="sm" variant="ghost" onClick={() => void save({ disabledPolicyRules: [] })}>
             <RotateCcw className="h-3.5 w-3.5" /> {p.restoreDefault}
           </Button>
         </div>

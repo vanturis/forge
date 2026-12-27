@@ -17,7 +17,7 @@ const project = (id: string, name: string, over: Partial<Project> = {}): Project
     group: null,
     favorite: false,
     gitEnabled: true,
-    agentsEnabled: true,
+    agentsEnabled: true, knowledgeEnabled: true,
     profile: "balanced",
     defaultModel: null,
     defaultEffort: null,

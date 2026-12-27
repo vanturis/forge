@@ -40,7 +40,7 @@ function useSpin(active: boolean) {
 }
 
 /**
- * Header sync symbol while the GitHub sync is on, next to the pin and the phone: two arrows in a
+ * Header sync symbol while the GitHub sync is on, next to the pin: two arrows in a
  * circle that turn while FORGE syncs, with a status dot (green, pulsing blue while it syncs, yellow or
  * red when something needs attention); the tooltip tells when it last synced and what waits.
  */
@@ -53,7 +53,7 @@ export function SyncButton() {
   const { tone, title } = syncLook(st);
   return (
     <Tooltip content={<SyncTip st={st} title={title} tone={tone} />} delay={150}>
-      <Button size="icon" variant="ghost" onClick={() => openSettings("github")} aria-label={t.layout.sync.label(title)} className="relative h-9 w-9">
+      <Button size="icon" variant="ghost" onClick={() => openSettings("backup")} aria-label={t.layout.sync.label(title)} className="relative h-9 w-9">
         <RefreshCw
           className={cn("h-4 w-4 transition-colors duration-300", ICON[tone], spin.spinning && "animate-spin [animation-duration:1.2s]")}
           onAnimationIteration={spin.onAnimationIteration}

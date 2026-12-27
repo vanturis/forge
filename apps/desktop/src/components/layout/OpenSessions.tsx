@@ -3,7 +3,7 @@ import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQueries } from "@tanstack/react-query";
 import { useShallow } from "zustand/react/shallow";
-import { AppWindow, Archive, AtSign, Bot, CalendarDays, ChevronDown, Columns2, FileStack, Gauge, Hourglass, LayoutGrid, MessageSquare, MessageSquarePlus, PenLine, Plus, SquareArrowOutUpRight, X } from "lucide-react";
+import { AppWindow, Archive, AtSign, Bot, CalendarDays, ChevronDown, Columns2, Gauge, Hourglass, LayoutGrid, MessageSquare, MessageSquarePlus, PenLine, Plus, SquareArrowOutUpRight, X } from "lucide-react";
 import { openChatWindow, useChatWindows } from "@/lib/chat-windows";
 import { contextItems } from "@/lib/context-menu";
 import { call, keys, useLiveSessions, useProjects, useSession } from "@/lib/queries";
@@ -18,7 +18,6 @@ import { archiveMenuItems } from "@/components/workspace/session-archive";
 import { draftKey, draftSessionId, draftTitle, newChatDraft, unsentDrafts, useDrafts } from "@/stores/drafts";
 import { splitActive, useUi, type SplitPane } from "@/stores/ui";
 import { toast } from "@/stores/toast";
-import { useTemplateDialogs } from "@/stores/templates";
 import { useSessionUsageDialog } from "@/stores/session-usage";
 import { isTmpChat, mentionable, mentionText } from "@forge/protocol";
 import { insertMentionSoon } from "@/lib/project-mention";
@@ -290,7 +289,6 @@ export function OpenSessions() {
                   ? [{ label: t.chat.mention.inChat, icon: <AtSign className={MENU_ICON} />, onSelect: () => insertMentionSoon(`${mentionText(g.projectName)} `) }]
                   : []),
                 { label: t.layout.openSessions.dailyReport, icon: <CalendarDays className={MENU_ICON} />, onSelect: () => openReport(g.projectId) },
-                { label: t.layout.openSessions.applyTemplate, icon: <FileStack className={MENU_ICON} />, onSelect: () => useTemplateDialogs.getState().openApply({ projectId: g.projectId }) },
                 ...(hasRows ? [{ label: collapsed ? t.layout.openSessions.showSessions : t.layout.openSessions.hideSessions, icon: <ChevronDown className={MENU_ICON} />, onSelect: () => toggleGroup(g.projectId) }] : []),
               ])}
             >

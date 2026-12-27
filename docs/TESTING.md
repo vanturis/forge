@@ -22,8 +22,8 @@ Last full run: 2026-10-12, Windows 11 Pro 26200, Node 24.11, Claude Code with Ma
 
 **Unit/integration (sidecar)**
 - `git-parsers.test.ts`: porcelain v2 status (renames, conflicts, spaces, umlauts, detached HEAD), unified diff parser, log, branches, secret/artifact detection, clone URL validation (`ext::`, `--upload-pack`, `file://` rejected).
-- `policy.test.ts`: blocklist (force push, push to main, reset --hard, delete branch, rm -rf /, sensitive paths), profiles, sandbox-only blocks Autonomous, redaction.
-- `project-git.test.ts`: import/canonicalization/duplicates (including case differences on Windows), persistence across a DB restart, creating a project with templates, missing folder, real Git repos: diff, commit of only the selected files, secret stop, conflict stop, first commit.
+- `policy.test.ts`: blocklist (force push, reset --hard, clean -f, rm -rf /, formatting drives, sensitive paths), profiles, sandbox-only blocks Autonomous, redaction.
+- `project-git.test.ts`: import/canonicalization/duplicates (including case differences on Windows), persistence across a DB restart, creating a project, missing folder, real Git repos: diff, commit of only the selected files, secret stop, conflict stop, first commit.
 - `normalize.test.ts`: normalizer against a recorded real `stream-json` output (fixture), robustness against broken/unknown events.
 - `session-service.test.ts`: session lifecycle with a simulated runtime: profile modes, approvals + audit, blocklist, stop, crash and resume, error display, redaction; sessions across an update restart (reopened, working ones with an automatic message, aborted installation, old markers, second update step).
 - `usage-commit.test.ts`: conversion of usage data, prompt and cleanup of the AI commit message.
@@ -39,13 +39,9 @@ Last full run: 2026-10-12, Windows 11 Pro 26200, Node 24.11, Claude Code with Ma
 - `project-git.test.ts` (extended): push/pull against a local bare remote (main protection, fast-forward, divergence).
 
 - `session-service.test.ts` (phase 4): answers to questions as `updatedInput.answers`, skipping, accepting a plan sets the profile mode, feedback keeps plan mode, mode sync from `system/status`, context state after the turn, compaction in the history.
-- `policy.test.ts` (phase 4): plan file in `~/.claude/plans` allowed, everything else outside still blocked (also via `..`).
 - `search-devserver.test.ts`: full-text search (prefix, case, umlauts, FTS syntax has no effect, hits disappear with the session); dev server detection (including `npm run dev`), address detection from typical output, start/stop with a real process, crash with exit code.
 
-- `phone-units.test.ts`: SIP parser (compact forms, continuation lines, header lists), responses, digest against the RFC 2617 example, SDP, G.711 against reference values, downsampling without aliasing, WAV, speech pause detection (including a higher threshold while FORGE speaks), RTP with clock, silence and DTMF, number matching, speakable text, DPAPI storage with special characters.
-- `phone-live.test.ts` (ADR 0011): tool schemas for Gemini and argument checks, Gemini Live client with a fake WebSocket (setup, 8↔16/24 kHz, function calls, goAway with resumption, rejected key), call flow with Gemini (greeting, audio before pickup, tools, withdrawn calls, interruption, hangup, PIN, outage), Gemini voice via SSE, desk phone (provisioning, LEDs, digest on the phone, token and IP check, key starts a call, approval menu, key during a call).
-- Against real services (requires `GEMINI_API_KEY`): `pnpm --filter @forge/sidecar exec tsx scripts/gemini-live-smoke.ts` (connection, function call, German answer with voice) and `scripts/gemini-voice-smoke.ts` (speech output and recognition).
-- `phone-call.test.ts`: test PBX over real UDP: registration with digest and NAT detection, wrong password, dialing with digits only and CANCEL while ringing; PhoneService end to end: unknown number rejected, allowed call with greeting, audio in both directions, recognition through to Claude, blocked control, wrong and correct PIN via DTMF, hangup by the remote party, log with transcript; callback after a finished session with proxy auth, speech only after pickup, PCMU, hangup by FORGE.
+- `control-service.test.ts`: the functions behind `forge_info` and `forge_control` (sessions, projects, Git, pull requests, extensions, settings, backups, sync), what asks the user first, and that a session cannot stop itself. `control-coverage.test.ts`: every RPC method belongs to an area or has a reason why not.
 
 **Desktop**
 - `chat-items.test.ts`: building chat items from events, streaming buffer, store merge.
@@ -63,7 +59,7 @@ Last full run: 2026-10-12, Windows 11 Pro 26200, Node 24.11, Claude Code with Ma
 3. Start a session, real token deltas, tool events, file written (Balanced)
 4. Git status and diff, AI commit suggestion, commit
 5. Safe: approval request, denial, command not executed
-6. Autonomous (bypassPermissions): blocklist blocks `git branch -D` via PreToolUse hook
+6. Autonomous (bypassPermissions): blocklist blocks `git clean -f` via PreToolUse hook
 7. Stop in the middle of streaming, session stays usable
 8. Image attachment: Claude recognizes the color of a generated PNG
 9. File checkpoint: file created by Claude removed via rewind
@@ -73,20 +69,9 @@ Last full run: 2026-10-12, Windows 11 Pro 26200, Node 24.11, Claude Code with Ma
 13. Question in the Autonomous profile answered, Claude names the chosen answer; context state reported; `/compact` produces `context.compacted`
 14. Plan mode in the Autonomous profile: plan file not blocked, plan accepted, mode switches to `bypassPermissions`, file created
 
-15. Phone: Claude (Haiku) uses the status tool, answers in at most three short German sentences without Markdown, turns on Remote Control on request without asking back and hangs up by itself on "Tschüss" (bye)
 
 (Further E2E cases since phase 2: profile switch during a turn, background tasks; restart for an update in the middle of a
 tool call, the session then continues by itself and creates the file from step 2.)
-
-Not tested: a real PBX and real OpenAI voice services (no credentials in the test run).
-
-## Manual UI smoke test: phone (2026-10-11)
-
-Isolated dev build against a mini PBX on 127.0.0.1: phone button at the top right (registered, menu),
-settings with status and stored secrets, test call with the "klingelt" (ringing) indicator and hangup. Found
-and fixed: hanging up while ringing waited up to 32 s for the response to the CANCEL; numbers with spaces were
-dialed URL-encoded; status indicator "Gespräch läuft" (call in progress) already while ringing. Observed: Windows Firewall asks
-for access for Node.js on the first call (note added to the settings).
 
 ## Manual UI smoke test: phase 4 (2026-10-11)
 

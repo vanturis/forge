@@ -47,7 +47,7 @@ const project: Project = {
   devCommand: null,
   parentId: null,
   gitEnabled: true,
-  agentsEnabled: true,
+  agentsEnabled: true, knowledgeEnabled: true,
   group: null,
   exists: true,
 };

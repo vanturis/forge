@@ -13,7 +13,6 @@ import { openExternal } from "./native";
 import { rpc } from "./rpc";
 import { playSound } from "./sounds";
 import { notifyAutoContinue, notifyDone, notifyKind, notifySession, shouldNotify } from "./notifications";
-import { announceLearnedTemplates } from "./template-learning";
 import { handleChatWindowRequest, isChatWindow } from "./chat-windows";
 import { agentAutoMerged, agentTurnEnded } from "./agent-review";
 import { installFull, installUpdate } from "./app-install";
@@ -169,7 +168,7 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
       break;
     case "claude.setup":
       qc.setQueryData(keys.claudeSetup, e.payload);
-      // idle without a task is only sent after a logout (also one from the phone or another window)
+      // idle without a task is only sent after a logout (also one from another window)
       if (e.payload.phase === "done" || (e.payload.phase === "idle" && e.payload.task === null)) {
         void call("system.diagnostics", { refresh: true }).then((d) => qc.setQueryData(keys.diagnostics, d));
         void qc.invalidateQueries({ queryKey: keys.usage });
@@ -222,13 +221,6 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
     case "worktree.setup":
       qc.setQueryData(keys.worktreeSetup(e.payload.projectId), e.payload);
       break;
-    case "templates.learned":
-      if (!isChatWindow()) announceLearnedTemplates(e.payload.names);
-      break;
-    case "templates.updated":
-      // Every list may show it: global ones appear in each project.
-      void qc.invalidateQueries({ queryKey: ["templates"] });
-      break;
     case "knowledge.updated":
       // List and open entries; an entry Claude just rewrote shows its new text.
       void qc.invalidateQueries({ queryKey: keys.knowledge(e.payload.projectId) });
@@ -277,19 +269,13 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
       else if (names.length > 1) toast.info(t.lib.serverEvents.newModels, t.lib.serverEvents.newModelsBody(names.join(", ")));
       break;
     }
-    case "phone.updated": {
-      const prev = qc.getQueryData<ResultOf<"phone.state">>(keys.phoneState);
-      qc.setQueryData(keys.phoneState, e.payload);
-      if (prev?.call && !e.payload.call) void qc.invalidateQueries({ queryKey: keys.phoneCalls });
-      break;
-    }
     case "sync.updated": {
       const prev = qc.getQueryData<ResultOf<"sync.status">>(keys.sync);
       qc.setQueryData(keys.sync, e.payload);
       if (prev?.lastSyncAt !== e.payload.lastSyncAt) {
         // A finished sync may have written a new state to GitHub, and taken over data from another
-        // computer. Forms that keep a cached copy (phone, dev tools) would otherwise save the old one back.
-        for (const queryKey of [keys.syncVersions, keys.phoneConfig, keys.gitIdentity, ["devTools"], ["memory"], ["docs"], ["hooks"], ["mcp"]]) {
+        // computer. Forms that keep a cached copy (dev tools) would otherwise save the old one back.
+        for (const queryKey of [keys.syncVersions, keys.gitIdentity, ["devTools"], ["memory"], ["docs"], ["hooks"], ["mcp"]]) {
           void qc.invalidateQueries({ queryKey });
         }
       }
@@ -333,7 +319,7 @@ export function routeServerEvent(qc: QueryClient, git: GitRefresher, e: ServerEv
       refreshFiles(qc, id);
       void qc.invalidateQueries({ queryKey: keys.log(id) });
       void qc.invalidateQueries({ queryKey: keys.branches(id) });
-      // Dev tools are kept under the project a worktree belongs to (DevToolsTab); the phone and the sync change them too.
+      // Dev tools are kept under the project a worktree belongs to (DevToolsTab); forge_control and the sync change them too.
       const project = qc.getQueryData<ResultOf<"projects.get">>(keys.project(id)) ?? qc.getQueryData<ResultOf<"projects.list">>(keys.projects)?.find((p) => p.id === id);
       void qc.invalidateQueries({ queryKey: keys.devTools(project?.parentId ?? id) });
       // Which processes there are and with what the dev server starts. Prefix: the project's worktrees share the settings.

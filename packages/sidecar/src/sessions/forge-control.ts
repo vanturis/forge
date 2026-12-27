@@ -1,25 +1,18 @@
 import type { SessionTool } from "../claude/runtime.js";
-import { PHONE_TOOLS, runPhoneTool, type ParamSpec, type PhoneToolset } from "../phone/tools.js";
+import { CONTROL_TOOLS, runControlTool, type ControlToolset, type ParamSpec } from "../control/tools.js";
 import { z } from "zod";
 import { tr } from "../i18n/index.js";
 import type { ConfirmRequest } from "./project-admin.js";
 
-/** The functions of the phone for one session; `ask` shows the user a card. */
-export type ControlToolset = (o: { sessionId: string; ask(what: string): Promise<boolean> }) => PhoneToolset;
+/** The functions of FORGE for one session; `ask` shows the user a card. */
+export type ToolsetFor = (o: { sessionId: string; ask(what: string): Promise<boolean> }) => ControlToolset;
 
 export interface ControlDeps {
-  toolset: ControlToolset;
+  toolset: ToolsetFor;
   confirm(sessionId: string, req: ConfirmRequest): Promise<boolean>;
 }
 
-/**
- * Parts of the phone a session does not get: answering approvals (it would approve itself), what only makes sense
- * in a call, and what it has better tools for.
- */
-const LEFT_OUT = new Set(["respond", "hang_up", "call_back", "remember", "knowledge"]);
-
-const areas = () => PHONE_TOOLS.filter((t) => !LEFT_OUT.has(t.name));
-export const CONTROL_AREAS = areas().map((t) => t.name) as [string, ...string[]];
+export const CONTROL_AREAS = CONTROL_TOOLS.map((t) => t.name) as [string, ...string[]];
 
 /** Areas that only tell something. */
 const READ_AREAS = new Set(["status", "details", "projects", "ask", "search", "usage", "files"]);
@@ -36,7 +29,7 @@ const READ_ACTIONS: Record<string, readonly string[]> = {
   finish_agent: ["review"],
   project: ["info"],
   claude_md: ["list", "read"],
-  sessions: ["list", "archive_list", "templates", "day_report", "ui_compare"],
+  sessions: ["list", "archive_list", "day_report", "ui_compare"],
   extensions: ["list", "read"],
   forge_system: ["diagnostics", "changelog", "install_check", "dev_status", "claude_check", "programs_check", "backup_list", "sync_status", "sync_versions", "support"],
   providers: ["status", "usage", "jobs", "images"],
@@ -44,7 +37,6 @@ const READ_ACTIONS: Record<string, readonly string[]> = {
 /** Areas without actions: they tell the current state as long as nothing but these is given. */
 const READ_WITHOUT_CHANGE: Record<string, readonly string[]> = {
   forge_settings: [],
-  call_settings: [],
   dev_settings: ["project", "session"],
   project_automation: ["project", "session", "tag"],
 };
@@ -74,8 +66,6 @@ export function needsUser(area: string, a: Record<string, unknown>): boolean {
       return a.on === false && HOLDING_TAGS.has(String(a.tag));
     case "forge_settings":
       return a.default_profile !== undefined || a.policy_rule !== undefined;
-    case "call_settings":
-      return a.number_action !== undefined;
     case "remote_control":
       return a.action !== "status" && a.action !== "off";
     case "git":
@@ -110,8 +100,7 @@ function parseArgs(raw: unknown): Record<string, unknown> {
 
 /**
  * forge_info and forge_control: whoever leads a session reaches nearly everything the user can do in FORGE. Both sit
- * on the tools of the phone, which cover every function of FORGE (test/phone-coverage.test.ts), so a new
- * function arrives here by itself.
+ * on control/tools.ts, which covers every function of FORGE (test/control-coverage.test.ts).
  */
 export function controlTools(sessionId: string, d: ControlDeps): SessionTool[] {
   const m = tr().core.forgeTools;
@@ -121,10 +110,10 @@ export function controlTools(sessionId: string, d: ControlDeps): SessionTool[] {
   const toolset = d.toolset({ sessionId, ask: (what) => confirm(current.area, current.args, what) });
   const run = async (area: string, args: Record<string, unknown>) => {
     current = { area, args };
-    return runPhoneTool(area, args, toolset, { hangup: () => {} });
+    return runControlTool(area, args, toolset);
   };
   const describe = (area: string) => {
-    const spec = areas().find((t) => t.name === area)!;
+    const spec = CONTROL_TOOLS.find((t) => t.name === area)!;
     return [m.controlHelp(area), spec.description, ...paramLines(spec.params)].join("\n");
   };
   const args = z.string().max(100_000).optional().describe(m.controlArgs);

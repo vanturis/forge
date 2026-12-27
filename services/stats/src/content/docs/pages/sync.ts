@@ -2,9 +2,9 @@ import { definePage } from "../types";
 
 export default definePage({
   de: {
-    title: "Synchronisierung",
+    title: "Abgleich mit anderen PCs",
     lead: "Dieselben Projekte und Einstellungen auf mehreren PCs, verschlüsselt über ein privates Repository in deinem GitHub-Konto.",
-    keywords: "sync abgleich mehrere computer zweiter pc laptop cloud github forge-data",
+    keywords: "sync synchronisierung abgleich mehrere computer zweiter pc laptop cloud github forge-data",
   },
   en: {
     title: "Sync",
@@ -21,10 +21,9 @@ export default definePage({
           {
             head: ["Dabei", "Nicht dabei"],
             rows: [
-              ["Einstellungen von FORGE", "Chatverläufe und Anrufprotokolle"],
+              ["Einstellungen von FORGE", "Chatverläufe"],
               ["Projekte mit Einstellungen und Dev-Tools", "Dateien der Projekte"],
-              ["Telefon mit Passwörtern und Schlüsseln", "Ob Telefon und Tischtelefon auf diesem PC laufen"],
-              ["Git-Name und E-Mail, Vorlagen", "Pfade dieses PCs und der Update-Kanal"],
+              ["Git-Name und E-Mail", "Pfade dieses PCs und der Update-Kanal"],
               ["Regeln, Hooks, Agents, Commands, Skills und MCP-Server von Claude Code, Codex und Antigravity", "Anmeldungen und welche Anbieter eingeschaltet sind"],
             ],
           },
@@ -39,10 +38,9 @@ export default definePage({
           {
             head: ["Included", "Not included"],
             rows: [
-              ["FORGE settings", "Chat histories and call logs"],
+              ["FORGE settings", "Chat histories"],
               ["Projects with settings and dev tools", "The files of the projects"],
-              ["Phone with passwords and keys", "Whether the phone and desk phone run on this PC"],
-              ["Git name and email, templates", "Paths on this PC and the update channel"],
+              ["Git name and email", "Paths on this PC and the update channel"],
               ["Rules, hooks, agents, commands, skills and MCP servers of Claude Code, Codex and Antigravity", "Sign-ins and which providers are switched on"],
             ],
           },
@@ -54,13 +52,13 @@ export default definePage({
     {
       id: "setup",
       de: {
-        title: "Synchronisierung einrichten",
-        keywords: "einschalten aktivieren sync-passwort festlegen erster pc github anmelden mindestens 12 zeichen",
+        title: "Abgleich einrichten",
+        keywords: "synchronisierung einschalten aktivieren sync-passwort festlegen erster pc github anmelden mindestens 12 zeichen",
         body: [
           {
             steps: [
               "Öffne **Einstellungen > GitHub** und melde dich unter **Konto** bei [GitHub](github) an.",
-              "Schalte **Daten über GitHub synchronisieren** ein.",
+              "Öffne **Einstellungen > Sicherung und Sync** und schalte **Abgleich über GitHub** ein.",
               "Lege ein **Sync-Passwort** mit mindestens 12 Zeichen fest und klicke auf **Festlegen**.",
             ],
           },
@@ -75,7 +73,7 @@ export default definePage({
           {
             steps: [
               "Open **Settings > GitHub** and sign in to [GitHub](github) under **Account**.",
-              "Switch on **Sync data through GitHub**.",
+              "Open **Settings > Backup and sync** and switch on **Sync through GitHub**.",
               "Choose a **Sync password** with at least 12 characters and click **Set**.",
             ],
           },
@@ -93,7 +91,7 @@ export default definePage({
           {
             steps: [
               "Installiere FORGE und melde dich mit demselben GitHub-Konto an, im Einrichtungsassistenten oder unter **Einstellungen > GitHub**.",
-              "Schalte die Synchronisierung ein, gib das Sync-Passwort vom ersten PC ein und klicke auf **Entsperren**.",
+              "Schalte unter **Einstellungen > Sicherung und Sync** den Abgleich ein, gib das Sync-Passwort vom ersten PC ein und klicke auf **Entsperren**.",
               "Lege unter **Einstellungen > Allgemein** den **Ordner für neue Projekte** fest.",
               "Klicke unter **Projekte von anderen PCs** bei jedem gewünschten Projekt auf **Holen**. FORGE klont es.",
             ],
@@ -109,7 +107,7 @@ export default definePage({
           {
             steps: [
               "Install FORGE and sign in with the same GitHub account, in the setup assistant or under **Settings > GitHub**.",
-              "Switch on sync, enter the sync password from the first PC and click **Unlock**.",
+              "Switch on sync under **Settings > Backup and sync**, enter the sync password from the first PC and click **Unlock**.",
               "Set the **Folder for new projects** under **Settings > General**.",
               "Under **Projects from other PCs**, click **Fetch** for each project you want. FORGE clones it.",
             ],
@@ -161,7 +159,7 @@ export default definePage({
           "Jeder Abgleich ist ein Commit in `forge-data`. So holst du einen früheren Stand zurück:",
           {
             steps: [
-              "Öffne **Einstellungen > GitHub** und gehe zu **Versionen auf GitHub**.",
+              "Öffne **Einstellungen > Sicherung und Sync** und gehe zu **Zu einem früheren Stand zurück**. Die Stände von GitHub tragen das Schild **GitHub**.",
               "Klicke beim gewünschten Stand auf **Zurückholen**.",
               "Wähle, welche Teile zurückkommen.",
             ],
@@ -176,7 +174,7 @@ export default definePage({
           "Every sync is a commit in `forge-data`. To restore an earlier state:",
           {
             steps: [
-              "Open **Settings > GitHub** and go to **Versions on GitHub**.",
+              "Open **Settings > Backup and sync** and go to **Go back to an earlier state**. The states on GitHub carry the label **GitHub**.",
               "Click **Restore** next to the state you want.",
               "Choose which parts come back.",
             ],
@@ -188,26 +186,26 @@ export default definePage({
     {
       id: "hard-sync",
       de: {
-        title: "Hart abgleichen und neu anfangen",
-        keywords: "passwort vergessen sync-passwort zurücksetzen überschreiben reset neuanfang repository löschen ausschalten deaktivieren",
+        title: "Wenn etwas auseinanderläuft",
+        keywords: "hart abgleichen neu anfangen passwort vergessen sync-passwort zurücksetzen überschreiben reset neuanfang repository löschen ausschalten deaktivieren",
         body: [
           {
-            head: ["Unter „Hart abgleichen“", "Wirkung"],
+            head: ["Unter „Wenn etwas auseinanderläuft“", "Wirkung"],
             rows: [
               ["**Diesen PC auf den Stand von GitHub setzen**", "Alle Werte kommen von GitHub. Was dort fehlt, wird hier entfernt. Projektordner bleiben. Vorher legt FORGE ein Backup an."],
               ["**GitHub mit diesem PC überschreiben**", "Der Stand dieses PCs geht mit einem neuen Sync-Passwort nach GitHub. Die anderen PCs brauchen danach das neue Passwort."],
             ],
           },
           "Hast du das Sync-Passwort vergessen, nimm auf dem PC mit dem besten Stand **GitHub mit diesem PC überschreiben**. Fragt FORGE gerade nach dem Passwort, führt **Passwort vergessen** zum selben Schritt.",
-          "Schaltest du die Synchronisierung aus, bleibt `forge-data` auf GitHub stehen. Lösche das Repository dort selbst, wenn du es nicht mehr brauchst.",
+          "Schaltest du den Abgleich aus, bleibt `forge-data` auf GitHub stehen. Lösche das Repository dort selbst, wenn du es nicht mehr brauchst.",
         ],
       },
       en: {
-        title: "Hard sync and starting over",
-        keywords: "forgot password reset sync password overwrite fresh start delete repository turn off disable",
+        title: "When something drifts apart",
+        keywords: "hard sync start over forgot password reset sync password overwrite fresh start delete repository turn off disable",
         body: [
           {
-            head: ["Under “Hard sync”", "Effect"],
+            head: ["Under “When something drifts apart”", "Effect"],
             rows: [
               ["**Set this PC to the state on GitHub**", "All values come from GitHub. Whatever is missing there is removed here. Project folders stay. FORGE creates a backup first."],
               ["**Overwrite GitHub with this PC**", "This PC's state goes to GitHub with a new sync password. The other PCs then need the new password."],

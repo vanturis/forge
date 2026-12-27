@@ -22,7 +22,6 @@ function setup() {
   mkdirSync(path.join(claudeDir, "agents"), { recursive: true });
   const claudeJson = path.join(t.dir, ".claude.json");
   let identity = { name: "Ada" as string | null, email: "ada@example.org" as string | null };
-  let secretFiles: Record<string, string> = { "sip-password": "ENCRYPTED" };
   const restoredParts: BackupPart[][] = [];
   const svc = new BackupService({
     dir: path.join(t.dir, "backups"),
@@ -32,12 +31,6 @@ function setup() {
       identity: async () => identity,
       setIdentity: async (name, email) => {
         identity = { name, email };
-      },
-    },
-    secrets: {
-      encrypted: () => secretFiles,
-      restoreEncrypted: (f) => {
-        secretFiles = f;
       },
     },
     afterRestore: async (parts) => {
@@ -51,43 +44,39 @@ function setup() {
     const p = path.join(t.dir, name);
     mkdirSync(p, { recursive: true });
     db.insertProject(
-      { id, name, path: p, favorite: false, tags: [], technologies: [], profile: "balanced", defaultModel: null, defaultEffort: null, createdAt: "2026-10-12T10:00:00.000Z", lastOpenedAt: null, testCommand: null, devCommand: null, parentId: null, gitEnabled: true, agentsEnabled: true, group: null },
+      { id, name, path: p, favorite: false, tags: [], technologies: [], profile: "balanced", defaultModel: null, defaultEffort: null, createdAt: "2026-10-12T10:00:00.000Z", lastOpenedAt: null, testCommand: null, devCommand: null, parentId: null, gitEnabled: true, agentsEnabled: true, knowledgeEnabled: true, group: null },
       pathKey(p),
     );
   };
-  return { t, db, svc, claudeDir, claudeJson, project, restoredParts, getIdentity: () => identity, getSecrets: () => secretFiles };
+  return { t, db, svc, claudeDir, claudeJson, project, restoredParts, getIdentity: () => identity };
 }
 
 describe("backups", () => {
-  it("saves settings, projects, phone, git identity and Claude configuration, and restores them", async () => {
-    const { db, svc, claudeDir, claudeJson, project, restoredParts, getIdentity, getSecrets } = setup();
+  it("saves settings, projects, git identity and Claude configuration, and restores them", async () => {
+    const { db, svc, claudeDir, claudeJson, project, restoredParts, getIdentity } = setup();
     db.updateSettings({ sounds: false, defaultModel: "opus" });
-    db.setPhoneSettings({ server: "pbx.local", username: "42" });
     project("p1", "Alpha");
     writeFileSync(path.join(claudeDir, "CLAUDE.md"), "Regeln v1");
     writeFileSync(path.join(claudeDir, "agents", "reviewer.md"), "Agent v1");
     writeFileSync(claudeJson, JSON.stringify({ numStartups: 3, mcpServers: { docs: { command: "docs-mcp" } } }));
 
     const saved = await svc.create("manual");
-    expect(saved.parts.map((p) => p.part)).toEqual(["settings", "projects", "phone", "claude", "git"]);
+    expect(saved.parts.map((p) => p.part)).toEqual(["settings", "projects", "claude", "git"]);
 
     // Everything changes after the backup.
     db.updateSettings({ sounds: true, defaultModel: "haiku" });
     db.updateProject("p1", { name: "Umbenannt", favorite: true });
-    db.setPhoneSettings({ server: "other" });
     writeFileSync(path.join(claudeDir, "CLAUDE.md"), "Regeln kaputt");
     writeFileSync(claudeJson, JSON.stringify({ numStartups: 9, mcpServers: { neu: { command: "neu" } } }));
     project("p2", "Beta");
 
-    const r = await svc.restore({ id: saved.id! }, ["settings", "projects", "phone", "claude", "git"]);
-    expect(r.restored).toEqual(["settings", "projects", "phone", "claude", "git"]);
+    const r = await svc.restore({ id: saved.id! }, ["settings", "projects", "claude", "git"]);
+    expect(r.restored).toEqual(["settings", "projects", "claude", "git"]);
     expect(restoredParts).toHaveLength(1);
     expect(db.getSettings()).toMatchObject({ sounds: false, defaultModel: "opus" });
     expect(db.getProject("p1")).toMatchObject({ name: "Alpha", favorite: false });
     // Projects added since stay.
     expect(db.getProject("p2")?.name).toBe("Beta");
-    expect(db.getPhoneSettings()).toEqual({ server: "pbx.local", username: "42" });
-    expect(getSecrets()).toEqual({ "sip-password": "ENCRYPTED" });
     expect(readFileSync(path.join(claudeDir, "CLAUDE.md"), "utf8")).toBe("Regeln v1");
     // MCP servers are merged into the current .claude.json; the CLI's own fields stay.
     expect(JSON.parse(readFileSync(claudeJson, "utf8"))).toEqual({ numStartups: 9, mcpServers: { neu: { command: "neu" }, docs: { command: "docs-mcp" } } });
@@ -108,27 +97,17 @@ describe("backups", () => {
     expect(db.getSettings().sounds).toBe(true);
   });
 
-  it("saves the prompt templates and restores them, skipping those of a project that is gone", async () => {
-    const { db, svc, project } = setup();
-    project("p1", "Alpha");
-    project("p2", "Beta");
-    const tpl = (id: string, projectId: string | null, text: string) => ({ id, projectId, name: id, description: null, text, sortOrder: 0, createdAt: "2026-10-12T10:00:00.000Z", updatedAt: "2026-10-12T10:00:00.000Z" });
-    db.putTemplate(tpl("global", null, "Review"));
-    db.putTemplate(tpl("alpha", "p1", "Tests für {datei}"));
-    db.putTemplate(tpl("beta", "p2", "Beta"));
+  it("still reads a backup of an older version, without its phone settings and prompt templates", async () => {
+    const { db, svc, t } = setup();
+    db.updateSettings({ sounds: false });
     const saved = await svc.create("manual");
-    expect(saved.parts.find((p) => p.part === "templates")?.label).toBe("3 Vorlagen");
-
-    db.putTemplate({ ...tpl("global", null, "geändert"), updatedAt: "2026-10-13T10:00:00.000Z" });
-    db.deleteTemplate("alpha");
-    db.deleteProject("p2");
-    const r = await svc.restore({ id: saved.id! }, ["templates"]);
-    expect(r.restored).toEqual(["templates"]);
-    expect(db.listTemplates("all").map((x) => [x.id, x.text])).toEqual([
-      ["global", "Review"],
-      ["alpha", "Tests für {datei}"],
-    ]);
-    expect(r.notes).toContain("Eine Vorlage gehört zu einem Projekt, das nicht in FORGE ist, und wurde übersprungen.");
+    const file = path.join(t.dir, "backups", `${saved.id}.json`);
+    const old = JSON.parse(readFileSync(file, "utf8")) as { settings: Record<string, string> };
+    writeFileSync(file, JSON.stringify({ ...old, phone: { settings: "{}", secrets: { "sip-password": "x" } }, templates: [{ id: "t1", projectId: null, name: "Review", text: "Review" }] }));
+    db.updateSettings({ sounds: true });
+    expect((await svc.list()).find((b) => b.id === saved.id)!.parts.map((p) => p.part)).toEqual(["settings", "projects", "git"]);
+    expect((await svc.restore({ id: saved.id! }, ["settings"])).restored).toEqual(["settings"]);
+    expect(db.getSettings().sounds).toBe(false);
   });
 
   it("skips the start backup when nothing changed and keeps the newest ones", async () => {

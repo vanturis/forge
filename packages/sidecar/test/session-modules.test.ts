@@ -103,16 +103,6 @@ describe("ApprovalGate", () => {
   let tags: string[] = [];
   const host = { abortReason: () => "Abgebrochen", syncPermissionMode: () => {}, projectTags: () => tags, cliSupports: () => true };
 
-  it("looks up the branch only for a push", async () => {
-    const exec = vi.fn(async () => ({ code: 0, stdout: "feature\n", stderr: "" }));
-    const gate = new ApprovalGate(core, { exec } as unknown as GitEngine, host);
-    const live = liveSession();
-    expect(await gate.guard(SID, live, "Bash", { command: "pnpm test" }, "t1")).toBeNull();
-    expect(exec).not.toHaveBeenCalled();
-    await gate.guard(SID, live, "Bash", { command: "git push" }, "t2");
-    expect(exec).toHaveBeenCalledTimes(1);
-  });
-
   it("denies an aborted prompt and stays silent when the process was replaced", async () => {
     const gate = new ApprovalGate(core, {} as GitEngine, host);
     const live = liveSession();

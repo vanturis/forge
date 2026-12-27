@@ -81,7 +81,6 @@
 
 - **Sessions:** streaming, tool cards, approvals, plan mode and questions. Type `@projectname` to refer to another project: the AI gets its folder and reads there.
 - **Parallel agents:** each agent works in its own Git worktree on its own branch. If you want, FORGE merges finished work automatically.
-- **Prompt templates:** templates for recurring tasks with fields to fill in, suggested while you type `#`. FORGE can learn templates from messages you repeat.
 - **Dictation and images:** dictate into the input field with Claude's own speech input. Paste a screenshot with Ctrl+V and it goes along with the message.
 - **Codex and Antigravity:** besides Claude Code, Codex (OpenAI) or Antigravity (Google) can lead a session, with your own account and without an API key. Pick who leads, the model and its thinking effort in one menu before you start. All of them use the same FORGE: approvals, blocklist, plan mode, questions, parallel agents, project knowledge, preview, rewinding, branching and slash commands.
 - **Hand work on:** write "Build that with Codex GPT-6-Luna and the image with Gemini" and whoever leads the session gives each its part, both at the same time. This works in every direction, so Codex can also give work to Claude Code. FORGE colors provider and model as you type, suggests models and shows live what each one does and which lines it changed. Images open large with a click.
@@ -91,7 +90,7 @@
 
 - **Git:** diffs, commits of only the selected files, branches, push and pull, pull requests.
 - **Preview and dev tools:** dev server, local PostgreSQL test database and screenshots of the web app that the AI can look at itself.
-- **Project knowledge:** workflows, decisions and pitfalls that every session gets at start. They are stored as Markdown in the repository. FORGE detects outdated entries on its own.
+- **Project knowledge:** decisions and pitfalls that every session gets at the start. They live as Markdown in the repository, so they apply to your team and all providers. FORGE notices outdated entries itself. Can be switched off per project.
 - **Extensions:** MCP servers, skills, plugins and hooks, with a menu of its own for Claude Code, Codex and Antigravity.
 
 ### Control and overview
@@ -104,9 +103,8 @@
 ### On other devices and in your colors
 
 - **Your phone:** with remote control on, every running session appears in the app of its provider: Claude, ChatGPT for Codex, Antigravity. You read along and write from there, and FORGE's blocklist applies there too. ChatGPT asks for two-factor sign-in and a pairing code once.
-- **Phone (optional):** call FORGE and control it by voice (SIP).
 - **Sync (optional):** encrypted across several PCs through a private GitHub repository.
-- **Backup:** saves and restores settings, project list, phone, the configuration of Claude Code, Codex and Antigravity, and templates. Chat histories and logins are not part of it.
+- **Backup:** saves FORGE's settings, the project list and the configuration of Claude Code, Codex and Antigravity by itself and brings back any earlier state. With sync on, the states on GitHub are in the same list. Chat histories and logins are not part of it.
 - **Design:** nine color schemes, your own colors and a blurred window background (Windows 11).
 
 <p align="center">
@@ -248,8 +246,7 @@ Projects, chat histories and settings stay on your computer: `%APPDATA%\forge` o
   them off. The totals show us how FORGE is used. When on, FORGE sends totals to
   [forge.vanturis.de](https://forge.vanturis.de) every 5 minutes: a random ID for the installation,
   the versions of FORGE and of the operating system, the interface language, the type of the plans at Claude and ChatGPT (for example Max or Plus) and counters such
-  as runs per provider, tokens per model, estimated API cost of Claude, sessions, tool calls, commits made by FORGE, projects, agents and
-  the duration of phone calls. No content, no project names, no paths, no IP addresses. Turn them on or off under Settings > About FORGE > Privacy; when you turn them off,
+  as runs per provider, tokens per model, estimated API cost of Claude, sessions, tool calls, commits made by FORGE, projects and agents. No content, no project names, no paths, no IP addresses. Turn them on or off under Settings > About FORGE > Privacy; when you turn them off,
   FORGE deletes the data already sent from the service.
 - **Anthropic:** Claude Code sends your prompts and the project context to Anthropic with your own account.
   FORGE does not read any credentials.
@@ -262,8 +259,6 @@ Projects, chat histories and settings stay on your computer: `%APPDATA%\forge` o
   When FORGE starts, it brings Claude Code and the installed programs of the other providers up to date and shows the result for each.
 - **Helper tasks:** Commit messages, session titles and the changelog in the update window also run through your
   Claude account, or through Codex or Antigravity if you choose that or do not use Claude.
-- **Phone (optional, off by default):** Depending on the setting, call audio goes to Google (Gemini) or to
-  OpenAI, each with your own API keys. The SIP connection goes to your phone system or SIP provider.
 - **Other AI providers (optional, off by default):** When Antigravity or Codex lead a session, get work from one or write short texts,
   your messages, the task and the project files they read go to Google or OpenAI, with your own account there. If
   they are installed, FORGE updates their programs at start.
@@ -314,7 +309,7 @@ FORGE is a pnpm monorepo:
 |---|---|
 | `apps/desktop` | Tauri app (Rust) with a React interface |
 | `apps/installer` | FORGE Setup: online installer that downloads the newest version from GitHub (Tauri, standalone) |
-| `packages/sidecar` | Node process that controls Claude Code, Git, phone and database |
+| `packages/sidecar` | Node process that controls Claude Code, Git and database |
 | `packages/protocol` | shared types and RPC methods (Zod) |
 | `services/stats` | statistics service behind forge.vanturis.de (Next.js, standalone) |
 

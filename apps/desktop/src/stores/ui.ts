@@ -4,7 +4,8 @@ import { isChatWindow } from "@/lib/chat-windows";
 
 /** Whose plan the card at the bottom of the sidebar shows. */
 export type UsageCardOwner = "claude" | ProviderId;
-export type View = "home" | "projects" | "sessions" | "report" | "workspace";
+export type UsageTab = "limits" | "report";
+export type View = "home" | "projects" | "sessions" | "workspace";
 export type NewProjectMode = "import" | "create" | "clone";
 export type BottomTab = "output" | "dev";
 export type ClaudeLoginReason = "expired" | "manual" | "switch";
@@ -27,7 +28,7 @@ export function workspaceTabsFor(project: { gitEnabled: boolean; tags?: readonly
   if (isTmpChat(project)) return ["chat"];
   return WORKSPACE_TABS.filter((t) => project?.gitEnabled !== false || !GIT_WORKSPACE_TABS.has(t));
 }
-export const SETTINGS_SECTIONS = ["general", "design", "notifications", "providers", "sessions", "usage", "templates", "rules", "policy", "backup", "github", "phone", "updates", "diagnostics", "about"] as const;
+export const SETTINGS_SECTIONS = ["general", "design", "notifications", "providers", "sessions", "usage", "rules", "policy", "backup", "github", "updates", "diagnostics", "about"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 export const DEV_TOOLS_SECTIONS = ["server", "services", "database", "env"] as const;
 export type DevToolsSection = (typeof DEV_TOOLS_SECTIONS)[number];
@@ -229,7 +230,10 @@ interface UiState {
   setView: (v: View) => void;
   /** project the daily report shows (with its agents); null: all projects */
   reportProjectId: string | null;
-  /** opens the daily report, for one project or all */
+  /** what the usage page of the settings shows: plans and limits, or the daily report */
+  usageTab: UsageTab;
+  setUsageTab: (tab: UsageTab) => void;
+  /** opens the daily report in the settings, for one project or all */
   openReport: (projectId: string | null) => void;
   /** the settings lie over the current view */
   settingsOpen: boolean;
@@ -440,7 +444,9 @@ export const useUi = create<UiState>((set, get) => ({
   },
   setView: (view) => set({ view, ...WINDOWS_CLOSED }),
   reportProjectId: null,
-  openReport: (reportProjectId) => set({ view: "report", reportProjectId, ...WINDOWS_CLOSED }),
+  usageTab: "limits",
+  setUsageTab: (usageTab) => set({ usageTab }),
+  openReport: (reportProjectId) => set({ settingsOpen: true, extensionsOpen: false, settingsSection: "usage", usageTab: "report", reportProjectId }),
   settingsOpen: false,
   settingsSection: "general",
   sessionsRequest: null,
@@ -451,7 +457,7 @@ export const useUi = create<UiState>((set, get) => ({
   clearSessionsRequest: () => set({ sessionsRequest: null }),
   designRequest: null,
   setDesignRequest: (designRequest) => set({ designRequest }),
-  openSettings: (settingsSection) => set({ settingsOpen: true, extensionsOpen: false, settingsSection }),
+  openSettings: (settingsSection) => set({ settingsOpen: true, extensionsOpen: false, settingsSection, usageTab: "limits" }),
   closeSettings: () => set({ settingsOpen: false }),
   usageCard: "claude",
   usagePane: null,

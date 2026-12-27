@@ -6,7 +6,6 @@ import { relativeTime } from "@/lib/utils";
 import { InfoTip } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { SYNC_EXCLUDED, SYNC_INCLUDED } from "@/components/settings/SyncSettings";
 import { SyncPassphraseFields } from "@/components/settings/SyncPassphrase";
 import { t } from "@/i18n";
 
@@ -65,9 +64,9 @@ export function SyncOffer({ checked, onChange, onPassphrase }: { checked: boolea
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-body font-semibold">
               {to.enable}
-              <InfoTip>{SYNC_EXCLUDED}</InfoTip>
+              <InfoTip>{t.settings.sync.encrypted}</InfoTip>
             </div>
-            <p className="mt-0.5 text-small text-muted">{account.data ? to.encrypted(account.data.login, SYNC_INCLUDED) : to.signInFirst}</p>
+            <p className="mt-0.5 text-small text-muted">{account.data ? to.encrypted(account.data.login, t.settings.sync.summary) : to.signInFirst}</p>
           </div>
           <Switch checked={checked} onChange={onChange} disabled={!account.data} label={to.enable} />
         </div>

@@ -108,7 +108,7 @@ export default definePage({
         keywords: "github sign in connect sync password second pc take over data sync data through github optional",
         body: [
           "You need the GitHub sign-in for private repositories, pull requests and sync. You can leave it out and do it later under **Settings > GitHub**.",
-          "With **Sync data through GitHub** FORGE has the same projects and settings on your other computers. Everything is stored encrypted in a private repository in your account.",
+          "With sync turned on, FORGE has the same projects and settings on your other computers. Everything is stored encrypted in a private repository in your account.",
           {
             list: [
               "**First computer:** you choose a sync password. FORGE cannot recover it, so keep it safe.",

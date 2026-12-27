@@ -66,7 +66,6 @@ beforeEach(() => {
     desktopNotifications: true,
     alwaysOnTop: false,
     uiCompare: true,
-    learnTemplates: true,
     knowledgeCare: true,
     askPushOnClose: true,
     limitWarnings: true,

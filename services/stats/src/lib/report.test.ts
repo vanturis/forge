@@ -28,7 +28,7 @@ describe("parseReport", () => {
     expect(r.report.installId).toBe(ID);
     expect(Object.keys(r.report.counters).sort()).toEqual([...COUNTER_KEYS].sort());
     expect(r.report.counters.tokensInput).toBe(100);
-    expect(r.report.counters.phoneCalls).toBe(0);
+    expect(r.report.counters.commits).toBe(0);
   });
 
   it("ignores unknown counters and unknown top-level keys", () => {
@@ -81,7 +81,6 @@ describe("parseReport", () => {
     }
     expect(COUNTER_LIMITS.tokensInput).toBe(1e12);
     expect(COUNTER_LIMITS.claudeWorkMs).toBe(1e11);
-    expect(COUNTER_LIMITS.phoneCalls).toBe(1e7);
     expect(COUNTER_LIMITS.userTurns).toBe(1e7);
     expect(COUNTER_LIMITS.costUsdCents).toBe(1e10);
   });

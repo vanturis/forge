@@ -2,7 +2,7 @@ import type { ChatWindowAction, ServerEvent } from "@forge/protocol";
 
 /**
  * The chat windows of the desktop, as the main window reports them (app.chatWindows). Only the
- * shell can open, take back or pin them; the phone asks the main window with chatWindow.request.
+ * shell can open, take back or pin them; forge_control asks the main window with chatWindow.request.
  */
 export class ChatWindowState {
   private sessions: string[] = [];

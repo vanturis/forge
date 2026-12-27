@@ -245,7 +245,7 @@ export function UsageHeadline({ u }: { u: DailyReportUsage }) {
 }
 
 /**
- * What FORGE itself had Claude do (commit messages, titles, phone, messages it sent into sessions ...),
+ * What FORGE itself had Claude do (commit messages, titles, messages it sent into sessions ...),
  * one bar per purpose by new tokens, with calls and time.
  */
 function ForgeCard({ u }: { u: DailyReportUsage }) {

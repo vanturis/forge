@@ -1,6 +1,6 @@
 /**
  * An MCP server asks the user for input (elicitation). FORGE treats it as an approval request with this
- * tool name, so prompts, status, notifications, the phone and the audit table work without a second path.
+ * tool name, so prompts, status, notifications and the audit table work without a second path.
  */
 export const ELICITATION_TOOL = "McpElicitation";
 
@@ -61,8 +61,8 @@ export function elicitationFields(input: Record<string, unknown>): ElicitationFi
 export type ElicitationValue = string | number | boolean | string[];
 
 /**
- * The typed answer from the text of each field. Accepts labels as well as values, because the phone
- * passes what the caller said. `invalid` lists fields whose text does not fit, `missing` empty required ones.
+ * The typed answer from the text of each field. Accepts labels as well as values.
+ * `invalid` lists fields whose text does not fit, `missing` empty required ones.
  */
 export function elicitationContent(fields: ElicitationField[], answers: Record<string, string>): { content: Record<string, ElicitationValue>; missing: string[]; invalid: string[] } {
   const content: Record<string, ElicitationValue> = {};

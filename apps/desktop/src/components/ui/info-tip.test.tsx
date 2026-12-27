@@ -6,7 +6,7 @@ import { InfoTip, LabelWithDescription, ToggleRow } from "./misc";
 afterEach(cleanup);
 
 const LONG =
-  "Ohne PIN kann jeder, der die Nummer kennt, FORGE bedienen. Mit PIN fragt FORGE sie zu Beginn jedes Anrufs ab und legt nach drei falschen Versuchen auf.";
+  "Ohne Passwort kann jeder, der das Repository lesen darf, die Daten öffnen. Mit Passwort verschlüsselt FORGE sie vor jedem Hochladen auf diesem Rechner.";
 
 describe("InfoTip", () => {
   it("shows the explanation as a tooltip on focus, not inline", async () => {

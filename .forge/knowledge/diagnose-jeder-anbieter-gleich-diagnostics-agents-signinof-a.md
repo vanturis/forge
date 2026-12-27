@@ -2,7 +2,7 @@
 title: "Diagnose: jeder Anbieter gleich (Diagnostics.agents, signInOf, agentCapabilities, DiagnosticsPage)"
 summary: "Wie die Diagnose alle Anbieter samt Claude Code mit denselben Zeilen und derselben Fähigkeitsliste zeigt, woher Konto und Abo kommen; vor Änderungen an Diagnose, Telefon-Diagnose oder neuen Anbietern lesen."
 tags: ["einstellungen","ui","agenten","sidecar","telefon","konvention"]
-updated: "2026-12-26T19:12:54.391Z"
+updated: "2026-12-27T12:50:46.780Z"
 ---
 
 # Diagnose: jeder Anbieter gleich
@@ -16,4 +16,4 @@ Wunsch des Besitzers (2026-12-26): Die Diagnose darf Claude Code nicht anders be
 - **Fähigkeiten**: `agentCapabilities(id)` in `agents/capabilities.ts` hat für alle dieselben Punkte in derselben Reihenfolge (`Way`), `test/agent-features.test.ts` prüft das.
 - Telefon: `system.agent` in `i18n/*/phone.ts` baut für jeden Anbieter denselben Satz.
 - Meldet sich jemand an oder ab oder schaltet einen Anbieter um, verwirft `server-events.ts` die geladene Diagnose.
-- Tests: `components/settings/DiagnosticsPage.test.tsx`, `phone-call.test.ts` („names git, gh …“).
+- Tests: `components/settings/DiagnosticsPage.test.tsx`. (Der früher hier genannte Telefon-Test „names git, gh …“ verweist auf eine Datei, die es nicht mehr gibt; Nachfolger unbekannt.)

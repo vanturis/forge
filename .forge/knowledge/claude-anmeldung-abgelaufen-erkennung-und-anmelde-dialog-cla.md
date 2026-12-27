@@ -2,8 +2,10 @@
 title: "Claude-Konto: Anmeldung ohne Code, Pflicht-Anmeldung, Abmelden, Konto wechseln (claude.authRequired, claude.logout)"
 summary: "Wie FORGE Claude Code ohne Code-Eingabe anmeldet (BROWSER-Relay), ohne Anmeldung blockiert, abgelaufene Anmeldungen erkennt und Abmelden/Kontowechsel anbietet; wichtig bei Änderungen an Login, Fehlertexten, Session-Stream oder Nutzungsanzeige."
 tags: ["sessions","sidecar","ui","telefon","stolperfalle"]
-updated: "2026-12-26T16:23:05.793Z"
+updated: "2026-12-27T12:50:07.157Z"
 ---
+
+# Claude-Konto: Anmeldung ohne Code, Pflicht-Anmeldung, Abmelden, Konto wechseln (claude.authRequired, claude.logout)
 
 ## Anmeldung ohne Code (BROWSER-Relay, `claude/setup.ts`)
 - `claude auth login --claudeai` baut zwei Adressen: eine mit `redirect_uri=http://localhost:<port>/callback` (der CLI-Prozess lauscht dort, die Anmeldung schließt sich von selbst ab, wie im Terminal) und eine mit `redirect_uri=https://platform.claude.com/oauth/code/callback` (zeigt einen Code zum Einfügen; steht in der Ausgabe „If the browser didn't open, visit: …“).
@@ -28,7 +30,7 @@ updated: "2026-12-26T16:23:05.793Z"
 
 ## Abmelden und Konto wechseln
 - RPC `claude.logout` → `ClaudeSetupService.logout()`: `claude auth logout`, nicht während eines laufenden Schritts; setzt den Setup-Zustand auf idle. Handler leert `diagCache` und invalidiert den Katalog.
-- Telefon: `forge_system` Aktion `claude_logout`, nur über `askKeypad`. Anmelden bleibt `NOT_ON_PHONE` (Browser am Rechner).
+- Telefon: `forge_system` Aktion `claude_logout`, nur nach Bestätigung durch eine Person (`a.confirm`, `phone/phone-service.ts`). Anmelden war vom Telefon ausgenommen (Browser am Rechner); die dafür genannte Ausnahmeliste gibt es nicht mehr (Stand der Ausnahme veraltet bzw. ungeprüft).
 - Kontowechsel meldet nicht vorher ab (`claude auth login` überschreibt die Zugangsdaten). Ist im Browser noch das alte claude.ai-Konto angemeldet, muss man es dort wechseln.
 - Einstiege: Seitenleiste unten links (Klick = Dropdown, Rechtsklick = gleiche Einträge aus `claudeAccountItems`), Einstellungen > Claude Code, Befehlspalette (`claude-login`, `claude-switch`, `claude-logout`), Startseite.
 

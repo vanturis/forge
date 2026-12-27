@@ -1,4 +1,4 @@
-import { ArchiveRestore, Bell, ChartNoAxesColumn, Cloud, FileStack, FileText, Info, MessagesSquare, Palette, Phone, RefreshCw, ShieldBan, SlidersHorizontal, Stethoscope, Waypoints } from "lucide-react";
+import { ArchiveRestore, Bell, ChartNoAxesColumn, Cloud, FileText, Info, MessagesSquare, Palette, RefreshCw, ShieldBan, SlidersHorizontal, Stethoscope, Waypoints } from "lucide-react";
 import type { Settings } from "@forge/protocol";
 import { SETTINGS_SECTIONS, type SettingsSection } from "@/stores/ui";
 import type { SettingsSectionDef } from "./layout";
@@ -17,23 +17,20 @@ const ICONS: Record<SettingsSection, SettingsSectionDef<SettingsSection>["Icon"]
   providers: Waypoints,
   sessions: MessagesSquare,
   usage: ChartNoAxesColumn,
-  templates: FileStack,
   rules: FileText,
   policy: ShieldBan,
   backup: ArchiveRestore,
   github: Cloud,
-  phone: Phone,
   updates: RefreshCw,
   diagnostics: Stethoscope,
   about: Info,
 };
 
-/** The menu of the settings, in its order: how FORGE looks and behaves, the AI, protection, connections, FORGE itself. */
+/** The menu of the settings, in its order: how FORGE looks and behaves, the AI, protection and accounts, FORGE itself. */
 export const SETTINGS_GROUPS: ReadonlyArray<{ id: keyof typeof t.views.settings.groups; sections: readonly SettingsSection[] }> = [
   { id: "app", sections: ["general", "design", "notifications"] },
-  { id: "ai", sections: ["providers", "sessions", "usage", "templates", "rules"] },
-  { id: "safety", sections: ["policy", "backup"] },
-  { id: "connections", sections: ["github", "phone"] },
+  { id: "ai", sections: ["providers", "sessions", "usage", "rules"] },
+  { id: "safety", sections: ["policy", "backup", "github"] },
   { id: "forge", sections: ["updates", "diagnostics", "about"] },
 ];
 

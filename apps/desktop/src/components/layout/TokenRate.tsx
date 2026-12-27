@@ -24,7 +24,7 @@ export function useTokensFlowing(perSecond: number): boolean {
 
 /**
  * Output tokens per second of everything FORGE runs with one provider (sessions, subagents, agents,
- * phone). In the head of the card, where the plan stands otherwise: beside the share of the week it read as part of
+ * ). In the head of the card, where the plan stands otherwise: beside the share of the week it read as part of
  * that number. Only there while tokens flow.
  */
 export function TokenRate({ agent, plan }: { agent: AgentId; plan: string }) {

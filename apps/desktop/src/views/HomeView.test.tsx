@@ -52,8 +52,6 @@ const callMock = vi.fn(async (method: string, params: { projectId?: string }) =>
         : [];
     case "sessions.respondApproval":
       return { ok: true };
-    case "phone.state":
-      return { enabled: true, registration: "registered", message: null, desk: null, call: busy ? { id: "c1", direction: "in", number: "017612345", state: "active", startedAt: "2026-10-13T10:00:00Z", unlocked: false, reason: null } : null };
     case "devserver.state":
       return { projectId: params.projectId, status: busy && params.projectId === "app" ? "running" : "stopped", command: "pnpm dev", url: "http://localhost:3000", startedAt: "2026-10-13T10:00:00Z", exitCode: null, error: null, effectiveCommand: "pnpm dev" };
     case "testdb.state":
@@ -85,7 +83,6 @@ describe("start page", () => {
   it("lists what runs right now instead of the projects", async () => {
     busy = true;
     show(<HomeView />);
-    expect(await screen.findByText("Telefonat mit 017612345")).toBeTruthy();
     expect(await screen.findByText("Login bauen")).toBeTruthy();
     expect(await screen.findByText("Wartet auf dich")).toBeTruthy();
     expect(screen.getByText("Warenkorb")).toBeTruthy();

@@ -3,12 +3,12 @@ import { definePage } from "../types";
 export default definePage({
   de: {
     title: "Sperrliste",
-    lead: "Elf Regeln blockieren gefährliche Befehle, unabhängig davon, ob die KI sonst nachfragt.",
+    lead: "Sechs Regeln blockieren, was sich nicht rückgängig machen lässt, unabhängig davon, ob die KI sonst nachfragt.",
     keywords: "blockieren verbieten gesperrt policy guard schutz gefährliche befehle",
   },
   en: {
     title: "Blocklist",
-    lead: "Eleven rules block dangerous commands, whether or not the AI would ask otherwise.",
+    lead: "Six rules block what cannot be undone, whether or not the AI would ask otherwise.",
     keywords: "block forbid denied policy guard protection dangerous commands deny list",
   },
   sections: [
@@ -37,40 +37,32 @@ export default definePage({
       id: "git-rules",
       de: {
         title: "Regeln für Git",
-        keywords: "force push ist in forge gesperrt git reset --hard ist in forge gesperrt push main master branch löschen clean mirror prune erlauben",
+        keywords: "force push ist in forge gesperrt git reset --hard ist in forge gesperrt clean mirror prune erlauben",
         body: [
           {
             head: ["Regel", "Blockiert", "Standard"],
             rows: [
-              ["**Force-Push**", "`git push --force`, `-f`, `--force-with-lease` und `+refspec`", "an"],
-              ["**Push auf main und master**", "Push auf `main` oder `master` und jeden Push, solange einer davon ausgecheckt ist", "aus"],
-              ["**Remote-Branches löschen**", "`git push --delete` und `git push origin :branch`", "an"],
-              ["**Push mit --mirror oder --prune**", "beide Optionen, weil sie Branches auf dem Remote löschen", "an"],
+              ["**Force-Push**", "`git push --force`, `-f`, `--force-with-lease`, `+refspec`, `--mirror` und `--prune`", "an"],
               ["**git reset --hard**", "das Verwerfen nicht committeter Änderungen", "an"],
-              ["**Lokale Branches löschen**", "`git branch -d`, `-D` und `--delete`", "aus"],
               ["**git clean -f**", "das endgültige Löschen nicht versionierter Dateien", "an"],
             ],
           },
-          "Die Regeln gelten für Befehle der KI. Was du selbst im [Git-Bereich](git) tust, betreffen sie nicht.",
+          "Normales Pushen und das Löschen von Branches ist erlaubt. Die Regeln gelten für Befehle der KI. Was du selbst im [Git-Bereich](git) tust, betreffen sie nicht.",
         ],
       },
       en: {
         title: "Git rules",
-        keywords: "force push is blocked in forge git reset --hard blocked push main master delete branch clean mirror prune allow",
+        keywords: "force push is blocked in forge git reset --hard blocked clean mirror prune allow",
         body: [
           {
             head: ["Rule", "Blocks", "Default"],
             rows: [
-              ["**Force push**", "`git push --force`, `-f`, `--force-with-lease` and `+refspec`", "on"],
-              ["**Push to main and master**", "Push to `main` or `master`, and any push while one of them is checked out", "off"],
-              ["**Delete remote branches**", "`git push --delete` and `git push origin :branch`", "on"],
-              ["**Push with --mirror or --prune**", "both options, because they delete branches on the remote", "on"],
+              ["**Force push**", "`git push --force`, `-f`, `--force-with-lease`, `+refspec`, `--mirror` and `--prune`", "on"],
               ["**git reset --hard**", "discarding uncommitted changes", "on"],
-              ["**Delete local branches**", "`git branch -d`, `-D` and `--delete`", "off"],
               ["**git clean -f**", "permanently deleting untracked files", "on"],
             ],
           },
-          "The rules apply to commands of the AI. They do not affect what you do yourself in the [Git tab](git).",
+          "Ordinary pushes and deleting branches are allowed. The rules apply to commands of the AI. They do not affect what you do yourself in the [Git tab](git).",
         ],
       },
     },
@@ -78,34 +70,34 @@ export default definePage({
       id: "file-rules",
       de: {
         title: "Regeln für Dateien und Zugangsdaten",
-        keywords: "rm -rf ssh key .ssh .aws passwörter browser schlüsselbund festplatte formatieren schreiben außerhalb des projekts suche ist gesperrt zugriff auf zugangsdaten",
+        keywords: "rm -rf ssh key .ssh .aws passwörter browser schlüsselbund festplatte formatieren suche ist gesperrt zugriff auf zugangsdaten",
         body: [
           {
             head: ["Regel", "Blockiert", "Standard"],
             rows: [
-              ["**Schreiben außerhalb des Projekts**", "Schreibende Datei-Werkzeuge außerhalb des Projektordners, in den Profilen Autonomous und Auto. Lesen ist erlaubt.", "an"],
               ["**Wurzel- und Benutzerordner löschen**", "`rm -rf` auf `/`, `~` oder ein Laufwerk, `Remove-Item` und `rd` auf `C:\\` oder deinen Benutzerordner", "an"],
               ["**Datenträger formatieren**", "`format`, `mkfs`, `Format-Volume` und `diskpart`", "an"],
               ["**Zugangsdaten und Browserprofile**", "Lesen, Schreiben und Befehle auf Ordner und Dateien mit Zugangsdaten", "an"],
             ],
           },
+          "Dateien außerhalb des Projekts darf die KI ändern, solange es keine Zugangsdaten sind. Soll sie im Projekt bleiben, schalte dort **Dateien nur im Projekt** ein, siehe [Automatik](automation).",
           "Zu den Zugangsdaten zählen in deinem Benutzerordner `.ssh`, `.aws`, `.gnupg`, `.kube`, `.config/gh`, `.docker/config.json`, `.npmrc`, `.netrc`, `.pgpass`, `.git-credentials` und die Anmeldung von Claude Code, dazu Browserprofile und der Anmeldespeicher des Systems.",
           { note: "Sucht die KI über deinen ganzen Benutzerordner, blockiert FORGE auch das, weil die Suche `.ssh` erreichen würde. Nenn ihr einen Unterordner. Eine `.npmrc` im Projekt ist nicht gesperrt." },
         ],
       },
       en: {
         title: "Rules for files and credentials",
-        keywords: "rm -rf ssh key .ssh .aws passwords browser keychain format disk write outside project search is blocked access to credentials",
+        keywords: "rm -rf ssh key .ssh .aws passwords browser keychain format disk search is blocked access to credentials",
         body: [
           {
             head: ["Rule", "Blocks", "Default"],
             rows: [
-              ["**Writing outside the project**", "File tools that write outside the project folder, in the Autonomous and Auto profiles. Reading is allowed.", "on"],
               ["**Delete root and user folders**", "`rm -rf` on `/`, `~` or a drive, `Remove-Item` and `rd` on `C:\\` or your user folder", "on"],
               ["**Format drives**", "`format`, `mkfs`, `Format-Volume` and `diskpart`", "on"],
               ["**Credentials and browser profiles**", "Reading, writing and commands on folders and files with credentials", "on"],
             ],
           },
+          "The AI may change files outside the project as long as they are no credentials. To keep it inside the project, turn on **Files only in the project** there, see [Automation](automation).",
           "Credentials are, in your user folder, `.ssh`, `.aws`, `.gnupg`, `.kube`, `.config/gh`, `.docker/config.json`, `.npmrc`, `.netrc`, `.pgpass`, `.git-credentials` and the sign-in of Claude Code, plus browser profiles and the credential store of the system.",
           { note: "If the AI searches your whole user folder, FORGE blocks that too, because the search would reach `.ssh`. Name a subfolder. An `.npmrc` in the project is not blocked." },
         ],
@@ -115,7 +107,7 @@ export default definePage({
       id: "switch-rules",
       de: {
         title: "Regeln aus- und einschalten",
-        keywords: "sperre aufheben regel deaktivieren erlauben force push erlauben standard wiederherstellen sperrliste bearbeiten einstellungen",
+        keywords: "sperre aufheben regel deaktivieren erlauben force push erlauben alle einschalten sperrliste bearbeiten einstellungen",
         body: [
           {
             steps: [
@@ -126,12 +118,12 @@ export default definePage({
           },
           "Schneller geht es im Chat: Unter der blockierten Aktion steht **Regel ausschalten**. Sag der KI danach, dass sie es noch einmal versuchen soll. Mit demselben Knopf schaltest du die Regel wieder ein.",
           { warn: "Eine ausgeschaltete Regel schützt auch in Autonomous nicht mehr. Die KI führt den Befehl dort ohne Rückfrage aus." },
-          "Sind mehr Regeln aus als im Standard, steht oben auf der Seite ein Hinweis. **Standard wiederherstellen** setzt alles zurück. Eine Regel nur für ein Projekt auszuschalten geht nicht.",
+          "Alle Regeln sind anfangs an. Ist eine aus, steht oben auf der Seite ein Hinweis, und **Alle einschalten** schaltet sie wieder ein. Eine Regel nur für ein Projekt auszuschalten geht nicht.",
         ],
       },
       en: {
         title: "Switch rules on and off",
-        keywords: "unblock disable rule allow force push restore default edit blocklist settings turn off",
+        keywords: "unblock disable rule allow force push turn all on edit blocklist settings turn off",
         body: [
           {
             steps: [
@@ -142,7 +134,7 @@ export default definePage({
           },
           "It is quicker in the chat: under the blocked action there is **Turn off rule**. Then tell the AI to try again. The same button turns the rule back on.",
           { warn: "A rule you switch off no longer protects you in Autonomous either. There the AI runs the command without asking." },
-          "If more rules are off than by default, a notice appears at the top of the page. **Restore default** resets everything. Switching off a rule for one project only is not possible.",
+          "All rules are on at first. If one is off, a notice appears at the top of the page, and **Turn all on** switches it back on. Switching off a rule for one project only is not possible.",
         ],
       },
     },
@@ -185,7 +177,6 @@ export default definePage({
           {
             list: [
               "Führt die KI ein Skript aus, das einen gesperrten Befehl enthält, erkennt FORGE das nicht.",
-              "Befehle im Terminal dürfen außerhalb des Projektordners schreiben. Die Schreibsperre gilt nur für die Datei-Werkzeuge.",
               "Die KI arbeitet mit deinen Benutzerrechten.",
             ],
           },
@@ -200,7 +191,6 @@ export default definePage({
           {
             list: [
               "If the AI runs a script that contains a blocked command, FORGE does not notice.",
-              "Terminal commands may write outside the project folder. The write block only covers the file tools.",
               "The AI works with your user permissions.",
             ],
           },

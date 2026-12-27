@@ -138,24 +138,22 @@ export default definePage({
       id: "away",
       de: {
         title: "Wenn du nicht am Rechner bist",
-        keywords: "handy benachrichtigung unterwegs anrufen lassen smartphone telefon push aufs handy",
+        keywords: "handy benachrichtigung unterwegs smartphone push aufs handy",
         body: [
           {
             list: [
               "Mit der [Remote-Steuerung](remote) liest du die Session in der App deines Anbieters mit und antwortest dort.",
-              "Mit dem [Telefon](phone) ruft FORGE dich an, wenn es dich braucht.",
             ],
           },
         ],
       },
       en: {
         title: "When you are away from the computer",
-        keywords: "phone notification on the go get called smartphone call push to mobile",
+        keywords: "phone notification on the go smartphone push to mobile",
         body: [
           {
             list: [
               "With [remote control](remote) you follow the session in your provider's app and answer there.",
-              "With the [phone](phone) FORGE calls you when it needs you.",
             ],
           },
         ],

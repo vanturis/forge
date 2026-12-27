@@ -1,8 +1,8 @@
 ---
 title: "Design-Einstellungen: Farbschemata, Transparenz (Acrylic), Farbwähler (colorScheme, schemeTokens, transparency)"
-summary: "Wie Farbschemata, Transparenz-Stufen (Acrylic hinter dem Fenster, auch ohne Fokus, Standard Mittel) und der eigene Farbwähler gebaut sind und welche Stolperfallen es bei Farben, Buttons, Radix-Versionen, transparenten Fenstern und dem Test im echten Fenster gibt."
-tags: ["ui","einstellungen","tauri","windows","sync","telefon","stolperfalle"]
-updated: "2026-12-26T18:45:01.229Z"
+summary: "Wie Farbschemata, Transparenz-Stufen (Acrylic, auch ohne Fokus, Standard Mittel) und der eigene Farbwähler gebaut sind, mit Stolperfallen zu Farben, Buttons, Radix-Versionen, transparenten Fenstern und dem Test im echten Fenster."
+tags: ["ui","einstellungen","tauri","windows","sync","telefon"]
+updated: "2026-12-27T12:50:39.212Z"
 ---
 
 # Design-Einstellungen: Farbschemata, Transparenz, Farbwähler
@@ -24,7 +24,7 @@ updated: "2026-12-26T18:45:01.229Z"
 - Offene Terminals bekommen neue Farben über das Fenster-Ereignis `forge:design`.
 - Oberfläche: `SchemePicker.tsx`, `DesignSettings.tsx`, `components/ui/color-picker.tsx`, `components/setup/DesignPrompt.tsx`, Schritt 5 in `SetupWizard.tsx`.
 - `DesignPrompt` kommt, wenn `setupDone`, `syncAsked`, `usageStatsAsked` gesetzt sind und `designAsked` nicht.
-- Palette und Telefon (`forge_settings` mit `color_scheme` und `window_transparency`) können alles. Der Standard steht auch in den Texten des Telefons (`phone-tools.ts`) und in den Docs der Website (`design.ts`).
+- Palette und Telefon (`forge_settings` mit `color_scheme` und `window_transparency`) können alles. Der Standard steht auch in den Texten des Telefons (die frühere Datei dafür gibt es nicht mehr) und in den Docs der Website (`design.ts`).
 
 ## Transparenz (Technik)
 - **Fenster:** unter Windows transparent angelegt (`tauri.windows.conf.json`). Die Datei ersetzt das ganze Array `app.windows`: **Änderungen an den Fenstern in `tauri.conf.json` dort nachziehen.** macOS und Linux bleiben deckend.
@@ -48,4 +48,4 @@ updated: "2026-12-26T18:45:01.229Z"
 - Transparenz im echten Fenster: `pnpm tauri dev` in `apps/desktop` mit `FORGE_DATA_DIR`, `WEBVIEW2_USER_DATA_FOLDER` und `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9334`.
 - Nur den Fenstereffekt, ohne Sidecar: temporäres Cargo-Example (`examples/<name>/main.rs` mit eigener `tauri.conf.json`, `#[path]` auf `transparency.rs`), dahinter ein eigenes einfarbiges Fenster, dann Pixel vergleichen. Ohne `<name>.exe.manifest` mit Common-Controls 6 daneben startet es nicht (`C0000139`).
 - **Keine Bildschirmfotos vom Desktop des Besitzers.** Nur Flächen aufnehmen, die eigene Testfenster ganz verdecken.
-- Tests: `DesignPrompt.test.tsx`, `palette-actions.test.tsx`, `SetupWizard.test.tsx`, `phone-call.test.ts`, `db-settings.test.ts` (Migration).
+- Tests: `DesignPrompt.test.tsx`, `palette-actions.test.tsx`, `SetupWizard.test.tsx`, `db-settings.test.ts` (Migration).

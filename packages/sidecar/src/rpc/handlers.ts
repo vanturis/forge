@@ -26,7 +26,6 @@ import type { DevServerService } from "../devserver/dev-server.js";
 import type { DevToolsService } from "../devtools/dev-tools.js";
 import type { TestDbService } from "../devtools/test-db.js";
 import type { KnowledgeStore } from "../knowledge/knowledge.js";
-import type { PhoneService } from "../phone/phone-service.js";
 import type { DictationService } from "../dictation/dictation.js";
 import type { Presence } from "../util/presence.js";
 import type { DonationsSource } from "../stats/donations.js";
@@ -36,8 +35,6 @@ import type { DevChannelService } from "../update/dev-channel.js";
 import type { FullInstallService } from "../update/full-install.js";
 import type { BackupService } from "../backup/backup.js";
 import type { SyncService } from "../sync/sync.js";
-import type { TemplateService } from "../templates/templates.js";
-import type { TemplateLearner } from "../templates/learner.js";
 import type { ProviderService } from "../providers/provider-service.js";
 import type { ProviderRuns } from "../providers/provider-runs.js";
 import { resolveImageTarget } from "../providers/image-target.js";
@@ -79,7 +76,6 @@ export interface Services {
   devTools: DevToolsService;
   testDb: TestDbService;
   knowledge: KnowledgeStore;
-  phone: PhoneService;
   dictation: DictationService;
   presence: Presence;
   donations: Pick<DonationsSource, "get">;
@@ -89,8 +85,6 @@ export interface Services {
   installs: FullInstallService;
   backups: BackupService;
   sync: SyncService;
-  templates: TemplateService;
-  templateLearner: Pick<TemplateLearner, "learn">;
   notifyProject: (projectId: string) => void;
   emit: (e: ServerEvent) => void;
   /** every window takes the new settings, not only the one that saved them */
@@ -100,7 +94,7 @@ export interface Services {
 type Handler<M extends MethodName> = (params: ParsedParamsOf<M>) => Promise<ResultOf<M>> | ResultOf<M>;
 export type Handlers = { [M in MethodName]: Handler<M> };
 
-/** Calls a handler from inside the sidecar (the phone) the way the RPC server does: params checked and defaulted first. */
+/** Calls a handler from inside the sidecar (forge_control, sync) the way the RPC server does: params checked and defaulted first. */
 export async function invokeHandler<M extends MethodName>(handlers: Handlers, method: M, params: ParamsOf<M>): Promise<ResultOf<M>> {
   const parsed = methods[method].params.safeParse(params);
   if (!parsed.success) throw new ForgeError("VALIDATION", tr().core.app.invalidInput(parsed.error.issues.map((i) => `${i.path.join(".") || tr().core.app.inputField} ${i.message}`).join("; ")));
@@ -535,7 +529,7 @@ export function createHandlers(s: Services): Handlers {
     "devtools.get": ({ projectId }) => s.devTools.get(projectId),
     "devtools.update": ({ projectId, ...patch }) => {
       const next = s.devTools.update(projectId, patch);
-      // Other windows, the phone and the sync change it too; the open tab must not keep an old text.
+      // Other windows, forge_control and the sync change it too; the open tab must not keep an old text.
       s.notifyProject(projectId);
       return next;
     },
@@ -564,16 +558,9 @@ export function createHandlers(s: Services): Handlers {
     "knowledge.markChecked": ({ projectId, id }) => s.knowledge.markChecked(projectId, id),
     "knowledge.fixDraft": async ({ projectId, id }) => s.sessions.draftKnowledgeFix(s.knowledge.owner(projectId), await s.knowledge.fixContext(projectId, id)),
 
-    "templates.list": ({ projectId, all }) => s.templates.list(projectId, all),
-    "templates.save": (input) => s.templates.save(input),
-    "templates.delete": ({ id }) => ({ ok: s.templates.delete(id) }),
-    "templates.reorder": ({ ids }) => s.templates.reorder(ids),
-    "templates.learn": () => s.templateLearner.learn(),
-
     "app.updateState": () => s.updates.get(),
     "app.presence": ({ focused, active, window }) => {
       s.presence.report(window, focused, active);
-      if (focused && active) s.phone.userReturned();
       return {};
     },
     "app.chatWindows": ({ sessions, pinned }) => {
@@ -583,7 +570,7 @@ export function createHandlers(s: Services): Handlers {
     "app.checkUpdate": () => s.updates.check(),
     "app.downloadUpdate": () => s.updates.download(),
     "app.prepareInstall": ({ cancel, onlyIfIdle }) => {
-      const working = onlyIfIdle ? s.sessions.workingCount() + (s.phone.inCall ? 1 : 0) : 0;
+      const working = onlyIfIdle ? s.sessions.workingCount() : 0;
       return working ? { sessions: working, working } : s.sessions.prepareUpdateRestart(!cancel);
     },
     "app.installUpdate": ({ now }) => s.updates.requestInstall(now),
@@ -618,14 +605,6 @@ export function createHandlers(s: Services): Handlers {
     "sync.versions": () => s.sync.versions(),
     "sync.restoreVersion": ({ sha, parts }) => s.sync.restoreVersion(sha, parts),
 
-    "phone.config": () => s.phone.config(),
-    "phone.saveConfig": (patch) => s.phone.saveConfig(patch),
-    "phone.state": () => s.phone.state(),
-    "phone.setEnabled": ({ enabled }) => s.phone.setEnabled(enabled),
-    "phone.testCall": () => s.phone.testCall(),
-    "phone.hangup": () => s.phone.hangup(),
-    "phone.deskTest": () => s.phone.deskTest(),
-    "phone.calls": ({ limit }) => s.phone.calls(limit),
     "voice.prewarm": (p) => {
       s.dictation.prewarm(p);
       return {};

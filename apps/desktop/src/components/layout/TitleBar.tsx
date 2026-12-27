@@ -5,7 +5,6 @@ import { hasTitleBar, useTitleBarSlot } from "@/lib/title-bar";
 import { cn } from "@/lib/utils";
 import { AlwaysOnTopButton } from "./AlwaysOnTopButton";
 import { Logo } from "./Logo";
-import { PhoneButton } from "./PhoneButton";
 import { SyncButton } from "./SyncButton";
 import { SidebarToggle } from "./Sidebar";
 import { SearchField } from "./SearchField";
@@ -14,7 +13,7 @@ import { t } from "@/i18n";
 
 /**
  * FORGE's own title bar on Windows, in place of the native one: the fold switch of the sidebar and the logo,
- * the search in the middle, the layout switches of the open project and the app-wide buttons (sync, phone,
+ * the search in the middle, the layout switches of the open project and the app-wide buttons (sync,
  * pin, support), then minimize, maximize and close.
  * Everything without `data-tauri-drag-region` is a control; the rest moves the window.
  * `bare` while the app starts (no sidecar yet) and in chat windows, which carry their own header.
@@ -64,7 +63,6 @@ function MainItems() {
       <div ref={setSlot} className="flex items-center gap-0.5 empty:hidden" />
       <span aria-hidden className={cn(DIVIDER, "[div:empty+&]:hidden")} />
       <SyncButton />
-      <PhoneButton />
       <AlwaysOnTopButton />
       <SupportButton bare />
       {/* What comes after it acts on the window itself (minimize, maximize, close), not inside FORGE. */}

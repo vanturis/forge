@@ -14,7 +14,7 @@ const RETRY_MS = 60_000;
 /**
  * Donations so far over the support link, from the statistics service (services/stats, GET
  * /api/v1/donations); FORGE itself has no Stripe key. Asked only when someone wants to see them
- * (the heart's dialog, the phone), not on start.
+ * (the heart's dialog, forge_info), not on start.
  */
 export class DonationsSource {
   private cached: { value: Donated | null; at: number; ok: boolean } | null = null;

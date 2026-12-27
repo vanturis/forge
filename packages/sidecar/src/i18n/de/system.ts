@@ -1,5 +1,6 @@
 /** German texts (system). Source of the keys: the English file is typed against this one. */
 export const system = {
+  secretFailed: (protect: boolean, detail: string) => `Geheimnis konnte nicht ${protect ? "verschlüsselt" : "entschlüsselt"} werden: ${detail}`,
   git: {
     notInstalled: "git wurde nicht gefunden. Bitte Git installieren.",
     notInstalledMac: "git wurde nicht gefunden. Installiere die Command Line Tools von Apple im Terminal mit: xcode-select --install",
@@ -186,8 +187,8 @@ export const system = {
     othersFollow: "Die anderen Computer bekommen diesen Stand mit dem nächsten Abgleich.",
     missingProjects: (n: number) =>
       n === 1
-        ? "1 Projekt aus diesem Stand liegt nicht auf diesem Computer und lässt sich unter Einstellungen, GitHub holen."
-        : `${n} Projekte aus diesem Stand liegen nicht auf diesem Computer und lassen sich unter Einstellungen, GitHub holen.`,
+        ? "1 Projekt aus diesem Stand liegt nicht auf diesem Computer und lässt sich unter Einstellungen, Sicherung und Sync holen."
+        : `${n} Projekte aus diesem Stand liegen nicht auf diesem Computer und lassen sich unter Einstellungen, Sicherung und Sync holen.`,
     failedItems: (n: number) =>
       n === 1 ? "Ein Eintrag ließ sich nicht übernehmen, Einzelheiten stehen im Protokoll." : `${n} Einträge ließen sich nicht übernehmen, Einzelheiten stehen im Protokoll.`,
     projectNotInRepo: "Das Projekt steht nicht im Sync-Repository.",
@@ -198,19 +199,10 @@ export const system = {
     repoPublic: (repo: string) => `Das Repository ${repo} ist öffentlich. FORGE speichert seine Daten nur in einem privaten Repository.`,
     claudeJsonUnreadable: (file: string, why: string) => `${file} ist gerade nicht lesbar: ${why}`,
     claudeJsonInvalid: (file: string) => `${file} ist kein gültiges JSON.`,
-    secretLabels: {
-      "sip-password": "SIP-Passwort",
-      "openai-key": "OpenAI-Key",
-      "gemini-key": "Gemini-Key",
-      "desk-password": "Passwort des Tischtelefons",
-    } as Record<string, string>,
     labelProject: (name: string) => `Projekt ${name}`,
     labelDevTools: (name: string) => `Dev-Tools von ${name}`,
     labelClaudeFile: (id: string) => `Claude-Datei ${id}`,
     labelMcp: (id: string) => `MCP-Server ${id}`,
-    labelTemplate: (name: string) => `Vorlage ${name}`,
-    labelSecret: (id: string) => `Schlüssel ${id}`,
-    labelPhone: "Telefon-Einstellungen",
     labelGit: "Git-Name und E-Mail",
     labelSetting: (id: string) => `Einstellung ${id}`,
   },
@@ -218,10 +210,8 @@ export const system = {
     invalidId: "Ungültige Backup-Kennung.",
     partSettings: (n: number) => `${n} Einstellungen`,
     partProjects: (n: number) => (n === 1 ? "1 Projekt" : `${n} Projekte`),
-    partPhone: "Telefon",
     partClaude: (files: number, mcp: number) => `Claude Code: ${files} ${files === 1 ? "Datei" : "Dateien"}, ${mcp} MCP-Server`,
     partGit: "Git-Name und E-Mail",
-    partTemplates: (n: number) => (n === 1 ? "1 Vorlage" : `${n} Vorlagen`),
     fileNotFound: "Backup-Datei nicht gefunden.",
     notJson: "Die Datei ist kein FORGE-Backup (kein gültiges JSON).",
     notBackup: "Die Datei ist kein FORGE-Backup oder stammt aus einer unbekannten Version.",
@@ -230,11 +220,7 @@ export const system = {
       `${keys.length === 1 ? "Eine Einstellung war" : `${keys.length} Einstellungen waren`} im Backup beschädigt und ${keys.length === 1 ? "blieb" : "blieben"} unverändert: ${keys.join(", ")}.`,
     missingFolders: (n: number) =>
       `${n} ${n === 1 ? "Projektordner fehlt" : "Projektordner fehlen"} auf diesem Rechner. ${n === 1 ? "Das Projekt ist" : "Die Projekte sind"} trotzdem wieder in der Liste.`,
-    phoneSecrets: "Passwörter und API-Keys des Telefons lassen sich nur unter demselben Windows-Konto entschlüsseln, unter dem sie gespeichert wurden.",
-    phoneSecretsUnix: "Passwörter und API-Keys des Telefons lassen sich nur auf dem Rechner und unter dem Benutzerkonto entschlüsseln, unter dem sie gespeichert wurden.",
     restartSessions: "Laufende Sessions übernehmen geänderte Claude-Code-Einstellungen erst nach einem Neustart der Session.",
-    homelessTemplates: (n: number) =>
-      `${n === 1 ? "Eine Vorlage gehört" : `${n} Vorlagen gehören`} zu einem Projekt, das nicht in FORGE ist, und ${n === 1 ? "wurde" : "wurden"} übersprungen.`,
     claudeJsonUnreadable: (file: string, why: string) => `${file} ließ sich nicht lesen, das Backup wurde nicht wiederhergestellt. (${why})`,
     claudeJsonInvalid: (file: string) =>
       `${file} ist kein gültiges JSON. Das Backup wurde nicht wiederhergestellt, damit die Datei nicht überschrieben wird. Repariere oder lösche sie und versuche es noch einmal.`,
@@ -388,20 +374,14 @@ export const system = {
   },
   policy: {
     gitForcePush: "Force-Push ist in FORGE gesperrt.",
-    gitPushMirror: "git push --mirror/--prune ist in FORGE gesperrt.",
-    gitPushProtected: "Push auf main/master ist in FORGE gesperrt.",
-    gitPushDelete: "Remote-Branches löschen ist in FORGE gesperrt.",
     gitResetHard: "git reset --hard ist in FORGE gesperrt.",
-    gitBranchDelete: "Branches löschen ist in FORGE gesperrt.",
     gitCleanForce: "git clean -f ist in FORGE gesperrt.",
     searchBlocked: (what: string) => `Suche über ${what} ist gesperrt: der Ordner enthält Zugangsdaten (z. B. ~/.ssh). Bitte einen Unterordner angeben.`,
     rmRoot: "Rekursives Löschen von Wurzel- oder Home-Verzeichnis ist gesperrt.",
     rmRootWin: "Löschen von Laufwerks- oder Home-Wurzel ist gesperrt.",
     formatDisk: "Datenträger formatieren ist gesperrt.",
     sensitivePath: "Zugriff auf Zugangsdaten-Ordner (z. B. ~/.ssh) ist gesperrt.",
-    pushFromProtected: (branch: string) => `Push vom geschützten Branch ${branch} ist gesperrt.`,
     sensitiveNamed: (path: string) => `Zugriff auf ${path} ist gesperrt (Zugangsdaten/Browserprofil).`,
-    writeOutside: "Im Autonomous-Profil sind Schreibzugriffe außerhalb des Projekts gesperrt.",
     sandboxOnly: "Das Tag sandbox-only verbietet Autonomous in diesem Projekt.",
   },
   dictation: {

@@ -31,7 +31,7 @@ export function usageStats(rows: ClaudeUsageRow[], from: Date, to: Date, days: A
     return end >= f && end < t;
   };
   const sessions = rows.filter((r) => r.kind === "session");
-  // FORGE's one-shot calls and the phone belong to no project: only in the report over all projects.
+  // FORGE's one-shot calls belong to no project: only in the report over all projects.
   const helpers = withHelpers ? rows.filter((r) => r.kind !== "session" && ended(r)) : [];
   // A turn that started the evening before and ended today still worked today, and the other way round.
   const today = sessions.filter((r) => ended(r) || overlap(...span(r), f, t) > 0);

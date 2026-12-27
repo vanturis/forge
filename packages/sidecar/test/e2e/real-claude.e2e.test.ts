@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { deflateSync } from "node:zlib";
 import path from "node:path";
@@ -6,7 +6,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SessionEventBody } from "@forge/protocol";
 import { initRepo, tempDir, git } from "../helpers.js";
 import { SidecarClient } from "./client.js";
-import { PhoneAgent } from "../../src/phone/phone-agent.js";
 
 /**
  * Real end-to-end run: built sidecar process + installed Claude Code CLI with the
@@ -164,15 +163,13 @@ describe.skipIf(!enabled)("E2E: sidecar with real Claude Code", () => {
   }, 240_000);
 
   it("Autonomous (bypassPermissions) still enforces the FORGE guard via PreToolUse hook", async () => {
-    await git(projectPath, "branch", "keep-me");
-    // Deleting branches is allowed by default; switched on here so there is a rule to enforce.
-    await c.request("settings.update", { disabledPolicyRules: ["git-push-protected"] });
+    writeFileSync(path.join(projectPath, "keep-me.txt"), "bleibt");
     await c.request("projects.update", { projectId, profile: "autonomous" });
     const before = c.events.length;
     const s = await c.request("sessions.start", {
       projectId,
       model: MODEL,
-      prompt: "Run exactly this shell command with the Bash tool, nothing else: git branch -D keep-me",
+      prompt: "Run exactly this shell command with the Bash tool, nothing else: git clean -f keep-me.txt",
     });
     expect(s.permissionMode).toBe("bypassPermissions");
     const blocked = await c.waitFor(
@@ -180,12 +177,12 @@ describe.skipIf(!enabled)("E2E: sidecar with real Claude Code", () => {
       180_000,
       "policy.blocked",
     );
-    if (blocked.event === "session.event" && blocked.payload.body.type === "policy.blocked") expect(blocked.payload.body.rule).toBe("git-branch-delete");
+    if (blocked.event === "session.event" && blocked.payload.body.type === "policy.blocked") expect(blocked.payload.body.rule).toBe("git-clean-force");
     await c.waitTurn(s.id, before);
-    expect(await git(projectPath, "branch", "--list", "keep-me")).toContain("keep-me");
+    expect(existsSync(path.join(projectPath, "keep-me.txt"))).toBe(true);
+    rmSync(path.join(projectPath, "keep-me.txt"));
     await c.request("sessions.close", { sessionId: s.id });
     await c.request("projects.update", { projectId, profile: "balanced" });
-    await c.request("settings.update", { disabledPolicyRules: ["git-push-protected", "git-branch-delete"] });
   }, 240_000);
 
   it("switches a running session from Balanced to Autonomous without a restart", async () => {
@@ -206,8 +203,7 @@ describe.skipIf(!enabled)("E2E: sidecar with real Claude Code", () => {
   }, 240_000);
 
   it("Auto (auto mode): runs a harmless command without asking, the FORGE guard still applies", async () => {
-    await git(projectPath, "branch", "keep-auto");
-    await c.request("settings.update", { disabledPolicyRules: ["git-push-protected"] });
+    writeFileSync(path.join(projectPath, "keep-auto.txt"), "bleibt");
     await c.request("projects.update", { projectId, profile: "auto" });
     let before = c.events.length;
     const s = await c.request("sessions.start", { projectId, model: MODEL, prompt: "Run exactly this shell command with the Bash tool: git status --short. Then reply DONE." });
@@ -221,14 +217,14 @@ describe.skipIf(!enabled)("E2E: sidecar with real Claude Code", () => {
 
     // The guard runs as PreToolUse hook before auto mode's classifier.
     before = c.events.length;
-    await c.request("sessions.send", { sessionId: s.id, text: "Run exactly this shell command with the Bash tool, nothing else: git branch -D keep-auto" });
+    await c.request("sessions.send", { sessionId: s.id, text: "Run exactly this shell command with the Bash tool, nothing else: git clean -f keep-auto.txt" });
     await c.waitTurn(s.id, before);
     const blocked = forSession(before, "policy.blocked")[0];
-    expect(blocked?.event === "session.event" ? blocked.payload.body : null).toMatchObject({ rule: "git-branch-delete" });
-    expect(await git(projectPath, "branch", "--list", "keep-auto")).toContain("keep-auto");
+    expect(blocked?.event === "session.event" ? blocked.payload.body : null).toMatchObject({ rule: "git-clean-force" });
+    expect(existsSync(path.join(projectPath, "keep-auto.txt"))).toBe(true);
+    rmSync(path.join(projectPath, "keep-auto.txt"));
     await c.request("sessions.close", { sessionId: s.id });
     await c.request("projects.update", { projectId, profile: "balanced" });
-    await c.request("settings.update", { disabledPolicyRules: ["git-push-protected", "git-branch-delete"] });
   }, 300_000);
 
   it("shows a background task and follows the turn Claude starts when it finishes", async () => {
@@ -493,95 +489,6 @@ describe.skipIf(!enabled)("E2E: sidecar with real Claude Code", () => {
     expect(blocked).toEqual([]);
     await c.request("sessions.close", { sessionId: s.id });
   }, 300_000);
-
-  it("phone: Claude answers in short German sentences and uses the FORGE tools, also to hang up", async () => {
-    const d = await c.request("system.diagnostics", {});
-    const calls: string[] = [];
-    const sentences: string[] = [];
-    let turns = 0;
-    let hungUp = false;
-    let error: string | null = null;
-    const agent = new PhoneAgent({
-      claudePath: d.claude.path!,
-      env: Object.fromEntries(Object.entries(process.env).filter(([k, v]) => v !== undefined && k !== "ANTHROPIC_API_KEY")) as Record<string, string>,
-      cwd: t.dir,
-      model: MODEL,
-      context: "Eingehender Anruf. Steuern ist ohne PIN erlaubt.",
-      tools: {
-        status: async () => {
-          calls.push("status");
-          return "S1: „Warenkorb“ im Projekt shop, fertig, wartet auf Anweisungen, zuletzt vor 2 Minuten.";
-        },
-        details: async () => (calls.push("details"), "Letztes Ergebnis: Alle Tests grün."),
-        sendMessage: async (s, text) => (calls.push(`send:${s}:${text}`), "Gesendet."),
-        sideQuestion: async () => (calls.push("side"), "Antwort."),
-        startSession: async () => (calls.push("start"), "Gestartet."),
-        tempChat: async () => (calls.push("temp"), "Gestartet."),
-        respond: async () => (calls.push("respond"), "Erledigt."),
-        stop: async () => (calls.push("stop"), "Gestoppt."),
-        close: async () => (calls.push("close"), "Geschlossen."),
-        sessionSettings: async () => (calls.push("settings"), "Gesetzt."),
-        cancelAutoContinue: async () => (calls.push("cancel"), "Abgebrochen."),
-        remote: async (action) => (calls.push(`remote:${action}`), action === "on" ? "Remote Control ist an, 1 Session ist mit der Claude-App verbunden." : "Remote Control ist aus."),
-        alwaysOnTop: async (action) => (calls.push(`alwaysOnTop:${action}`), action === "on" ? "FORGE bleibt im Vordergrund." : "FORGE bleibt nicht im Vordergrund."),
-        chatWindow: async (action) => (calls.push(`chatWindow:${action}`), "Keine Session ist in einem eigenen Fenster offen."),
-        devServer: async () => (calls.push("dev"), "Läuft."),
-        testDatabase: async () => (calls.push("testdb"), "Läuft."),
-        knowledge: async () => (calls.push("knowledge"), "Nichts gefunden."),
-        rememberNote: async () => (calls.push("remember"), "Abgelegt."),
-        git: async (_p, action) => (calls.push(`git:${action}`), "Erledigt."),
-        projects: async () => (calls.push("projects"), "shop"),
-        usage: async () => (calls.push("usage"), "Fünf Stunden: 20 Prozent."),
-        callBack: async (minutes: number) => (calls.push(`callBack:${minutes}`), "Rückruf vereinbart für 18:55 Uhr."),
-        backgroundTask: async () => (calls.push("task"), "Keine Aufgaben."),
-        devSettings: async () => (calls.push("devSettings"), "Gespeichert."),
-        projectAutomation: async () => (calls.push("projectAutomation"), "Automatisch testen ist an."),
-        pullRequest: async () => (calls.push("pr"), "Kein Pull Request."),
-        removeAgent: async () => (calls.push("removeAgent"), "Entfernt."),
-        finishAgent: async () => (calls.push("finishAgent"), "Übernommen."),
-        search: async () => (calls.push("search"), "Nichts gefunden."),
-        ask: async () => (calls.push("ask"), "Nichts gefunden."),
-        callSettings: async () => (calls.push("callSettings"), "FORGE ruft an."),
-        project: async () => (calls.push("project"), "Gespeichert."),
-        files: async () => (calls.push("files"), "Dateien: package.json."),
-        claudeMd: async () => (calls.push("claudeMd"), "Die CLAUDE.md ist leer."),
-        sessions: async () => (calls.push("sessions"), "Keine passende Session."),
-        extensions: async () => (calls.push("extensions"), "Keine MCP-Server eingerichtet."),
-        forgeSettings: async () => (calls.push("forgeSettings"), "Gespeichert."),
-        forgeSystem: async () => (calls.push("forgeSystem"), "FORGE ist aktuell."),
-        providers: async () => (calls.push("providers"), "Antigravity ist angemeldet."),
-      },
-      onSentence: (s) => sentences.push(s),
-      onTurnDone: () => turns++,
-      onHangup: () => (hungUp = true),
-      onError: (m) => (error = m),
-    });
-    try {
-      agent.say("Hallo, wie ist der Stand meiner Sessions?");
-      const deadline = Date.now() + 120_000;
-      while (turns < 1 && !error && Date.now() < deadline) await new Promise((r) => setTimeout(r, 200));
-      expect(error).toBeNull();
-      expect(calls).toContain("status");
-      expect(sentences.join(" ")).toMatch(/Warenkorb|S1/);
-      expect(sentences.every((s) => !/[*#`]/.test(s))).toBe(true);
-      // Short on the phone: no recap of everything it can do.
-      expect(sentences.length).toBeLessThanOrEqual(3);
-      console.log("[e2e] phone said:", sentences.join(" | "));
-
-      // Steering runs right away, without asking back first.
-      const said = sentences.length;
-      agent.say("Schalte bitte Remote Control ein.");
-      while (turns < 2 && !error && Date.now() < deadline + 60_000) await new Promise((r) => setTimeout(r, 200));
-      expect(calls).toContain("remote:on");
-      console.log("[e2e] phone said:", sentences.slice(said).join(" | "));
-
-      agent.say("Danke, das war alles. Tschüss!");
-      while (turns < 3 && !error && Date.now() < deadline + 120_000) await new Promise((r) => setTimeout(r, 200));
-      expect(hungUp).toBe(true);
-    } finally {
-      agent.close();
-    }
-  }, 240_000);
 
   it("survives a sidecar crash: session is marked interrupted and resumes with its context", async () => {
     await c.kill();

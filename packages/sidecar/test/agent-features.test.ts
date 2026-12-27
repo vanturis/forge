@@ -15,7 +15,7 @@ const options: DriverOptions = { program: process.execPath, cwd: import.meta.dir
 const host = new Proxy({}, { get: () => () => {} }) as DriverHost;
 
 /**
- * Interface, phone and sidecar believe AGENT_FEATURES. These hold the table to what the code can do, for every
+ * Interface and sidecar believe AGENT_FEATURES. These hold the table to what the code can do, for every
  * provider there is: a feature switched on without its method would only show when somebody clicks it.
  */
 describe.each(PROVIDER_IDS)("what AGENT_FEATURES says about %s", (id) => {

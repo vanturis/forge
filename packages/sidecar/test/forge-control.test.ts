@@ -3,25 +3,21 @@ import { AGENT_IDS, type Project } from "@forge/protocol";
 import { startsDevServer } from "../src/devtools/own-server.js";
 import { envLine } from "../src/devtools/env-text.js";
 import { parseDotenv } from "../src/devtools/dev-tools.js";
-import { PHONE_TOOLS, type PhoneToolset } from "../src/phone/tools.js";
+import type { ControlToolset } from "../src/control/tools.js";
 import { commandsIn } from "../src/sessions/approvals.js";
-import { CONTROL_AREAS, controlTools, needsUser, onlyReads } from "../src/sessions/forge-control.js";
+import { controlTools, needsUser, onlyReads } from "../src/sessions/forge-control.js";
 import { forgeSessionTools, type ForgeToolDeps } from "../src/sessions/forge-tools.js";
 import type { SessionRecord } from "../src/persistence/db.js";
 
 describe("forge_info and forge_control", () => {
   const calls: string[] = [];
-  const toolset = new Proxy({}, { get: (_t, name) => async (...a: unknown[]) => (calls.push(`${String(name)} ${JSON.stringify(a)}`), "ok") }) as PhoneToolset;
+  const toolset = new Proxy({}, { get: (_t, name) => async (...a: unknown[]) => (calls.push(`${String(name)} ${JSON.stringify(a)}`), "ok") }) as ControlToolset;
   const setup = (allow: boolean) => {
     calls.length = 0;
     const confirm = vi.fn(async () => allow);
     const [info, control] = controlTools("s1", { toolset: () => toolset, confirm });
     return { info: info!, control: control!, confirm };
   };
-
-  it("reaches every part of the phone except answering approvals and what only a call has", () => {
-    expect(PHONE_TOOLS.map((t) => t.name).filter((n) => !CONTROL_AREAS.includes(n))).toEqual(["respond", "knowledge", "remember", "call_back", "hang_up"]);
-  });
 
   it("explains an area, reads, and changes nothing over forge_info", async () => {
     const { info } = setup(true);

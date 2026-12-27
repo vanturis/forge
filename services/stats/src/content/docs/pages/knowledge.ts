@@ -3,12 +3,12 @@ import { definePage } from "../types";
 export default definePage({
   de: {
     title: "Projektwissen",
-    lead: "Entscheidungen, Stolperfallen und Abläufe des Projekts, die jede neue Session kennt.",
+    lead: "Entscheidungen und Stolperfallen des Projekts, die jede neue Session kennt.",
     keywords: "projektwissen wissen notizen gedächtnis memory dokumentation wissensbasis",
   },
   en: {
     title: "Project knowledge",
-    lead: "Decisions, pitfalls and procedures of the project that every new session knows.",
+    lead: "Decisions and pitfalls of the project that every new session knows.",
     keywords: "project knowledge notes memory documentation knowledge base",
   },
   sections: [
@@ -18,8 +18,8 @@ export default definePage({
         title: "Was Projektwissen ist",
         keywords: "wozu wissen unterschied claude.md memory ki vergisst merken gedächtnis zwischen sessions kontext",
         body: [
-          "Eine neue Session weiß nichts von früheren. Im Projektwissen steht, was sie trotzdem wissen soll: warum etwas so gebaut ist, was schon schiefging, wie Setup, Tests und Deploy laufen.",
-          "Die KI legt die Einträge während der Arbeit selbst an. Du musst nichts einrichten.",
+          "Eine neue Session weiß nichts von früheren. Im Projektwissen steht, was sie trotzdem wissen soll: warum etwas so entschieden wurde und was schon schiefging. Was im Code nachzulesen ist, gehört nicht hinein.",
+          "Die KI legt die Einträge während der Arbeit selbst an. Du musst nichts einrichten. Die Einträge liegen im Repository, gelten also für dein Team und für alle Anbieter, anders als das eigene Gedächtnis von Claude Code.",
           "Unterschied zur `CLAUDE.md`: [Regeln](rules) gelten immer und stehen ganz im Kontext. Vom Projektwissen kennt die KI zu Beginn nur die Titel und liest einen Eintrag, wenn sie ihn braucht.",
         ],
       },
@@ -27,8 +27,8 @@ export default definePage({
         title: "What project knowledge is",
         keywords: "what for knowledge difference claude.md memory ai forgets remember between sessions context",
         body: [
-          "A new session knows nothing about earlier ones. The project knowledge holds what it should know anyway: why something is built the way it is, what went wrong before, how setup, tests and deploy work.",
-          "The AI creates the entries itself while it works. You do not have to set anything up.",
+          "A new session knows nothing about earlier ones. The project knowledge holds what it should know anyway: why something was decided and what went wrong before. What can be looked up in the code does not belong there.",
+          "The AI creates the entries itself while it works. You do not have to set anything up. The entries live in the repository, so they apply to your team and to all providers, unlike Claude Code's own memory.",
           "The difference from `CLAUDE.md`: [rules](rules) always apply and are fully in the context. Of the project knowledge the AI only knows the titles at the start and reads an entry when it needs it.",
         ],
       },
@@ -55,6 +55,25 @@ export default definePage({
           "You can also ask the AI to write something down:",
           { code: "Save in the project knowledge why we store prices in cents." },
           { note: "Good titles help: the AI tells from the title whether it needs an entry." },
+        ],
+      },
+    },
+    {
+      id: "switch",
+      de: {
+        title: "Für ein Projekt ausschalten",
+        keywords: "projektwissen abschalten deaktivieren einschalten aus an pro projekt kein wissen speichern",
+        body: [
+          "Projektwissen ist in jedem Projekt an. Ausschalten kannst du es in den **Projekteinstellungen** unter **Projektwissen nutzen**, per Rechtsklick auf das Projekt oder mit [[Strg+K]].",
+          "Sessions, die du danach startest, lesen und schreiben keine Einträge. Vorhandene bleiben liegen und gelten wieder, sobald du es einschaltest.",
+        ],
+      },
+      en: {
+        title: "Switch it off for a project",
+        keywords: "disable project knowledge turn off on per project do not save knowledge",
+        body: [
+          "Project knowledge is on in every project. You can switch it off in the **project settings** under **Use project knowledge**, by right-clicking the project or with [[Ctrl+K]].",
+          "Sessions you start afterwards neither read nor write entries. Existing ones stay and apply again as soon as you switch it on.",
         ],
       },
     },

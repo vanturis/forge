@@ -7,7 +7,6 @@ import { report } from "./report";
 import { settings } from "./settings";
 import { setup } from "./setup";
 import { github } from "./github";
-import { templates } from "./templates";
 import { git } from "./git";
 import { knowledge } from "./knowledge";
 import { projects } from "./projects";
@@ -20,4 +19,4 @@ import { ui } from "./ui";
 import { lib } from "./lib";
 import { stores } from "./stores";
 
-export const de = { app, views, layout, search, usage, report, settings, setup, github, templates, git, knowledge, projects, providers, devtools, extensions, chat, workspace, ui, lib, stores };
+export const de = { app, views, layout, search, usage, report, settings, setup, github, git, knowledge, projects, providers, devtools, extensions, chat, workspace, ui, lib, stores };

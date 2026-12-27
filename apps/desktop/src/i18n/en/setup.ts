@@ -39,7 +39,6 @@ export const setup: typeof De = {
     projects: { title: "Projects and sessions", text: "Each project with its own chats, settings and project knowledge." },
     git: { title: "Git in the project", text: "Changes, commits, branches and pull requests without a terminal." },
     agents: { title: "Parallel agents", text: "Subtasks run at the same time, each on its own branch." },
-    phone: { title: "Phone", text: "Control FORGE by calling it, and have it call you when it has a question." },
   },
   nextUp: "Next: sign in at the provider, connect GitHub, set the folder and defaults.",
   githubMissing: "The GitHub connection is missing from this installation. Please reinstall FORGE.",
@@ -100,7 +99,7 @@ export const setup: typeof De = {
   },
 
   syncPrompt: {
-    enabledDetail: "Turn it on and off under Settings, GitHub.",
+    enabledDetail: "Turn it on and off under Settings, Backup and sync.",
     title: "Sync FORGE data through GitHub?",
     description: "Then FORGE has the same projects and settings on every PC where you sign in with the same GitHub account.",
     later: "Later",
@@ -128,7 +127,7 @@ export const setup: typeof De = {
     turnOff: "Turn off",
     keepOn: "Keep on",
     sentTitle: "What is sent",
-    sent: `A random ID for this installation, the FORGE version, the ${osName} version, the interface language, the type of your plans at Claude and ChatGPT (e.g. Max or Plus) and counters: tokens used per model, estimated API cost of Claude, working time of the AI, runs per provider, sessions, tool calls, commits made by FORGE, projects created, agents started and merged, phone calls and their duration.`,
+    sent: `A random ID for this installation, the FORGE version, the ${osName} version, the interface language, the type of your plans at Claude and ChatGPT (e.g. Max or Plus) and counters: tokens used per model, estimated API cost of Claude, working time of the AI, runs per provider, sessions, tool calls, commits made by FORGE, projects created, agents started and merged.`,
     notSentTitle: "What is not sent",
     notSent: "No content from chats or files, no project names, no paths, no names or email addresses of your accounts with Anthropic, OpenAI, Google or GitHub. The service stores no IP addresses.",
     why: "The public totals show how FORGE is used and help decide what to work on next.",

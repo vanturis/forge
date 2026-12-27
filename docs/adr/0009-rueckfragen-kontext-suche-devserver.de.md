@@ -28,7 +28,7 @@ Entscheidung:
 - `approval.resolved` speichert die Antworten, damit die Karte sie nach einem Neustart zeigt.
 - FORGE übernimmt `permissionMode` aus `system/status`, damit Anzeige und Datenbank dem CLI folgen.
 - Die Sperrliste erlaubt Schreibzugriffe in `claudePlansDir()` (`$CLAUDE_CONFIG_DIR/plans` bzw.
-  `~/.claude/plans`), sonst nichts außerhalb des Projekts.
+  `~/.claude/plans`), sonst nichts außerhalb des Projekts. (Die Regel `write-outside-project` gibt es seit 2026-12-27 nicht mehr.)
 
 UI: eigene Karten im Chat (`InteractiveCards.tsx`) statt der generischen Freigabekarte; Benachrichtigung
 „Rückfrage von Claude“ bzw. „Plan zur Freigabe“.

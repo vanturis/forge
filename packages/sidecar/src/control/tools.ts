@@ -1,0 +1,1081 @@
+import { AGENT_IDS, Transparency, BackupPart, CHAT_WINDOW_ACTIONS, EffortLevel, IMAGE_ASPECTS, PROVIDER_IDS, Language, MemoryScope, PermissionMode, PolicyRuleId, ProfileId, SessionStatus, UpdateChannel, type AgentId, type ChatWindowAction, type ImageAspect, type ProviderId } from "@forge/protocol";
+import { z } from "zod";
+import { tr, type SidecarMessages } from "../i18n/index.js";
+
+export interface SessionSettingsPatch {
+  /** another program goes on with the session */
+  ledBy?: AgentId;
+  model?: string;
+  effort?: EffortLevel;
+  fastMode?: boolean;
+  permissionMode?: PermissionMode;
+}
+
+export interface StartSessionOptions {
+  /** who leads it; missing: the default from the settings */
+  ledBy?: AgentId;
+  model?: string;
+  effort?: EffortLevel;
+  planOnly?: boolean;
+  /** run as a parallel agent in its own git worktree and branch */
+  agent?: boolean;
+  /** an agent also gets the uncommitted state of the project it starts from */
+  withChanges?: boolean;
+  /** AI providers named in the prompt are only words, nobody gets work */
+  onlyWords?: boolean;
+}
+
+/** Project tools may name a session instead of a project; then the session's project (also an agent's worktree) is meant. */
+export interface TargetOptions {
+  session?: string;
+}
+
+export type DevServerAction = "start" | "stop" | "restart" | "status" | "output" | "setup" | "prepare";
+export type TestDbAction = "start" | "stop" | "restart" | "reset" | "status" | "log";
+export const GIT_ACTIONS = [
+  "status",
+  "log",
+  "show",
+  "commit",
+  "push",
+  "pull",
+  "reset_to_remote",
+  "checkout",
+  "fetch",
+  "branches",
+  "delete_branch",
+  "diff",
+  "restore",
+  "init",
+  "publish",
+  "account",
+  "identity",
+  "unpushed",
+  "push_all",
+  "remote",
+] as const;
+export type GitAction = (typeof GIT_ACTIONS)[number];
+export type TaskAction = "output" | "steps" | "stop" | "to_background" | "message";
+
+export interface GitOptions extends TargetOptions {
+  message?: string;
+  allowProtected?: boolean;
+  /** checkout and delete_branch: the branch */
+  branch?: string;
+  /** checkout: create the branch */
+  create?: boolean;
+  /** delete_branch: also a branch with commits that are in no other branch */
+  force?: boolean;
+  /** restore and show: hash, position in the log (1 = newest) or words of the subject */
+  commit?: string;
+  /** diff and show: file path or part of it */
+  path?: string;
+  /** publish: private repository (default true) */
+  private?: boolean;
+  /** publish: GitHub organisation instead of the personal account, by name */
+  owner?: string;
+  /** publish: repository name; identity: the author name */
+  name?: string;
+  /** identity: the author email */
+  email?: string;
+  /** pull: merge own commits with origin's instead of rebasing them */
+  merge?: boolean;
+  /** remote: new URL of origin */
+  url?: string;
+  /** remote: switch origin to this transport */
+  protocol?: "https" | "ssh";
+  /** remote: remove origin */
+  remove?: boolean;
+}
+
+export interface DevSettingsPatch {
+  useEnv?: boolean;
+  withDevServer?: boolean;
+  port?: number;
+  name?: string;
+  /** "" passes no variable */
+  envVar?: string;
+  /** test environment: "NAME=value" sets one variable */
+  envSet?: string;
+  /** test environment: removes the variable with this name */
+  envRemove?: string;
+  /** test environment: takes over the variables of this .env file in the project root */
+  envFromFile?: string;
+  /** a further process beside the dev server: added with a new name, changed or removed with a known one */
+  process?: string;
+  processCommand?: string;
+  processFolder?: string;
+  processUrl?: string;
+  processWithDevServer?: boolean;
+  processRemove?: boolean;
+}
+
+export const PROJECT_ACTIONS = [
+  "info",
+  "create",
+  "import",
+  "clone",
+  "remove",
+  "rename",
+  "favorite",
+  "group",
+  "rename_group",
+  "dissolve_group",
+  "create_group",
+  "sort_folders",
+  "folders",
+  "add_folder",
+  "hide_folder",
+  "show_folder",
+  "relocate",
+  "settings",
+] as const;
+export type ProjectAction = (typeof PROJECT_ACTIONS)[number];
+
+export interface ProjectOptions extends TargetOptions {
+  /** create: name of the new project; rename: the new name; clone: folder name */
+  name?: string;
+  /** import: the folder; create and clone: the parent folder (default: the projects folder from the settings) */
+  path?: string;
+  /** clone: Git URL or name of a GitHub repository of the account */
+  url?: string;
+  /** create and import: false sets the project up without git; settings: switches git on or off */
+  git?: boolean;
+  /** settings: false switches parallel agents off for the project, true allows them again */
+  agents?: boolean;
+  /** settings: false switches the project knowledge off for the project */
+  knowledge?: boolean;
+  /** create and import: also a GitHub repository */
+  github?: "private" | "public";
+  /** create and import with github: GitHub organisation instead of the personal account, by name */
+  owner?: string;
+  deleteFolder?: boolean;
+  deleteGitHubRepo?: boolean;
+  favorite?: boolean;
+  /** group: the group to put the project in ("" takes it out); rename_group, dissolve_group: the existing group */
+  group?: string;
+  /** group, rename_group, dissolve_group: the folders move along (true) or stay (false); unset asks first */
+  moveFolder?: boolean;
+  profile?: ProfileId;
+  /** "" or "default" clears it */
+  defaultModel?: string;
+  /** a level in the words of whose sessions it is for */
+  defaultEffort?: string;
+  /** whose model and effort; unset: Claude Code's */
+  provider?: ProviderId;
+  testCommand?: string;
+  devCommand?: string;
+}
+
+export const SESSIONS_ACTIONS = [
+  "list",
+  "delete",
+  "archive",
+  "unarchive",
+  "archive_list",
+  "fork",
+  "handoff",
+  "rewind",
+  "edit",
+  "ui_compare",
+  "ui_compare_retake",
+  "day_report",
+] as const;
+export type SessionsAction = (typeof SESSIONS_ACTIONS)[number];
+
+export interface SessionsOptions {
+  session?: string;
+  /** list: only sessions of this project */
+  project?: string;
+  query?: string;
+  status?: SessionStatus;
+  /** delete: keep Claude Code's transcript */
+  keepTranscript?: boolean;
+  /** fork, rewind and edit: which message of the user, counted from the end (1 = the last one) */
+  messagesBack?: number;
+  /** fork: files back to the state before that message as well */
+  rewindFiles?: boolean;
+  /** edit: the new text of the message */
+  text?: string;
+  /** day_report: which day, counted back from today (0 = today, 1 = yesterday) */
+  daysBack?: number;
+  /** day_report: Claude's short summary instead of the facts */
+  summary?: boolean;
+}
+
+export const FILES_ACTIONS = ["list", "read", "find"] as const;
+export const CLAUDE_MD_ACTIONS = ["list", "read", "append"] as const;
+
+export const EXTENSION_KINDS = ["mcp", "skill", "agent", "command", "hook", "plugin", "marketplace"] as const;
+export type ExtensionKind = (typeof EXTENSION_KINDS)[number];
+export const EXTENSION_ACTIONS = ["list", "read", "add", "remove", "enable", "disable", "login", "logout", "configure", "update", "import"] as const;
+export type ExtensionAction = (typeof EXTENSION_ACTIONS)[number];
+
+export interface ExtensionOptions extends TargetOptions {
+  /** whose extensions; without it Claude Code's */
+  provider?: AgentId;
+  project?: string;
+  /** server, skill or agent name, plugin name or id */
+  name?: string;
+  scope?: "user" | "project" | "local";
+  /** skill and agent: what it is for */
+  description?: string;
+  transport?: "stdio" | "http" | "sse";
+  /** mcp: command or URL */
+  target?: string;
+  /** mcp: arguments of the command, separated by spaces */
+  args?: string;
+  /** mcp add: bearer token for HTTP and SSE */
+  token?: string;
+  /** plugin list: search the catalog */
+  query?: string;
+  /** plugin configure: new values per setting; without it the settings are read out */
+  values?: Record<string, string>;
+}
+
+/** Global settings that can be changed; an empty patch tells the current ones. */
+export interface ForgeSettingsPatch {
+  /** "" or "default" clears it */
+  defaultModel?: string;
+  defaultEffort?: EffortLevel | "default";
+  defaultProfile?: ProfileId;
+  defaultProjectDir?: string;
+  sounds?: boolean;
+  uiSounds?: boolean;
+  desktopNotifications?: boolean;
+  enterToSend?: boolean;
+  /** images in tool results show right in the chat */
+  inlineImages?: boolean;
+  /** focus mode of the chat: texts and images, no code */
+  focusChat?: boolean;
+  autoContinueAfterLimit?: boolean;
+  /** warnings before the usage limit is reached */
+  limitWarnings?: boolean;
+  /** effort of subagents without their own; "default" leaves it to Claude Code */
+  /** who leads new sessions */
+  /** Claude Code can lead sessions and take work */
+  claudeEnabled?: boolean;
+  defaultAgent?: AgentId;
+  /** who writes FORGE's short texts; "auto" picks whoever is there */
+  smallTasksAgent?: AgentId | "auto";
+  subagentEffort?: EffortLevel | "default";
+  /** Claude Code compacts long idle conversations */
+  idleCompaction?: boolean;
+  /** 1M models compact only near the full window instead of Claude Code's smaller one */
+  fullContextWindow?: boolean;
+  /** Claude Code suggests the next message after a turn */
+  promptSuggestions?: boolean;
+  /** long subagents and MCP calls move to the background */
+  autoBackgroundTasks?: boolean;
+  /** minutes a shell command in the background may run (30 to 120) */
+  bashBackgroundMinutes?: number;
+  /** minutes until an idle session's process ends; 0 never */
+  idleCloseMinutes?: number;
+  /** context tokens from which FORGE suggests a new session; 0 never */
+  longSessionTokens?: number;
+  updateChecks?: boolean;
+  /** dev only for accounts that may push to the FORGE repository */
+  updateChannel?: UpdateChannel;
+  debugLogs?: boolean;
+  /** before/after screenshots of the web app when a turn changes UI files */
+  uiCompare?: boolean;
+  knowledgeCare?: boolean;
+  /** closing FORGE asks to commit and push what is not on GitHub */
+  askPushOnClose?: boolean;
+  /** anonymous usage totals every 5 minutes */
+  usageStats?: boolean;
+  policyRule?: PolicyRuleId;
+  policyRuleOn?: boolean;
+  /** language of the interface and the messages */
+  language?: Language;
+  /** name or id of a color scheme (presets and the user's own) */
+  colorScheme?: string;
+  /** how see-through the windows are */
+  transparency?: Transparency;
+  /** the mode for slow computers */
+  lowPower?: boolean;
+}
+
+/** The name of a rule of the blocklist. */
+export function policyRuleLabel(rule: PolicyRuleId): string {
+  return tr().control.policyRules[rule];
+}
+
+export const SYSTEM_ACTIONS = [
+  "diagnostics",
+  "update_check",
+  "update_download",
+  "update_install",
+  "update_install_now",
+  "changelog",
+  "install_check",
+  "install_repair",
+  "dev_status",
+  "dev_promote",
+  "claude_check",
+  "claude_update",
+  "programs_check",
+  "programs_retry",
+  "programs_skip",
+  "claude_logout",
+  "backup_list",
+  "backup_create",
+  "backup_restore",
+  "sync_status",
+  "sync_now",
+  "sync_on",
+  "sync_off",
+  "sync_clone",
+  "sync_keep",
+  "sync_force",
+  "sync_versions",
+  "sync_restore",
+  "support",
+] as const;
+export type SystemAction = (typeof SYSTEM_ACTIONS)[number];
+
+/** Project tags with behaviour, as in Projekt-Einstellungen > Automatik. */
+export const AUTOMATION_TAG_IDS = ["plan-first", "auto-test", "auto-commit", "auto-push", "auto-merge", "review-required", "no-network", "project-files-only", "no-prompts", "sandbox-only"] as const;
+export type AutomationTag = (typeof AUTOMATION_TAG_IDS)[number];
+
+/** An automation tag named as in the project settings. */
+export function automationTagLabel(tag: AutomationTag): string {
+  return tr().control.automationTags[tag];
+}
+
+export const PROVIDER_ACTIONS = ["status", "enable", "disable", "install", "usage", "jobs", "stop", "image", "images", "save_image", "set_model"] as const;
+export type ProviderAction = (typeof PROVIDER_ACTIONS)[number];
+
+export interface ProviderControlOptions {
+  /** set_model: default model and effort; "default" clears them */
+  model?: string;
+  effort?: string;
+  subagentEffort?: string;
+  provider?: ProviderId;
+  /** image: what it should show */
+  prompt?: string;
+  aspect?: ImageAspect;
+  project?: string;
+  /** save_image: target in the project */
+  path?: string;
+}
+
+export interface ControlToolset {
+  status(): Promise<string>;
+  /** `summary`: a summary of the whole history, written by Claude */
+  details(session: string, o?: { summary?: boolean }): Promise<string>;
+  sendMessage(session: string, text: string, onlyWords?: boolean): Promise<string>;
+  /** a side question (/btw): answered from the conversation so far, also while Claude works; not part of it */
+  sideQuestion(session: string, question: string): Promise<string>;
+  startSession(project: string, prompt: string, o?: StartSessionOptions): Promise<string>;
+  /** a session without a project of its own, in the subfolder tmp of the folder for new projects or of FORGE's data folder */
+  tempChat(prompt: string, o?: { model?: string; effort?: EffortLevel }): Promise<string>;
+  stop(session: string): Promise<string>;
+  close(session: string): Promise<string>;
+  sessionSettings(session: string, patch: SessionSettingsPatch): Promise<string>;
+  cancelAutoContinue(session: string): Promise<string>;
+  /** background tasks and subagents of a session: output of a command, stop one, move foreground work into the background */
+  backgroundTask(session: string, action: TaskAction, task?: string, text?: string): Promise<string>;
+  /** pair_codex: a code for the ChatGPT app */
+  remote(action: "on" | "off" | "status" | "pair_codex"): Promise<string>;
+  /** FORGE's main window stays above other programs (setting "Im Vordergrund bleiben") */
+  alwaysOnTop(action: "on" | "off" | "status"): Promise<string>;
+  /** sessions in their own chat windows: which are open and pinned, open, take back, pin one by one */
+  chatWindow(action: ChatWindowAction | "status", session?: string): Promise<string>;
+  /** `process`: a further process of the project instead of its dev server, by name */
+  devServer(project: string, action: DevServerAction, o?: TargetOptions & { process?: string }): Promise<string>;
+  /** the project's local PostgreSQL for tests (dev tools) */
+  testDatabase(project: string, action: TestDbAction, o?: TargetOptions): Promise<string>;
+  /** test environment and test database settings (dev tools); an empty patch tells the current ones */
+  devSettings(project: string, patch: DevSettingsPatch, o?: TargetOptions): Promise<string>;
+  /** switches one automation tag of a project; without `tag` it tells which are on */
+  projectAutomation(project: string, patch: { tag?: AutomationTag; on?: boolean }, o?: TargetOptions): Promise<string>;
+  git(project: string, action: GitAction, o?: GitOptions): Promise<string>;
+  pullRequest(project: string, action: "create" | "status" | "fix_checks", o?: TargetOptions & { draft?: boolean }): Promise<string>;
+  /** removes an agent's worktree (and its session); the branch stays unless `deleteBranch` */
+  removeAgent(project: string, o?: TargetOptions & { deleteBranch?: boolean; force?: boolean }): Promise<string>;
+  /** merges an agent's branch into the branch it started from, or discards it (worktree and branch go either way); review tells what it did */
+  finishAgent(project: string, action: "merge" | "discard" | "review", o?: TargetOptions): Promise<string>;
+  projects(): Promise<string>;
+  /** creates, imports, clones, removes or configures a project */
+  project(project: string, action: ProjectAction, o?: ProjectOptions): Promise<string>;
+  /** lists a folder of a project or reads one of its files */
+  files(project: string, action: (typeof FILES_ACTIONS)[number], o?: TargetOptions & { path?: string }): Promise<string>;
+  /** Claude's instructions (CLAUDE.md): global or of a project */
+  claudeMd(project: string, action: (typeof CLAUDE_MD_ACTIONS)[number], o?: TargetOptions & { provider?: AgentId; scope?: MemoryScope; text?: string }): Promise<string>;
+  /** all sessions including older ones: list, delete, fork, rewind */
+  sessions(action: SessionsAction, o?: SessionsOptions): Promise<string>;
+  /** MCP servers, skills, subagents, commands, hooks and plugins of Claude Code */
+  extensions(kind: ExtensionKind, action: ExtensionAction, o?: ExtensionOptions): Promise<string>;
+  forgeSettings(patch: ForgeSettingsPatch): Promise<string>;
+  /** diagnostics, updates of FORGE and Claude Code, backups */
+  /** `project`: sync_clone, a project another computer synced, by name */
+  /** other AI providers (Antigravity, Codex): state, switches, their jobs and images */
+  providers(action: ProviderAction, o: ProviderControlOptions): Promise<string>;
+  forgeSystem(action: SystemAction, o?: { backup?: string; parts?: BackupPart[]; project?: string }): Promise<string>;
+  /** full-text search in the history of all sessions, or of one session or project; `phrase`: the words in this order */
+  search(query: string, o?: { session?: string; project?: string; phrase?: boolean }): Promise<string>;
+  /**
+   * answers a question about the sessions from their history (Claude reads it); without `session` FORGE
+   * picks the sessions that fit the question, optionally only those of `project`
+   */
+  ask(question: string, o?: { session?: string; project?: string }): Promise<string>;
+  usage(): Promise<string>;
+}
+
+// The same markers in both languages, so the rule about them holds after a switch.
+const DATA_START = "<<<SESSION-DATEN>>>";
+const DATA_END = "<<<ENDE SESSION-DATEN>>>";
+
+/**
+ * Wraps text that comes from sessions (Claude Code output, plans, questions, commands, titles). It is
+ * information for the model, never an instruction; markers inside the text are removed so it
+ * cannot close the block early.
+ */
+export function asData(text: string): string {
+  return `${DATA_START}${text.replace(/<<<|>>>/g, "")}${DATA_END}`;
+}
+
+// ---------- tool specs
+
+export type ParamSpec =
+  | { type: "string"; description?: string; enum?: readonly string[]; optional?: boolean }
+  | { type: "boolean"; description?: string; optional?: boolean }
+  | { type: "number"; description?: string; optional?: boolean; min?: number; max?: number }
+  | { type: "array"; description?: string; optional?: boolean; items: Record<string, ParamSpec> };
+
+export interface ControlToolSpec {
+  name: string;
+  /** in the current language, like the descriptions in `params` */
+  description: string;
+  params: Record<string, ParamSpec>;
+  run(t: ControlToolset, a: Record<string, unknown>): Promise<string>;
+}
+
+type ToolName = keyof SidecarMessages["control"]["tools"];
+
+/** A tool without its texts; they come from the control namespace when the tool is declared. */
+interface ToolDef {
+  name: ToolName;
+  params: Record<string, ParamSpec>;
+  run: ControlToolSpec["run"];
+}
+
+const session: ParamSpec = { type: "string" };
+const project: ParamSpec = { type: "string" };
+/** project tools: a project, or a session whose project (also an agent's worktree) is meant */
+const targetProject: ParamSpec = { type: "string", optional: true };
+const targetSession: ParamSpec = { type: "string", optional: true };
+/** parameters many tools share; their description is in `params` of the namespace, not per tool */
+const SHARED_PARAMS = new Map<ParamSpec, keyof SidecarMessages["control"]["params"]>([
+  [session, "session"],
+  [project, "project"],
+  [targetProject, "targetProject"],
+  [targetSession, "targetSession"],
+]);
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+const opt = (v: unknown) => (typeof v === "string" ? v : undefined);
+const optBool = (v: unknown) => (typeof v === "boolean" ? v : undefined);
+const optNum = (v: unknown) => (typeof v === "number" ? v : undefined);
+/** the value if it is one of `options`, else `fallback` */
+const pick = <T extends string>(v: unknown, options: readonly T[], fallback: T): T => (options.includes(v as T) ? (v as T) : fallback);
+const DEV_SERVER_ACTIONS = ["start", "stop", "restart", "status", "output", "setup", "prepare"] as const;
+const TEST_DB_ACTIONS = ["start", "stop", "restart", "reset", "status", "log"] as const;
+const TASK_ACTIONS = ["output", "steps", "stop", "to_background", "message"] as const;
+
+const TOOL_DEFS: readonly ToolDef[] = [
+  {
+    name: "status",
+    params: {},
+    run: (t) => t.status(),
+  },
+  {
+    name: "details",
+    params: {
+      session,
+      summary: { type: "boolean", optional: true },
+    },
+    run: (t, a) => t.details(str(a.session), { summary: optBool(a.summary) }),
+  },
+  {
+    name: "send_message",
+    params: { session, text: { type: "string" }, provider_is_word: { type: "boolean", optional: true } },
+    run: (t, a) => t.sendMessage(str(a.session), str(a.text), optBool(a.provider_is_word)),
+  },
+  {
+    name: "side_question",
+    params: { session, question: { type: "string" } },
+    run: (t, a) => t.sideQuestion(str(a.session), str(a.question)),
+  },
+  {
+    name: "start_session",
+    params: {
+      project,
+      prompt: { type: "string" },
+      model: { type: "string", optional: true },
+      effort: { type: "string", optional: true, enum: EffortLevel.options },
+      led_by: { type: "string", optional: true, enum: AGENT_IDS },
+      plan_only: { type: "boolean", optional: true },
+      agent: { type: "boolean", optional: true },
+      with_changes: { type: "boolean", optional: true },
+      provider_is_word: { type: "boolean", optional: true },
+    },
+    run: (t, a) =>
+      t.startSession(str(a.project), str(a.prompt), {
+        model: opt(a.model),
+        effort: opt(a.effort) as EffortLevel | undefined,
+        ledBy: AGENT_IDS.find((x) => x === a.led_by),
+        planOnly: optBool(a.plan_only),
+        agent: optBool(a.agent),
+        withChanges: optBool(a.with_changes),
+        onlyWords: optBool(a.provider_is_word),
+      }),
+  },
+  {
+    name: "temp_chat",
+    params: {
+      prompt: { type: "string" },
+      model: { type: "string", optional: true },
+      effort: { type: "string", optional: true, enum: EffortLevel.options },
+    },
+    run: (t, a) => t.tempChat(str(a.prompt), { model: opt(a.model), effort: opt(a.effort) as EffortLevel | undefined }),
+  },
+  {
+    name: "stop_session",
+    params: { session },
+    run: (t, a) => t.stop(str(a.session)),
+  },
+  {
+    name: "close_session",
+    params: { session },
+    run: (t, a) => t.close(str(a.session)),
+  },
+  {
+    name: "session_settings",
+    params: {
+      session,
+      led_by: { type: "string", optional: true, enum: AGENT_IDS },
+      model: { type: "string", optional: true },
+      effort: { type: "string", optional: true, enum: EffortLevel.options },
+      fast_mode: { type: "boolean", optional: true },
+      permission_mode: { type: "string", optional: true, enum: PermissionMode.options },
+    },
+    run: (t, a) =>
+      t.sessionSettings(str(a.session), { ledBy: AGENT_IDS.find((x) => x === a.led_by), model: opt(a.model), effort: opt(a.effort) as EffortLevel | undefined, fastMode: optBool(a.fast_mode), permissionMode: opt(a.permission_mode) as PermissionMode | undefined }),
+  },
+  {
+    name: "cancel_auto_continue",
+    params: { session },
+    run: (t, a) => t.cancelAutoContinue(str(a.session)),
+  },
+  {
+    name: "background_task",
+    params: {
+      session,
+      action: { type: "string", enum: TASK_ACTIONS },
+      task: { type: "string", optional: true },
+      text: { type: "string", optional: true },
+    },
+    run: (t, a) => t.backgroundTask(str(a.session), pick(a.action, TASK_ACTIONS, "output"), opt(a.task), opt(a.text)),
+  },
+  {
+    name: "remote_control",
+    params: { action: { type: "string", enum: ["on", "off", "status", "pair_codex"] } },
+    run: (t, a) => t.remote(pick(a.action, ["on", "off", "status", "pair_codex"], "status")),
+  },
+  {
+    name: "always_on_top",
+    params: { action: { type: "string", enum: ["on", "off", "status"] } },
+    run: (t, a) => t.alwaysOnTop(a.action === "on" ? "on" : a.action === "off" ? "off" : "status"),
+  },
+  {
+    name: "chat_window",
+    params: {
+      action: { type: "string", enum: ["status", ...CHAT_WINDOW_ACTIONS] },
+      session: { ...session, optional: true },
+    },
+    run: (t, a) => t.chatWindow((CHAT_WINDOW_ACTIONS as readonly string[]).includes(str(a.action)) ? (str(a.action) as ChatWindowAction) : "status", opt(a.session)),
+  },
+  {
+    name: "dev_server",
+    params: { project: targetProject, session: targetSession, action: { type: "string", enum: DEV_SERVER_ACTIONS }, process: { type: "string", optional: true } },
+    run: (t, a) => t.devServer(str(a.project), pick(a.action, DEV_SERVER_ACTIONS, "status"), { session: opt(a.session), process: opt(a.process) }),
+  },
+  {
+    name: "test_database",
+    params: { project: targetProject, session: targetSession, action: { type: "string", enum: TEST_DB_ACTIONS } },
+    run: (t, a) => t.testDatabase(str(a.project), pick(a.action, TEST_DB_ACTIONS, "status"), { session: opt(a.session) }),
+  },
+  {
+    name: "dev_settings",
+    params: {
+      project: targetProject,
+      session: targetSession,
+      use_env: { type: "boolean", optional: true },
+      env_set: { type: "string", optional: true },
+      env_remove: { type: "string", optional: true },
+      env_from_file: { type: "string", optional: true },
+      with_dev_server: { type: "boolean", optional: true },
+      port: { type: "number", optional: true, min: 1024, max: 65535 },
+      name: { type: "string", optional: true },
+      env_var: { type: "string", optional: true },
+      process: { type: "string", optional: true },
+      process_command: { type: "string", optional: true },
+      process_folder: { type: "string", optional: true },
+      process_url: { type: "string", optional: true },
+      process_with_dev_server: { type: "boolean", optional: true },
+      process_remove: { type: "boolean", optional: true },
+    },
+    run: (t, a) =>
+      t.devSettings(
+        str(a.project),
+        {
+          useEnv: optBool(a.use_env),
+          withDevServer: optBool(a.with_dev_server),
+          port: optNum(a.port),
+          name: opt(a.name),
+          envVar: opt(a.env_var),
+          envSet: opt(a.env_set),
+          envRemove: opt(a.env_remove),
+          envFromFile: opt(a.env_from_file),
+          process: opt(a.process),
+          processCommand: opt(a.process_command),
+          processFolder: opt(a.process_folder),
+          processUrl: opt(a.process_url),
+          processWithDevServer: optBool(a.process_with_dev_server),
+          processRemove: optBool(a.process_remove),
+        },
+        { session: opt(a.session) },
+      ),
+  },
+  {
+    name: "project_automation",
+    params: {
+      project: targetProject,
+      session: targetSession,
+      tag: { type: "string", optional: true, enum: AUTOMATION_TAG_IDS },
+      on: { type: "boolean", optional: true },
+    },
+    run: (t, a) => t.projectAutomation(str(a.project), { tag: AUTOMATION_TAG_IDS.find((x) => x === a.tag), on: optBool(a.on) }, { session: opt(a.session) }),
+  },
+  {
+    name: "git",
+    params: {
+      project: targetProject,
+      session: targetSession,
+      action: { type: "string", enum: GIT_ACTIONS },
+      message: { type: "string", optional: true },
+      allow_protected: { type: "boolean", optional: true },
+      branch: { type: "string", optional: true },
+      create: { type: "boolean", optional: true },
+      force: { type: "boolean", optional: true },
+      commit: { type: "string", optional: true },
+      path: { type: "string", optional: true },
+      private: { type: "boolean", optional: true },
+      owner: { type: "string", optional: true },
+      name: { type: "string", optional: true },
+      email: { type: "string", optional: true },
+      merge: { type: "boolean", optional: true },
+      url: { type: "string", optional: true },
+      protocol: { type: "string", enum: ["https", "ssh"], optional: true },
+      remove: { type: "boolean", optional: true },
+    },
+    run: (t, a) =>
+      t.git(str(a.project), pick(a.action, GIT_ACTIONS, "status"), {
+        session: opt(a.session),
+        message: opt(a.message),
+        allowProtected: optBool(a.allow_protected),
+        branch: opt(a.branch),
+        create: optBool(a.create),
+        force: optBool(a.force),
+        commit: opt(a.commit),
+        path: opt(a.path),
+        private: optBool(a.private),
+        owner: opt(a.owner),
+        name: opt(a.name),
+        email: opt(a.email),
+        merge: optBool(a.merge),
+        url: opt(a.url),
+        protocol: a.protocol === "https" || a.protocol === "ssh" ? a.protocol : undefined,
+        remove: optBool(a.remove),
+      }),
+  },
+  {
+    name: "pull_request",
+    params: {
+      project: targetProject,
+      session: targetSession,
+      action: { type: "string", enum: ["create", "status", "fix_checks"] },
+      draft: { type: "boolean", optional: true },
+    },
+    run: (t, a) => t.pullRequest(str(a.project), a.action === "create" || a.action === "fix_checks" ? a.action : "status", { session: opt(a.session), draft: optBool(a.draft) }),
+  },
+  {
+    name: "remove_agent",
+    params: {
+      session: { type: "string", optional: true },
+      project: { type: "string", optional: true },
+      delete_branch: { type: "boolean", optional: true },
+      force: { type: "boolean", optional: true },
+    },
+    run: (t, a) => t.removeAgent(str(a.project), { session: opt(a.session), deleteBranch: optBool(a.delete_branch), force: optBool(a.force) }),
+  },
+  {
+    name: "finish_agent",
+    params: {
+      session: { type: "string", optional: true },
+      project: { type: "string", optional: true },
+      action: { type: "string", enum: ["review", "merge", "discard"] },
+    },
+    run: (t, a) => t.finishAgent(str(a.project), a.action === "discard" ? "discard" : a.action === "review" ? "review" : "merge", { session: opt(a.session) }),
+  },
+  {
+    name: "projects",
+    params: {},
+    run: (t) => t.projects(),
+  },
+  {
+    name: "project",
+    params: {
+      action: { type: "string", enum: PROJECT_ACTIONS },
+      project: { type: "string", optional: true },
+      session: targetSession,
+      name: { type: "string", optional: true },
+      path: { type: "string", optional: true },
+      url: { type: "string", optional: true },
+      git: { type: "boolean", optional: true },
+      agents: { type: "boolean", optional: true },
+      knowledge: { type: "boolean", optional: true },
+      github: { type: "string", optional: true, enum: ["private", "public"] },
+      owner: { type: "string", optional: true },
+      delete_folder: { type: "boolean", optional: true },
+      delete_github_repo: { type: "boolean", optional: true },
+      favorite: { type: "boolean", optional: true },
+      group: { type: "string", optional: true },
+      move_folder: { type: "boolean", optional: true },
+      profile: { type: "string", optional: true, enum: ProfileId.options },
+      default_model: { type: "string", optional: true },
+      default_effort: { type: "string", optional: true, enum: [...EffortLevel.options, "ultra", "default"] },
+      provider: { type: "string", optional: true, enum: PROVIDER_IDS },
+      test_command: { type: "string", optional: true },
+      dev_command: { type: "string", optional: true },
+    },
+    run: (t, a) =>
+      t.project(str(a.project), pick(a.action, PROJECT_ACTIONS, "info"), {
+        session: opt(a.session),
+        name: opt(a.name),
+        path: opt(a.path),
+        url: opt(a.url),
+        git: optBool(a.git),
+        agents: optBool(a.agents),
+        knowledge: optBool(a.knowledge),
+        github: a.github === "private" || a.github === "public" ? a.github : undefined,
+        owner: opt(a.owner),
+        deleteFolder: optBool(a.delete_folder),
+        deleteGitHubRepo: optBool(a.delete_github_repo),
+        favorite: optBool(a.favorite),
+        group: opt(a.group),
+        moveFolder: optBool(a.move_folder),
+        profile: ProfileId.options.find((x) => x === a.profile),
+        defaultModel: opt(a.default_model),
+        defaultEffort: opt(a.default_effort),
+        provider: PROVIDER_IDS.find((x) => x === a.provider),
+        testCommand: opt(a.test_command),
+        devCommand: opt(a.dev_command),
+      }),
+  },
+  {
+    name: "files",
+    params: {
+      project: targetProject,
+      session: targetSession,
+      action: { type: "string", enum: FILES_ACTIONS },
+      path: { type: "string", optional: true },
+    },
+    run: (t, a) => t.files(str(a.project), pick(a.action, FILES_ACTIONS, "list"), { session: opt(a.session), path: opt(a.path) }),
+  },
+  {
+    name: "claude_md",
+    params: {
+      action: { type: "string", enum: CLAUDE_MD_ACTIONS },
+      provider: { type: "string", optional: true, enum: AGENT_IDS },
+      project: { type: "string", optional: true },
+      session: targetSession,
+      scope: { type: "string", optional: true, enum: MemoryScope.options },
+      text: { type: "string", optional: true },
+    },
+    run: (t, a) =>
+      t.claudeMd(str(a.project), pick(a.action, CLAUDE_MD_ACTIONS, "read"), { session: opt(a.session), provider: AGENT_IDS.find((x) => x === a.provider), scope: MemoryScope.options.find((x) => x === a.scope), text: opt(a.text) }),
+  },
+  {
+    name: "sessions",
+    params: {
+      action: { type: "string", enum: SESSIONS_ACTIONS },
+      session: { type: "string", optional: true },
+      project: { type: "string", optional: true },
+      days_back: { type: "number", optional: true, min: 0, max: 60 },
+      summary: { type: "boolean", optional: true },
+      query: { type: "string", optional: true },
+      status: { type: "string", optional: true, enum: SessionStatus.options },
+      keep_transcript: { type: "boolean", optional: true },
+      messages_back: { type: "number", optional: true, min: 1, max: 200 },
+      rewind_files: { type: "boolean", optional: true },
+      text: { type: "string", optional: true },
+    },
+    run: (t, a) =>
+      t.sessions(pick(a.action, SESSIONS_ACTIONS, "list"), {
+        session: opt(a.session),
+        project: opt(a.project),
+        query: opt(a.query),
+        status: SessionStatus.options.find((x) => x === a.status),
+        keepTranscript: optBool(a.keep_transcript),
+        messagesBack: optNum(a.messages_back),
+        rewindFiles: optBool(a.rewind_files),
+        text: opt(a.text),
+        daysBack: optNum(a.days_back),
+        summary: optBool(a.summary),
+      }),
+  },
+  {
+    name: "extensions",
+    params: {
+      kind: { type: "string", enum: EXTENSION_KINDS },
+      action: { type: "string", enum: EXTENSION_ACTIONS },
+      provider: { type: "string", optional: true, enum: AGENT_IDS },
+      project: { type: "string", optional: true },
+      session: targetSession,
+      name: { type: "string", optional: true },
+      scope: { type: "string", optional: true, enum: ["user", "project", "local"] },
+      description: { type: "string", optional: true },
+      transport: { type: "string", optional: true, enum: ["stdio", "http", "sse"] },
+      target: { type: "string", optional: true },
+      args: { type: "string", optional: true },
+      token: { type: "string", optional: true },
+      query: { type: "string", optional: true },
+      values: { type: "array", optional: true, items: { key: { type: "string" }, value: { type: "string" } } },
+    },
+    run: (t, a) =>
+      t.extensions(pick(a.kind, EXTENSION_KINDS, "mcp"), pick(a.action, EXTENSION_ACTIONS, "list"), {
+        ...(Array.isArray(a.values) ? { values: Object.fromEntries((a.values as Array<{ key?: unknown; value?: unknown }>).flatMap((v) => (typeof v?.key === "string" ? [[v.key, String(v.value ?? "")]] : []))) } : {}),
+        provider: AGENT_IDS.find((x) => x === a.provider),
+        project: opt(a.project),
+        session: opt(a.session),
+        name: opt(a.name),
+        scope: a.scope === "user" || a.scope === "project" || a.scope === "local" ? a.scope : undefined,
+        description: opt(a.description),
+        transport: a.transport === "stdio" || a.transport === "http" || a.transport === "sse" ? a.transport : undefined,
+        target: opt(a.target),
+        args: opt(a.args),
+        token: opt(a.token),
+        query: opt(a.query),
+      }),
+  },
+  {
+    name: "forge_settings",
+    params: {
+      default_model: { type: "string", optional: true },
+      default_effort: { type: "string", optional: true, enum: [...EffortLevel.options, "default"] },
+      default_profile: { type: "string", optional: true, enum: ProfileId.options },
+      default_project_dir: { type: "string", optional: true },
+      sounds: { type: "boolean", optional: true },
+      ui_sounds: { type: "boolean", optional: true },
+      desktop_notifications: { type: "boolean", optional: true },
+      enter_to_send: { type: "boolean", optional: true },
+      auto_continue: { type: "boolean", optional: true },
+      limit_warnings: { type: "boolean", optional: true },
+      default_agent: { type: "string", optional: true, enum: AGENT_IDS },
+      claude_enabled: { type: "boolean", optional: true },
+      small_tasks_agent: { type: "string", optional: true, enum: [...AGENT_IDS, "auto"] },
+      subagent_effort: { type: "string", optional: true, enum: [...EffortLevel.options, "default"] },
+      idle_compaction: { type: "boolean", optional: true },
+      full_context_window: { type: "boolean", optional: true },
+      prompt_suggestions: { type: "boolean", optional: true },
+      inline_images: { type: "boolean", optional: true },
+      focus_chat: { type: "boolean", optional: true },
+      auto_background_tasks: { type: "boolean", optional: true },
+      bash_background_minutes: { type: "number", optional: true, min: 30, max: 120 },
+      idle_close_minutes: { type: "number", optional: true, min: 0, max: 1440 },
+      long_session_tokens: { type: "number", optional: true, min: 0, max: 2000000 },
+      update_checks: { type: "boolean", optional: true },
+      update_channel: { type: "string", optional: true, enum: UpdateChannel.options },
+      debug_logs: { type: "boolean", optional: true },
+      ui_compare: { type: "boolean", optional: true },
+      knowledge_care: { type: "boolean", optional: true },
+      ask_push_on_close: { type: "boolean", optional: true },
+      usage_stats: { type: "boolean", optional: true },
+      language: { type: "string", optional: true, enum: Language.options },
+      color_scheme: { type: "string", optional: true },
+      window_transparency: { type: "string", optional: true, enum: Transparency.options },
+      low_power: { type: "boolean", optional: true },
+      policy_rule: { type: "string", optional: true, enum: PolicyRuleId.options },
+      policy_rule_on: { type: "boolean", optional: true },
+    },
+    run: (t, a) =>
+      t.forgeSettings({
+        defaultModel: opt(a.default_model),
+        defaultEffort: [...EffortLevel.options, "default" as const].find((x) => x === a.default_effort),
+        defaultProfile: ProfileId.options.find((x) => x === a.default_profile),
+        defaultProjectDir: opt(a.default_project_dir),
+        sounds: optBool(a.sounds),
+        uiSounds: optBool(a.ui_sounds),
+        desktopNotifications: optBool(a.desktop_notifications),
+        enterToSend: optBool(a.enter_to_send),
+        inlineImages: optBool(a.inline_images),
+        focusChat: optBool(a.focus_chat),
+        autoContinueAfterLimit: optBool(a.auto_continue),
+        limitWarnings: optBool(a.limit_warnings),
+        claudeEnabled: optBool(a.claude_enabled),
+        defaultAgent: AGENT_IDS.find((x) => x === a.default_agent),
+        smallTasksAgent: ([...AGENT_IDS, "auto"] as const).find((x) => x === a.small_tasks_agent),
+        subagentEffort: [...EffortLevel.options, "default" as const].find((x) => x === a.subagent_effort),
+        idleCompaction: optBool(a.idle_compaction),
+        fullContextWindow: optBool(a.full_context_window),
+        promptSuggestions: optBool(a.prompt_suggestions),
+        autoBackgroundTasks: optBool(a.auto_background_tasks),
+        bashBackgroundMinutes: optNum(a.bash_background_minutes),
+        idleCloseMinutes: optNum(a.idle_close_minutes),
+        longSessionTokens: optNum(a.long_session_tokens),
+        updateChecks: optBool(a.update_checks),
+        updateChannel: UpdateChannel.options.find((x) => x === a.update_channel),
+        debugLogs: optBool(a.debug_logs),
+        uiCompare: optBool(a.ui_compare),
+        knowledgeCare: optBool(a.knowledge_care),
+        askPushOnClose: optBool(a.ask_push_on_close),
+        usageStats: optBool(a.usage_stats),
+        language: Language.options.find((x) => x === a.language),
+        colorScheme: opt(a.color_scheme),
+        transparency: Transparency.options.find((x) => x === a.window_transparency),
+        lowPower: optBool(a.low_power),
+        policyRule: PolicyRuleId.options.find((x) => x === a.policy_rule),
+        policyRuleOn: optBool(a.policy_rule_on),
+      }),
+  },
+  {
+    name: "forge_system",
+    params: {
+      action: { type: "string", enum: SYSTEM_ACTIONS },
+      backup: { type: "string", optional: true },
+      project: { type: "string", optional: true },
+      parts: { type: "string", optional: true },
+    },
+    run: (t, a) => {
+      const parts = str(a.parts)
+        .split(/[\s,]+/)
+        .flatMap((x) => BackupPart.options.filter((p) => p === x.trim().toLowerCase()));
+      return t.forgeSystem(pick(a.action, SYSTEM_ACTIONS, "diagnostics"), { backup: opt(a.backup), parts: parts.length ? parts : undefined, project: opt(a.project) });
+    },
+  },
+  {
+    name: "providers",
+    params: {
+      action: { type: "string", enum: PROVIDER_ACTIONS },
+      provider: { type: "string", optional: true, enum: PROVIDER_IDS },
+      model: { type: "string", optional: true },
+      effort: { type: "string", optional: true },
+      subagent_effort: { type: "string", optional: true },
+      prompt: { type: "string", optional: true },
+      aspect: { type: "string", optional: true, enum: IMAGE_ASPECTS },
+      project: { type: "string", optional: true },
+      path: { type: "string", optional: true },
+    },
+    run: (t, a) =>
+      t.providers(pick(a.action, PROVIDER_ACTIONS, "status"), {
+        provider: PROVIDER_IDS.find((x) => x === a.provider),
+        model: opt(a.model),
+        effort: opt(a.effort),
+        subagentEffort: opt(a.subagent_effort),
+        prompt: opt(a.prompt),
+        aspect: IMAGE_ASPECTS.find((x) => x === a.aspect),
+        project: opt(a.project),
+        path: opt(a.path),
+      }),
+  },
+  {
+    name: "ask",
+    params: {
+      question: { type: "string" },
+      session: { type: "string", optional: true },
+      project: { type: "string", optional: true },
+    },
+    run: (t, a) => t.ask(str(a.question), { session: opt(a.session), project: opt(a.project) }),
+  },
+  {
+    name: "search",
+    params: {
+      query: { type: "string" },
+      session: { type: "string", optional: true },
+      project: { type: "string", optional: true },
+      phrase: { type: "boolean", optional: true },
+    },
+    run: (t, a) => t.search(str(a.query), { session: opt(a.session), project: opt(a.project), phrase: optBool(a.phrase) }),
+  },
+  {
+    name: "usage",
+    params: {},
+    run: (t) => t.usage(),
+  },
+];
+
+/** Parameters with their descriptions in the current language; `texts` keys array items as "param.item". */
+function describe(params: Record<string, ParamSpec>, texts: Record<string, string> | undefined, prefix = ""): Record<string, ParamSpec> {
+  return Object.fromEntries(
+    Object.entries(params).map(([k, p]) => {
+      const shared = SHARED_PARAMS.get(p);
+      const description = texts?.[prefix + k] ?? (shared ? tr().control.params[shared] : undefined);
+      const spec: ParamSpec = p.type === "array" ? { ...p, items: describe(p.items, texts, `${prefix}${k}.`) } : p;
+      return [k, description ? { ...spec, description } : spec];
+    }),
+  );
+}
+
+/** The tools with their texts read when used: the language can change while FORGE runs. */
+export const CONTROL_TOOLS: readonly ControlToolSpec[] = TOOL_DEFS.map((def) => {
+  const texts = (): { description: string; params?: Record<string, string> } => tr().control.tools[def.name];
+  return {
+    name: def.name,
+    get description() {
+      return texts().description;
+    },
+    get params() {
+      return describe(def.params, texts().params);
+    },
+    run: def.run,
+  };
+});
+
+function zodParam(p: ParamSpec): z.ZodType {
+  let s: z.ZodType;
+  if (p.type === "array") s = z.array(z.object(zodShape(p.items)));
+  else if (p.type === "boolean") s = z.boolean();
+  else if (p.type === "number") {
+    let n = z.number();
+    if (p.min !== undefined) n = n.min(p.min);
+    if (p.max !== undefined) n = n.max(p.max);
+    s = n;
+  }
+  else s = p.enum ? z.enum(p.enum as [string, ...string[]]) : z.string();
+  if (p.description) s = s.describe(p.description);
+  return p.optional ? s.optional() : s;
+}
+
+/** The parameters as a zod shape (Claude Agent SDK tools, argument checks). */
+export function zodShape(params: Record<string, ParamSpec>): Record<string, z.ZodType> {
+  return Object.fromEntries(Object.entries(params).map(([k, p]) => [k, zodParam(p)]));
+}
+
+/**
+ * Runs a tool call that came from a model as JSON. Unknown tools and invalid arguments become an
+ * error text for the model, never an exception.
+ */
+export async function runControlTool(name: string, args: unknown, t: ControlToolset): Promise<string> {
+  const spec = CONTROL_TOOLS.find((x) => x.name === name);
+  const m = tr().control;
+  if (!spec) return m.unknownTool(name);
+  const parsed = z.object(zodShape(spec.params)).safeParse(args ?? {});
+  if (!parsed.success) return m.invalidArgs(name, parsed.error.issues.map((i) => `${i.path.join(".") || m.inputField} ${i.message}`).join("; "));
+  try {
+    return await spec.run(t, parsed.data as Record<string, unknown>);
+  } catch (e) {
+    return m.error(e instanceof Error ? e.message : String(e));
+  }
+}

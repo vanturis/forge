@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, BookOpen, CheckCheck, Combine, Eye, Link2Off, Pencil, Plus, RefreshCw, Search, Sparkles, Trash2 } from "lucide-react";
 import type { KnowledgeEntry, KnowledgeMissingRef, Project } from "@forge/protocol";
 import { contextItems } from "@/lib/context-menu";
-import { call, keys, useKnowledge, useKnowledgeStale } from "@/lib/queries";
+import { call, keys, useKnowledge, useKnowledgeStale, useProjects } from "@/lib/queries";
 import { errorMessage, RpcCallError } from "@/lib/rpc";
 import { cn, relativeTime } from "@/lib/utils";
 import { toast } from "@/stores/toast";
@@ -16,6 +16,7 @@ import { Field, Input } from "@/components/ui/input";
 import { LoadError } from "@/components/ui/load-error";
 import { Badge, EmptyState } from "@/components/ui/misc";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
+import { switchProjectKnowledge } from "@/components/projects/KnowledgeSwitch";
 import { Markdown } from "@/components/workspace/Markdown";
 import { filterKnowledge, parseTags, refsMissingLabel, staleById, suggestedMerge } from "./knowledge-text";
 import { markKnowledgeChecked, recheckKnowledgeRefs } from "./knowledge-actions";
@@ -94,9 +95,18 @@ export function KnowledgeTab({ project }: { project: Project }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new request counts
   }, [request]);
 
+  const root = useProjects().data?.find((p) => p.id === owner) ?? project;
   return (
     <div className="flex h-full min-h-0">
       <aside className="flex w-80 shrink-0 flex-col rule-r xl:w-96">
+        {!root.knowledgeEnabled && (
+          <div className="flex flex-col items-start gap-2 rule-b bg-warning-soft px-3 py-2.5 text-small">
+            {t.knowledge.tab.off}
+            <Button size="sm" onClick={() => void switchProjectKnowledge(qc, root, true)}>
+              {t.projects.knowledge.menuOn}
+            </Button>
+          </div>
+        )}
         <div className="flex items-center gap-2 rule-b p-3">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-subtle" />

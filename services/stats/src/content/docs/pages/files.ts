@@ -178,7 +178,7 @@ export default definePage({
         keywords: "explorer finder dateimanager ordner öffnen pfad kopieren rechtsklick datei zeigen",
         body: [
           "Das Ordnersymbol über einer Datei zeigt sie im Explorer, unter macOS im Finder, unter Linux im Dateimanager.",
-          "Ein Rechtsklick auf eine Datei in der rechten Seitenleiste oder in den Suchtreffern bietet **Öffnen**, **Im Explorer zeigen** und **Pfad kopieren**. In der Seitenleiste kommt **Vorlage anwenden** dazu, damit füllst du eine [Prompt-Vorlage](templates) mit dieser Datei.",
+          "Ein Rechtsklick auf eine Datei in der rechten Seitenleiste oder in den Suchtreffern bietet **Öffnen**, **Im Explorer zeigen** und **Pfad kopieren**.",
         ],
       },
       en: {
@@ -186,7 +186,7 @@ export default definePage({
         keywords: "explorer finder file manager open folder copy path right-click show file",
         body: [
           "The folder icon above a file shows it in Explorer, on macOS in Finder, on Linux in the file manager.",
-          "A right-click on a file in the right sidebar or in the search results offers **Open**, **Show in Explorer** and **Copy path**. The sidebar also has **Apply template**, which fills a [prompt template](templates) with this file.",
+          "A right-click on a file in the right sidebar or in the search results offers **Open**, **Show in Explorer** and **Copy path**.",
         ],
       },
     },

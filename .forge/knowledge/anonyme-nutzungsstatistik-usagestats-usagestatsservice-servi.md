@@ -1,9 +1,11 @@
 ---
-title: "Anonyme Nutzungsstatistik und Token-Erfassung (usageStats, modelUsage, claude_usage.agent, plans, services/stats, live)"
-summary: "Wie FORGE Tokens aller Anbieter erfasst (claude_usage mit Spalte agent), welche Summen ab Stichtag 17.10.2026 anonym an den Statistik-Dienst gehen, wie die Seite live bleibt und welche Stellen ein neuer Zähler braucht; nötig vor Änderungen an Token-Zählung, Zählern oder dem Dienst."
-tags: ["sidecar","tokens","sdk","stolperfalle","einstellungen","telefon","stats"]
-updated: "2026-12-24T18:57:53.602Z"
+title: "Anonyme Nutzungsstatistik, Token-Erfassung (usageStats, modelUsage, claude_usage, services/stats)"
+summary: "Wie FORGE Tokens aller Anbieter erfasst, was ab 17.10.2026 anonym an den Statistik-Dienst geht, wie die Seite live bleibt und was ein neuer Zähler braucht; nötig vor Änderungen an Zählung oder Dienst."
+tags: ["sidecar","tokens","sdk","stolperfalle","telefon","stats"]
+updated: "2026-12-27T12:49:48.360Z"
 ---
+
+# Anonyme Nutzungsstatistik, Token-Erfassung (usageStats, modelUsage, claude_usage, services/stats)
 
 ## Tabelle claude_usage zählt alle Anbieter (seit 2026-12-23)
 - Der Name stammt aus der Zeit, als nur Claude Sessions führte. Spalte `agent` (`claude`, `codex`, `antigravity`). Eine Migration hat die alten Durchläufe von Codex und Antigravity aus den Ereignissen nachgetragen.
@@ -41,7 +43,7 @@ updated: "2026-12-24T18:57:53.602Z"
 - `Db.countStat("toolCalls" | "commits")`, ohne Stichtag und Nachtragen.
 - `toolCalls` zählt `SessionStream.handle` bei jedem `tool.use` des Live-Streams, für jeden Anbieter. Bewusst nicht in `appendEvent`: `importHistory` schreibt auch Ereignisse, die nicht FORGEs Arbeit sind.
 - `commits`: Hook `GitEngine.onCommit`, nach jedem gelungenen `GitEngine.commit()`. Nicht gezählt: Merge-Commits, `initialCommit` und was die KI selbst committet.
-- `phoneMs`: Summe angenommener Anrufe aus `phone_calls`.
+- Telefonzeit: Summe angenommener Anrufe aus `phone_calls` (Angabe möglicherweise veraltet: den früheren Bezeichner des Zählers gibt es im Projekt nicht mehr).
 
 ## Neuer Zähler oder neues Feld (Checkliste)
 `UsageTotals` und `usageTotals()`; im Dienst `COUNTER_KEYS` und `COUNTER_LIMITS` in `report.ts`, Seite `charts.tsx`, Texte in `messages.ts`; Datenschutztexte: `setup.usageStats.sent` und `views…usageStatsText` unter `apps/desktop/src/i18n/{de,en}/`, `README.md`, `README.de.md`, `docs/SECURITY.md`, `docs/SECURITY.de.md`, `services/stats/README*.md`, Docs-Seite `content/docs/pages/privacy.ts` und „Was erfasst wird“ auf der Seite. Ein alter Dienst ignoriert unbekannte Schlüssel. Der Dienst muss vor der App online sein.

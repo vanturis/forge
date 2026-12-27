@@ -9,7 +9,7 @@ import { t } from "@/i18n";
 
 /**
  * Header toggle for the setting "Im Vordergrund bleiben", which holds for the main window. Icon
- * only, like the phone next to it: an on/off switch whose state the filled pin already shows.
+ * only, an on/off switch whose state the filled pin already shows.
  */
 export function AlwaysOnTopButton() {
   const qc = useQueryClient();

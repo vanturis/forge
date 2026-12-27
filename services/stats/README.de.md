@@ -52,9 +52,9 @@ Body der Meldung:
   "counters": {
     "tokensInput": 0, "tokensOutput": 0, "tokensCacheRead": 0, "tokensCacheWrite": 0,
     "claudeTurns": 0, "claudeWorkMs": 0, "sessions": 0, "projectsCreated": 0,
-    "agentsStarted": 0, "agentsMerged": 0, "phoneCalls": 0,
+    "agentsStarted": 0, "agentsMerged": 0,
     "userTurns": 0, "costUsdCents": 0,
-    "toolCalls": 0, "commits": 0, "phoneMs": 0,
+    "toolCalls": 0, "commits": 0,
     "codexTurns": 0, "antigravityTurns": 0
   },
   "models": {
@@ -65,12 +65,12 @@ Body der Meldung:
 }
 ```
 
-`claudeTurns` sind die Durchläufe aller Anbieter (der Name stammt aus der Zeit, als nur Claude Code Sessions führte), `codexTurns` und `antigravityTurns` der Teil, den diese führten. `userTurns` sind die Durchläufe, die Nutzer selbst gestartet haben, `costUsdCents` die geschätzten API-Kosten aller Claude-Aufrufe in US-Cent. `toolCalls` sind Claudes Werkzeugaufrufe in Sessions, `commits` die Commits, die FORGE selbst angelegt hat (Auto-Commit, Commit-Dialog, Telefon), `phoneMs` die Dauer aller angenommenen Telefonate; die ersten beiden zählen ab der App-Version, die sie mitbringt. `models` enthält je Modell-ID alle vier Token-Arten zusammen und die geschätzten Kosten, kumulativ seit dem Stichtag. `plan` ist das Abo des in Claude Code angemeldeten Kontos (`ultra`, `max`, `pro`, `team`, `enterprise` ...), gelesen aus `organizationType` und dem Rate-Limit-Tier in `.claude.json`; `null` ohne claude.ai-Anmeldung. Ältere App-Versionen schicken `max_20x` und `max_5x`; die Gesamtzahlen zählen sie als `ultra` und `max`. Ältere App-Versionen schicken diese Felder nicht; dann gelten 0, `{}` und `null`.
+`claudeTurns` sind die Durchläufe aller Anbieter (der Name stammt aus der Zeit, als nur Claude Code Sessions führte), `codexTurns` und `antigravityTurns` der Teil, den diese führten. `userTurns` sind die Durchläufe, die Nutzer selbst gestartet haben, `costUsdCents` die geschätzten API-Kosten aller Claude-Aufrufe in US-Cent. `toolCalls` sind Claudes Werkzeugaufrufe in Sessions, `commits` die Commits, die FORGE selbst angelegt hat (Auto-Commit, Commit-Dialog); beide zählen ab der App-Version, die sie mitbringt. `models` enthält je Modell-ID alle vier Token-Arten zusammen und die geschätzten Kosten, kumulativ seit dem Stichtag. `plan` ist das Abo des in Claude Code angemeldeten Kontos (`ultra`, `max`, `pro`, `team`, `enterprise` ...), gelesen aus `organizationType` und dem Rate-Limit-Tier in `.claude.json`; `null` ohne claude.ai-Anmeldung. Ältere App-Versionen schicken `max_20x` und `max_5x`; die Gesamtzahlen zählen sie als `ultra` und `max`. Ältere App-Versionen schicken diese Felder nicht; dann gelten 0, `{}` und `null`.
 
 Regeln (siehe `src/lib/report.ts`):
 
 - Zähler sind ganze Zahlen ab 0. Unbekannte Schlüssel werden ignoriert, fehlende zählen als 0.
-- Obergrenzen pro Installation: Token-Felder 10^12, `claudeWorkMs` und `phoneMs` 10^11, `costUsdCents` 10^10, `toolCalls` 10^9, alle anderen 10^7. Darüber: 400.
+- Obergrenzen pro Installation: Token-Felder 10^12, `claudeWorkMs` 10^11, `costUsdCents` 10^10, `toolCalls` 10^9, alle anderen 10^7. Darüber: 400.
 - `models`: höchstens 20 Einträge, Schlüssel 1 bis 64 Zeichen aus `[A-Za-z0-9._:[]-]`, Werte `tokens` (ganzzahlig, 0 bis 4·10^12) und `costUsdCents` (ganzzahlig, 0 bis 10^10), beide Pflicht.
 - `plan`: `null` oder 1 bis 24 Zeichen aus `[a-z0-9_]`.
 - `plans`: Abos bei den anderen Anbietern in derselben Form, `{ "codex": "plus" }`; Schlüssel `codex` und `antigravity`. Das Programm von Antigravity nennt das Abo nicht, es fehlt deshalb.

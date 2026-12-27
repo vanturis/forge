@@ -135,7 +135,7 @@ export class AutoContinue {
     else if (body.status === "allowed") this.rejected.delete(sessionId);
   }
 
-  /** A message from the user (FORGE, phone, Claude app): the plan is cancelled and the count starts over. */
+  /** A message from the user (FORGE, Claude app): the plan is cancelled and the count starts over. */
   userInput(sessionId: string) {
     const plan = this.db.getAutoContinue(sessionId);
     if (!plan) return;

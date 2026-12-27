@@ -32,6 +32,7 @@ export const knowledge = {
     notMarked: "Nicht markiert",
   },
   tab: {
+    off: "Das Projektwissen ist für dieses Projekt ausgeschaltet. Sessions lesen und schreiben es nicht.",
     search: "Wissen durchsuchen",
     mergeEntries: "Einträge zusammenführen",
     mergeHintWithOverlaps: (n: number) =>
@@ -49,7 +50,7 @@ export const knowledge = {
     emptyTitle: "Noch kein Projektwissen",
     createFirst: "Ersten Eintrag anlegen",
     emptyHint:
-      "Die KI legt hier selbst ab, was sie über das Projekt herausfindet: Entscheidungen, Stolperfallen, Abläufe wie Setup, Tests und Deploy. Jede neue Session bekommt den Index und liest bei Bedarf nach.",
+      "Die KI legt hier selbst ab, was sie über das Projekt herausfindet: Entscheidungen mit Begründung und Stolperfallen mit Lösung. Jede neue Session bekommt den Index und liest bei Bedarf nach.",
     discardTitle: "Änderungen verwerfen?",
     discardDescription: "Der offene Eintrag hat ungespeicherte Änderungen. Beim Wechsel gehen sie verloren.",
     loadingEntries: "Lädt Einträge",

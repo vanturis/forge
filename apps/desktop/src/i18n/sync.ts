@@ -4,7 +4,7 @@ import { useSettings } from "@/lib/queries";
 import { isTauri } from "@/lib/rpc";
 import { applyLanguage } from "./index";
 
-/** Follows the language setting: a change from settings, palette, phone or sync reloads this window in the new language. */
+/** Follows the language setting: a change from settings, palette, forge_control or sync reloads this window in the new language. */
 export function useLanguageSync(): void {
   const lang = useSettings().data?.language;
   useEffect(() => {

@@ -26,7 +26,6 @@ export const HOW_TO = /\b(wie|einrichten|anleitung|schritt\w*|aktivieren|einscha
  */
 const GROUPS = `
 handy smartphone mobiltelefon iphone android mobile unterwegs
-telefon anrufen anruf telefonieren sip call calling telephone fritzbox voip
 einloggen anmelden anmeldung login signin einloggt authentifizierung konto account
 abmelden ausloggen logout signout
 einrichten einrichtung setup konfigurieren konfiguration configure einstellen
@@ -69,7 +68,6 @@ herunterladen pull pullen fetch
 committen commit commits commiten
 pullrequest pr mergerequest
 unterhaltung chat session sessions sitzung gesprach conversation verlauf history
-vorlage vorlagen template templates textbaustein snippet
 befehl befehle command commands slash slashbefehl
 regel regeln rules rule anweisungen instructions memory gedachtnis
 wissen projektwissen knowledge wiki notizen

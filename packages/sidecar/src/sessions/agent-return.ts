@@ -1,7 +1,7 @@
 import type { AgentReturnRef, SessionEventBody } from "@forge/protocol";
 import type { AutoMergeResult } from "../automation/agent-auto-merge.js";
 import type { Db } from "../persistence/db.js";
-import { lastAnswer } from "../phone/session-info.js";
+import { lastAnswer } from "../control/session-info.js";
 import { tr } from "../i18n/index.js";
 import type { TaskTurn } from "./turns.js";
 

@@ -144,7 +144,7 @@ export function withModel(text: string, mentions: readonly ProviderMention[], pr
   return label ? { text: `${text.slice(0, own.end)} ${label}${text.slice(own.end)}`, caret: own.end + 1 + label.length } : { text, caret: own.end };
 }
 
-/** Models of the provider just named, like the suggested templates: Tab takes one, Enter still sends. */
+/** Models of the provider just named, Tab takes one, Enter still sends. */
 export function ModelSuggestions({ provider, models, index, onPick }: { provider: AgentId; models: ProviderModel[]; index: number; onPick: (m: ProviderModel) => void }) {
   if (!models.length) return null;
   const tone = PROVIDER_TONE[provider];

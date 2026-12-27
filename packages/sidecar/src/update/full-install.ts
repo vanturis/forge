@@ -398,7 +398,7 @@ export class FullInstallService {
     }
   }
 
-  /** Asks the main window to run the full installation; the phone has no other way to. */
+  /** Asks the main window to run the full installation; forge_control has no other way to. */
   requestInstall(): AppInstallState {
     if (!this.state.checkable) throw new ForgeError("VALIDATION", tr().system.fullInstall.devMode);
     if (this.state.complete) throw new ForgeError("VALIDATION", tr().system.fullInstall.alreadyComplete);

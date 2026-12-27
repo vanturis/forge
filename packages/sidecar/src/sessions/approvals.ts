@@ -5,7 +5,7 @@ import { ELICITATION_TOOL, elicitationContent, elicitationFields, elicitationUrl
 import type { ApprovalDecision, ApprovalRequest } from "../claude/runtime.js";
 import { truncateInput } from "../claude/normalize.js";
 import type { GitEngine } from "../git/git.js";
-import { checkToolUse, claudePlansDir, needsBranch, readsInside, writesOutsideProject, type GuardViolation } from "../policy/guard.js";
+import { checkToolUse, claudePlansDir, readsInside, writesOutsideProject, type GuardViolation } from "../policy/guard.js";
 import { blockedTools, NO_NETWORK_TAG } from "../policy/profiles.js";
 import { redact } from "../policy/redact.js";
 import type { LiveSession } from "./live-session.js";
@@ -48,7 +48,7 @@ export function denyPending(live: LiveSession, message: string) {
 
 /**
  * FORGE's side of tool permissions: the hard policy check before every tool call (PreToolUse hook)
- * and the approval prompts of the CLI, answered in the UI or on the phone. Every decision is written
+ * and the approval prompts of the CLI, answered in the UI. Every decision is written
  * to the approvals audit table.
  */
 export class ApprovalGate {
@@ -58,13 +58,11 @@ export class ApprovalGate {
     private readonly host: ApprovalHost,
   ) {}
 
-  /** The blocklist for a call in a conversation that is no session of FORGE (Remote Control, started on the phone). */
+  /** The blocklist for a call in a conversation that is no session of FORGE (Remote Control, started in the provider's app). */
   async guardElsewhere(cwd: string, toolName: string, input: Record<string, unknown>): Promise<string | null> {
     try {
       const v = checkToolUse(toolName, input, {
         projectDir: cwd,
-        confineWritesToProject: false,
-        currentBranch: needsBranch(toolName, input) ? await this.currentBranch(cwd) : null,
         home: os.homedir(),
         disabledRules: new Set(this.core.db.getSettings().disabledPolicyRules),
       });
@@ -108,11 +106,7 @@ export class ApprovalGate {
     for (const [name, input] of calls) {
       const v = checkToolUse(name, input, {
         projectDir: live.projectDir,
-        confineWritesToProject: live.profile.confineWritesToProject,
-        // only a push needs the branch; looking it up on every tool call would spawn git each time
-        currentBranch: needsBranch(name, input) ? await this.currentBranch(live.projectDir) : null,
         home: os.homedir(),
-        extraWriteDirs: [claudePlansDir()],
         disabledRules: new Set(this.core.db.getSettings().disabledPolicyRules),
       });
       if (v) return v;

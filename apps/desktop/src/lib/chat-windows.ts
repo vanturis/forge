@@ -166,7 +166,7 @@ function replaceFiles(key: string, files: readonly ChatWindowFile[]) {
 
 /**
  * Opens the session in its own window, or brings its window to the front. The draft moves along.
- * pinned: the window stays above other apps (after an update restart, pinned from the phone or the palette).
+ * pinned: the window stays above other apps (after an update restart, pinned by a session or the palette).
  */
 export async function openChatWindow(projectId: string, sessionId: string, title: string | null, opts: { drag?: boolean; pinned?: boolean } = {}) {
   const key = draftKey(projectId, sessionId);
@@ -199,7 +199,7 @@ export async function pinChatWindow(sessionId: string, on: boolean) {
   }
 }
 
-/** Main window: what the phone asked for (event chatWindow.request). */
+/** Main window: what forge_control asked for (event chatWindow.request). */
 export function handleChatWindowRequest(r: { action: ChatWindowAction; projectId: string; sessionId: string; title: string | null }) {
   const open = useChatWindows.getState().sessions.includes(r.sessionId);
   if (r.action === "open") void openChatWindow(r.projectId, r.sessionId, r.title);
@@ -299,7 +299,7 @@ export async function startChatWindowTracking() {
   if (!isTauri()) return;
   await listen<ChatWindowList>(CHANGED, (e) => {
     useChatWindows.setState({ sessions: e.payload.sessions, pinned: e.payload.pinned });
-    // Pinned from the main window or the phone: the pin in this window's bar follows.
+    // Pinned from the main window or by a session: the pin in this window's bar follows.
     if (isChatWindow()) void loadChatWindowPin();
   });
   if (isChatWindow()) {
@@ -342,7 +342,7 @@ export async function startChatWindowTracking() {
       const section = SETTINGS_SECTIONS.find((x) => x === e.payload);
       if (section) useUi.getState().openSettings(section);
     });
-    // The phone asks the sidecar which chat windows are open; it hears it from here.
+    // forge_info asks the sidecar which chat windows are open; it hears it from here.
     const report = () => {
       const { sessions, pinned } = useChatWindows.getState();
       void call("app.chatWindows", { sessions: [...sessions], pinned: [...pinned] }).catch(() => {});

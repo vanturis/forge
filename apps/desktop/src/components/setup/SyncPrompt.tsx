@@ -47,7 +47,7 @@ function Prompt({ s, onLater }: { s: Settings; onLater: () => void }) {
       const firstSync = await enableSync(passphrase);
       if (firstSync) toast.info(t.setup.syncOn, t.setup.firstSyncFailed(firstSync));
       else toast.success(t.setup.syncOn, tp.enabledDetail);
-      openSettings("github");
+      openSettings("backup");
     } catch (e) {
       toast.error(t.setup.notSaved, errorMessage(e));
     } finally {

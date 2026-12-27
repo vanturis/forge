@@ -9,7 +9,7 @@ import { t } from "@/i18n";
 
 /**
  * Main window: hands "Im Vordergrund bleiben" to the shell, which applies it to the main window only;
- * chat windows are pinned one by one (useChatWindowPin). Changes from the phone arrive as settings.updated.
+ * chat windows are pinned one by one (useChatWindowPin). Changes by forge_control arrive as settings.updated.
  */
 export function useAlwaysOnTop() {
   const on = useSettings().data?.alwaysOnTop;

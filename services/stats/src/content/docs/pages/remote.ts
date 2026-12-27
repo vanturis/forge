@@ -196,7 +196,6 @@ export default definePage({
               ["Antigravity hat keine Verbindung gemeldet", "Prüfe das Internet und versuche es noch einmal."],
             ],
           },
-          "Willst du FORGE anrufen und per Sprache steuern, lies [Telefon](phone).",
         ],
       },
       en: {
@@ -214,7 +213,6 @@ export default definePage({
               ["Antigravity did not report a connection", "Check your internet connection and try again."],
             ],
           },
-          "If you want to call FORGE and control it by voice, read [Phone](phone).",
         ],
       },
     },

@@ -1,6 +1,6 @@
 import { ForgeError, type Session } from "@forge/protocol";
 import { tr } from "../i18n/index.js";
-import { asData } from "../phone/tools.js";
+import { asData } from "../control/tools.js";
 import type { FailedCheck } from "./checks.js";
 import type { GitHubService } from "./github.js";
 

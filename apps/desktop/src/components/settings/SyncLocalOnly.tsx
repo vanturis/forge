@@ -58,7 +58,7 @@ export function LocalOnlyBadge({ projectId }: { projectId: string }) {
   const open = (e: { stopPropagation(): void; preventDefault(): void }) => {
     e.stopPropagation();
     e.preventDefault();
-    openSettings("github");
+    openSettings("backup");
   };
   // A span: the card around it is a button already, and buttons must not nest.
   return (

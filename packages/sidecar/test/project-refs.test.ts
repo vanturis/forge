@@ -13,7 +13,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const dir = (name: string) => path.join(root, name);
 const project = (id: string, name: string, over: Partial<Project> = {}): Project =>
-  ({ id, name, path: dir(id), parentId: null, exists: true, tags: [], technologies: [], group: null, ...over }) as Project;
+  ({ id, name, path: dir(id), parentId: null, exists: true, tags: [], technologies: [], group: null, knowledgeEnabled: true, ...over }) as Project;
 
 const web = project("web", "web");
 const cento = project("cento", "cento", { technologies: ["Next.js", "TypeScript"], group: "Kunden" });

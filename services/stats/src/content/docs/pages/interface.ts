@@ -23,7 +23,7 @@ export default definePage({
             head: ["Bereich", "Inhalt"],
             rows: [
               ["**Wartet auf dich**", "Freigaben, Rückfragen und Pläne aller Sessions. Du antwortest direkt hier, ohne den Chat zu öffnen."],
-              ["Laufendes", "Arbeitende Sessions, Telefonate, Git-Vorgänge, Dev-Server, Test-Datenbanken und Updates. Erscheint nur, wenn etwas läuft."],
+              ["Laufendes", "Arbeitende Sessions, Git-Vorgänge, Dev-Server, Test-Datenbanken und Updates. Erscheint nur, wenn etwas läuft."],
               ["**Zuletzt bearbeitet**", "Bis zu acht Sessions zum Fortsetzen."],
               ["**Schnellstart**", "Temporärer Chat, Ordner importieren, neues Projekt, Repository klonen."],
             ],
@@ -40,7 +40,7 @@ export default definePage({
             head: ["Area", "Content"],
             rows: [
               ["**Waiting for you**", "Approvals, questions and plans of all sessions. You answer right here, without opening the chat."],
-              ["What is running", "Working sessions, calls, Git operations, dev servers, test databases and updates. Only shown when something runs."],
+              ["What is running", "Working sessions, Git operations, dev servers, test databases and updates. Only shown when something runs."],
               ["**Recently edited**", "Up to eight sessions to continue."],
               ["**Quick start**", "Temporary chat, import folder, new project, clone repository."],
             ],
@@ -55,7 +55,7 @@ export default definePage({
         title: "Navigation links",
         keywords: "entwurf angefangene nachricht seitenleiste sidebar einklappen ausklappen geöffnet punkt farbe grün orange gelb rot bedeutung status session offene projekte menü links verschwunden",
         body: [
-          "Oben stehen Start, Projekte, Sessions, Tagesbericht, Erweiterungen und Einstellungen. Darunter listet **Geöffnet** die offenen Projekte mit ihren Sessions. Unten siehst du dein Abo und wie viel davon verbraucht ist.",
+          "Oben stehen Start, Projekte, Sessions, Erweiterungen und Einstellungen. Darunter listet **Geöffnet** die offenen Projekte mit ihren Sessions. Unten siehst du dein Abo und wie viel davon verbraucht ist.",
           "Eine angefangene Nachricht bleibt dort als **Entwurf** stehen, auch wenn du das Projekt wechselst. Ein Klick öffnet sie wieder. Nach einem Neustart von FORGE ist sie weg.",
           "[[Strg+B]] klappt die Navigation auf eine schmale Leiste mit Icons ein und wieder aus.",
           {
@@ -76,7 +76,7 @@ export default definePage({
         title: "Navigation on the left",
         keywords: "draft unsent message sidebar collapse expand open dot color green orange yellow red meaning status session open projects left menu gone disappeared",
         body: [
-          "At the top are Home, Projects, Sessions, Daily report, Extensions and Settings. Below, **Open** lists the open projects with their sessions. At the bottom you see your plan and how much of it is used.",
+          "At the top are Home, Projects, Sessions, Extensions and Settings. Below, **Open** lists the open projects with their sessions. At the bottom you see your plan and how much of it is used.",
           "A message you have begun stays there as a **Draft**, also when you switch the project. A click opens it again. After a restart of FORGE it is gone.",
           "[[Ctrl+B]] folds the navigation to a narrow bar with icons and back.",
           {
@@ -258,7 +258,7 @@ export default definePage({
         title: "Rechtsklick",
         keywords: "kontextmenü rechte maustaste kopieren einfügen optionen context menu",
         body: [
-          "Viele Elemente haben ein eigenes Menü auf der rechten Maustaste: Projekte, Sessions, Nachrichten, Werkzeug-Karten, Commits, Dateien, Vorlagen und Farbschemata. Findest du eine Aktion nicht, probier zuerst den Rechtsklick.",
+          "Viele Elemente haben ein eigenes Menü auf der rechten Maustaste: Projekte, Sessions, Nachrichten, Werkzeug-Karten, Commits, Dateien und Farbschemata. Findest du eine Aktion nicht, probier zuerst den Rechtsklick.",
           "Zu jedem Menü kommen Kopieren und Einfügen, Links öffnen und **Suchen und Befehle** dazu, wo es passt.",
         ],
       },
@@ -266,7 +266,7 @@ export default definePage({
         title: "Right-click",
         keywords: "context menu right mouse button copy paste options kontextmenü",
         body: [
-          "Many elements have their own menu on the right mouse button: projects, sessions, messages, tool cards, commits, files, templates and color schemes. If you cannot find an action, try a right-click first.",
+          "Many elements have their own menu on the right mouse button: projects, sessions, messages, tool cards, commits, files and color schemes. If you cannot find an action, try a right-click first.",
           "Every menu also offers copy and paste, opening links and **Search and commands** where they fit.",
         ],
       },
@@ -277,7 +277,7 @@ export default definePage({
         title: "Sprache ändern",
         keywords: "sprache umstellen deutsch englisch english german language wechseln übersetzen",
         body: [
-          "Unter **Einstellungen > Allgemein > Sprache** wählst du Deutsch oder Englisch. Das gilt für die Oberfläche, die Meldungen von FORGE und das Telefon.",
+          "Unter **Einstellungen > Allgemein > Sprache** wählst du Deutsch oder Englisch. Das gilt für die Oberfläche und die Meldungen von FORGE.",
           "FORGE lädt dabei seine Fenster neu. Laufende Sessions arbeiten weiter. In welcher Sprache die KI antwortet, richtet sich nach deinen Nachrichten und deinen [Regeln](rules).",
         ],
       },
@@ -285,7 +285,7 @@ export default definePage({
         title: "Change the language",
         keywords: "switch language english german deutsch sprache translate",
         body: [
-          "Under **Settings > General > Language** you choose English or German. It applies to the interface, FORGE's messages and the phone.",
+          "Under **Settings > General > Language** you choose English or German. It applies to the interface and FORGE's messages.",
           "FORGE reloads its windows when you switch. Running sessions keep working. The language the AI answers in depends on your messages and your [rules](rules).",
         ],
       },

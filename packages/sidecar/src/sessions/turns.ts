@@ -11,7 +11,7 @@ import { tr } from "../i18n/index.js";
 export interface TurnHost {
   /** no process runs for the session: start one with the message */
   resume(sessionId: string, text: string, attachments: Attachment[], source?: MessageSource, task?: TaskTurn): Promise<Session>;
-  /** a message from FORGE (composer, phone) or an automatic one reached the timeline */
+  /** a message from FORGE (composer, forge_control) or an automatic one reached the timeline */
   userMessage(sessionId: string, text: string, source?: MessageSource): void;
   /** stores what is too large for a message (long texts, big attachments) for Claude to read */
   spill: Spill;

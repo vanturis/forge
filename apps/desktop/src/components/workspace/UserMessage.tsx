@@ -1,6 +1,6 @@
 import { useAgentText } from "@/lib/agents";
 import { useState } from "react";
-import { Bot, Copy, ExternalLink, FilePlus2, FileText, GitBranch, ImageIcon, Pencil, Smartphone, SquareSlash, SquareTerminal, TimerReset, Undo2 } from "lucide-react";
+import { Bot, Copy, ExternalLink, FileText, GitBranch, ImageIcon, Pencil, Smartphone, SquareSlash, SquareTerminal, TimerReset, Undo2 } from "lucide-react";
 import { contextItems, copyText } from "@/lib/context-menu";
 import type { AgentReturnRef, RewindResult, TaskMessageRef } from "@forge/protocol";
 import { useQueryClient } from "@tanstack/react-query";
@@ -8,7 +8,6 @@ import { call, keys, useGitHubAccount, useSession, useSettings } from "@/lib/que
 import { draftKey, useDrafts } from "@/stores/drafts";
 import { cardKey, useCardState, useCardStore } from "@/stores/card-state";
 import { useMessageEdit } from "@/stores/message-edit";
-import { useTemplateDialogs } from "@/stores/templates";
 import { Textarea } from "@/components/ui/input";
 import { errorMessage } from "@/lib/rpc";
 import { clockTime, cn } from "@/lib/utils";
@@ -141,7 +140,6 @@ export function UserMessage({ item, sessionId }: { item: Extract<ChatItem, { kin
           : [
               { label: t.chat.user.copy, icon: <Copy className="h-3.5 w-3.5" />, onSelect: () => copyText(item.text) },
               ...(taskView ? [{ label: t.chat.user.openTask, icon: taskIcon(taskView.kind), onSelect: () => useUi.getState().openTask(taskView) }] : []),
-              ...(item.text.trim() ? [{ label: t.chat.user.saveAsTemplate, icon: <FilePlus2 className="h-3.5 w-3.5" />, onSelect: () => useTemplateDialogs.getState().openEdit({ id: null, text: item.text }) }] : []),
               ...(canEdit ? [{ label: t.chat.user.edit, icon: <Pencil className="h-3.5 w-3.5" />, onSelect: () => useMessageEdit.getState().start(sessionId, item.seq) }] : []),
               ...(item.uuid
                 ? [

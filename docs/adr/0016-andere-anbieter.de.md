@@ -32,7 +32,7 @@ Antigravity (Google) und Codex (OpenAI), über die Abos des Nutzers.
 
 - **Eine Schnittstelle, mehrere Programme.** Eine Session spricht mit `RuntimeSession`. Claude Code ist die eine Umsetzung,
   `agents/agent-session.ts` die andere. Sie liefert die Nachrichten des SDK von Claude Code, deshalb brauchen Verlauf, Karten,
-  Freigaben, Tests, Auto-Commit und Telefon keinen zweiten Weg.
+  Freigaben, Tests und Auto-Commit keinen zweiten Weg.
 - **Ein Treiber je Protokoll**, nicht je Anbieter: `codex-driver.ts` für `codex app-server`, `acp-driver.ts` für das Agent Client
   Protocol (`agy acp`). Ein weiteres Programm mit ACP ist eine Zeile in `agents/index.ts` und ein Adapter in `providers/`.
 - **Dauerverbindungen statt einzelner Aufrufe:** Nur sie fragen vor Änderungen und Befehlen, liefern Text live und lassen sich
@@ -41,8 +41,8 @@ Antigravity (Google) und Codex (OpenAI), über die Abos des Nutzers.
   zwei Durchläufen an ein anderes Programm. Ein Programm ohne eigenes Gespräch bekommt den Verlauf als Text; eines, das schon einmal
   führte, macht in seinem alten Gespräch weiter und erfährt, was seitdem war. Ein gemeinsames Format haben die Programme nicht,
   mehr geht deshalb nicht mit.
-- **Eine Tabelle sagt, was jedes Programm kann:** `AGENT_FEATURES` in `packages/protocol/src/providers.ts`. Oberfläche, Sidecar und
-  Telefon fragen sie und nicht den Namen des Anbieters; `test/agent-features.test.ts` prüft die Treiber dagegen, für jeden Anbieter.
+- **Eine Tabelle sagt, was jedes Programm kann:** `AGENT_FEATURES` in `packages/protocol/src/providers.ts`. Oberfläche und
+  Sidecar fragen sie und nicht den Namen des Anbieters; `test/agent-features.test.ts` prüft die Treiber dagegen, für jeden Anbieter.
 - **FORGEs Prüfung steht vor jedem Aufruf** (`agents/program-hooks.ts`), nicht nur vor dem, wonach das Programm fragt. Dazu achtet
   FORGE auf Programme, die nicht mehr fragen (`verify` in `agents/agent-session.ts`): Sie aktualisieren sich selbst, einmal gemessen
   heißt nicht für immer.

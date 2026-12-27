@@ -3,12 +3,12 @@ import { definePage } from "../types";
 export default definePage({
   de: {
     title: "Tagesbericht",
-    lead: "Was an einem Tag passiert ist: Sessions, Agenten, Commits, Anrufe, Arbeitszeit der KI und was noch offen ist.",
+    lead: "Was an einem Tag passiert ist: Sessions, Agenten, Commits, Arbeitszeit der KI und was noch offen ist.",
     keywords: "bericht rückblick zusammenfassung tag statistik auswertung was wurde gemacht",
   },
   en: {
     title: "Daily report",
-    lead: "What happened on a day: sessions, agents, commits, calls, the AI's working time and what is still open.",
+    lead: "What happened on a day: sessions, agents, commits, the AI's working time and what is still open.",
     keywords: "report review summary day statistics evaluation what was done tagesbericht",
   },
   sections: [
@@ -20,13 +20,13 @@ export default definePage({
         body: [
           {
             list: [
-              "Auf der Startseite über **Tagesbericht**.",
+              "Unter **Einstellungen > Nutzung**, Reiter **Tagesbericht**.",
               "Mit [[Strg+K]] und dem Wort „Tagesbericht“.",
               "Für ein einzelnes Projekt per Rechtsklick auf das Projekt und **Tagesbericht**.",
             ],
           },
           "Oben wechselst du den Tag und wählst zwischen allen Projekten und einem einzelnen. Der Bericht braucht keine Einrichtung und entsteht aus dem, was FORGE ohnehin speichert.",
-          "Du kannst auch die KI fragen: „Was ist heute passiert?“ Das geht im Chat und [am Telefon](phone).",
+          "Du kannst auch die KI fragen: „Was ist heute passiert?“ Das geht in jedem Chat.",
         ],
       },
       en: {
@@ -35,13 +35,13 @@ export default definePage({
         body: [
           {
             list: [
-              "On the home page with **Daily report**.",
+              "Under **Settings > Usage**, tab **Daily report**.",
               "With [[Ctrl+K]] and the words “daily report”.",
               "For a single project, right-click the project and choose **Daily report**.",
             ],
           },
           "At the top you change the day and choose between all projects and a single one. The report needs no setup and is made from what FORGE stores anyway.",
-          "You can also ask the AI: “What happened today?” This works in the chat and [on the phone](phone).",
+          "You can also ask the AI: “What happened today?” This works in every chat.",
         ],
       },
     },
@@ -49,7 +49,7 @@ export default definePage({
       id: "contents",
       de: {
         title: "Was im Bericht steht",
-        keywords: "jetzt offen sessions agenten commits anrufe auto-commit liste gekürzt",
+        keywords: "jetzt offen sessions agenten commits auto-commit liste gekürzt",
         body: [
           {
             head: ["Bereich", "Inhalt"],
@@ -58,7 +58,6 @@ export default definePage({
               ["**Sessions**", "Alle Sessions, die an dem Tag gearbeitet haben, mit Zeitraum und Durchläufen"],
               ["**Parallele Agenten**", "Agenten mit ihrem Stand, zum Beispiel **Zusammengeführt** oder **Entscheidung nötig**"],
               ["**Commits**", "Commits des Tages, mit Hinweis auf Auto-Commits und Agenten"],
-              ["**Anrufe**", "Telefonate mit FORGE"],
             ],
           },
           "Ein Klick öffnet die Session, den Agenten oder den Commit. Sehr viele Einträge kürzt FORGE und sagt es dazu.",
@@ -66,7 +65,7 @@ export default definePage({
       },
       en: {
         title: "What the report shows",
-        keywords: "open now sessions agents commits calls auto-commit list truncated",
+        keywords: "open now sessions agents commits auto-commit list truncated",
         body: [
           {
             head: ["Area", "Contents"],
@@ -75,7 +74,6 @@ export default definePage({
               ["**Sessions**", "All sessions that worked on the day, with time range and turns"],
               ["**Parallel agents**", "Agents with their state, for example **Merged** or **Decision needed**"],
               ["**Commits**", "Commits of the day, with auto-commits and agents marked"],
-              ["**Calls**", "Phone calls with FORGE"],
             ],
           },
           "A click opens the session, the agent or the commit. FORGE shortens very long lists and says so.",

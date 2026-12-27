@@ -2,8 +2,10 @@
 title: "Dateivorschau für Bilder, PDF, Audio, Video (projects.readFileChunk, MediaPreview)"
 summary: "Wie der Dateien-Reiter Binärdateien anzeigt: Typ nach Endung, Bytes in Stücken vom Sidecar, Object-URL, CSP-Einträge; wichtig bei Änderungen an FileViewer, CSP oder neuen Formaten."
 tags: ["dateien","vorschau","csp","tauri","ui"]
-updated: "2026-10-17T20:02:43.185Z"
+updated: "2026-12-27T12:50:18.736Z"
 ---
+
+# Dateivorschau für Bilder, PDF, Audio, Video (projects.readFileChunk, MediaPreview)
 
 Eingebaut 2026-10-17, vorher zeigte der Dateien-Reiter bei jeder Binärdatei nur „Binärdatei, keine Vorschau“.
 
@@ -22,7 +24,7 @@ Eingebaut 2026-10-17, vorher zeigte der Dateien-Reiter bei jeder Binärdatei nur
 - `object-src 'none'` kann bleiben: In Edge mit derselben CSP gerendert (headless über die Vorschau-Werkzeuge, Muster wie im Eintrag zum Git-Reiter: Testseite mit gefälschtem `__TAURI_INTERNALS__`; wichtig ist `await rpc.start()`, sonst kommen keine Antworten an).
 
 ## Telefon
-`projects.readFileChunk` steht auf `NOT_ON_PHONE`, rohe Bytes lassen sich nicht vorlesen.
+Veraltet: Früher stand `projects.readFileChunk` auf der Ausnahmeliste für das Telefon (rohe Bytes lassen sich nicht vorlesen). Diese Liste gibt es unter dem damaligen Namen nicht mehr; der aktuelle Stand für das Telefon ist hier nicht geklärt.
 
 ## Offen
 Der Git-Diff (`components/git/DiffView.tsx`) zeigt bei Binärdateien weiter nur einen Hinweis, eine Bildansicht vorher/nachher gibt es dort nicht.

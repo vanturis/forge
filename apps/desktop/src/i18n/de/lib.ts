@@ -117,13 +117,6 @@ export const lib = {
     newModels: "Neue Modelle verfügbar",
     newModelsBody: (names: string) => `${names} lassen sich jetzt im Composer und in den Einstellungen auswählen.`,
   },
-  templates: {
-    learned: (n: number) => (n === 1 ? "Vorlage gelernt" : `${n} Vorlagen gelernt`),
-    nothingNew: "Nichts Neues gelernt",
-    notLearned: "Vorlagen nicht gelernt",
-    newLearned: (n: number) => (n === 1 ? "Neue Vorlage gelernt" : `${n} neue Vorlagen gelernt`),
-    newLearnedBody: (names: string) => `${names}. Im Chat schlägt FORGE sie beim Tippen vor.`,
-  },
   terminal: {
     exited: "[Prozess beendet]",
     startFailed: (error: string) => `Terminal konnte nicht gestartet werden: ${error}`,

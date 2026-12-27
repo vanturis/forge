@@ -98,7 +98,7 @@ export function DesignSettings({ s, save }: { s: Settings; save: Save }) {
       <p className="px-1 text-small text-subtle">
         {s.syncEnabled ? td.syncOn : td.syncOff}{" "}
         {!s.syncEnabled && (
-          <button type="button" className="underline hover:text-fg" onClick={() => openSettings("github")}>
+          <button type="button" className="underline hover:text-fg" onClick={() => openSettings("backup")}>
             {td.syncOpen}
           </button>
         )}

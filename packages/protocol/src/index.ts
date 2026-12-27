@@ -7,7 +7,6 @@ export * from "./providers.js";
 export * from "./provider-mentions.js";
 export * from "./rpc.js";
 export * from "./files.js";
-export * from "./templates.js";
 export * from "./mentions.js";
 export * from "./image-marks.js";
 export * from "./format.js";

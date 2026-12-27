@@ -65,7 +65,7 @@ export function ProjectsView() {
     return out;
   }, [emptyGroups, groupFolders.data, groups]);
   const grouped = groups.length > 0 || pending.length > 0;
-  // A filter for a group that no longer exists (renamed elsewhere, on the phone) shows all again.
+  // A filter for a group that no longer exists (renamed elsewhere) shows all again.
   const activeGroup = grouped && groupFilter !== null && (groupFilter === "" || groups.some((g) => groupKey(g) === groupFilter)) ? groupFilter : null;
   const items = useMemo(() => {
     const needle = q.trim().toLowerCase();

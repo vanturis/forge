@@ -8,27 +8,22 @@ import { UsageWindow } from "./usage-window.js";
 export const ProfileId = z.enum(["safe", "balanced", "auto", "autonomous"]);
 export type ProfileId = z.infer<typeof ProfileId>;
 
-/** Rules of FORGE's hard blocklist (policy/guard.ts) that can be switched off in the settings. */
+/**
+ * Rules of FORGE's hard blocklist (policy/guard.ts) that can be switched off in the settings. Only what cannot
+ * be undone belongs here: every further rule stops work that was meant.
+ */
 export const PolicyRuleId = z.enum([
   "git-force-push",
-  "git-push-mirror",
-  "git-push-protected",
-  "git-push-delete",
   "git-reset-hard",
-  "git-branch-delete",
   "git-clean-force",
   "rm-root",
   "format-disk",
   "sensitive-path",
-  "write-outside-project",
 ]);
 export type PolicyRuleId = z.infer<typeof PolicyRuleId>;
 
-/**
- * Rules that are off unless the user switches them on: pushing to main/master, and deleting local
- * branches (Claude cleans up the branches of finished agents).
- */
-export const DEFAULT_DISABLED_POLICY_RULES: readonly PolicyRuleId[] = ["git-push-protected", "git-branch-delete"];
+/** The rules of a stored list that still exist; older versions had more. */
+export const knownPolicyRules = (stored: unknown): PolicyRuleId[] => (Array.isArray(stored) ? PolicyRuleId.options.filter((r) => stored.includes(r)) : []);
 
 export const PermissionMode = z.enum(["default", "acceptEdits", "plan", "auto", "bypassPermissions"]);
 export type PermissionMode = z.infer<typeof PermissionMode>;
@@ -93,6 +88,8 @@ export const Project = z.object({
   gitEnabled: z.boolean(),
   /** false: no parallel agents (worktrees) in this project; only main projects, worktrees follow their project */
   agentsEnabled: z.boolean(),
+  /** sessions read and write the project knowledge in .forge/knowledge; agents follow their main project */
+  knowledgeEnabled: z.boolean(),
   /** false when the folder no longer exists on disk */
   exists: z.boolean(),
 });
@@ -533,7 +530,7 @@ export const SessionEventBody = z.discriminatedUnion("type", [
     /** it goes on with the conversation it had here before and only lacks what came after this event; null: it starts anew */
     since: z.number().int().nullable(),
   }),
-  /** Claude asked FORGE to get the user's attention (tool notify); urgent ones may ring the phone */
+  /** Claude asked FORGE to get the user's attention (tool notify) */
   z.object({ type: z.literal("notify"), message: z.string(), urgent: z.boolean() }),
   z.object({
     type: z.literal("background.task"),
@@ -783,8 +780,6 @@ export const Settings = z.object({
   alwaysOnTop: z.boolean(),
   /** before/after screenshots of the web app when a turn changes UI files and a dev server runs */
   uiCompare: z.boolean(),
-  /** FORGE turns requests the user sends again and again into prompt templates (marked as learned) */
-  learnTemplates: z.boolean(),
   /** FORGE corrects entries of the project knowledge that name files or code which are gone, now and then after a turn */
   knowledgeCare: z.boolean(),
   /** closing the main window asks to commit and push what is not on GitHub yet (git.unpushed) */
@@ -801,7 +796,7 @@ export const Settings = z.object({
   usageStats: z.boolean(),
   /** the user answered the notice about the usage statistics; unanswered they stay on and it comes again */
   usageStatsAsked: z.boolean(),
-  /** language of the interface, the sidecar's texts and the phone; switching reloads the windows */
+  /** language of the interface, and the sidecar's texts; switching reloads the windows */
   language: Language,
   /** color scheme of the interface: the id of a preset (SCHEME_PRESETS) or of one of customSchemes */
   colorScheme: z.string().min(1).max(40),
@@ -1642,28 +1637,6 @@ export type KnowledgeSummary = z.infer<typeof KnowledgeSummary>;
 export const KnowledgeEntry = KnowledgeSummary.extend({ content: z.string() });
 export type KnowledgeEntry = z.infer<typeof KnowledgeEntry>;
 
-/**
- * A prompt template: a recurring request saved once ("Review vor Release"), with placeholders like
- * {datei} that are asked for before sending. projectId null: global, offered in every project.
- */
-export const PromptTemplate = z.object({
-  id: z.string(),
-  projectId: z.string().nullable(),
-  name: z.string(),
-  description: z.string().nullable(),
-  text: z.string(),
-  /** made by FORGE from repeated messages (templates.learn); an edit by the user makes it theirs */
-  learned: z.boolean().optional(),
-  /** order in the list; the global templates and those of each project are counted apart */
-  sortOrder: z.number().int(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-});
-export type PromptTemplate = z.infer<typeof PromptTemplate>;
-export const TEMPLATE_NAME_MAX = 80;
-export const TEMPLATE_DESCRIPTION_MAX = 300;
-export const TEMPLATE_TEXT_MAX = 20_000;
-
 /** What to tidy up in a project's knowledge: entries covering the same topic and very long entries. */
 export const KnowledgeCleanup = z.object({
   /** `a` is largely contained in `b`; score 0-1, strongest first */
@@ -1850,7 +1823,7 @@ export const AppChangelog = z.object({
 export type AppChangelog = z.infer<typeof AppChangelog>;
 
 /** Parts of a backup that can be restored one by one. */
-export const BackupPart = z.enum(["settings", "projects", "phone", "claude", "git", "templates"]);
+export const BackupPart = z.enum(["settings", "projects", "claude", "git"]);
 export type BackupPart = z.infer<typeof BackupPart>;
 
 /** One backup of FORGE's configuration: in the data folder (id) or a file the user picked (no id). */
@@ -1881,7 +1854,7 @@ export type SyncAvailableProject = z.infer<typeof SyncAvailableProject>;
 export const SyncLocalOnly = z.object({
   /** item key, e.g. "project:github.com/me/shop" */
   key: z.string(),
-  kind: z.enum(["project", "claude", "mcp", "secret", "phone", "devtools", "setting", "git", "template"]),
+  kind: z.enum(["project", "claude", "mcp", "devtools", "setting", "git"]),
   label: z.string(),
   /** for projects: the project here */
   projectId: z.string().nullable(),
@@ -1931,136 +1904,6 @@ export const SyncProbe = z.object({
   settings: z.number().nullable(),
 });
 export type SyncProbe = z.infer<typeof SyncProbe>;
-
-/** OpenAI voices for speech output on the phone; the first one is the default. */
-export const PHONE_VOICES = ["marin", "cedar", "alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse"] as const;
-
-/** Gemini voices (Live and speech output); the first one is the default. */
-export const PHONE_GEMINI_VOICES = ["Kore", "Puck", "Charon", "Fenrir", "Aoede", "Leda", "Orus", "Zephyr"] as const;
-
-/**
- * Who leads the conversation on the phone. `gemini-live`: Gemini hears, thinks and speaks in one
- * model. `claude`: Claude (subscription) answers; speech recognition and output come from
- * `speechProvider`.
- */
-export const PhoneEngine = z.enum(["gemini-live", "claude"]);
-export type PhoneEngine = z.infer<typeof PhoneEngine>;
-
-/** Yealink desk phone (T5x): session keys with LEDs, status on the display, provisioning by FORGE. */
-export const DeskPhoneConfig = z.object({
-  enabled: z.boolean(),
-  /** IP of the desk phone in the LAN */
-  phoneIp: z.string(),
-  /** port of FORGE's small HTTP server for the phone (keys, provisioning) */
-  httpPort: z.number().int(),
-  /** web login of the phone (push messages, LEDs, remote keys) */
-  webUser: z.string(),
-  hasWebPassword: z.boolean(),
-  /** line keys that show sessions, in order (S1 on the first) */
-  sessionKeys: z.array(z.number().int().min(1).max(30)),
-  /** line keys FORGE sets to "not used" (e.g. leftovers from an earlier setup) */
-  clearKeys: z.array(z.number().int().min(1).max(30)),
-  leds: z.boolean(),
-  /** picking up the handset calls FORGE after a second (typing a number right away calls normally) */
-  hotline: z.boolean(),
-  /** status on the idle screen: several lines, one compact line, or nothing */
-  display: z.enum(["lines", "statusline", "off"]),
-  /** Auto Provision server URL to enter in the phone; null until the LAN address is known */
-  provisioningUrl: z.string().nullable(),
-});
-export type DeskPhoneConfig = z.infer<typeof DeskPhoneConfig>;
-
-/** A phone number FORGE calls or accepts calls from; switched off it stays in the list but does not count. */
-export const PhoneNumberEntry = z.object({
-  id: z.string().min(1).max(64),
-  number: z.string().max(40),
-  /** e.g. "Handy" or "Büro"; may be empty */
-  label: z.string().max(40),
-  enabled: z.boolean(),
-});
-export type PhoneNumberEntry = z.infer<typeof PhoneNumberEntry>;
-
-/** Settings of the phone connection (SIP). Secrets are never sent to the UI, only whether they are set. */
-export const PhoneConfig = z.object({
-  engine: PhoneEngine,
-  /** Gemini Live model */
-  liveModel: z.string(),
-  /** Gemini voice (Live, and speech output with speechProvider gemini) */
-  geminiVoice: z.string(),
-  /** speech recognition and output when Claude leads the conversation */
-  speechProvider: z.enum(["openai", "gemini"]),
-  geminiSttModel: z.string(),
-  geminiTtsModel: z.string(),
-  hasGeminiKey: z.boolean(),
-  desk: DeskPhoneConfig,
-  /** registrar / PBX host name or IP */
-  server: z.string(),
-  port: z.number().int(),
-  /** SIP user (extension) */
-  username: z.string(),
-  /** user for authentication if it differs from the SIP user */
-  authUsername: z.string().nullable(),
-  /** SIP domain; empty uses the server */
-  domain: z.string().nullable(),
-  displayName: z.string(),
-  /** OpenAI voice for speech output */
-  voice: z.string(),
-  /** OpenAI model for speech recognition */
-  sttModel: z.string(),
-  /** OpenAI model for speech output */
-  ttsModel: z.string(),
-  /** numbers that may call FORGE; none switched on means nobody */
-  allowedCallers: z.array(PhoneNumberEntry),
-  /** numbers FORGE calls for notifications, all switched-on ones at once; the first to answer takes the call */
-  notifyNumbers: z.array(PhoneNumberEntry),
-  notifyOn: z.object({ done: z.boolean(), approval: z.boolean(), error: z.boolean() }),
-  /** steering actions (send, start, approve, stop) need the PIN via keypad */
-  requirePin: z.boolean(),
-  enabled: z.boolean(),
-  hasPassword: z.boolean(),
-  hasOpenAiKey: z.boolean(),
-  hasPin: z.boolean(),
-});
-export type PhoneConfig = z.infer<typeof PhoneConfig>;
-
-export const PhoneCallInfo = z.object({
-  id: z.string(),
-  direction: z.enum(["in", "out"]),
-  number: z.string(),
-  state: z.enum(["ringing", "active"]),
-  startedAt: z.string(),
-  /** PIN entered in this call */
-  unlocked: z.boolean(),
-  /** why FORGE calls (outgoing), e.g. "Session fertig: Warenkorb" */
-  reason: z.string().nullable(),
-});
-export type PhoneCallInfo = z.infer<typeof PhoneCallInfo>;
-
-export const PhoneState = z.object({
-  enabled: z.boolean(),
-  /** paused: switched on, but the PBX was unreachable for a while; nothing runs until the next try (retryAt) */
-  registration: z.enum(["off", "registering", "registered", "failed", "paused"]),
-  /** when a paused line tries again by itself; null when it is not paused */
-  retryAt: z.string().nullable().default(null),
-  message: z.string().nullable(),
-  call: PhoneCallInfo.nullable(),
-  /** desk phone: null when switched off; reachable null until FORGE has tried */
-  desk: z.object({ reachable: z.boolean().nullable(), message: z.string().nullable() }).nullable(),
-});
-export type PhoneState = z.infer<typeof PhoneState>;
-
-export const PhoneCallRecord = z.object({
-  id: z.string(),
-  direction: z.enum(["in", "out"]),
-  number: z.string(),
-  reason: z.string().nullable(),
-  startedAt: z.string(),
-  endedAt: z.string().nullable(),
-  result: z.enum(["answered", "rejected", "missed", "failed"]),
-  detail: z.string().nullable(),
-  transcript: z.array(z.object({ role: z.enum(["caller", "forge"]), text: z.string(), ts: z.string() })),
-});
-export type PhoneCallRecord = z.infer<typeof PhoneCallRecord>;
 
 /** A day of the report, in local time. */
 export const ReportDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Datum: JJJJ-MM-TT");
@@ -2154,17 +1997,11 @@ export const DailyReportOpen = z.object({
 });
 export type DailyReportOpen = z.infer<typeof DailyReportOpen>;
 
-export const DailyReportCall = PhoneCallRecord.omit({ transcript: true }).extend({
-  /** lines of the transcript */
-  lines: z.number().int(),
-});
-export type DailyReportCall = z.infer<typeof DailyReportCall>;
-
 /**
  * What FORGE itself had Claude do: "auto" are session turns FORGE sent (continuing after the usage limit,
- * restart after an update, compacting, conflicts of an agent), the rest one-shot calls and the phone.
+ * restart after an update, compacting, conflicts of an agent), the rest one-shot calls.
  */
-export const ForgeUsagePurpose = z.enum(["auto", "commit", "title", "summary", "report", "knowledge", "pr", "changelog", "phone", "templates", "job", "other"]);
+export const ForgeUsagePurpose = z.enum(["auto", "commit", "title", "summary", "report", "knowledge", "pr", "changelog", "ask", "job", "other"]);
 export type ForgeUsagePurpose = z.infer<typeof ForgeUsagePurpose>;
 
 const UsageTokens = {
@@ -2222,8 +2059,6 @@ export const DailyReport = z.object({
   agents: z.array(DailyReportAgent),
   commits: z.array(DailyReportCommit),
   open: z.array(DailyReportOpen),
-  /** null for a report of one project: calls belong to no project */
-  calls: z.array(DailyReportCall).nullable(),
   usage: DailyReportUsage,
   /** projects whose commits could not be read */
   gitErrors: z.array(z.object({ projectName: z.string(), message: z.string() })),

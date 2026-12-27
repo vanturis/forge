@@ -20,7 +20,7 @@
 │  claude/            ClaudeRuntime-Interface, AgentSdkRuntime, Normalizer, Diagnose            │
 │  policy/            Profile, harte Sperrliste (PreToolUse), Secret-Redactor                   │
 │  git/               GitEngine (git-CLI, Argument-Arrays), Parser                               │
-│  projects/          ProjectManager, Technologie-Erkennung, Vorlagen                           │
+│  projects/          ProjectManager, Technologie-Erkennung                                     │
 │  persistence/       SQLite (node:sqlite), Migrationen                                         │
 └────────┬───────────────────────────────┬────────────────────────────────────────────────────┘
          ▼                               ▼
@@ -40,6 +40,7 @@
 | providers | `packages/sidecar/src/providers` | Antigravity und Codex als Helfer: Installation, Anmeldung, Läufe, Bilder (ADR 0016) |
 | agents | `packages/sidecar/src/agents` | Sessions, die Codex (`codex app-server`) oder Antigravity (`agy acp`) führt, übersetzt in die Nachrichten von Claude Code (ADR 0016) |
 | project-manager | `packages/sidecar/src/projects` | Import, Anlage, Klonen, Metadaten |
+| control | `packages/sidecar/src/control` | Was der Nutzer in FORGE tun kann, als Funktionen für die KI einer Session (`forge_info`, `forge_control`); `coverage.ts` führt jede RPC-Methode auf |
 | git-engine | `packages/sidecar/src/git` | Status, Diff, Stage, Commit, Branches |
 | security/policy | `packages/sidecar/src/policy` | Profile, Sperrliste, Redaction |
 | persistence | `packages/sidecar/src/persistence` | SQLite-Schema, Repositories |
@@ -77,7 +78,7 @@ starting ─► running ◄──► waiting_approval
 
 Stop auf einer untätigen Session tut nichts. Start und Resume einer Session laufen nacheinander; ein
 zweites Resume oder Senden wartet auf den Prozess, den das erste gestartet hat. Beim Beenden der App
-wartet der Sidecar bis zu 5 Sekunden auf Nacharbeiten (Tests, Auto-Commit) und das Telefon, dann
+wartet der Sidecar bis zu 5 Sekunden auf Nacharbeiten (Tests, Auto-Commit), dann
 setzt er offene Sessions auf `interrupted`.
 
 Jede Session speichert `cwd` beim Start. Resume nutzt immer dieses `cwd`, auch wenn das Projekt
@@ -102,7 +103,7 @@ Uhrzeit mit den fälligen Plänen. Es gibt keinen langen Timer, der im Standby s
 Aufwachen ist ein Plan überfällig und läuft beim nächsten Check. Fällig heißt: Session prüfen (gibt es
 seit dem Limit eine Nutzernachricht oder ein weiteres Ergebnis, oder läuft gerade ein Durchlauf, entfällt
 der Plan), dann über den normalen Resume-Pfad `AUTO_CONTINUE_PROMPT` senden, als `user.message` mit
-`source: "auto"`. Jede Nutzernachricht (FORGE, Telefon, Claude-App), `sessions.stop`,
+`source: "auto"`. Jede Nutzernachricht (FORGE, Claude-App), `sessions.stop`,
 `sessions.cancelAutoContinue`, das Löschen der Session und die Einstellung `autoContinueAfterLimit` heben
 den Plan auf. Ohne Nutzereingabe macht FORGE höchstens dreimal hintereinander automatisch weiter.
 Die Timeline zeigt das über Events `auto_continue` (`scheduled`, `resumed`, `cancelled`, `exhausted`,
@@ -116,7 +117,7 @@ Composer zeigt ihn dauerhaft an; Warnungen erscheinen nicht mehr im Chat.
 ### Sessiontitel
 
 Beim Start ist der Titel die erste Zeile des ersten Prompts. Danach hält `sessions/titles.ts` ihn auf
-dem Stand der neuesten Prompts. Auslöser ist jede Nutzernachricht aus FORGE, vom Telefon oder aus der
+dem Stand der neuesten Prompts. Auslöser ist jede Nutzernachricht aus FORGE oder aus der
 Claude-App. Nicht zählen: automatische Nachrichten (`source: "auto"`), Slash-Commands, Nachrichten unter
 12 Zeichen und reine Füllantworten („ok“, „ja, mach weiter“, „danke, passt so“). Pro Session wartet
 FORGE 2 Sekunden auf weitere Nachrichten, erneuert höchstens einmal pro Minute (die neueste wartende

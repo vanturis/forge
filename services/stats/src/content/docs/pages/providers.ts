@@ -132,7 +132,7 @@ export default definePage({
         title: "Was jeder Anbieter in FORGE kann",
         keywords: "forge bedienen lassen ki steuert forge einstellungen per chat ändern vergleich unterschied unterschiede claude vs codex vs antigravity tabelle funktionen fast mode hintergrundbefehle verzweigen",
         body: [
-          "Freigaben, Sperrliste, Planmodus, Rückfragen, parallele Agenten, Projektwissen, Vorschau, Dev-Tools und Slash-Befehle gibt es bei allen dreien. Auch FORGE selbst bedienen alle gleich: Bitte die KI im Chat, eine Einstellung zu ändern, eine Vorlage anzulegen oder in einem anderen Projekt eine Session zu starten. Löschen und alles, was Rechte lockert, bestätigst du immer selbst.",
+          "Freigaben, Sperrliste, Planmodus, Rückfragen, parallele Agenten, Projektwissen, Vorschau, Dev-Tools und Slash-Befehle gibt es bei allen dreien. Auch FORGE selbst bedienen alle gleich: Bitte die KI im Chat, eine Einstellung zu ändern oder in einem anderen Projekt eine Session zu starten. Löschen und alles, was Rechte lockert, bestätigst du immer selbst.",
           "Unterschiede gibt es hier, weil die Programme es nicht alle können:",
           {
             head: ["Funktion", "Claude Code", "Codex", "Antigravity"],
@@ -156,7 +156,7 @@ export default definePage({
         title: "What each provider can do in FORGE",
         keywords: "ai operates forge change settings from chat comparison difference differences claude vs codex vs antigravity table features fast mode background commands fork",
         body: [
-          "Approvals, blocklist, plan mode, questions, parallel agents, project knowledge, preview, dev tools and slash commands work with all three. They also operate FORGE itself in the same way: ask the AI in the chat to change a setting, create a template or start a session in another project. Deleting and whatever loosens permissions is always confirmed by you.",
+          "Approvals, blocklist, plan mode, questions, parallel agents, project knowledge, preview, dev tools and slash commands work with all three. They also operate FORGE itself in the same way: ask the AI in the chat to change a setting or start a session in another project. Deleting and whatever loosens permissions is always confirmed by you.",
           "They differ here, because not every program can do it:",
           {
             head: ["Feature", "Claude Code", "Codex", "Antigravity"],

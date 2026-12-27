@@ -9,7 +9,6 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { Toaster } from "@/components/layout/Toaster";
 import { ContextMenuHost } from "@/components/layout/ContextMenuHost";
 import { ImageDialogHost } from "@/components/providers/ImageDialog";
-import { TemplateHost } from "@/components/templates/TemplateHost";
 import { SessionUsageDialogHost } from "@/components/usage/SessionUsage";
 import { SessionArchiveDialogHost } from "@/components/workspace/SessionArchive";
 import { TitleTooltips } from "@/components/ui/title-tooltips";
@@ -72,7 +71,6 @@ function preloadable(load: () => Promise<ComponentType>) {
 const sessions = preloadable(() => import("@/views/SessionsView").then((m) => m.SessionsView));
 const loadSettings = () => import("@/components/settings/SettingsDialog");
 const loadExtensions = () => import("@/components/extensions/ExtensionsDialog");
-const report = preloadable(() => import("@/views/ReportView").then((m) => m.ReportView));
 const SettingsDialog = lazy(loadSettings);
 const ExtensionsDialog = lazy(loadExtensions);
 
@@ -82,7 +80,7 @@ function whenIdle(run: () => void) {
 }
 
 function preloadViews() {
-  whenIdle(() => void Promise.all([sessions.load(), report.load(), loadSettings(), loadExtensions()]).catch(() => {}));
+  whenIdle(() => void Promise.all([sessions.load(), loadSettings(), loadExtensions()]).catch(() => {}));
 }
 
 type Boot = { state: "starting" } | { state: "up" } | { state: "down"; detail?: string } | { state: "no-tauri" };
@@ -231,7 +229,6 @@ function Shell() {
       <Toaster />
       <TitleTooltips />
       <ContextMenuHost />
-      <TemplateHost />
       <SessionUsageDialogHost />
       <SessionArchiveDialogHost />
       <ProjectGroupDialogs />
@@ -248,7 +245,6 @@ const PAGES: ReadonlyArray<{ id: Exclude<View, "workspace">; Page: ComponentType
   { id: "home", Page: HomeView },
   { id: "projects", Page: ProjectsView },
   { id: "sessions", Page: sessions.View },
-  { id: "report", Page: report.View },
 ];
 
 /**

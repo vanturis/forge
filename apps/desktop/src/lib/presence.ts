@@ -6,7 +6,7 @@ const ACTIVITY_EVERY_MS = 30_000;
 
 /**
  * Tells the sidecar whether the user works in this FORGE window (active and recently used), so the
- * phone does not call about something they see on screen anyway. Every window reports under its own
+ * sidecar looks less often for changes from outside while nobody is there. Every window reports under its own
  * label; when a chat window closes, the shell reports it unfocused (it cannot do that itself anymore).
  */
 export function startPresenceReporting() {

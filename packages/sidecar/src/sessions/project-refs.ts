@@ -26,6 +26,7 @@ export function mentionedProjects(text: string, candidates: Project[]): Project[
 }
 
 function knowledgeDir(p: Project): string | null {
+  if (!p.knowledgeEnabled) return null;
   const dir = path.join(p.path, KNOWLEDGE_DIR);
   return existsSync(dir) ? dir : null;
 }

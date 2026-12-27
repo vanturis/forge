@@ -41,7 +41,7 @@ import { AutoContinue } from "./auto-continue.js";
 import { ClaudeAssist } from "./claude-assist.js";
 import { SessionLifecycle, type StartParams } from "./lifecycle.js";
 import { BUSY } from "./live-session.js";
-import type { ControlToolset } from "./forge-control.js";
+import type { ToolsetFor } from "./forge-control.js";
 import { KnowledgeCare } from "../knowledge/care.js";
 import { AgentRegistry, forgeSessionTools, type DailyReportText, type ProjectToolDeps } from "./forge-tools.js";
 import type { ConfirmRequest, ProjectAdminDeps, ProjectRpc } from "./project-admin.js";
@@ -101,10 +101,6 @@ export class SessionService {
   private readonly idle: IdleClose;
   /** brings the session that started parallel agents back when they are done */
   private readonly agentReturn: AgentReturn;
-  /** the session a phone call is about; set by app.ts once the phone exists */
-  private callFocus: () => string | null = () => null;
-  /** every message that reached a session, from FORGE or the Claude app (template learning) */
-  private messageSeen: (source?: string) => void = () => {};
   /** knowledge and dev tools; set by app.ts once those services exist */
   private projectDeps: ProjectToolDeps | null = null;
   /** merges or discards agents; set by app.ts, it needs this service itself */
@@ -164,7 +160,6 @@ export class SessionService {
       userMessage: (id, text) => {
         this.turns.titleFromFirstMessage(id, text);
         this.titles.note(id, text, "remote");
-        this.messageSeen("remote");
       },
     });
     this.titles = new TitleRefresh(core, runtime, this.assist, this.remote, now, (rec, title) => {
@@ -173,10 +168,7 @@ export class SessionService {
     });
     this.turns = new TurnDispatch(core, this.automation, this.remote, {
       resume: (id, text, attachments, source, task) => this.lifecycle.resume(id, text, attachments, source, task),
-      userMessage: (id, text, source) => {
-        this.titles.note(id, text, source);
-        this.messageSeen(source);
-      },
+      userMessage: (id, text, source) => this.titles.note(id, text, source),
       spill: (name, data) => uploads.write(name, data),
       keepImages: async (sessionId, uuid, images) => this.lifecycle.agents?.images?.keep(sessionId, messageImages(uuid), images),
       note: (id) => this.agentReturn.takeNote(id),
@@ -256,7 +248,7 @@ export class SessionService {
       },
       now,
     );
-    // User messages arrive from FORGE, the phone and the Claude app; each one ends a pending plan.
+    // User messages arrive from FORGE and the Claude app; each one ends a pending plan.
     this.idle = new IdleClose(
       {
         minutes: () => db.getSettings().idleCloseMinutes,
@@ -392,10 +384,10 @@ export class SessionService {
   }
 
   private care: KnowledgeCare | null = null;
-  private control: ControlToolset | null = null;
+  private control: ToolsetFor | null = null;
 
   /** forge_info and forge_control for sessions started from now on. */
-  useControl(toolset: ControlToolset) {
+  useControl(toolset: ToolsetFor) {
     this.control = toolset;
   }
 
@@ -761,16 +753,6 @@ export class SessionService {
     return this.idle.check();
   }
 
-  /** Hears of every message that reached a session; source "auto" for FORGE's own. */
-  useMessageListener(listener: (source?: string) => void) {
-    this.messageSeen = listener;
-  }
-
-  /** The phone tells which session a running call is about; its process stays open meanwhile. */
-  useCallFocus(focus: () => string | null) {
-    this.callFocus = focus;
-  }
-
   /** Whether idle processes should end early; replaced in tests. */
   lowMemory: () => boolean = memoryIsLow;
 
@@ -782,7 +764,6 @@ export class SessionService {
     if ([...BUSY, "stopping"].includes(this.db.getSession(id)?.status ?? "stopped")) return true;
     if (this.automation.isBusy(id) || this.lifecycle.isAttaching(id) || this.turns.isSending(id)) return true;
     if (this.db.getAutoContinue(id)?.dueAt) return true;
-    if (this.callFocus() === id) return true;
     // A session waits for the parallel agents it started; their results reach it as messages.
     return this.db.listSessionChildren(id).some((c) => {
       const child = this.core.live.get(c);

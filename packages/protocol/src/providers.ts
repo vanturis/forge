@@ -28,7 +28,7 @@ export const ProviderModel = z.object({ value: z.string(), label: z.string(), ef
 export type ProviderModel = z.infer<typeof ProviderModel>;
 
 /**
- * What a program can do, in one place: interface, sidecar and phone ask here instead of for a provider's name.
+ * What a program can do, in one place: interface and sidecar ask here instead of for a provider's name.
  * Every field has to be answered for a new provider (nothing is assumed), and `pnpm providers:check` says when
  * an update of a program may have changed an answer. test/agent-features.test.ts holds the drivers to it.
  */

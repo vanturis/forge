@@ -521,7 +521,7 @@ export class AppUpdateService {
     return this.state.autoInstall && OFFERED.includes(this.state.phase);
   }
 
-  /** Asks the main window to install the offered update; the phone has no other way to. */
+  /** Asks the main window to install the offered update; forge_control has no other way to. */
   requestInstall(now = false): AppUpdateState {
     if (!this.state.installable) throw new ForgeError("VALIDATION", tr().system.update.notInstalledApp);
     if (!this.state.latest || !OFFERED.includes(this.state.phase)) throw new ForgeError("VALIDATION", tr().system.update.noneReady);

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { ForgeError, type Project, type PromptTemplate, type Settings, type SyncStatus } from "@forge/protocol";
+import { ForgeError, type Project, type Settings, type SyncStatus } from "@forge/protocol";
 import { DEFAULT_SETTINGS, Db, MIGRATIONS } from "../src/persistence/db.js";
 import { open, seal, type SyncKey } from "../src/sync/crypto.js";
 import { mergeItems, projectKey, SyncService, type SyncDeps, type SyncRemote } from "../src/sync/sync.js";
@@ -103,14 +103,14 @@ function project(dir: string, patch: Partial<Project> = {}): Project {
     devCommand: null,
     parentId: null,
     gitEnabled: true,
-    agentsEnabled: true,
+    agentsEnabled: true, knowledgeEnabled: true,
     group: null,
     exists: true,
     ...patch,
   };
 }
 
-/** One computer with FORGE: its own settings, projects, phone, secrets, Claude folder and sync state. */
+/** One computer with FORGE: its own settings, projects, Claude folder and sync state. */
 function computer(gh: FakeGitHub, device: string) {
   const t = tempDir();
   cleanups.push(t.cleanup);
@@ -125,12 +125,8 @@ function computer(gh: FakeGitHub, device: string) {
     remotes: new Map<string, string>(),
     identity: { name: null as string | null, email: null as string | null },
     devTools: new Map<string, unknown>(),
-    phone: null as Record<string, unknown> | null,
-    /** in a call: synced phone settings are refused */
-    phoneBusy: false,
-    phoneApplied: [] as Array<Record<string, unknown>>,
-    secrets: new Map<string, string>(),
-    templates: [] as PromptTemplate[],
+    /** settings of the sync are refused */
+    refuse: false,
     key: null as SyncKey | null,
     removed: [] as string[],
     backups: 0,
@@ -157,6 +153,7 @@ function computer(gh: FakeGitHub, device: string) {
     kdfN: 1024,
     settings: () => c.settings,
     updateSettings: async (patch) => {
+      if (c.refuse) throw new Error("gerade nicht");
       c.settings = { ...c.settings, ...patch };
     },
     projects: () => c.projects,
@@ -187,30 +184,6 @@ function computer(gh: FakeGitHub, device: string) {
         const cur = (c.devTools.get(id) as ReturnType<typeof tools> | undefined) ?? tools("", { port: 54400, password: `pw-${device}` });
         c.devTools.set(id, { ...cur, env: patch.env, useEnv: patch.useEnv, database: { ...cur.database, ...patch.database } });
       },
-    },
-    templates: {
-      list: () => c.templates,
-      put: (t) => {
-        const now = "2026-10-16T00:00:00Z";
-        c.templates = [...c.templates.filter((x) => x.id !== t.id), { ...t, createdAt: now, updatedAt: now }];
-      },
-      remove: (id) => {
-        c.templates = c.templates.filter((x) => x.id !== id);
-      },
-    },
-    phone: {
-      config: () => c.phone,
-      apply: async (cfg) => {
-        if (c.phoneBusy) throw new Error("im Gespräch");
-        c.phone = cfg;
-        c.phoneApplied.push(cfg);
-      },
-      secretsChanged: async () => {},
-    },
-    secrets: {
-      names: () => [...c.secrets.keys()],
-      get: async (n) => c.secrets.get(n) ?? null,
-      set: async (n, v) => void (v ? c.secrets.set(n, v) : c.secrets.delete(n)),
     },
     key: {
       get: async () => c.key,
@@ -282,8 +255,6 @@ describe("encrypted sync over a private GitHub repository", () => {
       c.identity = { name: "Tjorven", email: "t@example.com" };
       c.add("shop", "https://github.com/me/shop.git", { favorite: true, testCommand: "pnpm test" });
       c.devTools.set("p-shop", tools("STRIPE_KEY=sk_test_geheim"));
-      c.phone = { server: "pbx.local", username: "30", pinHash: "salt:hash" };
-      c.secrets.set("sip-password", "sip-geheim-123");
       writeFileSync(path.join(c.claudeDir, "CLAUDE.md"), "Antworte auf Deutsch.");
       writeFileSync(path.join(c.claudeDir, "settings.json"), '{"env":{"API_KEY":"x"}}');
       writeFileSync(c.claudeJson, JSON.stringify({ mcpServers: { db: { command: "db-mcp", env: { TOKEN: "t0k3n" } } }, other: 1 }));
@@ -291,7 +262,7 @@ describe("encrypted sync over a private GitHub repository", () => {
     expect(a.svc.status()).toMatchObject({ phase: "idle", account: "me", repo: "me/forge-data", hasKey: true, remote: { device: "PC-A" } });
     expect(gh.repos.get("me/forge-data")!.private).toBe(true);
     const text = gh.text();
-    for (const plain of ["shop", "pnpm test", "sk_test_geheim", "pbx.local", "sip-geheim-123", "Antworte", "t0k3n", "Tjorven", "sounds"]) expect(text).not.toContain(plain);
+    for (const plain of ["shop", "pnpm test", "sk_test_geheim", "Antworte", "t0k3n", "Tjorven", "sounds"]) expect(text).not.toContain(plain);
     expect(JSON.parse(text)).toMatchObject({ format: "forge-sync", version: 2, device: "PC-A" });
 
     const items = gh.items(a.key!);
@@ -300,8 +271,6 @@ describe("encrypted sync over a private GitHub repository", () => {
       "git:identity": { name: "Tjorven", email: "t@example.com" },
       "project:github.com/me/shop": { name: "shop", favorite: true, testCommand: "pnpm test" },
       "devtools:github.com/me/shop": { env: "STRIPE_KEY=sk_test_geheim" },
-      "phone:config": { server: "pbx.local" },
-      "secret:sip-password": "sip-geheim-123",
       "claude:CLAUDE.md": "Antworte auf Deutsch.",
       "claude:settings.json": '{"env":{"API_KEY":"x"}}',
       "mcp:db": { command: "db-mcp", env: { TOKEN: "t0k3n" } },
@@ -319,8 +288,6 @@ describe("encrypted sync over a private GitHub repository", () => {
       c.add("shop", "https://github.com/me/shop.git", { favorite: true });
       c.add("notizen", null);
       c.devTools.set("p-shop", tools("A=1", { port: 54331, password: "pw-a" }));
-      c.phone = { server: "pbx.local" };
-      c.secrets.set("gemini-key", "AIza-geheim");
       writeFileSync(path.join(c.claudeDir, "settings.json"), '{"hooks":{}}');
       writeFileSync(c.claudeJson, JSON.stringify({ mcpServers: { db: { command: "db-mcp" } } }));
     });
@@ -337,8 +304,6 @@ describe("encrypted sync over a private GitHub repository", () => {
     expect(st.phase).toBe("idle");
     expect(b.settings.defaultProfile).toBe("safe");
     expect(b.settings.defaultProjectDir).toBe(ownDir);
-    expect(b.phoneApplied).toEqual([{ server: "pbx.local" }]);
-    expect(b.secrets.get("gemini-key")).toBe("AIza-geheim");
     expect(readFileSync(path.join(b.claudeDir, "settings.json"), "utf8")).toBe('{"hooks":{}}');
     expect(JSON.parse(readFileSync(b.claudeJson, "utf8"))).toEqual({ mcpServers: { local: { command: "x" }, db: { command: "db-mcp" } }, numStartups: 3 });
     expect(st.available.map((p) => p.key)).toEqual(["folder:notizen", "github.com/me/shop"]);
@@ -410,41 +375,30 @@ describe("encrypted sync over a private GitHub repository", () => {
     expect(b.projects.map((p) => p.name)).toEqual(["shop"]);
   });
 
-  it("syncs prompt templates; those of a project come once the project is here", async () => {
+  it("leaves out what older versions synced: phone, secrets, prompt templates and rules that are gone", async () => {
     const gh = new FakeGitHub();
-    const tpl = (id: string, projectId: string | null, name: string): PromptTemplate => ({
-      id,
-      projectId,
-      name,
-      description: null,
-      text: `${name} für {datei}`,
-      sortOrder: 0,
-      createdAt: "2026-10-01T00:00:00Z",
-      updatedAt: "2026-10-01T00:00:00Z",
+    const a = await joined(gh, "PC-A", () => {});
+    const keys = () => Object.keys(gh.items(a.key!)).filter((k) => /^(phone|secret|template):|learnTemplates/.test(k));
+    gh.craft(a.key!, (items) => {
+      Object.assign(items, {
+        "phone:config": { server: "pbx.local" },
+        "secret:sip-password": "geheim",
+        "template:t1": { name: "Review", description: null, text: "Review", sortOrder: 0, project: null },
+        "setting:learnTemplates": true,
+        "setting:disabledPolicyRules": ["git-push-protected", "git-reset-hard"],
+      });
     });
-    const a = await joined(gh, "PC-A", (c) => {
-      const shop = c.add("shop", "https://github.com/me/shop.git");
-      c.templates = [tpl("t-global", null, "Review"), tpl("t-shop", shop.id, "Shop-Tests")];
-    });
-    expect(gh.items(a.key!)).toMatchObject({
-      "template:t-global": { name: "Review", project: null, text: "Review für {datei}" },
-      "template:t-shop": { name: "Shop-Tests", project: "project:github.com/me/shop" },
-    });
-
-    const b = await joined(gh, "PC-B");
-    expect(b.templates.map((t) => t.id)).toEqual(["t-global"]);
-    // Not lost meanwhile, and B does not remove it from GitHub.
-    await b.svc.now();
-    expect(gh.items(a.key!)).toHaveProperty(["template:t-shop"]);
-
-    await b.svc.cloneProject("github.com/me/shop");
-    await b.svc.now();
-    expect(b.templates.find((t) => t.id === "t-shop")).toMatchObject({ projectId: b.projects[0]!.id, name: "Shop-Tests" });
-
-    b.templates = b.templates.filter((t) => t.id !== "t-global");
-    await b.svc.now();
     await a.svc.now();
-    expect(a.svc.status().localOnly).toEqual([{ key: "template:t-global", kind: "template", label: "Vorlage Review", projectId: null }]);
+    expect(a.svc.status()).toMatchObject({ phase: "idle", localOnly: [] });
+    expect(a.settings.disabledPolicyRules).toEqual(["git-reset-hard"]);
+    expect(a.settings).not.toHaveProperty("learnTemplates");
+    // Nothing is tried again and again: the repository is only cleaned with the next change.
+    const writes = gh.writes;
+    await a.svc.now();
+    expect(gh.writes).toBe(writes);
+    a.settings = { ...a.settings, sounds: !a.settings.sounds };
+    await a.svc.now();
+    expect(keys()).toEqual([]);
   });
 
   it("sets the whole computer hard to GitHub and keeps what was only added here", async () => {
@@ -554,16 +508,16 @@ describe("encrypted sync over a private GitHub repository", () => {
 
   it("tries again what could not be taken over although the repository did not change", async () => {
     const gh = new FakeGitHub();
-    const a = await joined(gh, "PC-A", (c) => (c.phone = { number: "+491" }));
-    const b = await joined(gh, "PC-B", (c) => (c.phone = { number: "+491" }));
-    a.phone = { number: "+492" };
+    const a = await joined(gh, "PC-A", () => {});
+    const b = await joined(gh, "PC-B", () => {});
+    a.settings.sounds = false;
     await a.svc.now();
-    b.phoneBusy = true;
+    b.refuse = true;
     await b.svc.now();
-    expect(b.phone).toEqual({ number: "+491" });
-    b.phoneBusy = false;
+    expect(b.settings.sounds).toBe(true);
+    b.refuse = false;
     await b.svc.now();
-    expect(b.phone).toEqual({ number: "+492" });
+    expect(b.settings.sounds).toBe(false);
   });
 
   it("does not write back and forth once two computers agree", async () => {
@@ -571,8 +525,6 @@ describe("encrypted sync over a private GitHub repository", () => {
     const a = await joined(gh, "PC-A", (c) => {
       c.add("shop", "https://github.com/me/shop.git");
       c.devTools.set("p-shop", { env: "A=1", useEnv: true });
-      c.phone = { number: "+491", desk: { host: "x" } };
-      c.secrets.set("sip-password", "geheim");
       c.identity = { name: "A", email: "a@example.com" };
       writeFileSync(path.join(c.claudeDir, "CLAUDE.md"), "regeln\r\n");
       writeFileSync(c.claudeJson, JSON.stringify({ mcpServers: { db: { command: "db" } } }));
@@ -676,11 +628,11 @@ describe("sync edge cases", () => {
   it("keeps the secrets in the state file sealed and still knows the base after a restart", async () => {
     const gh = new FakeGitHub();
     const a = await joined(gh, "PC-A", (c) => {
-      c.secrets.set("sip-password", "sip-geheim-123");
       c.add("shop", "https://github.com/me/shop.git");
+      c.devTools.set("p-shop", tools("STRIPE_KEY=sk_test_geheim"));
     });
     const stateText = readFileSync(path.join(a.dir, "data", "sync", "state.json"), "utf8");
-    expect(stateText).not.toContain("sip-geheim-123");
+    expect(stateText).not.toContain("sk_test_geheim");
     expect(stateText).not.toContain("github.com/me/shop\":{");
     a.restart();
     const writes = gh.writes;

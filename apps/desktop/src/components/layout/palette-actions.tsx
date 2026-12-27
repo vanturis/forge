@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { AgentMark, agentOf, leadingAgents, type asModelInfo } from "@/lib/agents";
-import { PenLine, Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, PanelRightOpen, Combine, Cpu, Database, Download, FilePlus2, FileStack, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, ImagePlus, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquareOff, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Phone, PhoneOff, PhoneOutgoing, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, RotateCw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Sparkles, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, Wrench, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
+import { PenLine, Archive, ArchiveRestore, AtSign, Blend, Palette, ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpCircle, BookOpen, Bot, CalendarDays, CloudDownload, CloudUpload, Columns2, PanelRightOpen, Combine, Cpu, Database, Download, FileText, FileUp, FlaskConical, FolderDown, FolderMinus, FolderOpen, FolderPlus, Folders, Gauge, GitBranch, GitBranchPlus, GitCommitHorizontal, GitCompareArrows, GitFork, GitMerge, GitPullRequest, Globe, HandHeart, ImagePlus, Languages, Lightbulb, Link, Link2Off, ListChecks, LogIn, LogOut, MessageSquare, MessageSquareOff, MessageSquarePlus, MessageSquareText, Mic, MonitorSmartphone, NotebookText, PackageCheck, PanelBottom, PanelLeft, PanelRight, Pencil, Pin, PinOff, Play, Power, RefreshCcw, RefreshCw, RotateCcw, Search, Server, Settings2, Shield, ShieldBan, ShieldQuestion, Shrink, Square, SquareArrowOutDownLeft, SquareArrowOutUpRight, SquareTerminal, Timer, ToggleLeft, ToggleRight, Trash2, Wand2, Wrench, History, MessageSquareDashed, MessageCircleQuestion, Zap, ZapOff, type LucideIcon } from "lucide-react";
 import { AGENT_IDS, AGENT_NAMES, PROVIDER_IDS, findProviderMentions, isTmpChat, mentionable, type AgentId } from "@forge/protocol";
 import { openTempChat } from "@/lib/temp-chat";
 import { insertMentionSoon } from "@/lib/project-mention";
@@ -13,11 +13,8 @@ import type {
   DevServerState,
   ModelInfo,
   PermissionMode,
-  PhoneSetupIncomplete,
-  PhoneState,
   ProfileId,
   ProjectWithStatus,
-  PromptTemplate,
   RemoteState,
   SearchHit,
   Session,
@@ -31,7 +28,7 @@ import { cancelWaiting, checkInstall, installFromFile, installFull, installUpdat
 import { call, keys, refreshUsage } from "@/lib/queries";
 import { openDevServer, prepareWorktree } from "@/lib/dev-server-actions";
 import { EFFORT_LEVELS, findModel, modelLabel } from "@/lib/models";
-import { errorMessage, RpcCallError } from "@/lib/rpc";
+import { errorMessage } from "@/lib/rpc";
 import { openChatWindow, pinChatWindow, recallChatWindow, type ChatWindowList } from "@/lib/chat-windows";
 import { setAlwaysOnTop } from "@/lib/window-options";
 import { useDesign } from "@/lib/design";
@@ -43,12 +40,11 @@ import { activeDraftKey, draftKey, draftTitle, newChatDraft, unsentDrafts, useDr
 import { useImageDialog } from "@/stores/image-dialog";
 import { lastEditablePrompt, useMessageEdit } from "@/stores/message-edit";
 import { toast } from "@/stores/toast";
-import { useTemplateDialogs } from "@/stores/templates";
 import { useProjectGroupDialogs } from "@/stores/project-groups";
 import { useGitRemoteDialog } from "@/stores/git-remote";
 import { setProjectGroup } from "@/components/projects/ProjectGroupDialogs";
+import { switchProjectKnowledge } from "@/components/projects/KnowledgeSwitch";
 import { switchProjectAgents } from "@/components/projects/AgentsSwitch";
-import { learnTemplatesNow } from "@/lib/template-learning";
 import { openPushAll } from "@/lib/push-on-close";
 import { DEV_TOOLS_SECTIONS, KNOWLEDGE_MERGE_REQUEST, KNOWLEDGE_STALE_REQUEST, PROJECT_SETTINGS_SECTIONS, SETTINGS_SECTIONS, SKILLS_TABS, EXTENSIONS_TABS, workspaceTabsFor, useUi, type WorkspaceTab } from "@/stores/ui";
 import { autoModeOffered, PROFILE_IDS, PROFILE_INFO } from "@/components/projects/ProfileBadge";
@@ -122,13 +118,10 @@ export interface ActionContext {
   devServer: DevServerState | undefined;
   devServices?: DevServerState[];
   testDb: TestDbState | undefined;
-  phone: PhoneState | undefined;
   remote: RemoteState | undefined;
   githubConnected: boolean;
   /** access to the dev channel; only asked while signed in to GitHub */
   devChannel?: DevChannelState;
-  /** prompt templates: the global ones plus those of the open project */
-  templates: PromptTemplate[];
   /** sessions in their own chat windows, and those of them kept on top */
   chatWindows?: ChatWindowList;
   openDialog: (dialog: PaletteDialog) => void;
@@ -172,7 +165,6 @@ const NAV_KEYWORDS: Record<(typeof NAV)[number]["view"], string> = {
   home: "start home startseite",
   projects: "projekte projects",
   sessions: "sessions verlauf history",
-  report: "tagesbericht daily report",
   extensions: "erweiterungen extensions mcp plugins skills",
   settings: "einstellungen settings",
   workspace: "arbeitsbereich workspace",
@@ -231,15 +223,6 @@ async function forkSession(qc: QueryClient, session: Session) {
     toast.success(r.session ? t.layout.actions.forked : t.layout.actions.restarted, r.session ? t.layout.actions.forkedBody : t.layout.actions.emptyBody);
   } catch (e) {
     toast.error(t.layout.actions.notForked, errorMessage(e));
-  }
-}
-
-async function setPhone(qc: QueryClient, enabled: boolean) {
-  try {
-    qc.setQueryData(keys.phoneState, await call("phone.setEnabled", { enabled }));
-  } catch (e) {
-    toast.error(enabled ? t.layout.actions.phoneNotEnabled : t.layout.actions.phoneNotDisabled, errorMessage(e));
-    if (e instanceof RpcCallError && (e.details as Partial<PhoneSetupIncomplete> | undefined)?.phoneSetupIncomplete) useUi.getState().openSettings("phone");
   }
 }
 
@@ -636,6 +619,15 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
         keywords: "parallele agenten keine agenten worktree worktrees ausschalten erlauben nacheinander parallel agents no agents switch off allow sequential",
       });
     }
+    const knowledgeOwner = project.parentId ? root : project;
+    if (knowledgeOwner && !isTmpChat(knowledgeOwner)) {
+      const p = knowledgeOwner;
+      const on = p.knowledgeEnabled;
+      setting("project-knowledge", on ? t.projects.knowledge.menuOff : t.projects.knowledge.menuOn, icon(on ? ToggleRight : ToggleLeft), () => void switchProjectKnowledge(qc, p, !on), {
+        hint: p.name,
+        keywords: "projektwissen wissen gedächtnis ausschalten einschalten entscheidungen stolperfallen project knowledge memory switch off on decisions pitfalls",
+      });
+    }
     // A worktree is listed under its project, so the group is the main project's.
     const grouped = root ?? project;
     act("project-group", grouped.group ? t.projects.groups.changeGroup : t.projects.groups.setGroup, icon(Folders), () => useProjectGroupDialogs.getState().openAssign(grouped), {
@@ -659,17 +651,6 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
 
   if (!project) act("image-generate", t.providers.image.palette, icon(ImagePlus), () => useImageDialog.getState().show({ projectId: null, draftKey: null }), { keywords: t.providers.image.paletteKeywords });
 
-  for (const tpl of ctx.templates) {
-    act(`template-${tpl.id}`, t.layout.actions.template(tpl.name), icon(FileStack), () => useTemplateDialogs.getState().openApply({ projectId: project?.id ?? null, templateId: tpl.id }), {
-      hint: tpl.projectId ? (root?.name ?? project?.name) : t.layout.actions.global,
-      keywords: `vorlage prompt auftrag template task ${tpl.description ?? ""} ${tpl.text.slice(0, 200)}`,
-    });
-  }
-  act("templates-manage", t.layout.actions.templatesManage, icon(FileStack), () => ui.openSettings("templates"), { keywords: "vorlagen verwalten prompt vorlagen templates wiederkehrende aufträge bearbeiten löschen sortieren manage recurring tasks edit delete sort" });
-  act("templates-learn", t.layout.actions.templatesLearn, icon(Sparkles), () => void learnTemplatesNow(qc), {
-    keywords: "vorlagen lernen nachrichten prompt vorlagen templates wiederkehrende aufträge automatisch shortcuts textvorschläge learn messages recurring automatic suggestions",
-  });
-  act("template-new", t.layout.actions.templateNew, icon(FilePlus2), () => useTemplateDialogs.getState().openEdit({ id: null, projectId: null }), { keywords: "neue vorlage anlegen prompt vorlage template speichern new create save" });
   act("report", t.layout.actions.report, icon(CalendarDays), () => ui.openReport(null), { keywords: "tagesbericht was ist heute passiert rückblick alle projekte agenten commits zusammenfassung tag gestern daily report today what happened review all projects agents summary day yesterday" });
   act("sidebar", t.layout.actions.sidebar, icon(PanelLeft), () => ui.toggleSidebar(), { hint: t.layout.actions.ctrl("B"), keywords: "navigation menü links seitenleiste einklappen ausklappen schmal breit mehr platz chat sidebar collapse expand menu left rail wide" });
   act("temp-chat", t.layout.actions.tempChat, icon(MessageSquareDashed), () => void openTempChat(), { hint: t.layout.actions.ctrlShift("N"), keywords: "temporärer chat schneller chat tmp ohne projekt kurze frage temporary quick chat no project question" });
@@ -686,21 +667,6 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
       .then((st) => qc.setQueryData(keys.remote, st))
       .catch((e: unknown) => toast.error(t.layout.actions.remoteError, errorMessage(e)));
   }, { keywords: "remote control einschalten ausschalten claude chatgpt codex antigravity gemini koppeln app handy weiterarbeiten turn on off phone mobile continue" });
-
-  if (ctx.phone) {
-    const phoneOn = ctx.phone.enabled;
-    act("phone", phoneOn ? t.layout.actions.phoneOff : t.layout.actions.phoneOn, icon(phoneOn ? PhoneOff : Phone), () => void setPhone(qc, !phoneOn), { keywords: "telefon einschalten ausschalten anruf sprache phone turn on off call voice" });
-    if (phoneOn && (ctx.phone.registration === "paused" || ctx.phone.registration === "failed")) {
-      act("phone-reconnect", t.layout.actions.phoneReconnect, icon(RotateCw), () => void setPhone(qc, true), { keywords: "telefon verbinden erneut pausiert nicht erreichbar anlage phone reconnect connect paused unreachable pbx" });
-    }
-    if (ctx.phone.registration === "registered") {
-      act("phone-test", t.layout.actions.testCall, icon(PhoneOutgoing), () => {
-        call("phone.testCall", {})
-          .then((st) => qc.setQueryData(keys.phoneState, st))
-          .catch((e: unknown) => toast.error(t.layout.actions.testCallFailed, errorMessage(e)));
-      }, { keywords: "testanruf telefon anrufen test call phone" });
-    }
-  }
 
   act("backup", t.layout.actions.backup, icon(Archive), () => void createBackup(qc), { keywords: "backup anlegen sichern sicherung create" });
   act("push-all", t.layout.actions.pushAll, icon(CloudUpload), openPushAll, { keywords: "alles pushen alle projekte commit committen github hochladen ungepusht anderes gerät weiterarbeiten push all projects upload unpushed other device" });

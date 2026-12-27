@@ -22,8 +22,8 @@ Letzter vollständiger Lauf: 2026-10-12, Windows 11 Pro 26200, Node 24.11, Claud
 
 **Unit/Integration (Sidecar)**
 - `git-parsers.test.ts`: Porcelain-v2-Status (Umbenennungen, Konflikte, Leerzeichen, Umlaute, detached HEAD), Unified-Diff-Parser, Log, Branches, Secret-/Artefakt-Erkennung, Clone-URL-Validierung (`ext::`, `--upload-pack`, `file://` abgelehnt).
-- `policy.test.ts`: Sperrliste (Force-Push, Push auf main, reset --hard, Branch löschen, rm -rf /, sensible Pfade), Profile, sandbox-only sperrt Autonomous, Redaction.
-- `project-git.test.ts`: Import/Kanonisierung/Dubletten (auch Groß-/Kleinschreibung unter Windows), Persistenz über DB-Neustart, Projekt anlegen mit Vorlagen, fehlender Ordner, echte Git-Repos: Diff, Commit nur der ausgewählten Dateien, Secret-Stopp, Konflikt-Stopp, erster Commit.
+- `policy.test.ts`: Sperrliste (Force-Push, reset --hard, clean -f, rm -rf /, Laufwerke formatieren, sensible Pfade), Profile, sandbox-only sperrt Autonomous, Redaction.
+- `project-git.test.ts`: Import/Kanonisierung/Dubletten (auch Groß-/Kleinschreibung unter Windows), Persistenz über DB-Neustart, Projekt anlegen, fehlender Ordner, echte Git-Repos: Diff, Commit nur der ausgewählten Dateien, Secret-Stopp, Konflikt-Stopp, erster Commit.
 - `normalize.test.ts`: Normalizer gegen eine aufgezeichnete echte `stream-json`-Ausgabe (Fixture), Robustheit gegen kaputte/unbekannte Events.
 - `session-service.test.ts`: Session-Lebenszyklus mit simulierter Runtime: Profil-Modi, Freigaben + Audit, Sperrliste, Stop, Absturz und Resume, Fehlerdarstellung, Redaction; Sessions über einen Update-Neustart (wieder geöffnet, arbeitende mit automatischer Nachricht, abgebrochene Installation, alte Marken, zweiter Update-Schritt).
 - `usage-commit.test.ts`: Umwandlung der Usage-Daten, Prompt und Bereinigung der KI-Commit-Nachricht.
@@ -39,13 +39,9 @@ Letzter vollständiger Lauf: 2026-10-12, Windows 11 Pro 26200, Node 24.11, Claud
 - `project-git.test.ts` (ergänzt): Push/Pull gegen lokales Bare-Remote (main-Schutz, Fast-Forward, Divergenz).
 
 - `session-service.test.ts` (Phase 4): Antworten auf Rückfragen als `updatedInput.answers`, Überspringen, Plan annehmen setzt den Profilmodus, Feedback hält den Plan-Modus, Modus-Sync aus `system/status`, Kontextstand nach dem Durchlauf, Komprimierung im Verlauf.
-- `policy.test.ts` (Phase 4): Plan-Datei in `~/.claude/plans` erlaubt, alles andere außerhalb weiter gesperrt (auch per `..`).
 - `search-devserver.test.ts`: Volltextsuche (Präfix, Groß-/Kleinschreibung, Umlaute, FTS-Syntax wirkungslos, Treffer verschwinden mit der Session); Dev-Server-Erkennung (inkl. `npm run dev`), Adress-Erkennung aus typischer Ausgabe, Start/Stopp mit echtem Prozess, Absturz mit Exit-Code.
 
-- `phone-units.test.ts`: SIP-Parser (Kurzformen, Fortsetzungszeilen, Header-Listen), Antworten, Digest gegen das RFC-2617-Beispiel, SDP, G.711 gegen Referenzwerte, Downsampling ohne Aliasing, WAV, Sprachpausen-Erkennung (auch höhere Schwelle während FORGE spricht), RTP mit Takt, Stille und DTMF, Nummernvergleich, vorlesbarer Text, DPAPI-Ablage mit Sonderzeichen.
-- `phone-live.test.ts` (ADR 0011): Werkzeug-Schemas für Gemini und Prüfung der Argumente, Gemini-Live-Client mit Fake-WebSocket (Setup, 8↔16/24 kHz, Function Calls, goAway mit Resumption, abgelehnter Key), Gesprächsablauf mit Gemini (Begrüßung, Audio vor dem Abnehmen, Werkzeuge, zurückgezogene Aufrufe, Unterbrechen, Auflegen, PIN, Ausfall), Gemini-Sprache per SSE, Tischtelefon (Provisioning, LEDs, Digest am Telefon, Token- und IP-Prüfung, Taste startet Anruf, Freigabe-Menü, Taste im Gespräch).
-- Gegen echte Dienste (braucht `GEMINI_API_KEY`): `pnpm --filter @forge/sidecar exec tsx scripts/gemini-live-smoke.ts` (Verbindung, Function Call, deutsche Antwort mit Sprache) und `scripts/gemini-voice-smoke.ts` (Sprachausgabe und Wiedererkennung).
-- `phone-call.test.ts`: Test-Anlage über echtes UDP: Registrierung mit Digest und NAT-Erkennung, falsches Passwort, Wählen nur mit Ziffern und CANCEL beim Klingeln; PhoneService Ende zu Ende: fremde Nummer abgewiesen, erlaubter Anruf mit Begrüßung, Audio in beide Richtungen, Erkennung bis zu Claude, gesperrtes Steuern, falsche und richtige PIN per DTMF, Auflegen durch die Gegenstelle, Protokoll mit Transkript; Rückruf nach fertiger Session mit Proxy-Auth, Sprache erst nach dem Abnehmen, PCMU, Auflegen durch FORGE.
+- `control-service.test.ts`: die Funktionen hinter `forge_info` und `forge_control` (Sessions, Projekte, Git, Pull Requests, Erweiterungen, Einstellungen, Backups, Sync), was vorher den Nutzer fragt, und dass eine Session sich nicht selbst stoppen kann. `control-coverage.test.ts`: Jede RPC-Methode gehört zu einem Bereich oder hat einen Grund, warum nicht.
 
 **Desktop**
 - `chat-items.test.ts`: Zusammenbau der Chat-Elemente aus Events, Streaming-Puffer, Store-Merge.
@@ -63,7 +59,7 @@ Letzter vollständiger Lauf: 2026-10-12, Windows 11 Pro 26200, Node 24.11, Claud
 3. Session starten, echte Token-Deltas, Tool-Events, Datei geschrieben (Balanced)
 4. Git-Status und Diff, KI-Commit-Vorschlag, Commit
 5. Safe: Freigabeanfrage, Ablehnung, Befehl nicht ausgeführt
-6. Autonomous (bypassPermissions): Sperrliste blockiert `git branch -D` per PreToolUse-Hook
+6. Autonomous (bypassPermissions): Sperrliste blockiert `git clean -f` per PreToolUse-Hook
 7. Stop mitten im Streaming, Session bleibt nutzbar
 8. Bild-Anhang: Claude erkennt die Farbe eines erzeugten PNG
 9. Datei-Checkpoint: von Claude angelegte Datei per Rewind entfernt
@@ -73,20 +69,9 @@ Letzter vollständiger Lauf: 2026-10-12, Windows 11 Pro 26200, Node 24.11, Claud
 13. Rückfrage im Autonomous-Profil beantwortet, Claude nennt die gewählte Antwort; Kontextstand gemeldet; `/compact` erzeugt `context.compacted`
 14. Plan-Modus im Autonomous-Profil: Plan-Datei nicht blockiert, Plan angenommen, Modus wechselt auf `bypassPermissions`, Datei angelegt
 
-15. Telefon: Claude (Haiku) nutzt das Werkzeug status, antwortet in höchstens drei kurzen deutschen Sätzen ohne Markdown, schaltet Remote Control auf Zuruf ohne Rückfrage ein und legt bei „Tschüss“ selbst auf
 
 (Weitere E2E-Fälle seit Phase 2: Profilwechsel im Lauf, Hintergrundaufgaben; Neustart für ein Update mitten in einem
 Tool-Aufruf, die Session macht danach von selbst weiter und legt die Datei aus Schritt 2 an.)
-
-Nicht getestet: echte Telefonanlage und echte OpenAI-Sprachdienste (keine Zugangsdaten im Testlauf).
-
-## Manueller UI-Smoke-Test Telefon (2026-10-11)
-
-Isolierter Dev-Build gegen eine Mini-Anlage auf 127.0.0.1: Telefon-Knopf oben rechts (angemeldet, Menü),
-Einstellungen mit Status und gespeicherten Geheimnissen, Testanruf mit Anzeige „klingelt“ und Auflegen. Gefunden
-und behoben: Auflegen beim Klingeln wartete bis zu 32 s auf die Antwort zum CANCEL; Nummern mit Leerzeichen wurden
-URL-kodiert gewählt; Statusanzeige „Gespräch läuft“ schon beim Klingeln. Beobachtet: Die Windows-Firewall fragt
-beim ersten Anruf nach Zugriff für Node.js (Hinweis in den Einstellungen ergänzt).
 
 ## Manueller UI-Smoke-Test Phase 4 (2026-10-11)
 

@@ -28,7 +28,7 @@ Decision:
 - `approval.resolved` stores the answers so the card shows them after a restart.
 - FORGE takes `permissionMode` from `system/status` so that display and database follow the CLI.
 - The blocklist allows writes in `claudePlansDir()` (`$CLAUDE_CONFIG_DIR/plans` or
-  `~/.claude/plans`), and nothing else outside the project.
+  `~/.claude/plans`), and nothing else outside the project. (The rule `write-outside-project` was removed on 2026-12-27.)
 
 UI: dedicated cards in the chat (`InteractiveCards.tsx`) instead of the generic approval card; notification
 "Rückfrage von Claude" or "Plan zur Freigabe".

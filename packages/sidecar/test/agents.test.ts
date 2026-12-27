@@ -528,7 +528,7 @@ describe("sessions another provider leads", () => {
     await git.exec(repo, ["init", "-q"]);
     const db = new Db(":memory:");
     const now = new Date().toISOString();
-    db.insertProject({ id: "p", name: "p", path: repo, createdAt: now, favorite: false, tags: [], technologies: [], profile: "balanced", gitEnabled: true, agentsEnabled: true, lastOpenedAt: null, defaultModel: null, defaultEffort: null, testCommand: null, devCommand: null, parentId: null, group: null } as never, repo);
+    db.insertProject({ id: "p", name: "p", path: repo, createdAt: now, favorite: false, tags: [], technologies: [], profile: "balanced", gitEnabled: true, agentsEnabled: true, knowledgeEnabled: true, lastOpenedAt: null, defaultModel: null, defaultEffort: null, testCommand: null, devCommand: null, parentId: null, group: null } as never, repo);
     db.insertSession({ id: "s", projectId: "p", claudeSessionId: null, cwd: repo, title: "", archived: false, model: null, effort: null, profile: "balanced", permissionMode: "default", status: "idle", apiKeySource: null, createdAt: now, updatedAt: now, lastError: null });
     const snaps = new TurnSnapshots(db, git, () => true);
     const cwd = path.join(repo, "sub");

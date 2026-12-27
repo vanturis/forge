@@ -19,6 +19,7 @@ import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Select } from "@/components/ui/select";
 import { PROFILE_IDS, PROFILE_INFO, useAutoModeOffered } from "@/components/projects/ProfileBadge";
 import { RemoveProjectDialog } from "@/components/projects/RemoveProjectDialog";
+import { switchProjectKnowledge } from "@/components/projects/KnowledgeSwitch";
 import { switchProjectAgents } from "@/components/projects/AgentsSwitch";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
 import { RulesEditor } from "@/components/settings/RulesEditor";
@@ -193,6 +194,17 @@ function GeneralSection({ project, update }: SectionProps) {
             description={project.agentsEnabled ? t.projects.agents.allowedDescription : t.projects.agents.offDescription}
             checked={!project.agentsEnabled}
             onChange={(off) => switchProjectAgents(qc, project, !off)}
+          />
+        </Group>
+      )}
+
+      {!project.parentId && (
+        <Group title={t.projects.knowledge.title}>
+          <SwitchRow
+            label={t.projects.knowledge.switchLabel}
+            description={t.projects.knowledge.description}
+            checked={project.knowledgeEnabled}
+            onChange={(on) => void switchProjectKnowledge(qc, project, on)}
           />
         </Group>
       )}

@@ -23,8 +23,6 @@ const TOTALS: UsageTotals = {
   projectsCreated: 1,
   agentsStarted: 4,
   agentsMerged: 3,
-  phoneCalls: 0,
-  phoneMs: 0,
   toolCalls: 7,
   commits: 2,
   userTurns: 2,
@@ -148,14 +146,14 @@ describe("usage statistics", () => {
         devCommand: null,
         parentId,
         gitEnabled: true,
-        agentsEnabled: true,
+        agentsEnabled: true, knowledgeEnabled: true,
         group: null,
       });
       db.insertProject(rec("a", null), "a");
       db.insertProject(rec("b", "a"), "b");
       db.insertProject(rec("c", null), "c", true);
       // The worktree of a running agent counts as a started agent before it finishes.
-      expect(db.usageTotals()).toMatchObject({ projectsCreated: 1, tokensInput: 0, sessions: 0, agentsStarted: 1, agentsMerged: 0, phoneCalls: 0 });
+      expect(db.usageTotals()).toMatchObject({ projectsCreated: 1, tokensInput: 0, sessions: 0, agentsStarted: 1, agentsMerged: 0 });
 
       // Session turns: modelUsage counts subagents too and adds up over the turns of one process.
       const now = "2026-10-18T10:00:00.000Z";
@@ -207,7 +205,7 @@ describe("usage statistics", () => {
       expect(db.usageTotals()).toMatchObject({ toolCalls: 3, commits: 2 });
 
       const now = "2026-11-15T10:00:00.000Z";
-      db.insertProject({ id: "a", name: "a", path: t.dir, favorite: false, tags: [], technologies: [], profile: "balanced", defaultModel: null, defaultEffort: null, createdAt: now, lastOpenedAt: null, testCommand: null, devCommand: null, parentId: null, gitEnabled: true, agentsEnabled: true, group: null }, "a");
+      db.insertProject({ id: "a", name: "a", path: t.dir, favorite: false, tags: [], technologies: [], profile: "balanced", defaultModel: null, defaultEffort: null, createdAt: now, lastOpenedAt: null, testCommand: null, devCommand: null, parentId: null, gitEnabled: true, agentsEnabled: true, knowledgeEnabled: true, group: null }, "a");
       db.insertSession({ id: "s1", projectId: "a", claudeSessionId: null, cwd: t.dir, title: null, model: null, effort: null, profile: "balanced", permissionMode: "default", status: "idle", apiKeySource: null, createdAt: now, updatedAt: now, lastError: null });
       db.appendEvent("s1", { type: "tool.use", toolUseId: "t1", name: "Read", input: {}, parentToolUseId: null });
       db.deleteSession("s1");
@@ -228,7 +226,7 @@ describe("usage statistics", () => {
     const session = { projectId: "a", claudeSessionId: null, cwd: t.dir, title: null, effort: null, profile: "balanced", permissionMode: "default", status: "idle", apiKeySource: null, createdAt: now, updatedAt: now, lastError: null } as const;
     try {
       let db = new Db(file);
-      db.insertProject({ id: "a", name: "a", path: t.dir, favorite: false, group: null, tags: [], technologies: [], profile: "balanced", defaultModel: null, defaultEffort: null, createdAt: now, lastOpenedAt: null, testCommand: null, devCommand: null, parentId: null, gitEnabled: true, agentsEnabled: true }, t.dir);
+      db.insertProject({ id: "a", name: "a", path: t.dir, favorite: false, group: null, tags: [], technologies: [], profile: "balanced", defaultModel: null, defaultEffort: null, createdAt: now, lastOpenedAt: null, testCommand: null, devCommand: null, parentId: null, gitEnabled: true, agentsEnabled: true, knowledgeEnabled: true }, t.dir);
       db.insertSession({ ...session, id: "c", agent: "codex", model: "gpt-6-luna" });
       db.insertSession({ ...session, id: "g", agent: "antigravity", model: null });
       turn(db, "c");
@@ -240,7 +238,7 @@ describe("usage statistics", () => {
       expect(db.claudeCallsSince("2026-01-01T00:00:00.000Z")).toEqual([]);
       expect(db.claudeUsageBetween("2026-01-01T00:00:00.000Z", "2099-01-01T00:00:00.000Z", null)).toHaveLength(2);
       // An install from before: the turns are only in the events.
-      db.sql.exec("DELETE FROM claude_usage; ALTER TABLE claude_usage DROP COLUMN agent; ALTER TABLE projects DROP COLUMN provider_models; DROP TABLE left_conversations");
+      db.sql.exec("DELETE FROM claude_usage; ALTER TABLE claude_usage DROP COLUMN agent; ALTER TABLE projects DROP COLUMN provider_models; ALTER TABLE projects DROP COLUMN knowledge_enabled; DROP TABLE left_conversations");
       db.sql.exec(`PRAGMA user_version = ${MIGRATIONS.findIndex((m) => m.includes("claude_usage ADD COLUMN agent"))}`);
       db.close();
       db = new Db(file);
@@ -250,30 +248,6 @@ describe("usage statistics", () => {
       db.close();
     } finally {
       t.cleanup();
-    }
-  });
-
-  it("adds up the time of answered phone calls since the release", () => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), "forge-stats-db-"));
-    dirs.push(dir);
-    const db = new Db(path.join(dir, "forge.db"));
-    try {
-      const call = (id: string, startedAt: string, endedAt: string | null, result: "answered" | "missed" | "rejected" | "failed" = "answered") =>
-        db.savePhoneCall({ id, direction: "in", number: "100", reason: null, startedAt, endedAt, result, detail: null, transcript: [] });
-      call("c1", "2026-10-18T10:00:00.000Z", "2026-10-18T10:02:30.500Z");
-      call("c2", "2026-10-19T23:59:50.000Z", "2026-10-20T00:00:10.250Z");
-      // Only rang, never ended, or from before the statistics were released.
-      call("c3", "2026-10-20T10:00:00.000Z", "2026-10-20T10:00:40.000Z", "missed");
-      call("c4", "2026-10-20T11:00:00.000Z", "2026-10-20T11:00:01.000Z", "rejected");
-      call("c5", "2026-10-21T10:00:00.000Z", null);
-      call("c6", "2026-10-16T10:00:00.000Z", "2026-10-16T11:00:00.000Z");
-      expect(db.usageTotals()).toMatchObject({ phoneCalls: 5, phoneMs: 150_500 + 20_250 });
-      expect(db.usageTotals("2026-10-19T00:00:00.000Z")).toMatchObject({ phoneCalls: 4, phoneMs: 20_250 });
-      // The same call saved again (the record is written when it ends) counts once.
-      call("c5", "2026-10-21T10:00:00.000Z", "2026-10-21T10:00:05.000Z");
-      expect(db.usageTotals()).toMatchObject({ phoneCalls: 5, phoneMs: 150_500 + 20_250 + 5_000 });
-    } finally {
-      db.close();
     }
   });
 

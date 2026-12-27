@@ -210,6 +210,7 @@ export class ProjectManager {
       parentId,
       gitEnabled,
       agentsEnabled: true,
+      knowledgeEnabled: true,
     };
     this.db.insertProject(rec, key);
     return this.withExists(rec);
@@ -245,7 +246,7 @@ export class ProjectManager {
 
   update(
     id: string,
-    patch: Partial<Pick<ProjectRecord, "name" | "favorite" | "group" | "tags" | "profile" | "defaultModel" | "defaultEffort" | "providerModels" | "testCommand" | "devCommand" | "gitEnabled" | "agentsEnabled">>,
+    patch: Partial<Pick<ProjectRecord, "name" | "favorite" | "group" | "tags" | "profile" | "defaultModel" | "defaultEffort" | "providerModels" | "testCommand" | "devCommand" | "gitEnabled" | "agentsEnabled" | "knowledgeEnabled">>,
   ): Project {
     const cur = this.get(id);
     if (patch.group) patch = { ...patch, group: this.groupSpelling(patch.group, id) };

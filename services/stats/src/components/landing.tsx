@@ -6,7 +6,7 @@ import { i18n } from "@/lib/messages";
 import { Faq } from "./landing/faq";
 import { Appear, LitCard, RisingWords } from "./landing/scroll";
 import { Smithy } from "./landing/smithy";
-import { AgentsGraph, Approval, Call, Palette, Profiles, Schemes } from "./landing/visuals";
+import { AgentsGraph, Approval, Palette, Profiles, Schemes } from "./landing/visuals";
 import { CountUp } from "./motion";
 import { GithubMark } from "./nav";
 
@@ -64,7 +64,6 @@ export function Landing({ locale, base, totals }: { locale: Locale; base: Locale
             { id: "approval", title: l.approval.title, text: l.approval.text, visual: <Approval /> },
             { id: "profiles", title: l.profiles.title, text: l.profiles.text, visual: <Profiles /> },
             { id: "search", title: l.search.title, text: l.search.text, visual: <Palette /> },
-            { id: "phone", title: l.phone.title, text: l.phone.text, visual: <Call /> },
           ].map(({ id, title, text, visual }, i) => (
             <Appear key={id} className={`lit-${id}`} delay={(i % 2) * 0.1}>
               <LitCard>

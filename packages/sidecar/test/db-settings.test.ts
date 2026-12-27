@@ -16,17 +16,6 @@ beforeEach(() => {
 });
 afterEach(() => t.cleanup());
 
-/**
- * Stores the list as an install before the update had it, then runs the update's migration on it.
- * Later migrations are not idempotent, so only this one runs again.
- */
-function reopenFromBeforeUpdate(stored: PolicyRuleId[], rule: PolicyRuleId = "git-push-protected") {
-  const db = new Db(file);
-  db.updateSettings({ disabledPolicyRules: stored });
-  db.sql.exec(MIGRATIONS.find((m) => m.includes(`'${rule}'`))!);
-  return db;
-}
-
 describe("transparency", () => {
   const migrate = (db: Db) => db.sql.exec(MIGRATIONS.find((m) => m.includes("'transparency'"))!);
 
@@ -69,32 +58,40 @@ describe("model, effort, context and limit hints", () => {
   });
 });
 
-describe("push to main/master", () => {
-  it("is allowed by default on a new install", () => {
+describe("blocklist", () => {
+  it("has every rule on for a new install", () => {
     const db = new Db(file);
-    expect(db.getSettings().disabledPolicyRules).toEqual(["git-push-protected", "git-branch-delete"]);
-    db.close();
-  });
-
-  it("gets switched off once for installs with their own blocklist and keeps their other choices", () => {
-    const db = reopenFromBeforeUpdate(["git-reset-hard"]);
-    expect(db.getSettings().disabledPolicyRules).toEqual(["git-reset-hard", "git-push-protected"]);
-    db.close();
-  });
-
-  it("is switched off for installs that had every rule on", () => {
-    const db = reopenFromBeforeUpdate([]);
-    expect(db.getSettings().disabledPolicyRules).toEqual(["git-push-protected"]);
-    db.close();
-  });
-
-  it("is not added twice and stays on when switched on again after the update", () => {
-    let db = reopenFromBeforeUpdate(["git-push-protected"]);
-    expect(db.getSettings().disabledPolicyRules).toEqual(["git-push-protected"]);
-    db.updateSettings({ disabledPolicyRules: [] });
-    db.close();
-    db = new Db(file);
     expect(db.getSettings().disabledPolicyRules).toEqual([]);
+    db.close();
+  });
+
+  it("drops the rules of older versions and keeps the choice for the others", () => {
+    const db = new Db(file);
+    db.updateSettings({ disabledPolicyRules: ["git-push-protected", "git-reset-hard", "write-outside-project"] as PolicyRuleId[] });
+    expect(db.getSettings().disabledPolicyRules).toEqual(["git-reset-hard"]);
+    db.close();
+  });
+});
+
+describe("phone and prompt templates of older versions", () => {
+  it("go with their tables and settings; what they used counts as other", () => {
+    const at = MIGRATIONS.findIndex((m) => m.includes("DROP TABLE IF EXISTS phone_calls"));
+    const old = new DatabaseSync(file);
+    old.enableDefensive(false);
+    for (const m of MIGRATIONS.slice(0, at)) old.exec(m);
+    old.exec(`PRAGMA user_version = ${at}`);
+    old.exec("INSERT INTO settings(key, value) VALUES('phone', '{}'), ('templateLearning', '{}'), ('learnTemplates', 'true'), ('sounds', 'false')");
+    old.exec("INSERT INTO claude_usage(ts, kind, purpose, duration_ms) VALUES('2026-12-01T10:00:00.000Z', 'phone', 'phone', 1), ('2026-12-01T10:00:00.000Z', 'assist', 'templates', 1), ('2026-12-01T10:00:00.000Z', 'assist', 'commit', 1)");
+    old.close();
+    const db = new Db(file);
+    expect(Object.keys(db.rawSettings())).toEqual(expect.not.arrayContaining(["phone", "templateLearning", "learnTemplates"]));
+    expect(db.getSettings().sounds).toBe(false);
+    expect(db.sql.prepare("SELECT kind, purpose FROM claude_usage ORDER BY id").all().map((r) => ({ ...r }))).toEqual([
+      { kind: "assist", purpose: "other" },
+      { kind: "assist", purpose: "other" },
+      { kind: "assist", purpose: "commit" },
+    ]);
+    expect(db.sql.prepare("SELECT name FROM sqlite_master WHERE name IN ('phone_calls', 'prompt_templates')").all()).toEqual([]);
     db.close();
   });
 });
@@ -137,7 +134,7 @@ describe("language", () => {
   it("stays German for installs that already had projects", () => {
     const db = new Db(file);
     db.insertProject(
-      { id: "p1", name: "p", path: t.dir, favorite: false, tags: [], technologies: [], profile: "balanced", defaultModel: null, defaultEffort: null, createdAt: new Date().toISOString(), lastOpenedAt: null, testCommand: null, devCommand: null, parentId: null, gitEnabled: true, agentsEnabled: true, group: null },
+      { id: "p1", name: "p", path: t.dir, favorite: false, tags: [], technologies: [], profile: "balanced", defaultModel: null, defaultEffort: null, createdAt: new Date().toISOString(), lastOpenedAt: null, testCommand: null, devCommand: null, parentId: null, gitEnabled: true, agentsEnabled: true, knowledgeEnabled: true, group: null },
       t.dir.toLowerCase(),
     );
     rerunMigration(db);
@@ -150,23 +147,6 @@ describe("language", () => {
     db.updateSettings({ language: "en" });
     db.sql.exec(migration);
     expect(db.getSettings().language).toBe("en");
-    db.close();
-  });
-});
-
-describe("deleting local branches", () => {
-  it("gets switched off once on update and keeps the other choices", () => {
-    const db = reopenFromBeforeUpdate(["git-push-protected", "git-reset-hard"], "git-branch-delete");
-    expect(db.getSettings().disabledPolicyRules).toEqual(["git-push-protected", "git-reset-hard", "git-branch-delete"]);
-    db.close();
-  });
-
-  it("stays on when switched on again after the update", () => {
-    let db = reopenFromBeforeUpdate(["git-push-protected"], "git-branch-delete");
-    db.updateSettings({ disabledPolicyRules: ["git-push-protected"] });
-    db.close();
-    db = new Db(file);
-    expect(db.getSettings().disabledPolicyRules).toEqual(["git-push-protected"]);
     db.close();
   });
 });

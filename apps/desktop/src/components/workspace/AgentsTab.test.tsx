@@ -42,7 +42,7 @@ function project(id: string, over: Partial<ProjectWithStatus> = {}): ProjectWith
     devCommand: null,
     parentId: null,
     gitEnabled: true,
-    agentsEnabled: true,
+    agentsEnabled: true, knowledgeEnabled: true,
     group: null,
     exists: true,
     git: git("main"),

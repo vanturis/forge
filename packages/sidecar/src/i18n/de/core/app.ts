@@ -1,7 +1,6 @@
 /** German texts (core.app). Source of the keys: the English file is typed against this one. */
 export const app = {
   starting: "FORGE startet noch.",
-  claudeMissing: "Claude Code ist nicht installiert.",
   invalidInput: (details: string) => `Ungültige Angaben: ${details}`,
   inputField: "Eingabe",
   unknownMethod: (method: string) => `Unbekannte Methode: ${method}`,

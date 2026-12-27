@@ -138,7 +138,7 @@ describe("detaching a chat", () => {
     expect(invoke.mock.calls).toEqual([["close_chat_window", { sessionId: "b" }]]);
   });
 
-  it("does what the phone asked for: pins an open window, opens a pinned one for a session without", async () => {
+  it("does what forge_control asked for: pins an open window, opens a pinned one for a session without", async () => {
     invoke.mockResolvedValue(true);
     useChatWindows.setState({ sessions: ["a"], pinned: [] });
     handleChatWindowRequest({ action: "pin", projectId: "p", sessionId: "a", title: "A" });

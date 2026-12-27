@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import {
+  knownPolicyRules,
   DevService,
   DevToolsConfig,
   EffortLevel,
@@ -15,7 +16,6 @@ import {
   TestDbConfig,
   type BackupPart,
   type Project,
-  type PromptTemplate,
   type ServerEvent,
   type SyncAvailableProject,
   type SyncLocalOnly,
@@ -41,7 +41,7 @@ const INTERVAL_MS = 10 * 60_000;
 const MAX_ATTEMPTS = 3;
 /** look at what changed this long after an event; several events in a row are looked at once */
 const CHECK_MS = 1_500;
-/** a look at what changed here without an event (phone, secrets, Claude files, MCP servers) */
+/** a look at what changed here without an event (Claude files, MCP servers) */
 const LOCAL_CHECK_MS = 60_000;
 /** remotes of project folders rarely change; checks between syncs reuse them */
 const REMOTE_CACHE_MS = 5 * 60_000;
@@ -71,6 +71,8 @@ const ProjectItem = z.object({
   group: z.string().nullable().optional(),
   // Missing in items of FORGE versions before the agents switch: then it stays as it is here.
   agentsEnabled: z.boolean().optional(),
+  // The same for the knowledge switch.
+  knowledgeEnabled: z.boolean().optional(),
 });
 type ProjectItem = z.infer<typeof ProjectItem>;
 const GitItem = z.object({ name: z.string().min(1), email: z.string().min(1) });
@@ -86,22 +88,11 @@ const DevToolsItem = z.object({
   database: TestDbConfig.pick({ name: true, withDevServer: true, envVar: true }),
 });
 export type DevToolsItem = z.infer<typeof DevToolsItem>;
-/** A prompt template; `project`: item key of its project ("project:github.com/me/shop"), null for a global one. */
-const TemplateItem = z.object({
-  name: z.string().min(1),
-  description: z.string().nullable(),
-  text: z.string().min(1),
-  sortOrder: z.number().int(),
-  project: z.string().nullable(),
-  /** only written when true, so items of manual templates stay as they were */
-  learned: z.literal(true).optional(),
-});
-type TemplateItem = z.infer<typeof TemplateItem>;
 
 /**
  * The file in the repository: who wrote it in clear, everything else encrypted. The items are flat:
- * "setting:<key>", "git:identity", "project:<remote or folder>", "devtools:<same>", "phone:config",
- * "secret:<name>", "claude:<path below ~/.claude>", "mcp:<server>", "template:<id>".
+ * "setting:<key>", "git:identity", "project:<remote or folder>", "devtools:<same>",
+ * "claude:<path below ~/.claude>", "mcp:<server>".
  */
 const SyncDoc = z.object({
   format: z.literal("forge-sync"),
@@ -120,10 +111,8 @@ type Kind = SyncLocalOnly["kind"];
 const PART_KINDS: Record<BackupPart, Kind[]> = {
   settings: ["setting"],
   projects: ["project", "devtools"],
-  phone: ["phone", "secret"],
   claude: ["claude", "mcp"],
   git: ["git"],
-  templates: ["template"],
 };
 
 
@@ -148,8 +137,8 @@ interface SyncState {
 }
 
 /**
- * On disk the base is sealed with the sync key: it holds the secrets in clear (SIP password, API
- * keys), which must not lie unprotected in the data folder.
+ * On disk the base is sealed with the sync key: it holds secrets in clear (tokens of MCP
+ * servers, variables of the test environment), which must not lie unprotected in the data folder.
  */
 const StoredState = z.object({
   login: z.string(),
@@ -193,10 +182,6 @@ export interface SyncDeps {
   setIdentity(name: string, email: string): Promise<void>;
   /** `get`: the stored row or null; `update` checks it and keeps port and password of this computer */
   devTools: { get(projectId: string): unknown; update(projectId: string, patch: DevToolsItem): void };
-  /** prompt templates; `put` keeps the creation time of one that is already here */
-  templates: { list(): PromptTemplate[]; put(t: Omit<PromptTemplate, "createdAt" | "updatedAt">): void; remove(id: string): void };
-  phone: { config(): Record<string, unknown> | null; apply(config: Record<string, unknown>): Promise<void>; secretsChanged(): Promise<void> };
-  secrets: { names(): string[]; get(name: string): Promise<string | null>; set(name: string, value: string | null): Promise<void> };
   /** the key from the sync password, kept encrypted for this Windows user */
   key: { get(): Promise<SyncKey | null>; set(key: SyncKey | null): Promise<void> };
   /** a local backup before FORGE sets things back */
@@ -317,11 +302,17 @@ function parseDoc(text: string): SyncDoc {
 class PassphraseNeeded extends Error {}
 
 const isManaged = (key: string) => key.startsWith("claude:") && managedByClaude(key.slice("claude:".length));
+/** What FORGE no longer has: the phone with its secrets, prompt templates and their setting. */
+const isRetired = (key: string) => /^(?:phone|secret|template):/.test(key) || key === "setting:learnTemplates";
+const notOurs = (key: string) => isManaged(key) || isRetired(key);
 
-/** Older versions synced the skills Claude Code manages itself; those items count as not there. */
+const POLICY_RULES_KEY = "setting:disabledPolicyRules";
+
+/** Items of older versions this one does not sync count as not there. */
 function parseItems(text: string): Items {
-  const items = z.record(z.string(), z.unknown()).parse(JSON.parse(text));
-  return Object.fromEntries(Object.entries(items).filter(([k]) => !isManaged(k)));
+  const items = Object.fromEntries(Object.entries(z.record(z.string(), z.unknown()).parse(JSON.parse(text))).filter(([k]) => !notOurs(k)));
+  if (POLICY_RULES_KEY in items) items[POLICY_RULES_KEY] = knownPolicyRules(items[POLICY_RULES_KEY]);
+  return items;
 }
 
 function decodeItems(doc: SyncDoc, key: SyncKey): Items {
@@ -342,10 +333,10 @@ function errorText(e: unknown): string {
 /**
  * Keeps FORGE's data in a private repository of the signed-in GitHub account, so another computer
  * signed in with the same account gets it: settings (without paths of this computer), projects
- * with their settings and dev tools, the phone with its passwords and keys, the git identity and
+ * with their settings and dev tools, the git identity and
  * Claude Code's configuration (CLAUDE.md, settings.json, agents, commands, skills, rules, output
  * styles, MCP servers). Everything but the name of the writing computer is encrypted with a key
- * from the sync password, which never leaves the computers. Not in it: chats, call transcripts and
+ * from the sync password, which never leaves the computers. Not in it: chats and
  * project files. Projects are matched by their remote; one that is not here yet can be cloned.
  * What another computer removed is not deleted here: it is shown as only local until the user
  * syncs it again or sets this computer to the state on GitHub.
@@ -411,7 +402,7 @@ export class SyncService {
       if (this.enabled()) void this.run(true);
     }, INTERVAL_MS);
     this.interval.unref?.();
-    // Phone, secrets, Claude files, MCP servers and the git identity change without an event.
+    // Claude files, MCP servers and the git identity change without an event.
     this.checkInterval ??= setInterval(() => {
       if (this.enabled() && !this.checkTimer) this.scheduleCheck();
     }, LOCAL_CHECK_MS);
@@ -433,7 +424,7 @@ export class SyncService {
 
   onServerEvent(e: ServerEvent) {
     if (this.applying > 0 || !this.enabled()) return;
-    if (e.event === "settings.updated" || e.event === "project.updated" || e.event === "templates.updated") this.scheduleCheck(true);
+    if (e.event === "settings.updated" || e.event === "project.updated") this.scheduleCheck(true);
     if (e.event === "github.login" && e.payload.phase === "done") this.schedule(0, true);
   }
 
@@ -488,7 +479,7 @@ export class SyncService {
     if (Object.entries(local.projectKeys).some(([id, k]) => st.projectKeys[id] !== k)) return false;
     if (this.differs(st, local)) return false;
     this.state = { ...st, lastSyncAt: new Date().toISOString() };
-    this.localOnlyInfo = this.describe(st.localOnly, local.projects, local.items);
+    this.localOnlyInfo = this.describe(st.localOnly, local.projects);
     return true;
   }
 
@@ -674,7 +665,7 @@ export class SyncService {
       const localKeys = [...Object.keys(after.items), ...[...after.unknown].filter((k) => state.localKeys.includes(k))].filter((k) => !localOnly.includes(k));
       await this.saveState({ ...state, localKeys, localOnly, remote: { updatedAt: doc.updatedAt, device: doc.device }, projectKeys: { ...state.projectKeys, ...after.projectKeys }, remoteSha: null }, base);
       this.available = this.availableFrom(base, localKeys);
-      this.localOnlyInfo = this.describe(localOnly, after.projects, after.items);
+      this.localOnlyInfo = this.describe(localOnly, after.projects);
       this.d.log(`Synchronisierung: ${key ? key : "dieser Computer"} auf den Stand von GitHub gesetzt`);
     });
     await this.run(true);
@@ -945,11 +936,6 @@ export class SyncService {
         const local = await this.snapshot(state.localOnly);
         const wasHere = new Set(state.localKeys);
         const merged = mergeItems(agreed, local.items, remoteItems, (k) => wasHere.has(k) && !local.unknown.has(k));
-        // Templates of a project that is here only since (fetched or imported) were never here: they come now.
-        for (const [k, v] of Object.entries(merged.result)) {
-          if (split(k).kind !== "template" || k in local.items || k in merged.apply || local.unknown.has(k)) continue;
-          if (!state.localKeys.includes(k) && !state.localOnly.includes(k) && this.isLocalAfterApply(k, local.projects, v)) merged.apply[k] = v;
-        }
         const failed = await this.applyRemote(merged.apply, local.projects);
         const localOnly = new Set(state.localOnly);
         for (const k of Object.keys(merged.apply)) localOnly.delete(k);
@@ -969,7 +955,7 @@ export class SyncService {
             throw e;
           }
         }
-        // Not taken over here (the phone was in a call, a value this version does not know): the
+        // Not taken over here (a file that is locked, a value this version does not know): the
         // base keeps what is here, so the next sync tries again instead of pushing the old value up.
         const base = { ...merged.result };
         for (const k of failed) {
@@ -979,7 +965,7 @@ export class SyncService {
         const here = new Set([
           ...Object.keys(local.items),
           ...[...local.unknown].filter((k) => state.localKeys.includes(k)),
-          ...Object.keys(merged.apply).filter((k) => !failed.has(k) && this.isLocalAfterApply(k, local.projects, merged.apply[k])),
+          ...Object.keys(merged.apply).filter((k) => !failed.has(k) && this.isLocalAfterApply(k, local.projects)),
         ]);
         for (const k of localOnly) here.delete(k);
         state = {
@@ -995,7 +981,7 @@ export class SyncService {
         };
         await this.saveState(state, base);
         this.available = this.availableFrom(base, state.localKeys);
-        this.localOnlyInfo = this.describe(state.localOnly, local.projects, local.items);
+        this.localOnlyInfo = this.describe(state.localOnly, local.projects);
         break;
       }
       this.phase = "idle";
@@ -1010,13 +996,9 @@ export class SyncService {
   }
 
   /** Projects and their dev tools exist here only when the project does; everything else is written here. */
-  private isLocalAfterApply(key: string, projects: Map<string, Project>, value: unknown): boolean {
+  private isLocalAfterApply(key: string, projects: Map<string, Project>): boolean {
     const { kind, id } = split(key);
     if (kind === "project" || kind === "devtools") return projects.has(`project:${id}`);
-    if (kind === "template") {
-      const t = TemplateItem.safeParse(value);
-      return t.success && (t.data.project === null || projects.has(t.data.project));
-    }
     return true;
   }
 
@@ -1090,6 +1072,8 @@ export class SyncService {
         gitEnabled: p.gitEnabled,
         group: p.group,
         agentsEnabled: p.agentsEnabled,
+        // Only when switched off, so nothing changes for the items of older installations.
+        ...(p.knowledgeEnabled ? {} : { knowledgeEnabled: false }),
       };
       items[id] = item;
       try {
@@ -1101,26 +1085,6 @@ export class SyncService {
         }
       } catch {
         unknown.add(`devtools:${key}`);
-      }
-    }
-    const projectOf = new Map(Object.entries(projectKeys));
-    for (const t of this.d.templates.list()) {
-      const project = t.projectId ? (projectOf.get(t.projectId) ?? null) : null;
-      // The folder of its project is out of reach just now: the template counts as unchanged.
-      if (t.projectId && !project) {
-        unknown.add(`template:${t.id}`);
-        continue;
-      }
-      items[`template:${t.id}`] = { name: t.name, description: t.description, text: t.text, sortOrder: t.sortOrder, project, ...(t.learned ? { learned: true as const } : {}) } satisfies TemplateItem;
-    }
-    const phone = this.d.phone.config();
-    if (phone) items["phone:config"] = phone;
-    for (const name of this.d.secrets.names()) {
-      try {
-        const v = await this.d.secrets.get(name);
-        if (v) items[`secret:${name}`] = v;
-      } catch {
-        unknown.add(`secret:${name}`);
       }
     }
     const recent = opts.lean && opts.recentFiles && this.lastFiles && Date.now() - this.lastFiles.at < LOCAL_CHECK_MS * 1.5 ? this.lastFiles : null;
@@ -1196,8 +1160,6 @@ export class SyncService {
     const failed = new Set<string>();
     const settings: Record<string, unknown> = {};
     const mcp: Record<string, unknown> = {};
-    let phone: Record<string, unknown> | null = null;
-    let secretsChanged = false;
     this.applying++;
     try {
       for (const [k, v] of Object.entries(apply)) {
@@ -1221,25 +1183,12 @@ export class SyncService {
             const item = DevToolsItem.parse(v);
             const p = projects.get(`project:${id}`);
             if (p) this.d.devTools.update(p.id, item);
-          } else if (kind === "phone") {
-            if (!v || typeof v !== "object") throw new Error("ungültige Telefon-Einstellungen");
-            phone = v as Record<string, unknown>;
-          } else if (kind === "secret") {
-            if (typeof v !== "string" || !/^[\w-]{1,64}$/.test(id)) throw new Error("ungültiges Geheimnis");
-            await this.d.secrets.set(id, v);
-            secretsChanged = true;
           } else if (kind === "claude") {
             if (typeof v !== "string") throw new Error("ungültige Datei");
             await this.writeClaudeFile(id, v);
           } else if (kind === "mcp") {
             if (!v || typeof v !== "object") throw new Error("ungültiger MCP-Server");
             mcp[id] = v;
-          } else if (kind === "template") {
-            const t = TemplateItem.parse(v);
-            if (!/^[\w-]{1,100}$/.test(id)) throw new Error("ungültige Kennung");
-            // A template of a project that is not here waits in the repository until the project comes.
-            const p = t.project ? projects.get(t.project) : undefined;
-            if (!t.project || p) this.d.templates.put({ id, projectId: p?.id ?? null, name: t.name, description: t.description, text: t.text, sortOrder: t.sortOrder, ...(t.learned ? { learned: true } : {}) });
           } else throw new Error("unbekannte Art");
         } catch (e) {
           failed.add(k);
@@ -1258,13 +1207,6 @@ export class SyncService {
           this.d.log(`Synchronisierung: MCP-Server nicht übernommen: ${errorText(e)}`);
         });
       }
-      // The phone reloads once; that also reads the new secrets.
-      if (phone) {
-        await this.d.phone.apply(phone).catch((e: unknown) => {
-          failed.add("phone:config");
-          this.d.log(`Synchronisierung: ${errorText(e)}`);
-        });
-      } else if (secretsChanged) await this.d.phone.secretsChanged().catch(() => {});
     } finally {
       this.applying--;
     }
@@ -1278,11 +1220,6 @@ export class SyncService {
       if (p) await this.d.removeProject(p.id);
     } else if (kind === "claude") await this.files.remove(id);
     else if (kind === "mcp") await this.writeMcpServers((servers) => delete servers[id]);
-    else if (kind === "template") this.d.templates.remove(id);
-    else if (kind === "secret") {
-      await this.d.secrets.set(id, null);
-      await this.d.phone.secretsChanged().catch(() => {});
-    }
   }
 
   private async writeMcpServers(change: (servers: Record<string, unknown>) => void) {
@@ -1296,7 +1233,7 @@ export class SyncService {
     if (!(await this.files.write(name, content))) throw new Error("Pfad nicht erlaubt");
   }
 
-  private describe(localOnly: string[], projects: Map<string, Project>, items: Items): SyncLocalOnly[] {
+  private describe(localOnly: string[], projects: Map<string, Project>): SyncLocalOnly[] {
     const out: SyncLocalOnly[] = [];
     for (const k of localOnly) {
       const { kind, id } = split(k);
@@ -1313,15 +1250,9 @@ export class SyncService {
               ? m.labelClaudeFile(id)
               : kind === "mcp"
                 ? m.labelMcp(id)
-                : kind === "template"
-                  ? m.labelTemplate(TemplateItem.safeParse(items[k]).data?.name ?? id)
-                  : kind === "secret"
-                    ? (m.secretLabels[id] ?? m.labelSecret(id))
-                    : kind === "phone"
-                      ? m.labelPhone
-                      : kind === "git"
-                        ? m.labelGit
-                        : m.labelSetting(id);
+                : kind === "git"
+                  ? m.labelGit
+                  : m.labelSetting(id);
       out.push({ key: k, kind, label, projectId: kind === "project" ? (p?.id ?? null) : null });
     }
     return out.sort((a, b) => a.label.localeCompare(b.label));
@@ -1348,7 +1279,7 @@ export class SyncService {
       if (!parsed.success) return null;
       const { baseBox, base, ...rest } = parsed.data;
       this.baseSealed = !!baseBox;
-      const own = (keys: string[]) => keys.filter((k) => !isManaged(k));
+      const own = (keys: string[]) => keys.filter((k) => !notOurs(k));
       return { ...rest, localKeys: own(rest.localKeys), localOnly: own(rest.localOnly), base: baseBox || !base ? null : lean(base) };
     } catch {
       return null;

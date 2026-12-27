@@ -383,7 +383,7 @@ function FigureList({ items }: { items: Figure[] }) {
   );
 }
 
-/** The feature counters: own prompts, projects, agents, phone calls, tool calls, commits. */
+/** The feature counters: own prompts, projects, agents, tool calls, commits. */
 function Features({ totals }: { totals: Totals }) {
   const { t, f } = useI18n();
   const m = t.stats.charts.figures;
@@ -394,8 +394,6 @@ function Features({ totals }: { totals: Totals }) {
         { key: "prompts", value: f.count(c.userTurns), label: m.prompts, sub: m.promptsSub },
         { key: "projects", value: f.count(c.projectsCreated), label: m.projects, sub: m.projectsSub },
         { key: "agents", value: f.count(c.agentsStarted), label: m.agents, sub: m.agentsSub(f.count(c.agentsMerged)) },
-        // The duration came with a later app version than the calls.
-        { key: "phone", value: f.count(c.phoneCalls), label: m.phoneCalls, sub: c.phoneMs > 0 ? m.phoneMinutes(f.count(Math.round(c.phoneMs / 60_000))) : m.phoneCallsSub },
         { key: "toolCalls", value: f.count(c.toolCalls), label: m.toolCalls, sub: m.toolCallsSub },
         { key: "commits", value: f.count(c.commits), label: m.commits, sub: m.commitsSub },
       ]}

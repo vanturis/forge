@@ -28,7 +28,7 @@ function seed(db: Db, sessionId: string) {
 function project(db: Db) {
   const now = new Date().toISOString();
   db.insertProject(
-    { id: "p1", name: "p", path: t.dir, favorite: false, tags: [], technologies: [], profile: "balanced", defaultModel: null, defaultEffort: null, createdAt: now, lastOpenedAt: null, testCommand: null, devCommand: null, parentId: null, gitEnabled: true, agentsEnabled: true, group: null },
+    { id: "p1", name: "p", path: t.dir, favorite: false, tags: [], technologies: [], profile: "balanced", defaultModel: null, defaultEffort: null, createdAt: now, lastOpenedAt: null, testCommand: null, devCommand: null, parentId: null, gitEnabled: true, agentsEnabled: true, knowledgeEnabled: true, group: null },
     t.dir.toLowerCase(),
   );
 }
@@ -40,14 +40,14 @@ function oldDatabase(withSessions: (db: Db) => void) {
   for (let v = 0; v < CONVERSION; v++) raw.exec(MIGRATIONS[v]!);
   raw.exec(`PRAGMA user_version = ${CONVERSION}`);
   // Db writes with today's columns; those added later go again below, so the migration can add them.
-  raw.exec("ALTER TABLE sessions ADD COLUMN agent TEXT NOT NULL DEFAULT 'claude'; ALTER TABLE projects ADD COLUMN provider_models TEXT NOT NULL DEFAULT '{}'");
+  raw.exec("ALTER TABLE sessions ADD COLUMN agent TEXT NOT NULL DEFAULT 'claude'; ALTER TABLE projects ADD COLUMN provider_models TEXT NOT NULL DEFAULT '{}'; ALTER TABLE projects ADD COLUMN knowledge_enabled INTEGER NOT NULL DEFAULT 1");
   raw.close();
   // Db only migrates forward, so writing through it before the conversion needs the old version count.
   const before = MIGRATIONS.splice(CONVERSION);
   try {
     const db = new Db(file);
     withSessions(db);
-    db.sql.exec("ALTER TABLE sessions DROP COLUMN agent; ALTER TABLE projects DROP COLUMN provider_models");
+    db.sql.exec("ALTER TABLE sessions DROP COLUMN agent; ALTER TABLE projects DROP COLUMN provider_models; ALTER TABLE projects DROP COLUMN knowledge_enabled");
     db.close();
   } finally {
     MIGRATIONS.push(...before);

@@ -65,7 +65,7 @@ describe("split view", () => {
   it("leaves the split view as it is when opening a chat already on screen", () => {
     const ui = useUi.getState();
     ui.addSplitPane("p2", "s2");
-    ui.setView("report");
+    ui.setView("sessions");
     ui.openProject("p2", "s2");
     expect(useUi.getState()).toMatchObject({ view: "workspace", activeProjectId: "p1", activeSession: { p1: "s1" }, splitStash: null });
     expect(panes()).toEqual([{ projectId: "p2", active: "s2" }]);

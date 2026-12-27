@@ -253,7 +253,7 @@ describe("FullInstallService", { timeout: 30_000 }, () => {
     expect(await empty.svc.useLocal(local)).toMatchObject({ phase: "ready", installer: { source: "local", version: "0.1.56" } });
   });
 
-  it("asks the main window to install (for the phone) only when there is something to install", async () => {
+  it("asks the main window to install (for forge_control) only when there is something to install", async () => {
     let asked = 0;
     const { svc } = service({ runtimeDir: runtime(null, ["gh"]), releases, requestInstall: () => asked++ });
     await svc.check();

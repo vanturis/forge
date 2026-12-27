@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion, useInView, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
 import { useStill } from "./still";
-import { Check, Folder, GitBranch, Phone, Search, Settings2, ShieldAlert } from "lucide-react";
+import { Check, Folder, GitBranch, Search, Settings2, ShieldAlert } from "lucide-react";
 import { useI18n } from "../locale";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -199,44 +199,6 @@ export function Palette() {
           })}
         </AnimatePresence>
       </ul>
-    </div>
-  );
-}
-
-// ---- phone: two sentences of a call, the voice as bars
-
-const CALL_TIMES = [900, 2200, 3600] as const;
-const BARS = [0.3, 0.55, 0.8, 0.45, 1, 0.65, 0.9, 0.4, 0.75, 0.5, 0.95, 0.6, 0.35, 0.7, 0.45, 0.85, 0.5, 0.3];
-
-export function Call() {
-  const c = useI18n().t.landing.phone;
-  const { ref, i } = useLoop(CALL_TIMES, 2);
-  return (
-    <div className="call" ref={ref} aria-hidden>
-      <div className="call-head">
-        <span className="call-icon">
-          <Phone />
-        </span>
-        <span className="call-bars" data-on={i > 0}>
-          {BARS.map((h, n) => (
-            <i key={n} style={{ height: `${h * 100}%`, animationDelay: `${n * -170}ms` }} />
-          ))}
-        </span>
-      </div>
-      <div className="call-lines">
-        <AnimatePresence initial={false}>
-          {i >= 1 && (
-            <motion.p key="you" className="call-you" initial={{ opacity: 0, y: 12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4, ease: EASE }}>
-              {c.you}
-            </motion.p>
-          )}
-          {i >= 2 && (
-            <motion.p key="forge" className="call-forge" initial={{ opacity: 0, y: 12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4, ease: EASE }}>
-              {c.forge}
-            </motion.p>
-          )}
-        </AnimatePresence>
-      </div>
     </div>
   );
 }

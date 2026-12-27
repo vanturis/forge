@@ -1,6 +1,7 @@
 import type { system as De } from "../de/system.js";
 
 export const system: typeof De = {
+  secretFailed: (protect, detail) => `Secret could not be ${protect ? "encrypted" : "decrypted"}: ${detail}`,
   git: {
     notInstalled: "git was not found. Please install Git.",
     notInstalledMac: "git was not found. Install the Apple Command Line Tools in the Terminal with: xcode-select --install",
@@ -187,8 +188,8 @@ export const system: typeof De = {
     othersFollow: "The other computers get this snapshot with the next sync.",
     missingProjects: (n) =>
       n === 1
-        ? "1 project from this snapshot is not on this computer. You can get it under Settings, GitHub."
-        : `${n} projects from this snapshot are not on this computer. You can get them under Settings, GitHub.`,
+        ? "1 project from this snapshot is not on this computer. You can get it under Settings, Backup and sync."
+        : `${n} projects from this snapshot are not on this computer. You can get them under Settings, Backup and sync.`,
     failedItems: (n) => (n === 1 ? "One entry could not be applied, details are in the log." : `${n} entries could not be applied, details are in the log.`),
     projectNotInRepo: "The project is not in the sync repository.",
     projectNoRemote: "The project has no Git remote and therefore cannot be fetched.",
@@ -198,19 +199,10 @@ export const system: typeof De = {
     repoPublic: (repo) => `The repository ${repo} is public. FORGE stores its data only in a private repository.`,
     claudeJsonUnreadable: (file, why) => `${file} cannot be read right now: ${why}`,
     claudeJsonInvalid: (file) => `${file} is not valid JSON.`,
-    secretLabels: {
-      "sip-password": "SIP password",
-      "openai-key": "OpenAI key",
-      "gemini-key": "Gemini key",
-      "desk-password": "Desk phone password",
-    },
     labelProject: (name) => `Project ${name}`,
     labelDevTools: (name) => `Dev tools of ${name}`,
     labelClaudeFile: (id) => `Claude file ${id}`,
     labelMcp: (id) => `MCP server ${id}`,
-    labelTemplate: (name) => `Template ${name}`,
-    labelSecret: (id) => `Key ${id}`,
-    labelPhone: "Phone settings",
     labelGit: "Git name and email",
     labelSetting: (id) => `Setting ${id}`,
   },
@@ -218,10 +210,8 @@ export const system: typeof De = {
     invalidId: "Invalid backup ID.",
     partSettings: (n) => `${n} settings`,
     partProjects: (n) => (n === 1 ? "1 project" : `${n} projects`),
-    partPhone: "Phone",
     partClaude: (files, mcp) => `Claude Code: ${files} ${files === 1 ? "file" : "files"}, ${mcp} MCP ${mcp === 1 ? "server" : "servers"}`,
     partGit: "Git name and email",
-    partTemplates: (n) => (n === 1 ? "1 template" : `${n} templates`),
     fileNotFound: "Backup file not found.",
     notJson: "The file is not a FORGE backup (not valid JSON).",
     notBackup: "The file is not a FORGE backup or comes from an unknown version.",
@@ -230,11 +220,7 @@ export const system: typeof De = {
       `${keys.length === 1 ? "One setting was" : `${keys.length} settings were`} damaged in the backup and stayed unchanged: ${keys.join(", ")}.`,
     missingFolders: (n) =>
       `${n} project ${n === 1 ? "folder is" : "folders are"} missing on this computer. ${n === 1 ? "The project is" : "The projects are"} back in the list anyway.`,
-    phoneSecrets: "Phone passwords and API keys can only be decrypted under the same Windows account they were saved under.",
-    phoneSecretsUnix: "Phone passwords and API keys can only be decrypted on the computer and under the user account they were saved under.",
     restartSessions: "Running sessions pick up changed Claude Code settings only after the session restarts.",
-    homelessTemplates: (n) =>
-      `${n === 1 ? "One template belongs" : `${n} templates belong`} to a project that is not in FORGE and ${n === 1 ? "was" : "were"} skipped.`,
     claudeJsonUnreadable: (file, why) => `${file} could not be read, the backup was not restored. (${why})`,
     claudeJsonInvalid: (file) =>
       `${file} is not valid JSON. The backup was not restored so the file is not overwritten. Repair or delete it and try again.`,
@@ -385,20 +371,14 @@ export const system: typeof De = {
   },
   policy: {
     gitForcePush: "Force push is blocked in FORGE.",
-    gitPushMirror: "git push --mirror/--prune is blocked in FORGE.",
-    gitPushProtected: "Pushing to main/master is blocked in FORGE.",
-    gitPushDelete: "Deleting remote branches is blocked in FORGE.",
     gitResetHard: "git reset --hard is blocked in FORGE.",
-    gitBranchDelete: "Deleting branches is blocked in FORGE.",
     gitCleanForce: "git clean -f is blocked in FORGE.",
     searchBlocked: (what) => `Searching ${what} is blocked: the folder contains credentials (e.g. ~/.ssh). Please give a subfolder.`,
     rmRoot: "Recursively deleting the root or home folder is blocked.",
     rmRootWin: "Deleting a drive root or the home folder is blocked.",
     formatDisk: "Formatting disks is blocked.",
     sensitivePath: "Access to credential folders (e.g. ~/.ssh) is blocked.",
-    pushFromProtected: (branch) => `Pushing from the protected branch ${branch} is blocked.`,
     sensitiveNamed: (path) => `Access to ${path} is blocked (credentials/browser profile).`,
-    writeOutside: "In the Autonomous profile, writing outside the project is blocked.",
     sandboxOnly: "The tag sandbox-only forbids Autonomous in this project.",
   },
   dictation: {

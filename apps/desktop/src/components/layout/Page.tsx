@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { AlwaysOnTopButton } from "./AlwaysOnTopButton";
 import { SyncButton } from "./SyncButton";
-import { PhoneButton } from "./PhoneButton";
 import { PixelScene } from "@/components/ui/pixel-scene";
 import type { PageRoom } from "@/components/ui/page-scenes";
 import { hasTitleBar, windowDrag } from "@/lib/title-bar";
@@ -13,7 +12,7 @@ export function HeaderDivider() {
 }
 
 /**
- * Sync, pin and phone at the right end of a header. Where FORGE draws its own title bar (Windows) they
+ * Sync and pin at the right end of a header. Where FORGE draws its own title bar (Windows) they
  * sit there instead and the header keeps the room.
  */
 export function AppButtons({ divider = false }: { divider?: boolean }) {
@@ -23,7 +22,6 @@ export function AppButtons({ divider = false }: { divider?: boolean }) {
       {divider && <HeaderDivider />}
       <SyncButton />
       <AlwaysOnTopButton />
-      <PhoneButton />
     </>
   );
 }

@@ -3,7 +3,7 @@ import path from "node:path";
 import { ForgeError, type AgentFinishResult, type AgentReview, type Project } from "@forge/protocol";
 import { isArtifactPath, isGoneAgain, isSensitiveFile, pathList, PATHS_FROM_STDIN, type GitEngine } from "../git/git.js";
 import type { AgentLogEntry, Db, SessionRecord } from "../persistence/db.js";
-import { lastAnswer } from "../phone/session-info.js";
+import { lastAnswer } from "../control/session-info.js";
 import { removeWorktree, type RemovalDeps } from "../projects/removal.js";
 import { foreignBranch, worktreeRoot } from "./worktrees.js";
 import { pathKey } from "../util/paths.js";

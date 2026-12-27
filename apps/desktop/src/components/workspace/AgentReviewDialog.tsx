@@ -36,7 +36,7 @@ export function AgentReviewDialog() {
   const gone = review.error instanceof RpcCallError && review.error.code === "NOT_FOUND";
 
   useEffect(() => {
-    // Removed meanwhile (Agents tab, phone, another session): nothing left to decide.
+    // Removed meanwhile (Agents tab, another session): nothing left to decide.
     if (projectId && gone) done(projectId);
   }, [projectId, gone, done]);
 

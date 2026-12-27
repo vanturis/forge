@@ -40,7 +40,7 @@ export default definePage({
           {
             head: ["Einstellung", "Wirkung", "Standard"],
             rows: [
-              ["**Sprache**", "Deutsch oder Englisch für Oberfläche, Meldungen und Telefon. FORGE lädt seine Fenster neu, laufende Sessions arbeiten weiter.", "Wahl beim ersten Start"],
+              ["**Sprache**", "Deutsch oder Englisch für Oberfläche und Meldungen. FORGE lädt seine Fenster neu, laufende Sessions arbeiten weiter.", "Wahl beim ersten Start"],
               ["**Ordner für neue Projekte**", "Hier legt FORGE neue und geklonte Projekte an.", "nicht gesetzt"],
               ["**Enter sendet**", "An: [[Enter]] sendet, [[Umschalt+Enter]] macht eine neue Zeile. Aus: [[Strg+Enter]] sendet.", "an"],
               ["**Bilder direkt im Chat anzeigen**", "Bilder, die die KI liest, erscheinen gleich im Chat. Aus: erst auf Klick.", "an"],
@@ -57,7 +57,7 @@ export default definePage({
           {
             head: ["Setting", "Effect", "Default"],
             rows: [
-              ["**Language**", "German or English for the interface, messages and phone. FORGE reloads its windows, running sessions keep working.", "chosen on first start"],
+              ["**Language**", "German or English for the interface and messages. FORGE reloads its windows, running sessions keep working.", "chosen on first start"],
               ["**Folder for new projects**", "FORGE creates new and cloned projects here.", "not set"],
               ["**Enter sends**", "On: [[Enter]] sends, [[Shift+Enter]] inserts a new line. Off: [[Ctrl+Enter]] sends.", "on"],
               ["**Show images right in the chat**", "Images the AI reads appear right in the chat. Off: only on click.", "on"],
@@ -264,60 +264,60 @@ export default definePage({
       },
     },
     {
-      id: "templates-rules",
+      id: "global-rules",
       de: {
-        title: "Vorlagen und globale Regeln",
-        keywords: "vorlagen lernen ausschalten claude.md global agents.md regeln für alle projekte prompt vorlage",
+        title: "Globale Regeln",
+        keywords: "claude.md global agents.md regeln für alle projekte",
         body: [
           {
             head: ["Einstellung", "Wirkung", "Standard"],
             rows: [
-              ["**Vorlagen aus wiederkehrenden Nachrichten lernen**", "Ab drei ähnlichen Nachrichten legt FORGE eine Vorlage an, markiert mit **Gelernt**. Haiku liest dafür deine letzten Nachrichten, das zählt auf dein Claude-Abo.", "an"],
               ["**Globale Regeln**", "Text, der in jedem Projekt gilt. Jeder Anbieter liest seine eigene Datei, auch im Terminal.", "leer"],
             ],
           },
-          "Anlegen und benutzen: [Vorlagen](templates) und [Regeln](rules).",
+          "Mehr dazu unter [Regeln](rules).",
         ],
       },
       en: {
-        title: "Templates and global rules",
-        keywords: "turn off learning templates claude.md global agents.md rules for all projects prompt template",
+        title: "Global rules",
+        keywords: "claude.md global agents.md rules for all projects",
         body: [
           {
             head: ["Setting", "Effect", "Default"],
             rows: [
-              ["**Learn templates from recurring messages**", "From three similar messages on, FORGE creates a template, marked **Learned**. Haiku reads your recent messages for this, which counts towards your Claude subscription.", "on"],
               ["**Global rules**", "Text that applies in every project. Each provider reads its own file, in the terminal too.", "empty"],
             ],
           },
-          "Create and use them: [Templates](templates) and [Rules](rules).",
+          "More under [Rules](rules).",
         ],
       },
     },
     {
       id: "safety",
       de: {
-        title: "Sperrliste und Backup",
-        keywords: "sicherheit befehle blockieren sichern wiederherstellen",
+        title: "Sperrliste, Sicherung und Sync",
+        keywords: "sicherheit befehle blockieren backup sichern wiederherstellen synchronisieren andere pcs",
         body: [
           {
             head: ["Seite", "Was du dort tust", "Standard"],
             rows: [
-              ["**Sperrliste**", "Elf Regeln einzeln ein- und ausschalten, siehe [Sperrliste](blocklist).", "alle an, außer **Push auf main und master** und **Lokale Branches löschen**"],
-              ["**Backup**", "Sichern, als Datei herunterladen und wiederherstellen, siehe [Backup](backup).", "automatisch beim Start"],
+              ["**Sperrliste**", "Sechs Regeln einzeln ein- und ausschalten, siehe [Sperrliste](blocklist).", "alle an"],
+              ["**Sicherung und Sync**", "Sichern, als Datei speichern und zurückholen, siehe [Sicherung](backup).", "automatisch beim Start"],
+              ["**Abgleich über GitHub**", "Hält FORGE auf deinen anderen PCs gleich, siehe [Abgleich](sync). Steht auf derselben Seite.", "aus"],
             ],
           },
         ],
       },
       en: {
-        title: "Blocklist and backup",
-        keywords: "safety block commands back up restore",
+        title: "Blocklist, backup and sync",
+        keywords: "safety block commands back up restore sync other pcs",
         body: [
           {
             head: ["Page", "What you do there", "Default"],
             rows: [
-              ["**Blocklist**", "Switch eleven rules on and off one by one, see [Blocklist](blocklist).", "all on, except **Push to main and master** and **Delete local branches**"],
-              ["**Backup**", "Back up, download as a file and restore, see [Backup](backup).", "automatic at startup"],
+              ["**Blocklist**", "Switch six rules on and off one by one, see [Blocklist](blocklist).", "all on"],
+              ["**Backup and sync**", "Back up, save as a file and restore, see [Backup](backup).", "automatic at startup"],
+              ["**Sync through GitHub**", "Keeps FORGE the same on your other PCs, see [Sync](sync). On the same page.", "off"],
             ],
           },
         ],
@@ -327,75 +327,28 @@ export default definePage({
       id: "github",
       de: {
         title: "GitHub",
-        keywords: "github konto anmelden git name email commit autor ändern synchronisieren",
+        keywords: "github konto anmelden git name email commit autor ändern",
         body: [
           {
             head: ["Einstellung", "Wirkung", "Standard"],
             rows: [
               ["**Konto**", "Anmeldung für private Repositories, Push, Pull Requests und Synchronisierung, siehe [GitHub](github).", "nicht angemeldet"],
               ["**Name und E-Mail für Commits**", "Autor der Commits auf diesem Computer, auch in denen der KI.", "aus deiner Git-Konfiguration"],
-              ["**Daten über GitHub synchronisieren**", "Gleicht FORGE mit deinen anderen PCs ab, siehe [Synchronisierung](sync).", "aus"],
-              ["**Versionen auf GitHub**", "Frühere Stände der Synchronisierung zurückholen.", "sichtbar bei eingeschalteter Synchronisierung"],
             ],
           },
         ],
       },
       en: {
         title: "GitHub",
-        keywords: "github account sign in git name email change commit author sync",
+        keywords: "github account sign in git name email change commit author",
         body: [
           {
             head: ["Setting", "Effect", "Default"],
             rows: [
               ["**Account**", "Sign-in for private repositories, push, pull requests and sync, see [GitHub](github).", "not signed in"],
               ["**Name and email for commits**", "Author of the commits on this computer, including those by the AI.", "from your Git configuration"],
-              ["**Sync data through GitHub**", "Keeps FORGE the same on your other PCs, see [Sync](sync).", "off"],
-              ["**Versions on GitHub**", "Restore earlier states of the sync.", "visible while sync is on"],
             ],
           },
-        ],
-      },
-    },
-    {
-      id: "phone",
-      de: {
-        title: "Telefon",
-        keywords: "sip pin nummern anrufer standardwerte telefon einstellungen",
-        body: [
-          {
-            head: ["Einstellung", "Wirkung", "Standard"],
-            rows: [
-              ["**Telefon**", "Meldet FORGE an deiner Telefonanlage an.", "aus"],
-              ["**Port**", "Port der Anlage.", "5060"],
-              ["**Wer spricht mit dir**", "**Gemini Live** oder **Claude (Abo)**.", "Gemini Live"],
-              ["**Erlaubte Anrufer**", "Nur diese Nummern dürfen anrufen.", "leer, also niemand"],
-              ["**FORGE ruft diese Nummern an**", "Nummern für Benachrichtigungen, alle klingeln gleichzeitig.", "leer"],
-              ["Anlässe für Anrufe", "Session fertig, Entscheidung nötig, Fehler.", "alle an"],
-              ["**PIN zum Steuern verlangen**", "Aufträge erst nach Eingabe der PIN.", "an"],
-              ["**Tischtelefon einbinden**", "Tasten und Display eines Yealink-Telefons.", "aus"],
-            ],
-          },
-          "Die Einrichtung Schritt für Schritt steht unter [Telefon](phone).",
-        ],
-      },
-      en: {
-        title: "Phone",
-        keywords: "sip pin numbers callers defaults phone settings",
-        body: [
-          {
-            head: ["Setting", "Effect", "Default"],
-            rows: [
-              ["**Phone**", "Registers FORGE with your PBX.", "off"],
-              ["**Port**", "Port of the PBX.", "5060"],
-              ["**Who talks to you**", "**Gemini Live** or **Claude (subscription)**.", "Gemini Live"],
-              ["**Allowed callers**", "Only these numbers may call.", "empty, so nobody"],
-              ["**FORGE calls these numbers**", "Numbers for notifications, all ring at the same time.", "empty"],
-              ["Reasons for calls", "Session done, decision needed, error.", "all on"],
-              ["**Require PIN for control**", "Orders only after the PIN was entered.", "on"],
-              ["**Connect desk phone**", "Keys and display of a Yealink phone.", "off"],
-            ],
-          },
-          "The step-by-step setup is described under [Phone](phone).",
         ],
       },
     },

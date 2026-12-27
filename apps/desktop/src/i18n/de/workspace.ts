@@ -229,7 +229,6 @@ export const workspace = {
     revealFolder: `Projektordner im ${fm} öffnen`,
     loading: "Lädt",
     open: "Öffnen",
-    applyTemplate: "Vorlage anwenden",
     reveal: `Im ${fm} zeigen`,
     copyPath: "Pfad kopieren",
   },

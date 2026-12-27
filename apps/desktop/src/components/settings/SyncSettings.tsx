@@ -19,14 +19,13 @@ import { t } from "@/i18n";
 
 const ts = t.settings.sync;
 
-export const SYNC_INCLUDED = ts.included;
-export const SYNC_EXCLUDED = ts.excluded;
-
+/** Optional: the same data on every PC over a private GitHub repository. */
 export function SyncSettings({ s, save }: { s: Settings; save: (patch: Partial<Settings>) => Promise<unknown> }) {
   const account = useGitHubAccount();
   const status = useSyncStatus();
   const st = status.data;
   const signedIn = !!account.data;
+  const openSettings = useUi((u) => u.openSettings);
   return (
     <>
       <Group
@@ -35,11 +34,19 @@ export function SyncSettings({ s, save }: { s: Settings; save: (patch: Partial<S
       >
         <SwitchRow
           label={ts.enable}
-          description={signedIn ? SYNC_INCLUDED : ts.signInFirst}
+          description={ts.enableHint}
           checked={s.syncEnabled}
           disabled={!signedIn && !s.syncEnabled}
           onChange={(v) => void save({ syncEnabled: v, syncAsked: true })}
         />
+        {!signedIn && !account.isPending && !s.syncEnabled && (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <p className="text-small text-muted">{ts.signInFirst}</p>
+            <Button size="sm" onClick={() => openSettings("github")}>
+              {ts.signIn}
+            </Button>
+          </div>
+        )}
         {s.syncEnabled &&
           (st ? (
             st.phase !== "needs-passphrase" && <SyncState st={st} />
@@ -67,16 +74,6 @@ export function SyncSettings({ s, save }: { s: Settings; save: (patch: Partial<S
           </div>
         </Group>
       )}
-
-      <Group title={ts.whatTitle}>
-        <div className="flex flex-col gap-2 px-4 py-3.5 text-body text-muted">
-          <p>{SYNC_INCLUDED}</p>
-          <p>{SYNC_EXCLUDED}</p>
-          <p>{ts.whatCommits}</p>
-        </div>
-      </Group>
-
-      {s.syncEnabled && st?.hasKey && st.phase !== "needs-passphrase" && <HardResetGroup st={st} />}
     </>
   );
 }
@@ -193,6 +190,12 @@ function ResetRemoteDialog({ onClose, forgotten }: { onClose: () => void; forgot
       <SyncPassphraseFields existing={false} onChange={setPassphrase} autoFocus />
     </ConfirmDialog>
   );
+}
+
+/** The two ways out when the states of the PCs drifted apart; only with the sync on and unlocked. */
+export function SyncReset({ s }: { s: Settings }) {
+  const st = useSyncStatus().data;
+  return s.syncEnabled && st?.hasKey && st.phase !== "needs-passphrase" ? <HardResetGroup st={st} /> : null;
 }
 
 function HardResetGroup({ st }: { st: SyncStatus }) {

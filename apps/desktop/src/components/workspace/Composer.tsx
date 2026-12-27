@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { findImageMarks, findProjectMentions, findTemplates, matchMentionTargets, matchModels, modelQueryAt, AGENT_NAMES, mentionQueryAt, mentionText, isTmpChat, suggestTemplates, templatePlaceholders, type Project, type ProjectWithStatus, type PromptTemplate, type AgentId, type Session, type TextSpan, takesMessagesWhileWorking, withoutImageMarks } from "@forge/protocol";
-import { useSettings, useTemplates } from "@/lib/queries";
+import { findImageMarks, findProjectMentions, matchMentionTargets, matchModels, modelQueryAt, AGENT_NAMES, mentionQueryAt, mentionText, isTmpChat, type Project, type ProjectWithStatus, type AgentId, type Session, type TextSpan, takesMessagesWhileWorking, withoutImageMarks } from "@forge/protocol";
+import { useSettings } from "@/lib/queries";
 import { isWorking } from "@/lib/working";
 import { cn } from "@/lib/utils";
 import { COMPOSER_HISTORY_EVENT, composerHistory, rememberSent, searchComposerHistory } from "@/stores/composer-history";
@@ -40,17 +40,12 @@ import { FastModeDialog, fastModeItem, FastModeRow, useFastMode } from "./FastMo
 import { useModelChoice } from "./useModelChoice";
 import { agentText } from "@/lib/agents";
 import { SideAnswerCard, sideQuestionText, useSideQuestion } from "./SideQuestion";
-import { TemplateSuggestions } from "@/components/templates/TemplateSuggestions";
-import { TemplateFillDialog } from "@/components/templates/TemplateFillDialog";
 import { t } from "@/i18n";
 
 /** Words of the trade the speech service should expect; the project adds its name and stack. */
 const DICTATION_TERMS = ["FORGE", "Claude", "Claude Code", "Commit", "Branch", "Pull Request", "Merge", "Deploy", "Worktree", "TypeScript", "JavaScript", "React", "Next.js", "Node", "pnpm", "API", "Endpoint", ...t.chat.composer.dictationTerms, "Refactoring", "Bug", "Diff", "Session"];
-const NO_TEMPLATES: PromptTemplate[] = [];
 const NO_PROVIDERS: AgentId[] = [];
 const NO_MODELS: ProviderModel[] = [];
-/** "#" and a word: the user asks for templates directly. */
-const TEMPLATE_PREFIX = /^#[^\s#]*$/;
 
 /** Space held this long is dictation; a typed space is up again well before, also when typing slowly. */
 const HOLD_MS = 380;
@@ -163,30 +158,13 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
     ref.current?.focus();
   };
 
-  /**
-   * Templates: after "#" the list of all that match the word, otherwise a suggestion once the typed text
-   * resembles one. Esc hides them until the text changes; after a template was taken no more suggestions
-   * until the field is empty again.
-   */
-  const templates = useTemplates(project.id).data ?? NO_TEMPLATES;
+  /** Esc hides the lists above the field until the text changes. */
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
-  const [applied, setApplied] = useState(false);
-  if (applied && !text) setApplied(false);
-  const explicitTemplates = TEMPLATE_PREFIX.test(text);
-  const templateMatches = useMemo(() => {
-    if (dismissedFor === text || matches.length) return NO_TEMPLATES;
-    if (explicitTemplates) return findTemplates(text.slice(1), templates).slice(0, 8);
-    if (applied || text.includes("\n")) return NO_TEMPLATES;
-    return suggestTemplates(text, templates);
-  }, [text, templates, dismissedFor, matches.length, explicitTemplates, applied]);
-  const [templateIndex, setTemplateIndex] = useState(-1);
-  useEffect(() => setTemplateIndex(explicitTemplates ? 0 : -1), [text, explicitTemplates]);
-  const [filling, setFilling] = useState<PromptTemplate | null>(null);
 
   /**
    * Other projects: "@" and a few letters list them, the picked one stands in the text as "@Name". The
    * sidecar tells Claude where it lies. The cursor counts only for the text it was read with, so a text
-   * set from elsewhere (a template, dictation) opens no list.
+   * set from elsewhere (a suggestion, dictation) opens no list.
    */
   const targets = useMentionTargets(project.id);
   const [cursor, setCursor] = useState<{ at: number; text: string } | null>(null);
@@ -249,12 +227,6 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
     const next = withModel(text, named.mentions, provider, label);
     setText(next.text);
     placeCaret(next.caret, next.text);
-  };
-  const pickTemplate = (t: PromptTemplate) => {
-    setApplied(true);
-    if (templatePlaceholders(t.text).length) return setFilling(t);
-    setText(t.text);
-    ref.current?.focus();
   };
 
   /** Takes a text over into the field; what stands there was never sent and stays above it. */
@@ -475,7 +447,6 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
   const dictating = dictation.state !== "idle";
   const mentionOpen = !dictating && (mentionMatches.length > 0 || providerMatches.length > 0 || mentionLoading);
   const modelOpen = !dictating && !mentionOpen && modelMatches.length > 0;
-  const shownTemplates = dictating || filling || mentionOpen || modelOpen ? NO_TEMPLATES : templateMatches;
   /** counts sends; the arrow animation restarts with each */
   const [sentTick, setSentTick] = useState(0);
   /** Ctrl+R: earlier messages of this project containing what is typed, like the search in the terminal */
@@ -588,21 +559,6 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
       <SlashCommandMenu matches={matches} index={cmdIndex} onPick={pickCommand} />
       {mentionOpen && <ProjectMentionMenu providers={providerMatches} matches={mentionMatches} loading={mentionLoading} index={mentionIndex} onProvider={pickProvider} onPick={pickMention} />}
       {modelOpen && modelAt && <ModelSuggestions provider={modelAt.provider} models={modelMatches} index={modelIndex} onPick={pickModel} />}
-      <TemplateSuggestions templates={shownTemplates} index={templateIndex} explicit={explicitTemplates} onPick={pickTemplate} />
-      {filling && (
-        <TemplateFillDialog
-          open
-          onOpenChange={(o) => !o && setFilling(null)}
-          projectId={project.id}
-          template={filling}
-          canSend={!waiting && !dictating && !sending && !blocked}
-          onSubmit={(filled, o) => {
-            setText(filled);
-            if (o.send) void deliver(filled);
-            else requestAnimationFrame(() => ref.current?.focus());
-          }}
-        />
-      )}
       <InfoCommandDialog command={info} project={project} session={session} agent={options.agent} onClose={() => setInfo(null)} />
       {session && <LongSessionHint session={session} draftKey={key} disabled={waiting || sending} />}
       {side.side && (
@@ -750,7 +706,7 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
                 return;
               }
             }
-            // Models of the provider just named, with the same keys as the suggested templates below.
+            // Models of the provider just named, with the usual keys: Tab takes the chosen (or first) one, Enter takes one only once chosen.
             if (modelOpen) {
               const n = modelMatches.length;
               if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -761,26 +717,6 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
               if ((e.key === "Tab" && !e.shiftKey) || (e.key === "Enter" && !e.shiftKey && modelIndex >= 0 && !e.nativeEvent.isComposing)) {
                 e.preventDefault();
                 pickModel(modelMatches[Math.max(0, modelIndex)]!);
-                return;
-              }
-              if (e.key === "Escape") {
-                e.preventDefault();
-                setDismissedFor(text);
-                return;
-              }
-            }
-            // Suggested templates: Tab takes the chosen (or first) one, the arrows choose, Enter takes one
-            // only once chosen; otherwise Enter sends what was typed, as without a suggestion.
-            if (shownTemplates.length) {
-              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                e.preventDefault();
-                const n = shownTemplates.length;
-                setTemplateIndex((i) => (e.key === "ArrowDown" ? (i + 1) % n : i <= 0 ? n - 1 : i - 1));
-                return;
-              }
-              if ((e.key === "Tab" && !e.shiftKey) || (e.key === "Enter" && !e.shiftKey && templateIndex >= 0 && !e.nativeEvent.isComposing)) {
-                e.preventDefault();
-                pickTemplate(shownTemplates[Math.max(0, templateIndex)]!);
                 return;
               }
               if (e.key === "Escape") {
@@ -859,9 +795,6 @@ const ComposerInput = memo(function ComposerInput({ project, session, resumeClau
           <div aria-hidden className="pointer-events-none absolute left-5 right-5 top-[39px] flex items-center gap-3 overflow-hidden whitespace-nowrap text-caption text-subtle opacity-0 transition-opacity duration-150 peer-focus:opacity-100">
             <span>
               <Kbd>/</Kbd> {t.chat.composer.hints.commands}
-            </span>
-            <span>
-              <Kbd>#</Kbd> {t.chat.composer.hints.templates}
             </span>
             <span>
               <Kbd>@</Kbd> {t.chat.composer.hints.projects}

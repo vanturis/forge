@@ -10,7 +10,6 @@ vi.mock("@/lib/title-bar", async (original) => ({
 }));
 vi.mock("./SyncButton", () => ({ SyncButton: () => <button>sync</button> }));
 vi.mock("./AlwaysOnTopButton", () => ({ AlwaysOnTopButton: () => <button>pin</button> }));
-vi.mock("./PhoneButton", () => ({ PhoneButton: () => <button>phone</button> }));
 
 import { useTitleBarSlot } from "@/lib/title-bar";
 import { AppButtons } from "./Page";
@@ -33,7 +32,7 @@ describe("without FORGE's own title bar (macOS, Linux)", () => {
       </header>,
     );
     const header = screen.getByRole("banner");
-    expect(header.textContent).toBe("toolbarsyncpinphone");
+    expect(header.textContent).toBe("toolbarsyncpin");
   });
 });
 

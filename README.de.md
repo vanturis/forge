@@ -81,7 +81,6 @@
 
 - **Sessions:** Streaming, Werkzeug-Karten, Freigaben, Plan-Modus und Rückfragen. Mit `@Projektname` verweist du auf ein anderes Projekt: Die KI bekommt dessen Ordner und liest dort.
 - **Parallele Agenten:** Jeder Agent arbeitet in einem eigenen Git-Worktree auf eigenem Branch. Fertige Arbeit führt FORGE auf Wunsch automatisch zusammen.
-- **Prompt-Vorlagen:** Vorlagen für wiederkehrende Aufträge mit Feldern zum Ausfüllen, vorgeschlagen beim Tippen von `#`. Aus wiederholten Nachrichten kann FORGE Vorlagen selbst lernen.
 - **Diktat und Bilder:** Ins Eingabefeld diktieren, mit der Spracheingabe von Claude. Einen Screenshot mit Strg+V einfügen, er geht mit der Nachricht mit.
 - **Codex und Antigravity:** Neben Claude Code kann auch Codex (OpenAI) oder Antigravity (Google) eine Session führen, mit deinem eigenen Konto und ohne API-Key. Wer führt, welches Modell und wie gründlich es nachdenkt, wählst du vor dem Start in einem Menü. Alle nutzen dasselbe FORGE: Freigaben, Sperrliste, Plan-Modus, Rückfragen, parallele Agenten, Projektwissen, Vorschau, Zurückspulen, Verzweigen und Slash-Befehle.
 - **Arbeit weitergeben:** Schreib „Bau das mit Codex GPT-6-Luna und das Bild mit Gemini“, und wer die Session führt, gibt jedem seinen Teil, beides gleichzeitig. Das geht in jede Richtung, auch Codex kann Arbeit an Claude Code geben. FORGE färbt Anbieter und Modell beim Tippen ein, schlägt Modelle vor und zeigt live, was jeder tut und welche Zeilen er geändert hat. Bilder öffnest du mit einem Klick groß.
@@ -91,7 +90,7 @@
 
 - **Git:** Diffs, Commits nur der ausgewählten Dateien, Branches, Push und Pull, Pull Requests.
 - **Vorschau und Dev-Tools:** Dev-Server, lokale PostgreSQL-Testdatenbank und Screenshots der Web-App, die die KI selbst ansehen kann.
-- **Projektwissen:** Abläufe, Entscheidungen und Stolperfallen, die jede Session beim Start bekommt. Sie liegen als Markdown im Repository. Veraltetes erkennt FORGE selbst.
+- **Projektwissen:** Entscheidungen und Stolperfallen, die jede Session beim Start bekommt. Sie liegen als Markdown im Repository und gelten für dein Team und alle Anbieter. Veraltetes erkennt FORGE selbst. Je Projekt abschaltbar.
 - **Erweiterungen:** MCP-Server, Skills, Plugins und Hooks, mit eigenem Menü für Claude Code, Codex und Antigravity.
 
 ### Kontrolle und Überblick
@@ -104,9 +103,8 @@
 ### Auf anderen Geräten und in deinen Farben
 
 - **Dein Handy:** Mit eingeschalteter Remote-Steuerung erscheint jede laufende Session in der App ihres Anbieters: Claude, ChatGPT für Codex, Antigravity. Du liest dort mit und schreibst weiter, die Sperrliste von FORGE gilt auch dort. ChatGPT verlangt dafür eine Zwei-Faktor-Anmeldung und einmal einen Kopplungscode.
-- **Telefon (optional):** FORGE anrufen und per Sprache steuern (SIP).
 - **Sync (optional):** verschlüsselt über ein privates GitHub-Repository auf mehreren PCs.
-- **Backup:** sichert Einstellungen, Projektliste, Telefon, die Konfiguration von Claude Code, Codex und Antigravity sowie Vorlagen und stellt sie wieder her. Chatverläufe und Anmeldungen gehören nicht dazu.
+- **Sicherung:** FORGE sichert Einstellungen, Projektliste und die Konfiguration von Claude Code, Codex und Antigravity von selbst und holt jeden früheren Stand zurück. Mit eingeschaltetem Sync stehen die Stände von GitHub in derselben Liste. Chatverläufe und Anmeldungen gehören nicht dazu.
 - **Design:** neun Farbschemata, eigene Farben und ein weichgezeichneter Fensterhintergrund (Windows 11).
 
 <p align="center">
@@ -255,7 +253,7 @@ unter macOS in `~/Library/Application Support/forge` und unter Linux in `~/.conf
   Eingeschaltet gehen alle 5 Minuten Summen an [forge.vanturis.de](https://forge.vanturis.de): eine
   zufällige Kennung der Installation, Version von FORGE und vom Betriebssystem, die Sprache der Oberfläche, die Art der Abos bei Claude und ChatGPT (z. B. Max oder Plus)
   und Zählerstände wie Durchläufe je Anbieter, Tokens je Modell, geschätzte API-Kosten von Claude, Sessions, Werkzeugaufrufe, Commits durch
-  FORGE, Projekte, Agenten und die Dauer der Telefonate. Keine Inhalte, keine Projektnamen, keine Pfade, keine
+  FORGE, Projekte und Agenten. Keine Inhalte, keine Projektnamen, keine Pfade, keine
   IP-Adressen. Ein- und ausschalten unter Einstellungen > Über
   FORGE > Datenschutz; beim Ausschalten löscht FORGE die gesendeten Daten beim Dienst.
 - **Anthropic:** Claude Code schickt deine Prompts und den Projektkontext mit deinem eigenen Konto an Anthropic.
@@ -269,9 +267,6 @@ unter macOS in `~/Library/Application Support/forge` und unter Linux in `~/.conf
   Beim Start bringt FORGE Claude Code und die installierten Programme der anderen Anbieter auf den neuesten Stand und zeigt für jedes das Ergebnis.
 - **Hilfsaufgaben:** Commit-Nachrichten, Sessiontitel und der Changelog im Update-Fenster laufen ebenfalls über
   dein Claude-Konto, oder über Codex oder Antigravity, wenn du das wählst oder Claude nicht nutzt.
-- **Telefon (optional, standardmäßig aus):** Gesprächsaudio geht je nach Einstellung an Google (Gemini) oder an
-  OpenAI, jeweils mit deinen eigenen API-Schlüsseln. Die SIP-Verbindung läuft zu deiner Telefonanlage bzw.
-  deinem SIP-Anbieter.
 - **Andere KI-Anbieter (optional, standardmäßig aus):** Führen Antigravity oder Codex eine Session, bekommen sie
   Arbeit aus einer oder schreiben sie kurze Texte, gehen deine Nachrichten, der Auftrag und die Projektdateien, die sie lesen, an Google oder OpenAI,
   mit deinem eigenen Konto dort. Sind sie installiert, aktualisiert FORGE ihre Programme beim Start.
@@ -324,7 +319,7 @@ FORGE ist ein pnpm-Monorepo:
 |---|---|
 | `apps/desktop` | Tauri-App (Rust) mit React-Oberfläche |
 | `apps/installer` | FORGE Setup: Online-Installer, der die neueste Version von GitHub lädt (Tauri, eigenständig) |
-| `packages/sidecar` | Node-Prozess, der Claude Code, Git, Telefon und Datenbank steuert |
+| `packages/sidecar` | Node-Prozess, der Claude Code, Git und Datenbank steuert |
 | `packages/protocol` | gemeinsame Typen und RPC-Methoden (Zod) |
 | `services/stats` | Statistik-Dienst hinter forge.vanturis.de (Next.js, eigenständig) |
 

@@ -59,7 +59,7 @@ export class KnowledgeCare {
     if (!this.d.enabled()) return;
     const project = this.d.project(sessionId);
     // An agent's worktree holds another state of the code than the knowledge describes; it counts once it is merged.
-    if (!project?.exists || project.parentId || isTmpChat(project)) return;
+    if (!project?.exists || project.parentId || !project.knowledgeEnabled || isTmpChat(project)) return;
     const id = project.id;
     if (this.running.has(id) || this.now() < (this.next.get(id) ?? 0) || this.d.busy(id)) return;
     this.running.add(id);

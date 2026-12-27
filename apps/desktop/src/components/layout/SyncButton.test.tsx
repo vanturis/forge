@@ -52,7 +52,7 @@ describe("sync cloud in the header", () => {
     expect(screen.queryByRole("button", { name: /GitHub-Synchronisierung/ })).toBeNull();
   });
 
-  it("tells in its tooltip when it last synced and opens the GitHub settings", async () => {
+  it("tells in its tooltip when it last synced and opens backup and sync", async () => {
     setup();
     const button = await screen.findByRole("button", { name: "GitHub-Synchronisierung: Alles aktuell" });
     fireEvent.focus(button);
@@ -60,7 +60,7 @@ describe("sync cloud in the header", () => {
     expect(screen.getAllByText(/PC-A, vor 2 Min/).length).toBeGreaterThan(0);
     expect(screen.getAllByText("1 Projekt zum Holen").length).toBeGreaterThan(0);
     fireEvent.click(button);
-    expect(useUi.getState()).toMatchObject({ settingsOpen: true, settingsSection: "github" });
+    expect(useUi.getState()).toMatchObject({ settingsOpen: true, settingsSection: "backup" });
   });
 
   it("shows what needs attention", () => {
