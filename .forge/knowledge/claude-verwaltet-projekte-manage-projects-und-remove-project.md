@@ -2,7 +2,7 @@
 title: "Claude verwaltet Projekte: manage_projects und remove_project (project-admin.ts, useProjectAdmin, confirmInChat)"
 summary: "Wie die FORGE-Werkzeuge manage_projects und remove_project gebaut sind (über die RPC-Handler, Freigabekarte in jedem Profil, wer sie bekommt) und was man beim Erweitern beachten muss."
 tags: ["forge-tools","projekte","sidecar","sessions","stolperfalle"]
-updated: "2026-12-15T09:20:24.379Z"
+updated: "2026-12-27T21:00:39.513Z"
 ---
 
 # Claude verwaltet Projekte (seit 2026-12-15, Commit a8eb1e8)
@@ -19,9 +19,6 @@ Code: `packages/sidecar/src/sessions/project-admin.ts`, Einbindung in `forge-too
 - `create` mit Gruppe: Zielordner ist der Gruppenordner (`projects.createGroup` liefert `path`), sonst `settings.defaultProjectDir`; fehlt beides, Fehler `manageNoDir`.
 - `clone` akzeptiert `owner/name` und macht daraus eine GitHub-URL (`cloneUrl`).
 - Gruppe ändern bei `update`: vorher `projects.folderPlan`; Ordner wandert nur mit `move_folder: true`, sonst steht im Ergebnis, wo der Ordner bleibt.
-
-## Telefon
-Das Telefon ruft die RPC-Methoden `projects.*` direkt auf, für diese Werkzeuge war dort nichts nötig. Neue RPC-Methoden trotzdem in `phone/coverage.ts` eintragen (Eintrag telefon-neue-features-anbinden-abdeckung-aller-rpc-methoden).
 
 ## Wirksam erst nach Update
 Die Werkzeuge kommen aus dem Sidecar der installierten FORGE. Bis eine neue Version (dev-Vorabversion oder main-Release) installiert ist, hat eine laufende FORGE sie nicht.
