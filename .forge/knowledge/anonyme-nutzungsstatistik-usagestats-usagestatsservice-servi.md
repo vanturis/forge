@@ -1,8 +1,8 @@
 ---
 title: "Anonyme Nutzungsstatistik, Token-Erfassung (usageStats, modelUsage, claude_usage, services/stats)"
 summary: "Wie FORGE Tokens aller Anbieter erfasst, was ab 17.10.2026 anonym an den Statistik-Dienst geht, wie die Seite live bleibt und was ein neuer Zähler braucht; nötig vor Änderungen an Zählung oder Dienst."
-tags: ["sidecar","tokens","sdk","stolperfalle","telefon","stats"]
-updated: "2026-12-27T12:49:48.360Z"
+tags: ["sidecar","tokens","sdk","stolperfalle","stats"]
+updated: "2026-12-27T13:32:12.696Z"
 ---
 
 # Anonyme Nutzungsstatistik, Token-Erfassung (usageStats, modelUsage, claude_usage, services/stats)
@@ -17,7 +17,7 @@ updated: "2026-12-27T12:49:48.360Z"
 ## Claude: modelUsage, nicht usage (Stolperfalle, behoben 2026-10-18)
 - Im Ergebnis der Agent SDK ist `usage` nur die Hauptschleife. Vollständig ist `modelUsage` (pro Modell, inkl. `costUSD`, auch Subagenten).
 - `modelUsage` ist kumulativ über die Durchläufe eines Claude-Prozesses. `Db.appendEvent` bildet die Differenz zum letzten `turn.result` derselben Session (`lastModelTotals`, überspringt abgestürzte Läufe mit Nullen) über `modelDelta`; sinkt ein Stand, gelten die eigenen Felder des Durchlaufs.
-- Einmal-Aufrufe (`recordClaudeUsage`: Titel, Commit-Nachrichten, Telefon) nehmen `modelUsage` direkt.
+- Einmal-Aufrufe (`recordClaudeUsage`: Titel, Commit-Nachrichten) nehmen `modelUsage` direkt.
 - Modell-IDs mit `[1m]` schickt die App roh, die Statistikseite fasst sie zusammen (`modelLabel` in `services/stats/src/lib/models.ts`, dort auch die Namen von GPT und Gemini).
 
 ## Entscheidungen des Besitzers
@@ -43,7 +43,6 @@ updated: "2026-12-27T12:49:48.360Z"
 - `Db.countStat("toolCalls" | "commits")`, ohne Stichtag und Nachtragen.
 - `toolCalls` zählt `SessionStream.handle` bei jedem `tool.use` des Live-Streams, für jeden Anbieter. Bewusst nicht in `appendEvent`: `importHistory` schreibt auch Ereignisse, die nicht FORGEs Arbeit sind.
 - `commits`: Hook `GitEngine.onCommit`, nach jedem gelungenen `GitEngine.commit()`. Nicht gezählt: Merge-Commits, `initialCommit` und was die KI selbst committet.
-- Telefonzeit: Summe angenommener Anrufe aus `phone_calls` (Angabe möglicherweise veraltet: den früheren Bezeichner des Zählers gibt es im Projekt nicht mehr).
 
 ## Neuer Zähler oder neues Feld (Checkliste)
 `UsageTotals` und `usageTotals()`; im Dienst `COUNTER_KEYS` und `COUNTER_LIMITS` in `report.ts`, Seite `charts.tsx`, Texte in `messages.ts`; Datenschutztexte: `setup.usageStats.sent` und `views…usageStatsText` unter `apps/desktop/src/i18n/{de,en}/`, `README.md`, `README.de.md`, `docs/SECURITY.md`, `docs/SECURITY.de.md`, `services/stats/README*.md`, Docs-Seite `content/docs/pages/privacy.ts` und „Was erfasst wird“ auf der Seite. Ein alter Dienst ignoriert unbekannte Schlüssel. Der Dienst muss vor der App online sein.

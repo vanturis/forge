@@ -1,8 +1,8 @@
 ---
-title: "Neuen KI-Anbieter anbinden: Checkliste (PROVIDER_IDS, AGENT_FEATURES, Adapter, Treiber, tokenMeters, Telefon, Statistik)"
+title: "Neuen KI-Anbieter anbinden: Checkliste (PROVIDER_IDS, AGENT_FEATURES, Adapter, Treiber, tokenMeters)"
 summary: "Alle Stellen, die ein weiterer Anbieter oder ein weiteres Modell-Programm neben Claude Code, Codex und Antigravity braucht, in Reihenfolge, mit dem, was der Compiler nicht meldet. Vor dem Anbinden lesen."
 tags: ["agenten","sessions","konvention","tokens","sidecar","ui"]
-updated: "2026-12-26T16:20:56.659Z"
+updated: "2026-12-27T13:31:42.550Z"
 ---
 
 # Neuen Anbieter anbinden (Checkliste, Stand 2026-12-24)
@@ -30,7 +30,7 @@ Ein neues **Modell** eines vorhandenen Anbieters braucht nichts: Die Listen komm
 - Backup und Sync der Konfiguration: `providerRoots` in `config/config-files.ts`. Keine Dateien mit Geheimnissen oder rechnergebundenen Werten aufnehmen.
 
 ## 3. Tokens pro Sekunde, Verbrauch, Prognose
-- `tokenMeters[agent]` (`claude/token-meter.ts`) hat je Anbieter einen Messer, Ereignis `tokens.rate`, Anzeige `TokenRate`, am Telefon unter `usage`.
+- `tokenMeters[agent]` (`claude/token-meter.ts`) hat je Anbieter einen Messer, Ereignis `tokens.rate`, Anzeige `TokenRate`.
 - `AgentSession` füttert ihn selbst. Der Treiber meldet: `host.textDelta`, `host.thinking(id, delta)`, `host.tool`, `host.toolEnd`, `host.output(tokens)`, sobald das Programm eine Antwort abrechnet, am Ende `TurnEnd.usage`.
 - Text wird mit 4 Zeichen je Token geschätzt, die echte Zahl korrigiert; späte Meldungen werden verteilt (`share`). Zeit in Werkzeugen zählt nicht (`resume`).
 - Gemessen: Codex meldet nach jeder Antwort (rund 60/s) und wiederholt Meldungen, deshalb `newOutput()`. agy meldet erst am Ende und zeigt Denken nicht.
@@ -45,12 +45,11 @@ Ein neues **Modell** eines vorhandenen Anbieters braucht nichts: Die Listen komm
 - `<id>Turns` in `UsageTotals` und in der Abfrage in `persistence/db.ts`, dazu im Bericht der App.
 - `services/stats`: `lib/report.ts`, `components/charts.tsx` (Aufteilung und Kosten je Durchlauf ziehen die anderen von `claudeTurns` ab), `lib/models.ts`, `landing/visuals.tsx`, `lib/messages.ts`. Der Dienst muss vor der App online sein.
 
-## 6. Telefon, Texte, Doku
-- Telefon: `phone/tools.ts`, `phone-service.ts`, Beschreibungen in `i18n/*/phone-tools.ts`. `test/phone-coverage.test.ts` prüft nur, ob Methoden erreichbar sind, nicht die Anbieter.
+## 6. Texte, Doku
 - Alle Texte deutsch und englisch. Texte im Chat laufen durch `say()`/`agentText()`.
 - README in beiden Sprachen, Banner, Social Preview, GitHub-Beschreibung, `docs/SECURITY*`, `docs/ARCHITECTURE*`, ADR 0016.
 
 ## 7. Prüfen
-- `fake-agent.mjs` und `fake-cli.mjs` um das neue Protokoll erweitern, dann `agents`, `agent-features`, `providers`, `provider-config`, `remote-agents`, `small-tasks`, `token-meter`, `phone-coverage`.
+- `fake-agent.mjs` und `fake-cli.mjs` um das neue Protokoll erweitern, dann `agents`, `agent-features`, `providers`, `provider-config`, `remote-agents`, `small-tasks`, `token-meter`.
 - `pnpm providers:check <id> --accept` legt den ersten Stand an, `FORGE_E2E_PROVIDERS=<id> pnpm providers:contract` prüft mit dem echten Programm Freigabe, Ablehnung, Sperrliste beim Lesen, Nachricht in den Durchlauf, Stoppen und Übergabe.
 - Von Hand: Planmodus, Fragen, Fortsetzen nach Neustart, Zurückspulen, `/`-Befehle, MCP, Bilder, Limit erreicht, Remote, Nutzungskarte, Prognose, Umbenennen und Archivieren, Windows und macOS.

@@ -2,8 +2,10 @@
 title: "Lizenz AGPL-3.0, Herausgeber Vanturis, Drittanbieter-Hinweise (NOTICE, CONTRIBUTING)"
 summary: "Warum FORGE unter AGPL-3.0-only mit Zusatzerlaubnis steht und Vanturis herausgibt, wo Herausgeber und Lizenz eingetragen sind, und wie Lizenzdateien und Drittanbieter-Hinweise in den Installer kommen."
 tags: ["release","installer","tauri","konvention","stolperfalle"]
-updated: "2026-10-17T21:30:54.679Z"
+updated: "2026-12-27T13:31:11.873Z"
 ---
+
+# Lizenz AGPL-3.0, Herausgeber Vanturis, Drittanbieter-Hinweise (NOTICE, CONTRIBUTING)
 
 ## Herausgeber (Entscheidung 2026-10-17)
 - FORGE ist ein Open-Source-Produkt der **Vanturis UG (haftungsbeschränkt)**. Repo: `github.com/vanturis/forge` (übertragen von `tjorvenhu/forge`; GitHub leitet alte Adressen inkl. API weiter, alte Installationen finden Updates also weiter). Konstanten: `PUBLISHER` in `packages/protocol/src/support.ts`, `UPDATE_REPO` in app-update.ts.
@@ -18,7 +20,7 @@ updated: "2026-10-17T21:30:54.679Z"
 - `CONTRIBUTING.md`: Beitragende erlauben Vanturis, ihren Code auch unter anderen Lizenzen und kommerziell zu nutzen (nötig für kommerzielle Lizenzen neben der AGPL).
 
 ## Unterstützen
-- Freiwillige Zahlung an die UG, nicht gemeinnützig: In der App heißt es „freiwilliger Beitrag“ mit dem Hinweis „keine Spendenquittung“, nicht „Spende“. Zahlung über einen Stripe Payment Link mit frei wählbarem Betrag (`SUPPORT_LINKS.donate`, seit 2026-10-17; vorher PayPal). Texte sind anbieterneutral, bei einem Wechsel nur die URL tauschen: `support.ts`, `services/stats/src/app/layout.tsx` (`DONATE_URL`), README, Telefon-Test in `phone-call.test.ts`.
+- Freiwillige Zahlung an die UG, nicht gemeinnützig: In der App heißt es „freiwilliger Beitrag“ mit dem Hinweis „keine Spendenquittung“, nicht „Spende“. Zahlung über einen Stripe Payment Link mit frei wählbarem Betrag (`SUPPORT_LINKS.donate`, seit 2026-10-17; vorher PayPal). Texte sind anbieterneutral, bei einem Wechsel nur die URL tauschen: `support.ts`, `services/stats/src/app/layout.tsx` (`DONATE_URL`), README.
 - Stripe-Stolperfalle: „Kundenseitige Preisfestlegung“ geht nicht über ein Produkt im Produktkatalog; beim Zahlungslink oben den Typ „Kundinnen und Kunden entscheiden, was sie zahlen“ wählen.
 
 ## Drittanbieter

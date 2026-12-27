@@ -2,7 +2,7 @@
 title: "Live Stats: Download-Zählung ohne Updates, Stundenverlauf, GitHub-Fakten (download_assets, activity_hours)"
 summary: "Wie die Website Downloads zählt (nur neue Installationen, keine Updates), woher Stunden- und Projektzahlen kommen und welche Fallen es bei GitHub-Zahlen und beim lokalen Prüfen gibt; nötig vor Änderungen an /stats, am Download-Badge oder an neuen Karten."
 tags: ["stats","stolperfalle","github","tests"]
-updated: "2026-12-26T15:33:56.872Z"
+updated: "2026-12-27T13:30:58.755Z"
 verified: ["scripts/hero-smithy.mjs"]
 ---
 
@@ -30,7 +30,7 @@ Die alte Zahl ist bewusst nicht übernommen (nicht in Erstinstallationen und Upd
 ## Verlauf und Stunden
 - `installs.first_counters` = allererste Meldung einer Installation. Der erste Tag zählt ab dort (vorher fehlte der ganze erste Tag jeder neuen Installation im Verlauf). Alte Installationen haben den Wert nicht, dort gilt die alte Regel.
 - `activity_hours` (Tag, UTC-Stunde, Tokens, Durchläufe): `upsertReport` bildet die Differenz zur vorigen Meldung derselben Installation (`reportDelta`). Nur Summen, nichts je Installation. Die Seite verschiebt die Stunden in die Zeitzone des Besuchers (`localHours`, erst nach dem Mounten, sonst Hydration-Fehler).
-- Neue App-Zähler `toolCalls`, `commits`, `phoneMs` (App-Seite im Eintrag zur anonymen Nutzungsstatistik). Bis App-Versionen sie senden, stehen sie auf 0; die Karte „Funktionen“ nennt sie „neuer Zähler“.
+- Neue App-Zähler `toolCalls`, `commits` (App-Seite im Eintrag zur anonymen Nutzungsstatistik). Bis App-Versionen sie senden, stehen sie auf 0; die Karte „Funktionen“ nennt sie „neuer Zähler“.
 
 ## Seite
 Seit 0dfdadd4 neu geordnet: Hauptzahlen mit ihrem Verlauf, vier Gruppen von Panels und die Angaben zur Datensammlung (`stats-page.tsx`). Als Verlauf zeichenbar sind die Hauptzahlen `MAIN` in `charts.tsx` (tokens, sessions, turns, agents, workTime, cost). `StatsSkeleton` (`charts.tsx`) muss jede neue Karte in derselben Reihenfolge nachbilden. Achsen ab einer Milliarde über `compact` („40 Mrd.“), sonst läuft „40.000M“ aus der Achse.

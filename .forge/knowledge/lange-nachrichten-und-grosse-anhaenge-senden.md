@@ -1,9 +1,12 @@
 ---
 title: "Lange Nachrichten und große Anhänge senden"
-summary: "Warum Senden früher an der Größe scheiterte und wie FORGE heute große Texte, Bilder und Dateien weitergibt (Upload in Stücken, Verkleinern, Datei statt Text, /compact bei vollem Kontext). Wichtig bei Änderungen an Composer, Anhängen oder dem RPC-Kanal."
+summary: "Warum Senden früher an der Größe scheiterte und wie FORGE heute große Texte, Bilder und Dateien weitergibt (Upload in Stücken, Verkleinern, Datei statt Text, /compact bei vollem Kontext); wichtig bei Änderungen an Composer, Anhängen oder RPC-Kanal."
 tags: ["chat","composer","anhaenge","rpc","tauri","stolperfalle"]
-updated: "2026-10-14T15:50:28.054Z"
+updated: "2026-12-27T13:08:47.710Z"
+verified: ["NOT_ON_PHONE"]
 ---
+
+# Lange Nachrichten und große Anhänge senden
 
 ## Grenzen, an denen es früher scheiterte (behoben 2026-10-14)
 - Tauri-Shell `apps/desktop/src-tauri/src/lib.rs` `sidecar_send`: jede Protokollzeile UI -> Sidecar hat ein Limit (früher 4 MB, jetzt 16 MB, „Nachricht zu groß“). Eingefügte Bilder reisten als base64 in `sessions.send`, ein großer Screenshot reichte.
@@ -18,4 +21,4 @@ updated: "2026-10-14T15:50:28.054Z"
 - Texte über 100.000 Zeichen speichert der Sidecar als Datei; Claude bekommt die ersten 30k und letzten 10k Zeichen plus Pfad (`fitMessageText` in `turns.ts`), nichts wird still abgeschnitten. Über 2 Mio. Zeichen lädt der Composer den Text als `nachricht.txt` hoch.
 - Der Upload-Ordner wird jeder Session als zusätzliches Verzeichnis gegeben (`runtime.ts`), damit Claude ohne Freigabe lesen kann; Schreiben dort geht weiter durch die Sperrliste.
 - „Prompt is too long“ (Kontext voll): `sessions/context-recovery.ts` (aus `stream.ts`) führt einmal `/compact` aus und schickt die fehlgeschlagenen Nachrichten erneut, markiert „Automatisch“. Scheitert es wieder, ein deutscher Hinweis statt Endlosschleife. Annahme: Claude Code beendet den Durchlauf als Fehler mit dieser Phrase (nicht real ausgelöst).
-- `attachments.upload` steht in `NOT_ON_PHONE`.
+- Veraltet: `attachments.upload` stand in `NOT_ON_PHONE` (Telefon entfernt). Nachfolger der Liste ist `NOT_IN_CONTROL`; ob die Methode dort steht, ist nicht belegt.

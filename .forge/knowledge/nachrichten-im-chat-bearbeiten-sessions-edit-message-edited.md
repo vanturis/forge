@@ -1,11 +1,13 @@
 ---
 title: "Nachrichten im Chat bearbeiten (sessions.edit, message.edited)"
 summary: "Wie das Bearbeiten gesendeter Prompts funktioniert (Abbruch, resumeSessionAt, ausgeblendeter Verlauf) und was Code beachten muss, der Chat-Events auswertet."
-tags: ["chat","sessions","sdk","telefon","stolperfalle"]
-updated: "2026-10-14T17:13:46.706Z"
+tags: ["chat","sessions","sdk","stolperfalle"]
+updated: "2026-12-27T13:31:20.661Z"
 ---
 
-Gesendete Prompts lassen sich im Chat bearbeiten (Stift an der Nachricht, Palette „Letzte Nachricht bearbeiten“, Telefon `sessions` mit action `edit`). RPC `sessions.edit { sessionId, seq, text }` → `SessionService.edit` → `SessionLifecycle.restartAt`.
+# Nachrichten im Chat bearbeiten (sessions.edit, message.edited)
+
+Gesendete Prompts lassen sich im Chat bearbeiten (Stift an der Nachricht, Palette „Letzte Nachricht bearbeiten“). RPC `sessions.edit { sessionId, seq, text }` → `SessionService.edit` → `SessionLifecycle.restartAt`.
 
 Ablauf:
 1. In Claudes Transkript (`runtime.sessionHistory`) wird der Prompt über seine `uuid` gesucht; der Eintrag davor ist der Fortsetzungspunkt. Nicht gefunden (nach /clear, Komprimierung) → Fehler.
@@ -15,6 +17,6 @@ Ablauf:
 
 Timeline: Die alten Events bleiben in der DB. FORGE schreibt `message.edited { fromSeq }` vor den neuen Prompt. `chat-items.ts` schneidet beim Falten alle Items ab dem Event mit `seq >= fromSeq` ab (`startSeq`, `truncate`) und markiert den nächsten Prompt mit `edited: true` („bearbeitet“).
 
-**Wer Events selbst auswertet** (z. B. Liste der Prompts im Telefon, `prompts()` in `phone-service.ts`), muss `message.edited` beachten und Einträge ab `fromSeq` verwerfen, sonst zählen ersetzte Nachrichten mit.
+**Wer Events selbst auswertet**, muss `message.edited` beachten und Einträge ab `fromSeq` verwerfen, sonst zählen ersetzte Nachrichten mit.
 
 Nachrichten aus der Claude-App (`source: "remote"`) sind im Chat deutlich markiert („Vom Handy“, Akzent-Blase, Handy-Abzeichen am Avatar) und lassen sich ebenfalls bearbeiten; automatische (`source: "auto"`) nicht.

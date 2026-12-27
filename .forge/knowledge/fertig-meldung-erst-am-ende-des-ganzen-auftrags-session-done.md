@@ -1,12 +1,14 @@
 ---
 title: "Fertig-Meldung und fertige Agenten: Hauptsession macht weiter (session.done, AgentReturn)"
 summary: "Wann FORGE „Claude ist fertig“ meldet (erst am Ende des ganzen Auftrags) und wie ein fertiger paralleler Agent die startende Session mit einem eigenen Durchlauf zurückholt (AgentReturn)."
-tags: ["agenten","sessions","hintergrund","telefon","stolperfalle"]
-updated: "2026-11-02T18:10:14.192Z"
+tags: ["agenten","sessions","hintergrund","stolperfalle"]
+updated: "2026-12-27T13:08:22.768Z"
 ---
 
+# Fertig-Meldung und fertige Agenten: Hauptsession macht weiter (session.done, AgentReturn)
+
 ## Entscheidungen
-- 2026-10-13: „Fertig“ (Ton, Windows-Benachrichtigung, Anruf) erst, wenn der ganze Auftrag fertig ist, nicht nach jedem Durchlauf mit laufenden Hintergrund-Aufgaben oder Agenten.
+- 2026-10-13: „Fertig“ (Ton, Windows-Benachrichtigung, Anruf – Telefon inzwischen entfernt) erst, wenn der ganze Auftrag fertig ist, nicht nach jedem Durchlauf mit laufenden Hintergrund-Aufgaben oder Agenten.
 - 2026-11-02: Die Hauptsession soll wie im echten Claude Code auf fertige Agenten reagieren. Vorher gab es nur eine Zeile im Chat (nur UI); Claude erfuhr nichts, nicht einmal mit der nächsten Nachricht.
 
 ## Fertige Agenten → Durchlauf der Elternsession (`sessions/agent-return.ts`, `AgentReturn`)
@@ -26,5 +28,4 @@ updated: "2026-11-02T18:10:14.192Z"
 
 ## Abnehmer
 - Desktop: `apps/desktop/src/lib/server-events.ts` (`session.done`: Ton + `notifyDone`).
-- Telefon: `PhoneService.onServerEvent` ruft bei `session.done` an und erzählt `lastTurn`, jetzt also Claudes Auswertung der Agenten.
 - Tests: `test/job-done.test.ts`, `test/agent-return.test.ts`, `session-service.test.ts` „brings the starting session back…“.
