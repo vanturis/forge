@@ -588,14 +588,14 @@ function formatK(n: number): string {
   return n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 }
 
-const INJECTED_PREFIXES = ["<task-notification>", "<system-reminder>", "<local-command-stdout>", "<local-command-stderr>", "<local-command-caveat>"];
+const INJECTED_PREFIXES = ["<task-notification>", "<system-reminder>", "<local-command-stdout>", "<local-command-stderr>", "<local-command-caveat>", "This session is being continued from a previous conversation that ran out of context."];
 
 /** A slash command like "/compact" or "/model opus"; "/home/x geht nicht" is a path, not a command. */
 export function isSlashCommand(text: string): boolean {
   return /^\/[\w:.-]+(\s|$)/.test(text.trim());
 }
 
-/** Text Claude Code injects as a user turn (task notifications, reminders, output of local commands), not something the user typed. */
+/** Text Claude Code injects as a user turn (task notifications, reminders, output of local commands, the summary after compacting), not something the user typed. */
 export function isInjectedUserText(text: string): boolean {
   const t = text.trimStart();
   return INJECTED_PREFIXES.some((p) => t.startsWith(p));

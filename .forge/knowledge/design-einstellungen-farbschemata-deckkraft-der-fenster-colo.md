@@ -1,8 +1,8 @@
 ---
 title: "Design-Einstellungen: Farbschemata, Transparenz (Acrylic), Farbwähler (colorScheme, schemeTokens, transparency)"
 summary: "Wie Farbschemata, Transparenz-Stufen (Acrylic, auch ohne Fokus, Standard Mittel) und der eigene Farbwähler gebaut sind, mit Stolperfallen zu Farben, Buttons, Radix-Versionen, transparenten Fenstern und dem Test im echten Fenster."
-tags: ["ui","einstellungen","tauri","windows","sync","telefon"]
-updated: "2026-12-27T12:50:39.212Z"
+tags: ["ui","einstellungen","tauri","windows","sync"]
+updated: "2026-12-27T18:31:41.943Z"
 ---
 
 # Design-Einstellungen: Farbschemata, Transparenz, Farbwähler
@@ -24,7 +24,7 @@ updated: "2026-12-27T12:50:39.212Z"
 - Offene Terminals bekommen neue Farben über das Fenster-Ereignis `forge:design`.
 - Oberfläche: `SchemePicker.tsx`, `DesignSettings.tsx`, `components/ui/color-picker.tsx`, `components/setup/DesignPrompt.tsx`, Schritt 5 in `SetupWizard.tsx`.
 - `DesignPrompt` kommt, wenn `setupDone`, `syncAsked`, `usageStatsAsked` gesetzt sind und `designAsked` nicht.
-- Palette und Telefon (`forge_settings` mit `color_scheme` und `window_transparency`) können alles. Der Standard steht auch in den Texten des Telefons (die frühere Datei dafür gibt es nicht mehr) und in den Docs der Website (`design.ts`).
+- Design-Änderungen kommen aus den Einstellungen, der Palette, `forge_control` oder dem Sync, alle als `settings.updated`. Der Standard steht auch in den Docs der Website (`design.ts`).
 
 ## Transparenz (Technik)
 - **Fenster:** unter Windows transparent angelegt (`tauri.windows.conf.json`). Die Datei ersetzt das ganze Array `app.windows`: **Änderungen an den Fenstern in `tauri.conf.json` dort nachziehen.** macOS und Linux bleiben deckend.

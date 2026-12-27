@@ -167,7 +167,7 @@ export class RemoteBridge {
     }
     if (m.type === "user" && m.isReplay === true) {
       const uuid = typeof m.uuid === "string" ? m.uuid : null;
-      if (!uuid || live.seenUuids.has(uuid) || m.isSynthetic === true || !fromHuman(m)) return true;
+      if (!uuid || live.seenUuids.has(uuid) || !fromHuman(m)) return true;
       const parsed = remoteUserContent((m.message as Record<string, unknown> | undefined)?.content);
       if (parsed) this.recordMessage(id, live, uuid, parsed);
       return true;
@@ -213,16 +213,26 @@ function remoteName(projectName: string, title: string): string {
 }
 
 /**
- * Claude Code also puts messages of its own into the conversation as user messages, above all a
- * `<task-notification>` when a background command finished, and the output of a local command
- * (`<local-command-stdout>Compacted</local-command-stdout>` after /compact, with a fresh uuid and no
- * origin). Only messages a person wrote are shown as theirs. Older CLI versions send no origin; their
- * notifications are recognised by the text.
+ * Whether a person typed this message in the Claude app. Claude Code also puts texts of its own into
+ * the conversation as user messages (notifications, output of local commands, the summary after
+ * compacting), so a message only counts when Claude Code names a person as its origin; anything
+ * unknown is left out. Only the echo of a slash command may come without an origin.
  */
 export function fromHuman(m: Record<string, unknown>): boolean {
-  if (/^\s*<(task-notification|system-reminder|local-command-(stdout|stderr|caveat))>/.test(firstText(m) ?? "")) return false;
-  const origin = m.origin as { kind?: unknown } | undefined;
-  return !origin || typeof origin.kind !== "string" || origin.kind === "human";
+  if (isInjected(m)) return false;
+  const kind = (m.origin as { kind?: unknown } | undefined)?.kind;
+  return kind === "human" || (kind === undefined && slashCommandText(firstText(m) ?? "") !== null);
+}
+
+/**
+ * Texts Claude Code wrote itself, by their marks or their beginning. For transcripts from outside FORGE,
+ * where older messages a person typed have no origin.
+ */
+export function isInjected(m: Record<string, unknown>): boolean {
+  if (m.isCompactSummary === true || m.is_meta === true || m.isSynthetic === true) return true;
+  const kind = (m.origin as { kind?: unknown } | undefined)?.kind;
+  if (typeof kind === "string" && kind !== "human") return true;
+  return /^\s*(<(task-notification|system-reminder|local-command-(stdout|stderr|caveat))>|This session is being continued from a previous conversation that ran out of context\.)/.test(firstText(m) ?? "");
 }
 
 function firstText(m: Record<string, unknown>): string | null {

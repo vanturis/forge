@@ -1195,7 +1195,7 @@ describe("turn automation via project tags", () => {
     const phone = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
     sink.onMessage({ type: "command_lifecycle", command_uuid: phone, state: "started" });
     expect(svc.get(s.id).status).toBe("running");
-    sink.onMessage({ type: "user", isReplay: true, uuid: phone, message: { role: "user", content: [{ type: "text", text: "Vom Handy" }] } });
+    sink.onMessage({ type: "user", isReplay: true, uuid: phone, origin: { kind: "human" }, message: { role: "user", content: [{ type: "text", text: "Vom Handy" }] } });
     sink.onMessage({ type: "result", subtype: "success", is_error: false, result: "ok", usage: {} });
 
     const users = db.listEvents(s.id).flatMap((e) => (e.body.type === "user.message" ? [e.body] : []));
@@ -1208,6 +1208,26 @@ describe("turn automation via project tags", () => {
     await svc.remoteStop();
     expect(rt.remoteCalls.at(-1)?.enabled).toBe(false);
     expect(svc.remoteState()).toEqual({ enabled: false, sessions: [] });
+  });
+
+  it("does not take the summary after compacting for a message from the Claude app", async () => {
+    const s = await svc.start({ projectId, prompt: "Lies a.txt" });
+    rt.replay();
+    const sink = rt.sinks[0]!;
+    const first = db.listEvents(s.id).find((e) => e.body.type === "user.message")!;
+    const typed = "aaaaaaaa-bbbb-4ccc-8ddd-000000000021";
+    rt.history = [
+      { type: "user", uuid: first.body.type === "user.message" ? first.body.uuid! : "", message: { role: "user", content: "Lies a.txt" } },
+      { type: "user", uuid: "aaaaaaaa-bbbb-4ccc-8ddd-000000000020", isCompactSummary: true, is_meta: true, message: { role: "user", content: "This session is being continued from a previous conversation" } },
+      { type: "user", uuid: "aaaaaaaa-bbbb-4ccc-8ddd-000000000023", message: { role: "user", content: "Some future text of Claude Code" } },
+      { type: "user", uuid: typed, origin: { kind: "human" }, message: { role: "user", content: "Getippt" } },
+    ] as Array<Record<string, unknown> & { uuid: string }>;
+    // A turn the CLI started by itself, without an echo: FORGE reads the transcript at its end.
+    sink.onMessage({ type: "command_lifecycle", command_uuid: "aaaaaaaa-bbbb-4ccc-8ddd-000000000022", state: "started" });
+    sink.onMessage({ type: "result", subtype: "success", is_error: false, result: "ok", usage: {} });
+    const texts = () => db.listEvents(s.id).flatMap((e) => (e.body.type === "user.message" ? [e.body.text] : []));
+    await vi.waitFor(() => expect(texts()).toContain("Getippt"));
+    expect(texts()).toEqual(["Lies a.txt", "Getippt"]);
   });
 
   it("keeps the echoes of slash commands out of the timeline, also without Remote Control", async () => {
@@ -1864,7 +1884,7 @@ describe("Remote Control for all running sessions", () => {
     await svc.remoteStart();
     const s = await svc.start({ projectId, prompt: "" });
     await vi.waitFor(() => expect(svc.remoteState().sessions).toHaveLength(1));
-    rt.sinks[0]!.onMessage({ type: "user", isReplay: true, uuid: "aaaaaaaa-bbbb-4ccc-8ddd-000000000001", message: { role: "user", content: "Baue einen Login" } });
+    rt.sinks[0]!.onMessage({ type: "user", isReplay: true, origin: { kind: "human" }, uuid: "aaaaaaaa-bbbb-4ccc-8ddd-000000000001", message: { role: "user", content: "Baue einen Login" } });
     expect(svc.get(s.id).title).toBe("Baue einen Login");
     expect(svc.remoteState().sessions[0]!.title).toBe("Baue einen Login");
   });

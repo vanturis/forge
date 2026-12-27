@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { idleClosedDetail, type SessionEvent, type SessionEventBody } from "@forge/protocol";
-import { appendStreaming, buildChatItems, buildEventItems, IncrementalItems, isSlashCommand, itemIndexForSeq, lastUserPrompt, leadAt, reuseStableItems, rowSpacing, switchesOf, toolDisplayName, toolSummary } from "./chat-items";
+import { appendStreaming, buildChatItems, buildEventItems, isInjectedUserText, IncrementalItems, isSlashCommand, itemIndexForSeq, lastUserPrompt, leadAt, reuseStableItems, rowSpacing, switchesOf, toolDisplayName, toolSummary } from "./chat-items";
 import { useSessionEvents } from "@/stores/session-events";
 
 let seq = 0;
@@ -371,6 +371,7 @@ describe("notifications stored as prompts", () => {
 
   it("keeps prompts that only mention the tags", () => {
     seq = 0;
+    expect(isInjectedUserText("This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion.")).toBe(true);
     const items = buildEventItems([ev({ type: "user.message", text: "Was bedeutet <task-notification> im Log?" })]);
     expect(items).toMatchObject([{ kind: "user" }]);
   });

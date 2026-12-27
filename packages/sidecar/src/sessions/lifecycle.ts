@@ -15,7 +15,7 @@ import { claudePlansDir } from "../policy/guard.js";
 import type { ProjectManager } from "../projects/project-manager.js";
 import { denyPending, type ApprovalGate } from "./approvals.js";
 import { BUSY, closeLive, describeRuntimeError, endLive, isAuthFailure, remotePlaceholderTitle, titleFrom, type LiveSession } from "./live-session.js";
-import type { RemoteBridge } from "./remote-bridge.js";
+import { isInjected, type RemoteBridge } from "./remote-bridge.js";
 import type { RuntimeCatalog } from "./runtime-catalog.js";
 import type { SessionCore } from "./session-core.js";
 import type { SessionStream } from "./stream.js";
@@ -616,7 +616,7 @@ export class SessionLifecycle {
       const n = new Normalizer();
       for (const m of msgs) {
         const mm = m as Record<string, unknown>;
-        if (mm.type === "user") {
+        if (mm.type === "user" && !isInjected(mm)) {
           const content = (mm.message as Record<string, unknown> | undefined)?.content;
           if (typeof content === "string") this.core.record(sessionId, { type: "user.message", text: content, ...(typeof mm.uuid === "string" ? { uuid: mm.uuid } : {}) });
         }

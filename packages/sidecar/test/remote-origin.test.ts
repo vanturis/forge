@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { fromHuman } from "../src/sessions/remote-bridge.js";
+import { fromHuman, isInjected } from "../src/sessions/remote-bridge.js";
 
 const user = (content: unknown, origin?: unknown) => ({ type: "user", isReplay: true, uuid: "u1", message: { role: "user", content }, ...(origin ? { origin } : {}) });
 
 describe("fromHuman", () => {
   it("accepts messages a person wrote", () => {
     expect(fromHuman(user("Bitte die Tests reparieren", { kind: "human" }))).toBe(true);
-    expect(fromHuman(user([{ type: "text", text: "Hallo" }]))).toBe(true);
+    expect(fromHuman(user([{ type: "text", text: "Hallo" }], { kind: "human" }))).toBe(true);
+    expect(fromHuman(user("<command-name>/model</command-name>"))).toBe(true);
+  });
+
+  it("leaves out what names no person as its origin", () => {
+    expect(fromHuman(user("Some future text of Claude Code"))).toBe(false);
+    // An imported transcript keeps it: older messages a person typed have no origin.
+    expect(isInjected(user("Some future text of Claude Code"))).toBe(false);
+    expect(isInjected({ ...user("Summary"), isCompactSummary: true })).toBe(true);
   });
 
   it("skips Claude Code's own notifications", () => {
@@ -15,6 +23,14 @@ describe("fromHuman", () => {
     expect(fromHuman(user(note))).toBe(false);
     expect(fromHuman(user([{ type: "text", text: "<system-reminder>x</system-reminder>" }]))).toBe(false);
     expect(fromHuman(user("Nachricht", { kind: "peer", from: "other" }))).toBe(false);
+  });
+
+  it("skips the summary after compacting", () => {
+    const summary = "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.";
+    // Shape of getSessionMessages (Agent SDK 0.3.358): no origin, but marked.
+    expect(fromHuman({ ...user("Summary"), isCompactSummary: true, is_meta: true })).toBe(false);
+    expect(fromHuman({ ...user("Summary"), isSynthetic: true })).toBe(false);
+    expect(fromHuman(user(summary))).toBe(false);
   });
 
   it("skips the output of local commands", () => {

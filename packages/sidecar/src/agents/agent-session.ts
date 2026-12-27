@@ -399,7 +399,7 @@ export class AgentSession implements RuntimeSession, DriverHost {
       this.noted = this.d.snapshots?.begin(uuid) ?? Promise.resolve();
       this.emit({ type: "command_lifecycle", state: "started", command_uuid: uuid });
     }
-    this.emit({ type: "user", isReplay: true, uuid, message: { role: "user", content: words } });
+    this.emit({ type: "user", isReplay: true, uuid, origin: { kind: "human" }, message: { role: "user", content: words } });
   }
 
   outsideEnd(end: TurnEnd) {
