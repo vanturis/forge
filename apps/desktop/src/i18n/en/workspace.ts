@@ -240,15 +240,6 @@ export const workspace: typeof De = {
     newTitle: "New temporary chat",
     newBody: "For quick questions that belong to no project. The chat starts without anything from earlier chats, in a folder of its own under tmp and without git. It is deleted 30 days after the last change, along with the files it creates.",
   },
-  latestFile: {
-    loading: "Loading the last edited file",
-    editing: "being edited",
-    failed: "failed",
-    emptyTitle: "No edits yet",
-    emptyHint: "As soon as the AI writes a file in this session, it appears here.",
-    creating: "The AI is creating the file.",
-    openInFiles: "Open in the Files tab",
-  },
   files: {
     findFiles: "Find by name or path",
     findText: "Find in file",

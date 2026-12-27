@@ -337,7 +337,7 @@ export default definePage({
       id: "view",
       de: {
         title: "Im Chat zurechtfinden",
-        keywords: "ansicht filtern nur meine prompts nur antworten datei suchen im chat strg+f fragenleiste springen vorherige frage nachricht kopieren zusammenfassung",
+        keywords: "ansicht filtern nur meine prompts nur antworten suchen im chat strg+f fragenleiste springen vorherige frage nachricht kopieren zusammenfassung",
         body: [
           {
             head: ["Ansicht", "Zeigt"],
@@ -345,7 +345,6 @@ export default definePage({
               ["**Alles**", "Den ganzen Verlauf"],
               ["**Prompts**", "Nur deine Nachrichten"],
               ["**Antworten**", "Nur die Antworten der KI, ohne Werkzeuge"],
-              ["**Datei**", "Nur die zuletzt von der KI bearbeitete Datei"],
             ],
           },
           "Du wechselst die Ansicht in der Leiste oben. Ist sie zu schmal, stehen die Ansichten im Menü **Weitere Aktionen**.",
@@ -360,7 +359,7 @@ export default definePage({
       },
       en: {
         title: "Find your way in the chat",
-        keywords: "view filter only my prompts only answers file search in chat ctrl+f question rail jump previous question copy message",
+        keywords: "view filter only my prompts only answers search in chat ctrl+f question rail jump previous question copy message",
         body: [
           {
             head: ["View", "Shows"],
@@ -368,7 +367,6 @@ export default definePage({
               ["**All**", "The whole history"],
               ["**Prompts**", "Only your messages"],
               ["**Answers**", "Only the AI's answers, without tools"],
-              ["**File**", "Only the file the AI edited last"],
             ],
           },
           "You switch the view in the bar at the top. If it is too narrow, the views are in the menu **More actions**.",

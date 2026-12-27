@@ -328,7 +328,7 @@ export function buildActions(ctx: ActionContext): PaletteEntry[] {
     if (session) {
       const s = session;
       const current = chatView(s.id);
-      const labels = { all: t.chat.view.paletteAll, focus: t.chat.view.paletteFocus, prompts: t.chat.view.palettePrompts, answers: t.chat.view.paletteAnswers, files: t.chat.view.paletteFiles };
+      const labels = { all: t.chat.view.paletteAll, focus: t.chat.view.paletteFocus, prompts: t.chat.view.palettePrompts, answers: t.chat.view.paletteAnswers };
       for (const v of CHAT_VIEWS) {
         if (v.id === current) continue;
         act(`chat-view-${v.id}`, labels[v.id], icon(v.Icon), () => {

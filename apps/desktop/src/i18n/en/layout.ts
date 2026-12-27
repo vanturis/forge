@@ -150,7 +150,6 @@ export const layout: typeof De = {
     chatFocus: "Show Focus View",
     chatPrompts: "Show Only My Messages",
     chatAnswers: "Show Only Answers",
-    chatFiles: "Show Last Edited File",
     fullscreen: "Enter Full Screen",
     sessionStop: "Stop Session",
     compact: "Compact Context",

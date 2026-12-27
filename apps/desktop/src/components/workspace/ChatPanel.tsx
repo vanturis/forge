@@ -3,7 +3,7 @@ import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
 import { Bot, History, ListTree, MessageSquareDashed, MessageSquarePlus, Search, Terminal, User } from "lucide-react";
 import { AGENT_IDS, AGENT_NAMES, isTmpChat, type AgentId, type ExternalSession, type Project, type Session, type SessionEvent } from "@forge/protocol";
 import { useOlderHistory, useSession, useSessionHistory, useSessions, useSettings } from "@/lib/queries";
-import { isBusy, isWorking } from "@/lib/working";
+import { isWorking } from "@/lib/working";
 import { cn, relativeTime } from "@/lib/utils";
 import { cardKey, useCardState } from "@/stores/card-state";
 import { draftKey, useDrafts } from "@/stores/drafts";
@@ -27,7 +27,6 @@ import { captureRows, onBeforeViewChange, playMorph, type Shot } from "./view-mo
 import { FocusLayoutContext, type FocusLayout } from "./focus-layout";
 import { questionMenuItems, QuestionRail } from "./QuestionRail";
 import { InChatWindowPane } from "./InChatWindowPane";
-import { LatestFileView } from "./LatestFileView";
 import { appendStreaming, IncrementalItems, itemIndexForSeq, lastUserPrompt, leadAt, reuseStableItems, rowSpacing, startsAnswer, switchesOf, type ChatItem, type RowSpacing } from "./chat-items";
 import { Composer } from "./Composer";
 import { SessionBar } from "./SessionBar";
@@ -148,7 +147,7 @@ export function ChatPanel({ project, detached = false, pane }: { project: Projec
         if (e.target instanceof Element && e.target.closest("textarea, input")) return;
         const seed = selectedSeed(e.currentTarget);
         const current = sessionId ? chatView(sessionId) : null;
-        const viewMenu = { all: t.chat.view.menuAll, focus: t.chat.view.menuFocus, prompts: t.chat.view.menuPrompts, answers: t.chat.view.menuAnswers, files: t.chat.view.menuFiles };
+        const viewMenu = { all: t.chat.view.menuAll, focus: t.chat.view.menuFocus, prompts: t.chat.view.menuPrompts, answers: t.chat.view.menuAnswers };
         addContextItems(e, [
           { label: seed ? t.chat.find.menuFor(seed.length > 30 ? `${seed.slice(0, 30)}…` : seed) : t.chat.find.menu, icon: <Search className="h-3.5 w-3.5" />, hint: t.layout.actions.ctrl("F"), onSelect: () => openFind(seed) },
           ...(sessionId && current
@@ -559,16 +558,14 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {view !== "all" && !inFocus && (
         <div className="mx-auto mb-1 flex shrink-0 animate-fade-in items-center justify-center gap-3 rounded-full border border-border bg-surface-2 px-4 py-1 text-small shadow-xs" role="status">
-          <span className="text-muted">{view === "files" ? t.chat.view.bannerFiles : t.chat.view.banner(view === "prompts" ? t.chat.view.bannerPrompts : t.chat.view.bannerAnswers, items.length, allItems.length)}</span>
+          <span className="text-muted">{t.chat.view.banner(view === "prompts" ? t.chat.view.bannerPrompts : t.chat.view.bannerAnswers, items.length, allItems.length)}</span>
           <button type="button" className="font-medium text-accent hover:underline" onClick={() => setView("all")}>
             {t.chat.view.showAll}
           </button>
         </div>
       )}
-      {view === "files" && <LatestFileView project={project} sessionId={sessionId} working={isBusy(session?.status)} loading={!buffer?.loaded && !error} />}
-      {/* Stays mounted in the file view: scrolling and following hold on to these elements. */}
       {/* Reaches down behind the dock (composer), so the chat runs on blurred beneath it. */}
-      <div className={cn("relative flex min-h-0 flex-1 animate-view-in flex-col", view === "files" && "hidden")} style={{ marginBottom: -dock }}>
+      <div className="relative flex min-h-0 flex-1 animate-view-in flex-col" style={{ marginBottom: -dock }}>
       <div
         ref={scrollRef}
         data-chat-thread

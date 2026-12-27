@@ -101,7 +101,7 @@ export function SessionBar({
   const canStop = !!session?.live && (session.status === "idle" || session.status === "error");
   const stopProcess = () => session && call("sessions.close", { sessionId: session.id }).catch((e: unknown) => toast.error(m.stopFailed, errorMessage(e)));
   // What the row has no button for: the same entries as the right click, plus window and stop.
-  const viewMenu = { all: t.chat.view.menuAll, focus: t.chat.view.menuFocus, prompts: t.chat.view.menuPrompts, answers: t.chat.view.menuAnswers, files: t.chat.view.menuFiles };
+  const viewMenu = { all: t.chat.view.menuAll, focus: t.chat.view.menuFocus, prompts: t.chat.view.menuPrompts, answers: t.chat.view.menuAnswers };
   const moreItems: MenuItem[] = session
     ? [
         // The views of the chat, for when the bar has no room for their switch.

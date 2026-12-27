@@ -240,15 +240,6 @@ export const workspace = {
     newTitle: "Neuer temporärer Chat",
     newBody: "Für schnelle Fragen, die zu keinem Projekt gehören. Der Chat startet ohne Wissen aus früheren Chats, in einem eigenen Ordner unter tmp und ohne Git. Er wird 30 Tage nach der letzten Änderung gelöscht, ebenso die Dateien, die dabei entstehen.",
   },
-  latestFile: {
-    loading: "Zuletzt bearbeitete Datei wird geladen",
-    editing: "wird bearbeitet",
-    failed: "fehlgeschlagen",
-    emptyTitle: "Noch keine Bearbeitungen",
-    emptyHint: "Sobald die KI in dieser Session eine Datei schreibt, erscheint sie hier.",
-    creating: "Die KI legt die Datei gerade an.",
-    openInFiles: "Im Reiter Dateien öffnen",
-  },
   files: {
     findFiles: "Dateiname oder Pfad suchen",
     findText: "In Datei suchen",

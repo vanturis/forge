@@ -1,8 +1,8 @@
 ---
-title: "Temporärer Chat (tmp, eigener Ordner je Chat, ohne Memory, isTmpChat, 30 Tage) und Chat-Ansicht \"Datei\""
-summary: "Aufbau temporärer Chats ohne Projekt: Kennzeichnung, Trennung vom Kontext früherer Chats, Löschen nach 30 Tagen, dazu die Chat-Ansicht mit der zuletzt bearbeiteten Datei. Vor Änderungen an Session-Start, Projektlisten, Kopfzeile oder Aufräumen lesen."
+title: "Temporärer Chat (tmp, eigener Ordner je Chat, ohne Memory, isTmpChat, 30 Tage)"
+summary: "Aufbau temporärer Chats ohne Projekt: Kennzeichnung, Trennung vom Kontext früherer Chats, Löschen nach 30 Tagen. Vor Änderungen an Session-Start, Projektlisten, Kopfzeile oder Aufräumen lesen."
 tags: ["sessions","projekte","ui","telefon","chat","kontext"]
-updated: "2026-12-16T17:15:53.782Z"
+updated: "2026-12-27T08:59:25.497Z"
 ---
 
 ## Temporärer Chat
@@ -36,9 +36,3 @@ Vorher wusste ein neuer temporärer Chat, was frühere besprochen hatten. Ursach
 - Löscht Sessions (mit Transkript), deren `updatedAt` älter als 30 Tage ist und die keinen laufenden Prozess haben.
 - Löscht Einträge der obersten Ebene im tmp-Ordner, wenn die neueste Änderung darin (mtime, ctime, birthtime, rekursiv) älter als 30 Tage ist. Punkt-Ordner (`.claude`, `.forge`) bleiben, ebenso der `chat-…`-Ordner jeder Session, die bleibt (ein Chat ohne Dateiänderungen lässt seinen Ordner sonst alt aussehen, und das Fortsetzen scheiterte an `cwdGone`). Läuft eine Session im Projekt, wird der Ordner in diesem Lauf nicht angefasst.
 - Nur Projekte mit Tag UND Ordnername `tmp`: Den Tag kann man von Hand tippen, ohne die Namensprüfung würde das ein echtes Projekt leeren. Deshalb heißt auch der Ordner im Datenordner `tmp`.
-
-## Chat-Ansicht "Datei"
-Vierte Ansicht neben Alles, Prompts, Antworten (`CHAT_VIEWS` in `chat-view.tsx`). Der Besitzer wollte ausdrücklich keinen eigenen Seitenbereich, sondern einen Filter, der nur die zuletzt bearbeitete Datei zeigt.
-- `LatestFileView.tsx` ersetzt in `SessionThread` den Verlauf, der Composer bleibt. Der Verlauf bleibt per `hidden` im DOM, weil Scroll-Logik und Virtualizer an den Elementen hängen.
-- `latest-file.ts`: Quelle sind `tool.use`/`tool.result` von Write, Edit, MultiEdit, NotebookEdit der Session. Datei-Änderungen über Bash erscheinen nicht, Dateien außerhalb des Projekts auch nicht.
-- Die Datei wird nach jedem abgeschlossenen Bearbeitungsschritt neu gelesen (`version` im Query-Key), nicht Zeichen für Zeichen.

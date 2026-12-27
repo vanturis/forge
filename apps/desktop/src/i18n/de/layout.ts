@@ -150,7 +150,6 @@ export const layout = {
     chatFocus: "Fokus-Ansicht zeigen",
     chatPrompts: "Nur eigene Nachrichten zeigen",
     chatAnswers: "Nur Antworten zeigen",
-    chatFiles: "Zuletzt bearbeitete Datei zeigen",
     fullscreen: "Vollbild",
     sessionStop: "Session stoppen",
     compact: "Kontext komprimieren",

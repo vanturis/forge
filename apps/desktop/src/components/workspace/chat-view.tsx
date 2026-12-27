@@ -1,4 +1,4 @@
-import { Bot, Check, FileCode, ListTree, Sparkles, User } from "lucide-react";
+import { Bot, Check, ListTree, Sparkles, User } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Settings } from "@forge/protocol";
 import { call, keys, queryClient, useSettings } from "@/lib/queries";
@@ -15,15 +15,14 @@ import { ACTIVE_NAV, PICK_FRAME } from "@/components/ui/bar";
 import type { ChatItem } from "./chat-items";
 import { announceViewChange } from "./view-morph";
 
-/** What the chat shows: everything, the focus view (texts, work as single lines, no code), only the user's prompts, only Claude's answers (text, no tools), or the file edited last. */
-export type ChatView = "all" | "focus" | "prompts" | "answers" | "files";
+/** What the chat shows: everything, the focus view (texts, work as single lines, no code), only the user's prompts, or only Claude's answers (text, no tools). */
+export type ChatView = "all" | "focus" | "prompts" | "answers";
 
 export const CHAT_VIEWS: ReadonlyArray<{ id: ChatView; Icon: LucideIcon; label: string; title: string }> = [
   { id: "all", Icon: ListTree, label: t.chat.view.all, title: t.chat.view.allTitle },
   { id: "focus", Icon: Sparkles, label: t.chat.view.focus, title: t.chat.view.focusTitle },
   { id: "prompts", Icon: User, label: t.chat.view.prompts, title: t.chat.view.promptsTitle },
   { id: "answers", Icon: Bot, label: t.chat.view.answers, title: t.chat.view.answersTitle },
-  { id: "files", Icon: FileCode, label: t.chat.view.files, title: t.chat.view.filesTitle },
 ];
 
 const viewKey = (sessionId: string) => cardKey(sessionId, "chat", "view");
@@ -98,8 +97,8 @@ export function filterChatItems(items: ChatItem[], view: ChatView): FilteredItem
 const EMPTY: ReadonlySet<string> = new Set();
 
 /**
- * One button for the mode: the whole chat or the focus view. While a short look (only prompts, only
- * answers, a file) is open it shows that view, and a click ends it. A right click offers all of them.
+ * One button for the mode: the whole chat or the focus view. While a short look (only prompts or
+ * only answers) is open it shows that view, and a click ends it. A right click offers all of them.
  */
 export function FocusToggle({ sessionId }: { sessionId: string }) {
   const [view, setView] = useChatView(sessionId);
