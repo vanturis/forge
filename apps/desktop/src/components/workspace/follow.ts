@@ -43,6 +43,13 @@ export class FollowState {
     this.pinned = false;
   }
 
+  /** After a movement the user started: follow again if it left the end on screen. */
+  settle(top: number, scrollHeight: number, clientHeight: number): boolean {
+    this.lastTop = top;
+    if (scrollHeight - top - clientHeight < PIN_DISTANCE) this.pinned = true;
+    return this.pinned;
+  }
+
   /** "pinned": at the end, hide the jump button; "far": a screen or more above the end while not following */
   scrolled(top: number, scrollHeight: number, clientHeight: number, now: number): FollowHint {
     const fromEnd = scrollHeight - top - clientHeight;

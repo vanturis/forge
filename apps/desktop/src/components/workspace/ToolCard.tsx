@@ -219,7 +219,7 @@ export function ToolCard({ item, sessionId, sessionLive, projectDir }: { item: T
   const label = TOOL_LABELS[use.name];
   const mcp = mcpCall(use.name);
   // Like the FORGE cards, an MCP call shows its output only on a click; pictures stay visible.
-  const preview = open ? null : images && !result?.isError ? (
+  const preview = open && !mcp ? null : images && !result?.isError ? (
     <ToolImages call={imageCall} />
   ) : mcp ? null : diff?.length ? (
     <DiffPreview lines={diff} expanded={more} onToggle={() => setMore(!more)} truncated={!!use.inputTruncated} />

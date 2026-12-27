@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useExpandHold } from "./expand-hold";
 import { FollowState, SCROLL_KEYS } from "./follow";
 import { glide } from "./glide";
 import { t } from "@/i18n";
@@ -49,6 +50,7 @@ export function FollowScroll({ children, className }: { children: ReactNode; cla
   const [follow] = useState(() => new FollowState());
   const [jump, setJump] = useState<JumpKind | null>(null);
   useDragRelease(follow);
+  const hold = useExpandHold(scrollRef, follow, {});
 
   // Growth is reported by a ResizeObserver, so content that grows in place (streamed text, a
   // longer progress line) is followed too, not only new rows.
@@ -63,7 +65,9 @@ export function FollowScroll({ children, className }: { children: ReactNode; cla
       const h = content.offsetHeight;
       const viewport = el.clientHeight;
       const grew = h > lastHeight;
-      if (follow.pinned && (grew || viewport < lastViewport)) {
+      if (hold.active()) {
+        // The user opens or closes a card: nothing new at the end.
+      } else if (follow.pinned && (grew || viewport < lastViewport)) {
         el.scrollTop = el.scrollHeight;
         if (lastHeight > viewport && performance.now() - openedAt > SETTLE_MS) glide(rowsRef.current, h - lastHeight);
       }
@@ -76,7 +80,7 @@ export function FollowScroll({ children, className }: { children: ReactNode; cla
     ro.observe(content);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [follow]);
+  }, [follow, hold]);
 
   const jumpToEnd = () => {
     const el = scrollRef.current;
@@ -95,6 +99,7 @@ export function FollowScroll({ children, className }: { children: ReactNode; cla
         onKeyDown={(e) => {
           if (SCROLL_KEYS.has(e.key)) follow.userInput(performance.now());
         }}
+        onClickCapture={hold.onClickCapture}
         onTouchMove={() => follow.userInput(performance.now())}
         onPointerDown={(e) => {
           // A press on the scroll container itself, not on its content, is a press on its scrollbar.

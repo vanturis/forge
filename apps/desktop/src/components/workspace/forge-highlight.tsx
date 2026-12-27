@@ -14,15 +14,34 @@ export const FORGE_BOX_TONE: Record<ForgeTone, string> = {
 };
 
 /**
+ * The frame of a highlighted card. As wide as what it says; a Collapse directly in it opens it to the full width.
+ * `inline`: for a box inside a button, which has no details of its own.
+ */
+export function HighlightBox({ className, inline = false, children, ...data }: { className: string; inline?: boolean; children: ReactNode } & Record<`data-${string}`, string>) {
+  const box = (
+    <div {...data} className={cn("fit-card max-w-full rounded-lg border px-3 py-1.5", className)}>
+      {children}
+    </div>
+  );
+  return inline ? box : <div className="fit-card-room">{box}</div>;
+}
+
+/**
  * The box of everything FORGE itself does in the chat: knowledge saved, agent started, auto-commit,
  * notification. As wide as what it says, not as the chat; `wide` for content that needs the room (pictures side
  * by side). Rows using it put their gutter icon 7px lower (`FORGE_MARKER_OFFSET`), level with the first text line.
  */
-export function ForgeHighlight({ tone, wide = false, children }: { tone: ForgeTone; wide?: boolean; children: ReactNode }) {
+export function ForgeHighlight({ tone, wide = false, inline, children }: { tone: ForgeTone; wide?: boolean; inline?: boolean; children: ReactNode }) {
+  if (wide)
+    return (
+      <div data-forge-highlight={tone} className={cn("group/forge max-w-full rounded-lg border px-3 py-1.5", FORGE_BOX_TONE[tone])}>
+        {children}
+      </div>
+    );
   return (
-    <div data-forge-highlight={tone} className={cn("group/forge max-w-full rounded-lg border px-3 py-1.5", !wide && "w-fit", FORGE_BOX_TONE[tone])}>
+    <HighlightBox data-forge-highlight={tone} inline={inline} className={cn("group/forge", FORGE_BOX_TONE[tone])}>
       {children}
-    </div>
+    </HighlightBox>
   );
 }
 

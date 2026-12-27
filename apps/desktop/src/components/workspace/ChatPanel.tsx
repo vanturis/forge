@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from "react";
+import { flushSync } from "react-dom";
 import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
 import { Bot, History, ListTree, MessageSquareDashed, MessageSquarePlus, Search, Terminal, User } from "lucide-react";
 import { AGENT_IDS, AGENT_NAMES, isTmpChat, type AgentId, type ExternalSession, type Project, type Session, type SessionEvent } from "@forge/protocol";
@@ -42,6 +43,7 @@ import { turnStartedAt } from "./working";
 import { anchoredScrollTop, captureAnchor, type ScrollAnchor } from "./scroll-anchor";
 import { FollowState, SCROLL_KEYS } from "./follow";
 import { JumpToEnd, SETTLE_MS, useDragRelease, type JumpKind } from "./FollowScroll";
+import { useExpandHold } from "./expand-hold";
 import { endGlide, glide } from "./glide";
 import { estimateRow, useMeasureAhead } from "./measure-ahead";
 import { LeadMarker } from "./ChatRow";
@@ -352,9 +354,22 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
   });
   // At the end the chat holds itself there (the ResizeObserver below), once per frame. The virtualizer would do it
   // too, row by row as each one is measured, with a layout for every row.
+  // A card the user opens keeps its first line in place in the same way.
+  const [, place] = useReducer((n: number) => n + 1, 0);
+  const hold = useExpandHold(scrollRef, follow, {
+    covered: () => parseFloat(contentRef.current?.style.paddingBottom ?? "") || 0,
+    reveal: !inFocus,
+    // The virtualizer renders a new height only after the picture: the rows below would run a frame behind the card.
+    onStep: () => flushSync(place),
+    onStart: () => holdOnMeasure(),
+    onEnd: (atEnd) => {
+      holdOnMeasure();
+      if (atEnd) setJump(null);
+    },
+  });
   const holdOnMeasure = useCallback(() => {
-    virtualizer.shouldAdjustScrollPositionOnItemSizeChange = follow.pinned ? () => false : undefined;
-  }, [virtualizer, follow]);
+    virtualizer.shouldAdjustScrollPositionOnItemSizeChange = follow.pinned || hold.active() ? () => false : undefined;
+  }, [virtualizer, follow, hold]);
   useLayoutEffect(holdOnMeasure, [holdOnMeasure]);
   /** The questions on screen for the rail, by seq: the one the topmost row belongs to, to the last one visible. */
   const visibleQuestions = useCallback(() => {
@@ -521,7 +536,9 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
       const h = content.offsetHeight - under;
       const viewport = el.clientHeight - under;
       const grew = h > lastHeight;
-      if (follow.pinned && (grew || viewport < lastViewport)) {
+      if (hold.active()) {
+        // The user opens or closes a card: nothing new at the end.
+      } else if (follow.pinned && (grew || viewport < lastViewport)) {
         el.scrollTop = el.scrollHeight;
         if (lastHeight > viewport && !measuring.current && performance.now() - openedAt > SETTLE_MS) glide(rowsRef.current, h - lastHeight);
       }
@@ -534,7 +551,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
     ro.observe(content);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [loaded, follow, measuring]);
+  }, [loaded, follow, hold, measuring]);
 
   if (!buffer?.loaded) {
     if (error) {
@@ -574,6 +591,7 @@ function SessionThread({ sessionId, session, project }: { sessionId: string; ses
         onKeyDown={(e) => {
           if (SCROLL_KEYS.has(e.key)) follow.userInput(performance.now());
         }}
+        onClickCapture={hold.onClickCapture}
         onTouchMove={() => follow.userInput(performance.now())}
         onPointerDown={(e) => {
           // A press on the scroll container itself, not on a row, is a press on its scrollbar.

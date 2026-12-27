@@ -6,6 +6,7 @@ import { copyText } from "@/lib/context-menu";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { t } from "@/i18n";
+import { HighlightBox } from "./forge-highlight";
 
 /** Colour of an MCP card: its own one for a normal call, yellow and red like the FORGE cards. */
 export type McpTone = "mcp" | "warning" | "danger";
@@ -19,11 +20,11 @@ const MCP_BOX_TONE: Record<McpTone, string> = {
 };
 
 /** The box of a call to one of the user's MCP servers; same shape as ForgeHighlight, so its gutter offset applies too. */
-export function McpHighlight({ tone, children }: { tone: McpTone; children: ReactNode }) {
+export function McpHighlight({ tone, inline, children }: { tone: McpTone; inline?: boolean; children: ReactNode }) {
   return (
-    <div data-mcp-highlight={tone} className={cn("group/mcp w-fit max-w-full rounded-lg border px-3 py-1.5", MCP_BOX_TONE[tone])}>
+    <HighlightBox data-mcp-highlight={tone} inline={inline} className={cn("group/mcp", MCP_BOX_TONE[tone])}>
       {children}
-    </div>
+    </HighlightBox>
   );
 }
 

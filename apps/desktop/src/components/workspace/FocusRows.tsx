@@ -85,7 +85,7 @@ function ForgeLine({ tools, live, failed, trailing }: { tools: ToolItem[]; live:
   const { title, refs } = forgeLabel(tools);
   const view = forgeToolView(forgeCall(tools[0]!)!, tools[0]!.use.input, null);
   return (
-    <ForgeHighlight tone={tone}>
+    <ForgeHighlight tone={tone} inline>
       <span className="flex min-w-0 items-center gap-2 text-body">
         <span aria-hidden className={cn("flex shrink-0", FORGE_ICON_TONE[tone], live && "animate-soft-pulse")}>
           {forgeIcon(view.icon, "h-4 w-4", view.provider)}
@@ -103,7 +103,7 @@ function McpLine({ tools, live, failed, trailing }: { tools: ToolItem[]; live: b
   const tone = failed ? "danger" : "mcp";
   const { title, refs } = mcpLabel(tools);
   return (
-    <McpHighlight tone={tone}>
+    <McpHighlight tone={tone} inline>
       <span className="flex min-w-0 items-center gap-2 text-body">
         <Plug aria-hidden className={cn("h-4 w-4 shrink-0", MCP_ICON_TONE[tone], live && "animate-soft-pulse")} />
         <span className="shrink-0 font-medium text-fg">{title}</span>

@@ -567,6 +567,31 @@ body[style*="pointer-events: none"]::after {
 }
 
 /*
+ * A card in the chat as wide as its line, and as wide as the chat while its details are open. Width and height move
+ * together: the details do not count for the width of the closed card, and are laid out at the full width from the
+ * start, so their text does not wrap anew in every frame. `.fit-card-room` is the room the card may take.
+ */
+.fit-card-room {
+  container-type: inline-size;
+}
+.fit-card {
+  width: fit-content;
+  interpolate-size: allow-keywords;
+  transition: width 180ms var(--ease-snappy);
+}
+.fit-card:has(> .collapsible[data-open="true"]) {
+  width: 100%;
+}
+.fit-card-room > .fit-card > .collapsible {
+  contain: inline-size;
+  overflow: clip;
+}
+.fit-card-room > .fit-card > .collapsible > * {
+  /* less the padding (px-3) and border of the card */
+  width: calc(100cqw - 1.5rem - 2px);
+}
+
+/*
  * Chat thread: text scrolled under the bar fades out over a good stretch instead of being cut off at
  * its line (a short fade read as a hard edge). Only once scrolled (ChatPanel sets data-scrolled), so
  * the first message of a thread stays fully visible.

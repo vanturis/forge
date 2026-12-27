@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-/** length of the open/close transition of .collapsible (styles.css) */
-const COLLAPSE_MS = 180;
+/** a little longer than the transition of .collapsible (styles.css): content that goes too early cuts off its end */
+const COLLAPSE_MS = 220;
 
 /**
  * Opens and closes its content with a height transition (grid rows 0fr <-> 1fr, no measuring). The

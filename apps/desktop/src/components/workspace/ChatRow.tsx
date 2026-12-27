@@ -19,7 +19,7 @@ export function ChatRow({ marker, children, className, markerClassName, bare = f
   const lead = useContext(LeadMarker);
   if (bare) return <div data-message-box={box || undefined} className={cn("min-w-0", className)}>{children}</div>;
   return (
-    <div className={cn("flex gap-2.5", className)}>
+    <div data-chat-row className={cn("flex gap-2.5", className)}>
       <span className={cn("flex h-[1lh] shrink-0 items-center justify-center", GUTTER, markerClassName)}>{lead ?? marker}</span>
       <div className="min-w-0 flex-1">
         <LeadMarker.Provider value={null}>{children}</LeadMarker.Provider>
