@@ -1,8 +1,8 @@
 ---
-title: "Bewegung und Pixel-Effekte (page-morph, pixel-burst, PICK_FRAME, pixel-frame, Toaster-Lunte, ImageForge, smooth-caret)"
-summary: "Wie Seitenwechsel ruckelfrei morphen, wie Pixel-Bilder, Meldungen mit Lunte, das Bildfeld beim Generieren und der gleitende Cursor gebaut sind, wie Auswahl und Diagramme aussehen; lesen, bevor man Löschen, Auswahl, Meldungen, Tippen, Seitenwechsel, Karten, Diagramme oder Pixel-Bilder baut."
+title: "Bewegung und Pixel-Effekte (page-morph, pixel-burst, pixel-frame, Toaster, ImageForge, smooth-caret)"
+summary: "Seitenwechsel, Pixel-Bilder, Meldungen, Bildfeld, gleitender Cursor, Auswahl, Diagramme; lesen, bevor man Löschen, Auswahl, Meldungen, Tippen, Seitenwechsel, Karten, Diagramme oder Pixel-Bilder baut."
 tags: ["ui","konvention","stolperfalle","preview","performance","composer"]
-updated: "2026-12-27T08:25:22.914Z"
+updated: "2026-12-27T16:53:35.555Z"
 ---
 
 Auftrag des Besitzers (2026-12-25): kein bloßes Einblenden, sondern Morphs; Pixel-Art auch im Programm, aber „nicht zu viel und nicht übertrieben, professionell und clean“; Gelöschtes verschwindet mit Pixel-Splash. Die Oberfläche muss dabei ohne Ruckeln laufen, jeder Klick zählt sofort.
@@ -51,7 +51,7 @@ Hinter Seitenleiste, Titelleiste und Bars liegt der Desktop. Flächen direkt dar
 ## Seitenwechsel (`lib/page-morph.ts`)
 - **Keine View Transitions des Browsers**, nirgends im Programm. Sie halten das ganze Fenster an, bis die neue Ansicht steht, und verschlucken Klicks.
 - Stattdessen `Element.animate` nur mit `transform` und `opacity`. Der Store wechselt sofort, nach 80 ms Ausgang folgt der Hauptbereich, in Häppchen gebaut und nach 150 ms erzwungen (warum: Eintrag „Tempo der Oberfläche“).
-- Start, Projekte, Sessions und Tagesbericht bleiben gebaut (`Views` in `App.tsx`, React `Activity`). Folgen: Suchtext und Scrollstand bleiben erhalten; Effekte laufen bei jedem Aufwachen neu; was beim Mounten gelesen wurde (z. B. „heute“), muss der Effekt neu lesen; `document.querySelector` findet auch schlafende Seiten (Größe 0). Der Arbeitsbereich wird bewusst nicht behalten.
+- Start, Projekte und Sessions bleiben gebaut (`Views` in `App.tsx`, React `Activity`). Folgen: Suchtext und Scrollstand bleiben erhalten; Effekte laufen bei jedem Aufwachen neu; was beim Mounten gelesen wurde (z. B. „heute“), muss der Effekt neu lesen; `document.querySelector` findet auch schlafende Seiten (Größe 0). Der Arbeitsbereich wird bewusst nicht behalten.
 - Marken: `data-shell`, `data-view="<ansicht>"`, `data-page-body`, `data-tile="<id>"` mit `data-tile-icon`/`-name`, im Kopf `data-open-icon`/`-name`. `getComputedStyle` ist live: Werte vor dem Wechsel auslesen.
 - **Doppeltes Aufpoppen:** Einblend-Animationen nie per CSS für die Dauer abschalten, das startet sie neu. `skipEntrances` beendet sie mit `finish()`. Neue Einblend-Keyframes in `ENTRANCES` eintragen.
 - `glide(bereich, änderung, settleMs)`: alles mit `data-glide` gleitet. `settleMs` nur für Änderungen, die nicht sofort rendern.

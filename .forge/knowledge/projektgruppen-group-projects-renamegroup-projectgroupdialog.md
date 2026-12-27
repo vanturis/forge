@@ -2,8 +2,10 @@
 title: "Projektgruppen und Gruppenordner (group, renameGroup, ProjectFolders, Nicht erfasst, relocate)"
 summary: "Wie Projekte in Gruppen eingeordnet werden, wie Gruppenordner im Standard-Projektordner entstehen und Projektordner mitziehen, der Abschnitt „Nicht erfasst“ und das Neu-Festlegen fehlender Projektordner; wichtig bei Änderungen an der Projektliste."
 tags: ["ui","sidecar","telefon","projekte","stolperfalle"]
-updated: "2026-12-09T22:58:56.868Z"
+updated: "2026-12-27T16:52:11.267Z"
 ---
+
+# Projektgruppen und Gruppenordner (group, renameGroup, ProjectFolders, Nicht erfasst, relocate)
 
 Projekte haben ein Feld `group: string | null` (Protokoll `Project`, DB-Spalte `projects.group_name`, weil `group` ein SQL-Schlüsselwort ist). Gültiger Name: `ProjectGroup` (getrimmt, 1 bis 60 Zeichen).
 
@@ -39,4 +41,4 @@ Projekte haben ein Feld `group: string | null` (Protokoll `Project`, DB-Spalte `
 Werkzeug `project`: `group` (`group`, leer = heraus), `rename_group`, `dissolve_group`, `create_group`, `folders`, `add_folder`, `hide_folder`, `show_folder`, `relocate` (ohne `path` der gefundene Ordner). Liegt ein Ordner im Standard-Projektordner und fehlt `move_folder`, antwortet das Werkzeug mit einer Rückfrage; erst mit `move_folder` true/false wird ausgeführt.
 
 ## Test-Falle
-`test/phone-call.test.ts` mockt RPCs; die Ordner-RPCs laufen dort über eine echte `ProjectFolders`-Instanz. Der Projektordner liegt dort im Standard-Projektordner, deshalb fragt `group` ohne `moveFolder` nach.
+Veraltet: Die hier früher genannte Testdatei für Telefonanrufe gibt es nicht mehr. Stand damals: Sie mockte RPCs; die Ordner-RPCs liefen über eine echte `ProjectFolders`-Instanz. Der Projektordner lag im Standard-Projektordner, deshalb fragte `group` ohne `moveFolder` nach.

@@ -1,9 +1,11 @@
 ---
 title: "Untätige Claude-Prozesse automatisch schließen (IdleClose)"
 summary: "Wie FORGE die CLI-Prozesse untätiger Sessions nach der eingestellten Zeit beendet, was als Nutzung zählt und wie der Wettlauf mit gleichzeitig gesendeten Nachrichten gelöst ist; wichtig bei neuen Zuständen, die einen Prozess offen halten müssen."
-tags: ["sessions","sidecar","einstellungen","telefon","stolperfalle"]
-updated: "2026-10-22T08:07:48.725Z"
+tags: ["sessions","sidecar","einstellungen","stolperfalle"]
+updated: "2026-12-27T16:52:42.574Z"
 ---
+
+# Untätige Claude-Prozesse automatisch schließen (IdleClose)
 
 Stand: 2026-10-14, Detailtext seit i18n (2026-10-18) zweisprachig.
 
@@ -16,14 +18,14 @@ Stand: 2026-10-14, Detailtext seit i18n (2026-10-18) zweisprachig.
 
 ## Was als Aktivität / Nutzung zählt
 - Aktivität: jedes gespeicherte Event (`core.onRecord` ruft `idle.touch`), also auch Statuswechsel. Deltas laufen nicht über onRecord, dann ist aber `turnActive` gesetzt.
-- `SessionService.inUse(id)` hält den Prozess offen: `turnActive`, offene Freigabe/Rückfrage (`pending`), Hintergrund-Aufgaben, Subagenten, Status BUSY oder stopping, Post-Turn-Automatik (`automation.isBusy`), laufender Start/Resume (`lifecycle.isAttaching`), Nachricht unterwegs (`turns.isSending`), geplantes Auto-Continue (`dueAt`), Telefongespräch über die Session (`useCallFocus` → `PhoneService.callFocus()`, also `active.focus`), arbeitende parallele Agenten (Kinder über `db.listSessionChildren`).
+- `SessionService.inUse(id)` hält den Prozess offen: `turnActive`, offene Freigabe/Rückfrage (`pending`), Hintergrund-Aufgaben, Subagenten, Status BUSY oder stopping, Post-Turn-Automatik (`automation.isBusy`), laufender Start/Resume (`lifecycle.isAttaching`), Nachricht unterwegs (`turns.isSending`), geplantes Auto-Continue (`dueAt`), arbeitende parallele Agenten (Kinder über `db.listSessionChildren`).
 - Wird eine Session bei einer Prüfung als genutzt erkannt, beginnt die Wartezeit neu (`last = now`). Neue Zustände, die einen Prozess brauchen, gehören in `inUse`.
 
 ## Wettlauf mit einer gleichzeitigen Nachricht
 - `IdleClose.check()` läuft komplett synchron. `TurnDispatch.send` zählt `sending` schon im ersten synchronen Schritt hoch (vor `await build`). Dadurch gilt: Entweder die Nachricht war schon unterwegs (Prozess bleibt), oder sie findet `live.closing` vor, wartet per `endLive` auf das Ende und setzt per Resume fort. Ohne den Zähler würde `deliver` nach dem `await` mit SESSION_BUSY abbrechen.
 - Tests: describe „closing idle sessions“ in `packages/sidecar/test/session-service.test.ts` (Ausnahmen, beide Wettlauf-Fälle, Minutentakt).
 
-## Telefon, Palette, UI
-- Telefon: `forge_settings` mit `idle_close_minutes` (gerundet, 0..1440), Stand in `settingText`. Manuell schließen war schon `close_session` (`sessions.close`).
+## Palette, UI
+- Veraltet (Telefon mit f3374c2a entfernt): die frühere Telefon-Anbindung über `forge_settings` mit `idle_close_minutes` (gerundet, 0..1440, Stand in `settingText`) und `close_session` (`sessions.close`).
 - Palette: `option-idle-close` öffnet Einstellungen → Claude Code; `idle-close-<min>` setzt direkt jede andere Wahl. Manuell: `session-close`.
-- Einstellungen → Claude Code → Karte „Verhalten“, `idleCloseOptions()` in `components/settings/idle-close.ts` nimmt auch einen am Telefon gesetzten Wert außerhalb der Liste auf.
+- Einstellungen → Claude Code → Karte „Verhalten“, `idleCloseOptions()` in `components/settings/idle-close.ts` nimmt auch einen Wert außerhalb der Liste auf.

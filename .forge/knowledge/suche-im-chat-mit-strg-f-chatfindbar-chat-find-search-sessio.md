@@ -1,9 +1,11 @@
 ---
 title: "Suche im Chat mit Strg+F (ChatFindBar, chat-find, search.sessions-Filter, CSS Highlight API)"
 summary: "Wie die eigene Chat-Suche (Strg+F statt WebView-Suche) aufgebaut ist: Sidecar-Volltextsuche mit Session/Projekt-Filter, Springen per focusEvent, Markieren per CSS Custom Highlight API; wichtig bei Änderungen am Chat-Thread, an search.sessions oder an Tastenkürzeln."
-tags: ["chat","suche","ui","telefon","sidecar"]
-updated: "2026-10-22T08:08:01.810Z"
+tags: ["chat","suche","ui","sidecar"]
+updated: "2026-12-27T16:52:24.931Z"
 ---
+
+# Suche im Chat mit Strg+F (ChatFindBar, chat-find, search.sessions-Filter, CSS Highlight API)
 
 Eingebaut 2026-10-18 auf Wunsch des Nutzers: Strg+F im Chat öffnet eine eigene Suchleiste statt der Suche der WebView, durchsucht den **ganzen gespeicherten Verlauf** (der Chat ist virtualisiert und lädt seitenweise, darum sucht der Sidecar).
 
@@ -16,9 +18,9 @@ Eingebaut 2026-10-18 auf Wunsch des Nutzers: Strg+F im Chat öffnet eine eigene 
 - Markieren: **CSS Custom Highlight API** (`CSS.highlights`, Namen `forge-find` und `forge-find-current`, Stil in `styles.css`), kein Umbau des React-DOM. Ein MutationObserver auf der Chat-Fläche markiert neu, wenn Zeilen beim Scrollen kommen oder Antworten wachsen. Alle Chats teilen sich die beiden Highlight-Namen (Map pro Chat in chat-find.ts). jsdom kennt die API nicht, `paint()` prüft das.
 
 ## Einstiege
-Strg+F, Befehlspalette „Im Chat suchen“ (`chat-find`, `openChatFindSoon`: wartet, bis die Palette weg ist, sonst holt Radix beim Schließen den Fokus aus dem Suchfeld zurück), Rechtsklick im Chat („Im Chat suchen“ bzw. „„Auswahl“ im Chat suchen“; markierter Text wird auch bei Strg+F übernommen). Telefon: Werkzeug `search` mit optional `session`, `project`, `phrase`.
+Strg+F, Befehlspalette „Im Chat suchen“ (`chat-find`, `openChatFindSoon`: wartet, bis die Palette weg ist, sonst holt Radix beim Schließen den Fokus aus dem Suchfeld zurück), Rechtsklick im Chat („Im Chat suchen“ bzw. „„Auswahl“ im Chat suchen“; markierter Text wird auch bei Strg+F übernommen).
 
 ## Stolperfallen
 - Treffer in eingeklappten Werkzeug-Karten werden angesprungen, aber nicht markiert (Text nicht im DOM).
 - Treffer von Subagenten-Ereignissen landen über `itemIndexForSeq` auf der nächsten Nachricht davor.
-- Tests: `lib/find-text.test.ts`, `lib/chat-find.test.ts` (jsdom hat kein Layout: `getClientRects` stubben), `ChatFindBar.test.tsx`, Sidecar `search-devserver.test.ts`, `phone-call.test.ts`.
+- Tests: `lib/find-text.test.ts`, `lib/chat-find.test.ts` (jsdom hat kein Layout: `getClientRects` stubben), `ChatFindBar.test.tsx`, Sidecar `search-devserver.test.ts`.

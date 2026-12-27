@@ -1,8 +1,8 @@
 ---
 title: "Veraltetes Projektwissen erkennen (RefChecker, knowledge.checkRefs, markChecked, knowledge_check)"
 summary: "Wie FORGE Verweise in Wissenseinträgen gegen das Projekt prüft, warum Bezeichner nur mit Git-Historie als fehlend gelten, Cache, Fehlalarm-Markierung, Claude-Korrektur und die MCP-Werkzeuge knowledge_check/knowledge_mark_checked."
-tags: ["wissen","sidecar","forge-tools","telefon","stolperfalle"]
-updated: "2026-12-26T18:38:56.808Z"
+tags: ["wissen","sidecar","forge-tools","stolperfalle"]
+updated: "2026-12-27T16:53:01.802Z"
 verified: ["projects/nimbus","src-tauri/runtime"]
 ---
 
@@ -37,5 +37,4 @@ Code: `packages/sidecar/src/knowledge/staleness.ts` (`extractRefs`, `pathRef`, `
 ## Anbindung
 - Claude in Sessions (MCP, `projectTools` in `sessions/forge-tools.ts`, seit 2026-10-22): `knowledge_check` (optional `ids`, `refresh`; listet je Eintrag die fehlenden Verweise mit Hinweis) und `knowledge_mark_checked` (`id`). Beide autoAllow wie `knowledge_save`. **Warum:** Vorher sah Claude veraltete Verweise nur einzeln über `knowledge_read`/`knowledge_search` und konnte Fehlalarme gar nicht abhaken; der Nutzer wollte die Prüfung des Wissen-Tabs direkt per Chat steuern. Chat-Karten in `forge-tool.ts` (gelb bei Funden, „N Einträge betroffen“).
 - `knowledge_read` schreibt `Veraltet: Diese Verweise gibt es im Projekt nicht mehr: …` unter den Kopf, `knowledge_search` je Treffer `Veraltet, gibt es nicht mehr: …`.
-- Telefon: Werkzeug `knowledge` mit `stale`, `mark_checked` (mit id), `fix` (mit id, speichert ohne Prüfschritt). RPCs in `coverage.ts` auf `knowledge`.
 - Palette: „Veraltetes Projektwissen anzeigen“ (`KNOWLEDGE_STALE_REQUEST`), „Projektwissen: Verweise neu prüfen“, je veraltetem Eintrag „Mit Claude prüfen: …“ (`knowledgeFixRequest(id)`) und „Als geprüft markieren: …“.
