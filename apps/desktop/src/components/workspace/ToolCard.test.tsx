@@ -135,15 +135,16 @@ describe("ToolCard", () => {
 describe("MCP calls in the chat", () => {
   const box = () => document.querySelector("[data-mcp-highlight]")?.getAttribute("data-mcp-highlight") ?? null;
 
-  it("marks calls to the user's servers, with their output in the box", () => {
+  it("marks calls to the user's servers, with their output behind a click", () => {
     show(tool("mcp__coolify__list_deployments", { uuid: "yls6" }, { text: "{}" }));
     expect(box()).toBe("mcp");
     expect(screen.getByText("MCP")).toBeTruthy();
     expect(screen.getByText("coolify")).toBeTruthy();
-    expect(document.querySelector("[data-mcp-highlight]")!.textContent).toContain("{}");
+    expect(screen.queryByText("{}")).toBeNull();
     expect(screen.getByRole("img", { name: "erfolgreich" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "coolify: list_deployments yls6" }));
     expect(screen.getByText("Eingabe")).toBeTruthy();
+    expect(screen.getByText("{}")).toBeTruthy();
     cleanup();
     show(tool("mcp__coolify__deploy", {}, { text: "kaputt", isError: true }));
     expect(box()).toBe("danger");

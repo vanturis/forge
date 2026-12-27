@@ -217,15 +217,15 @@ export function ToolCard({ item, sessionId, sessionLive, projectDir }: { item: T
   const stats = diff ? diffStats(diff) : null;
   const summary = toolSummary(use.name, use.input, projectDir);
   const label = TOOL_LABELS[use.name];
+  const mcp = mcpCall(use.name);
+  // Like the FORGE cards, an MCP call shows its output only on a click; pictures stay visible.
   const preview = open ? null : images && !result?.isError ? (
     <ToolImages call={imageCall} />
-  ) : diff?.length ? (
+  ) : mcp ? null : diff?.length ? (
     <DiffPreview lines={diff} expanded={more} onToggle={() => setMore(!more)} truncated={!!use.inputTruncated} />
   ) : result && (result.isError || showsOutput(use.name)) ? (
     <OutputPreview text={cleanToolOutput(result.content.text)} error={result.isError} expanded={more} onToggle={() => setMore(!more)} empty={result.isError ? t.chat.tool.errorWithoutMessage : t.chat.tool.noOutput} />
   ) : null;
-
-  const mcp = mcpCall(use.name);
 
   // The whole row toggles the details: the button lies under it; file paths in the row sit above it and open the file.
   const row = (
